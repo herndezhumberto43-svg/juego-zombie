@@ -134,7 +134,7 @@ export function zoneName(x, z) {
 }
 // lugares peligrosos: más zombies y de otro tipo
 export function dangerAt(x, z) {
-  if (Math.abs(x - BASE.x) < BASE.w / 2 + 60 && Math.abs(z - BASE.z) < BASE.d / 2 + 60) return { kind: 'soldier', mult: 1.6 };
+  if (Math.abs(x - BASE.x) < BASE.w / 2 + 60 && Math.abs(z - BASE.z) < BASE.d / 2 + 60) return { kind: 'soldier', mult: 1.6, mil: true };
   if (Math.abs(x - AIR.x) < AIR.len / 2 + 60 && z > AIR.z - 80 && z < AIR.z + 170) return { kind: null, mult: 1.1 };
   if (inCity(x, z, 40)) return { kind: null, mult: 1 };
   return { kind: null, mult: .45 };
@@ -179,7 +179,15 @@ const M = {
   yellow: new THREE.MeshLambertMaterial({ color: 0xd8b21c }), plane: new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: .4, metalness: .3 }), blue: new THREE.MeshLambertMaterial({ color: 0x1d4f8a }),
   burnt: new THREE.MeshLambertMaterial({ color: 0x241f1c }), canvas: new THREE.MeshLambertMaterial({ color: 0x6a6e4e, side: THREE.DoubleSide }), fence: new THREE.MeshLambertMaterial({ color: 0x8a7254 }),
   rust: new THREE.MeshLambertMaterial({ color: 0x6a4030 }), sign: new THREE.MeshLambertMaterial({ color: 0xc8c0a8 }),
+  glassT: new THREE.MeshStandardMaterial({ color: 0x9ab4c0, roughness: .05, metalness: .2, transparent: true, opacity: .32, depthWrite: false, side: THREE.DoubleSide }),
+  floor: new THREE.MeshStandardMaterial({ color: 0xb8b4aa, roughness: .35 }), lamp: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4e0, emissiveIntensity: .9 }),
+  inner: new THREE.MeshLambertMaterial({ color: 0xd8d4c8 }), seat: new THREE.MeshLambertMaterial({ color: 0x2a4a6a }), bag: new THREE.MeshLambertMaterial({ color: 0x3a3430 }),
+  blood: new THREE.MeshBasicMaterial({ color: 0x4a0604, transparent: true, opacity: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
+  crate: new THREE.MeshLambertMaterial({ color: 0x54583e }), bunk: new THREE.MeshLambertMaterial({ color: 0x5a5e54 }), sheet: new THREE.MeshLambertMaterial({ color: 0x6e7460 }),
 };
+// mancha de sangre en el piso (círculos irregulares)
+const bloodTex = canvasTex(128, 128, (g, w, h) => { g.clearRect(0, 0, w, h); for (let i = 0; i < 16; i++) { g.fillStyle = `rgba(${70 + Math.random() * 40 | 0},4,2,${.55 + Math.random() * .4})`; g.beginPath(); g.ellipse(64 + (Math.random() - .5) * 60, 64 + (Math.random() - .5) * 60, 4 + Math.random() * 22, 3 + Math.random() * 14, Math.random() * 3, 0, 7); g.fill(); } });
+M.blood.map = bloodTex; M.blood.color.set(0xffffff);
 const crop = (cols, tall) => canvasTex(128, 128, (g, w, h) => { g.clearRect(0, 0, w, h); for (let i = 0; i < (tall ? 18 : 60); i++) { const x = R(6, w - 6), hh = R(h * .5, h * .98), b = R(-14, 14); g.strokeStyle = pick(cols); g.lineWidth = tall ? R(3, 5) : R(1.5, 3); g.beginPath(); g.moveTo(x, h); g.quadraticCurveTo(x + b * .3, h - hh * .5, x + b, h - hh); g.stroke(); if (tall) { g.fillStyle = pick(cols); g.beginPath(); g.ellipse(x + b * .6, h - hh * .62, 6, 2.5, b / 20, 0, 7); g.fill(); } } });
 const cropMats = [new THREE.MeshLambertMaterial({ map: crop(['#7a8a3a', '#8a9a40', '#6a7a32', '#a09848'], true), alphaTest: .45, side: THREE.DoubleSide }), new THREE.MeshLambertMaterial({ map: crop(['#c8a850', '#b89840', '#d8bc68', '#a88a38'], false), alphaTest: .45, side: THREE.DoubleSide })];
 
@@ -305,7 +313,7 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Eule
 const mtx = (x, y, z, ry, sx, sy = sx, sz = sx, rx = 0, rz = 0) => new THREE.Matrix4().compose(_v.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _s.set(sx, sy, sz));
 
 function buildChunk(cx, cz) {
-  const x0 = cx * CH, z0 = cz * CH; const ch = { cx, cz, grp: new THREE.Group(), boxes: [], geos: [], animals: [], trees: [] };
+  const x0 = cx * CH, z0 = cz * CH; const ch = { cx, cz, grp: new THREE.Group(), boxes: [], geos: [], animals: [], trees: [], rooms: [] };
   rr = mulberry((cx * 73856093) ^ (cz * 19349663) ^ 12345);
   const box = (ax0, ax1, az0, az1, top, base) => { const id = addBoxDyn(ax0, ax1, az0, az1, top, base); ch.boxes.push(id); return id; };
   // terreno
@@ -368,6 +376,7 @@ function buildChunk(cx, cz) {
   scene.add(ch.grp); return ch;
 }
 function disposeChunk(ch) {
+  for (const r of ch.rooms) hooks.unroom?.(r);
   for (const t of ch.trees) unregTree(t);
   scene.remove(ch.grp); ch.boxes.forEach(removeBox); ch.geos.forEach(g => g.dispose());
   ch.grp.traverse(o => { if (o.isInstancedMesh) o.dispose(); });
@@ -383,6 +392,36 @@ function solid(ch, w, h, d, mat, x, z, ry = 0, y = null, collide = true) {
   if (collide) { const sw = Math.abs(Math.cos(ry)) > .5 ? w : d, sd = Math.abs(Math.cos(ry)) > .5 ? d : w; ch.boxes.push(addBoxDyn(x - sw / 2, x + sw / 2, z - sd / 2, z + sd / 2, y0 + h, y0 - 2)); }
   return m;
 }
+// edificio por el que se entra: paredes con colisión y huecos de puerta, piso, techo y luz de interior.
+// doors: [{ s: 'n'|'s'|'e'|'w', c: posición a lo largo del muro, w: ancho }]; glass: lados con ventanal
+function hollow(ch, cx, cz, w, d, h, y, mat, doors, opt = {}) {
+  const T = .35, dh = Math.min(3, h - .6);
+  const sides = { n: [cx, cz - d / 2, w, true], s: [cx, cz + d / 2, w, true], w: [cx - w / 2, cz, d, false], e: [cx + w / 2, cz, d, false] };
+  for (const k of ['n', 's', 'w', 'e']) {
+    const [mx, mz, L, alongX] = sides[k]; const ds = doors.filter(q => q.s === k).sort((a, b) => a.c - b.c);
+    const glass = opt.glass?.includes(k); const segs = []; let a = -L / 2;
+    for (const q of ds) { segs.push([a, q.c - q.w / 2]); a = q.c + q.w / 2; } segs.push([a, L / 2]);
+    const wall = (a0, a1, y0, y1, m) => { const len = a1 - a0; if (len < .05 || y1 - y0 < .05) return; const c = (a0 + a1) / 2; const px = alongX ? mx + c : mx, pz = alongX ? mz : mz + c;
+      add(ch, new THREE.BoxGeometry(alongX ? len : T, y1 - y0, alongX ? T : len), m, px, y + (y0 + y1) / 2, pz, 0, m !== M.glassT); };
+    for (const [a0, a1] of segs) {
+      if (glass) { wall(a0, a1, 0, .5, mat); wall(a0, a1, .5, h - .8, M.glassT); wall(a0, a1, h - .8, h, mat); for (let t = a0 + 3; t < a1 - .5; t += 3) wall(t - .06, t + .06, .5, h - .8, M.dark); }
+      else wall(a0, a1, 0, h, mat);
+      const len = a1 - a0; if (len > .05) { const c = (a0 + a1) / 2; const px = alongX ? mx + c : mx, pz = alongX ? mz : mz + c; ch.boxes.push(addBoxDyn(px - (alongX ? len / 2 : T / 2), px + (alongX ? len / 2 : T / 2), pz - (alongX ? T / 2 : len / 2), pz + (alongX ? T / 2 : len / 2), y + h, y - 2)); }
+    }
+    for (const q of ds) wall(q.c - q.w / 2, q.c + q.w / 2, dh, h, mat); // dintel sobre la puerta
+  }
+  add(ch, new THREE.BoxGeometry(w + .4, .35, d + .4), opt.roof || mat, cx, y + h + .17, cz);
+  add(ch, new THREE.BoxGeometry(w - .2, .06, d - .2), opt.floor || M.floor, cx, y + .03, cz, 0, false);
+  add(ch, new THREE.BoxGeometry(w - .4, .04, d - .4), M.inner, cx, y + h - .02, cz, 0, false);
+  for (let lx = -w / 2 + 3; lx < w / 2 - 1; lx += opt.lampStep || 6) for (let lz = -d / 2 + 3; lz < d / 2 - 1; lz += opt.lampStep || 6) add(ch, new THREE.BoxGeometry(1.5, .05, .25), M.lamp, cx + lx, y + h - .07, cz + lz, 0, false);
+  const q = doors[opt.mainDoor || 0]; const n = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }[q.s];
+  const dx = q.s === 'n' || q.s === 's' ? cx + q.c : cx + n[0] * w / 2, dz = q.s === 'n' || q.s === 's' ? cz + n[1] * d / 2 : cz + q.c;
+  const r = { kind: opt.kind || 'big', x0: cx - w / 2, x1: cx + w / 2, z0: cz - d / 2, z1: cz + d / 2, cx, cz, h: y + h, y, light: opt.light || 26, dist: opt.dist || Math.max(18, Math.max(w, d) * .6),
+    door: { out: { x: dx + n[0] * 1.6, z: dz + n[1] * 1.6 }, in: { x: dx - n[0] * 2.2, z: dz - n[1] * 2.2 } } };
+  ch.rooms.push(r); hooks.room?.(r); return r;
+}
+function bloodFloor(ch, x, z, y, s = 1) { const m = add(ch, new THREE.PlaneGeometry(1.8 * s, 1.8 * s).rotateX(-Math.PI / 2), M.blood, x, y + .07, z, rr() * 6, false); m.receiveShadow = false; m.castShadow = false; m.renderOrder = 1; }
+function crates(ch, x, z, y, n, mat = M.crate) { for (let i = 0; i < n; i++) { const ox = (i % 3) * 1.25, oz = Math.floor(i / 3) % 2 * 1.25, oy = Math.floor(i / 6) * 1.05; add(ch, new THREE.BoxGeometry(1.2, 1, 1.2), mat, x + ox, y + oy + .5, z + oz, 0); } const nx = Math.min(n, 3), nz = Math.min(2, Math.ceil(n / 3)); ch.boxes.push(addBoxDyn(x - .6, x + (nx - 1) * 1.25 + .6, z - .6, z + (nz - 1) * 1.25 + .6, y + (n > 6 ? 2.1 : 1.05), y - 1)); }
 function gable(w, d, h) { const s = new THREE.Shape(); s.moveTo(-w / 2 - .4, 0); s.lineTo(0, h); s.lineTo(w / 2 + .4, 0); s.lineTo(-w / 2 - .4, 0); const g = new THREE.ExtrudeGeometry(s, { depth: d + .8, bevelEnabled: false }); g.translate(0, 0, -d / 2 - .4); return g; }
 function item(kind, x, z, y = null) { hooks.item?.(kind, x, (y ?? heightAt(x, z)) + .02, z); }
 function loot(pi, list) { if (poiDone.has(pi)) return; poiDone.add(pi); for (const [k, x, z, y] of list) item(k, x, z, y); }
@@ -471,28 +510,64 @@ function buildPOI(ch, pi) {
       ch.boxes.push(addBoxDyn(vert ? mx - .2 : mx - len / 2, vert ? mx + .2 : mx + len / 2, vert ? mz - len / 2 : mz - .2, vert ? mz + len / 2 : mz + .2, y + 3, y - 2));
       for (let t = 0; t <= len; t += 6) add(ch, new THREE.BoxGeometry(.12, 3.4, .12), M.metal, vert ? mx : mx - len / 2 + t, y + 1.7, vert ? mz - len / 2 + t : mz, 0, false);
     }
-    for (let i = 0; i < 4; i++) solid(ch, 34, 5.5, 12, M.olive, x - 60 + (i % 2) * 60, z - 70 + Math.floor(i / 2) * 40, 0, y);
-    solid(ch, 40, 12, 30, M.olive2, x + 90, z + 50, 0, y); add(ch, new THREE.BoxGeometry(14, 9, .1), M.dark, x + 90, y + 4.5, z + 35.05, 0, false);
+    // cuarteles: literas, casilleros, municiones (se entra por el sur)
+    for (let i = 0; i < 4; i++) {
+      const bx = x - 60 + (i % 2) * 60, bz = z - 70 + Math.floor(i / 2) * 40;
+      hollow(ch, bx, bz, 34, 12, 4.2, y, M.olive, [{ s: 's', c: 0, w: 2 }, { s: 'n', c: 12, w: 1.6 }], { kind: 'barracks', roof: M.olive2, lampStep: 5.5, light: 18 });
+      for (let k = -14; k <= 14; k += 4) { if (Math.abs(k) < 2) continue; for (const side of [-1, 1]) { const lz = bz + side * 4.4; add(ch, new THREE.BoxGeometry(1.1, .12, 2.1), M.bunk, bx + k, y + .45, lz); add(ch, new THREE.BoxGeometry(1.1, .12, 2.1), M.bunk, bx + k, y + 1.65, lz); add(ch, new THREE.BoxGeometry(1, .14, 1.9), M.sheet, bx + k, y + .58, lz); add(ch, new THREE.BoxGeometry(1, .14, 1.9), M.sheet, bx + k, y + 1.78, lz); for (const [ex, ez] of [[-.5, -1], [.5, -1], [-.5, 1], [.5, 1]]) add(ch, new THREE.BoxGeometry(.06, 2, .06), M.metal, bx + k + ex, y + 1, lz + ez, 0, false); ch.boxes.push(addBoxDyn(bx + k - .55, bx + k + .55, lz - 1.05, lz + 1.05, y + 1.9, y - 1)); } }
+      for (let k = -15.5; k <= -12.5; k += .65) add(ch, new THREE.BoxGeometry(.6, 1.9, .5), M.metal, bx + k, y + .95, bz - 5.6);
+      ch.boxes.push(addBoxDyn(bx - 15.9, bx - 12.1, bz - 5.85, bz - 5.35, y + 1.9, y - 1));
+      bloodFloor(ch, bx + R(-10, 10), bz + R(-1.5, 1.5), y, R(.8, 1.4));
+    }
+    // bodega grande: camión, cajas de municiones, armero (portón al norte)
+    hollow(ch, x + 90, z + 50, 40, 30, 10, y, M.olive2, [{ s: 'n', c: 0, w: 12 }, { s: 's', c: -14, w: 1.6 }], { kind: 'big', roof: M.olive, lampStep: 8, light: 34 });
+    crates(ch, x + 74, z + 40, y, 9); crates(ch, x + 74, z + 58, y, 6); crates(ch, x + 102, z + 60, y, 12);
+    for (let k = 0; k < 6; k++) add(ch, new THREE.BoxGeometry(.12, 1.6, .08), M.dark, x + 106.5 - k * .5, y + 1.1, z + 64.6, 0, false);
+    add(ch, new THREE.BoxGeometry(3.4, 2.2, .4), M.wood, x + 105.3, y + 1.3, z + 64.9); ch.boxes.push(addBoxDyn(x + 103.5, x + 107.2, z + 64.4, z + 65.2, y + 2.4, y - 1));
+    bloodFloor(ch, x + 88, z + 44, y, 1.6); bloodFloor(ch, x + 95, z + 52, y, 1);
+    // puesto de mando: mesas con radios y mapas
+    hollow(ch, x + 45, z + 76, 16, 10, 3.6, y, M.olive, [{ s: 'w', c: 0, w: 1.6 }], { kind: 'office', roof: M.olive2, lampStep: 4, light: 16 });
+    for (const [tx, tz] of [[x + 41, z + 74], [x + 49, z + 74], [x + 45, z + 79]]) { add(ch, new THREE.BoxGeometry(3, .1, 1.4), M.wood, tx, y + .85, tz); add(ch, new THREE.BoxGeometry(.6, .4, .4), M.dark, tx + .6, y + 1.1, tz); ch.boxes.push(addBoxDyn(tx - 1.5, tx + 1.5, tz - .7, tz + .7, y + .9, y - 1)); }
+    bloodFloor(ch, x + 47, z + 77, y, 1.2);
     for (const [a, b] of [[-W / 2 + 6, -D / 2 + 6], [W / 2 - 6, D / 2 - 6], [-W / 2 + 6, D / 2 - 6]]) { for (const [p2, q2] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) add(ch, new THREE.BoxGeometry(.3, 9, .3), M.metal, x + a + p2, y + 4.5, z + b + q2); add(ch, new THREE.BoxGeometry(4, 2.4, 4), M.olive2, x + a, y + 10, z + b); ch.boxes.push(addBoxDyn(x + a - 1.8, x + a + 1.8, z + b - 1.8, z + b + 1.8, y + 11, y - 1)); }
     for (let i = 0; i < 10; i++) { const sx = x - 40 + (i % 5) * 4.2, sz = z + 30 + Math.floor(i / 5) * 18; solid(ch, 4, 1.1, 1.2, M.sand, sx, sz, 0, y); }
     for (let i = 0; i < 4; i++) { const tx = x - 10 + i * 9, tz = z + 70; const t = add(ch, new THREE.ConeGeometry(4, 3.4, 4).rotateY(Math.PI / 4), M.canvas, tx, y + 1.7, tz); t.scale.x = 1.4; ch.boxes.push(addBoxDyn(tx - 3.5, tx + 3.5, tz - 2.6, tz + 2.6, y + 2.5, y - 1)); }
     for (let i = 0; i < 4; i++) { const tx = x + 20 + i * 12, tz = z - 20; const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.4, 7), M.olive2); b.position.y = 1.4; const cab = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.3, 2), M.olive); cab.position.set(0, 2.6, 2.4); const back = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.8, 4.6), M.canvas); back.position.set(0, 3, -1.1); g.add(b, cab, back); for (const [wx, wz] of [[-1.2, 2.4], [1.2, 2.4], [-1.2, -2.2], [1.2, -2.2]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, .4, 10).rotateZ(Math.PI / 2), M.dark); w.position.set(wx, .55, wz); g.add(w); } g.position.set(tx, y, tz); g.rotation.y = i === 3 ? .6 : 0; g.traverse(o => { if (o.isMesh) { o.castShadow = true; ch.geos.push(o.geometry); } }); ch.grp.add(g); ch.boxes.push(addBoxDyn(tx - 2.5, tx + 2.5, tz - 4, tz + 4, y + 3.8, y - 1)); }
     const hp = add(ch, new THREE.CylinderGeometry(12, 12, .1, 32), M.conc, x - 80, y + .05, z + 60, 0, false); void hp;
     add(ch, new THREE.BoxGeometry(2, .02, 9), M.yellow, x - 83, y + .11, z + 60, 0, false); add(ch, new THREE.BoxGeometry(2, .02, 9), M.yellow, x - 77, y + .11, z + 60, 0, false); add(ch, new THREE.BoxGeometry(4, .02, 2), M.yellow, x - 80, y + .11, z + 60, 0, false);
-    loot(pi, [['ammo', x - 60, z - 62.5], ['ammo', x, z - 62.5], ['ammo', x + 86, z + 33], ['med', x - 60, z - 22.5], ['ammo', x - 38, z + 31.5], ['med', x + 26, z - 15], ['water', x + 2, z - 22.5], ['ammo', x + 94, z + 33]]);
+    loot(pi, [['ammo', x - 60, z - 70, y + .1], ['ammo', x - 2, z - 74.4, y + .55], ['ammo', x + 75, z + 40, y + 2.12], ['med', x - 62, z - 25.6, y + 1.75], ['ammo', x - 38, z + 31.5], ['med', x + 26, z - 15], ['water', x + 2, z - 30, y + .1], ['ammo', x + 94, z + 46], ['ammo', x + 41.6, z + 74, y + .92], ['med', x + 49, z + 74, y + .92], ['ammo', x + 4, z - 30, y + .1]]);
     hooks.fire?.(x + 60, z - 80, y + .4, 1.2); for (let i = 0; i < 4; i++) hooks.corpse?.(x - 70 + i * 30, z + R(-20, 20));
+    // infectados que eran soldados, adentro de los edificios
+    for (const [sx, sz] of [[x - 60, z - 70], [x, z - 70], [x - 60, z - 30], [x, z - 30], [x + 90, z + 48], [x + 84, z + 56], [x + 45, z + 76]]) hooks.spawn?.(sx + R(-3, 3), sz + R(-1, 1), true);
     return;
   }
   if (pi.type === 'air') {
     const y = heightAt(AIR.x, AIR.z); const rwT = canvasTex(512, 64, (g, w, h) => { g.fillStyle = '#3a3b3c'; g.fillRect(0, 0, w, h); ns(g, w, h, 6000, ['#2a2b2c', '#4a4b4c'], .6, 3); g.fillStyle = '#e8e8e0'; for (let i = 0; i < w; i += 40) g.fillRect(i, h / 2 - 1, 22, 2); g.fillRect(0, 4, w, 2); g.fillRect(0, h - 6, w, 2); });
     add(ch, new THREE.BoxGeometry(AIR.len, .1, AIR.w), new THREE.MeshLambertMaterial({ map: rwT }), AIR.x, y + .05, AIR.z, 0, false);
     add(ch, new THREE.BoxGeometry(AIR.len * .6, .08, 24), roadMat, AIR.x, y + .04, AIR.z + 70, 0, false);
-    solid(ch, 120, 12, 28, M.conc, AIR.x + 40, AIR.z + 128, 0, y); add(ch, new THREE.BoxGeometry(118, 7, .1), M.glass, AIR.x + 40, y + 6, AIR.z + 113.95, 0, false);
+    // terminal: ventanal al frente, mostradores, salas de espera, banda de equipaje y maletas tiradas
+    { const tx = AIR.x + 40, tz = AIR.z + 128;
+      hollow(ch, tx, tz, 120, 28, 8, y, M.conc, [{ s: 'n', c: 0, w: 3.2 }, { s: 'n', c: -36, w: 3.2 }, { s: 'n', c: 36, w: 3.2 }, { s: 's', c: 20, w: 1.6 }], { kind: 'big', glass: ['n'], lampStep: 7, light: 40, dist: 60 });
+      add(ch, new THREE.BoxGeometry(120.4, 4, 28.4), M.conc, tx, y + 10.2, tz); // fachada alta
+      for (let k = -40; k <= 40; k += 10) { add(ch, new THREE.BoxGeometry(6, 1.1, 1), M.sign, tx + k, y + .55, tz + 8); add(ch, new THREE.BoxGeometry(6.1, .06, 1.1), M.dark, tx + k, y + 1.13, tz + 8, 0, false); ch.boxes.push(addBoxDyn(tx + k - 3, tx + k + 3, tz + 7.5, tz + 8.5, y + 1.1, y - 1)); }
+      add(ch, new THREE.BoxGeometry(30, .5, 1.6), M.dark, tx + 30, y + .6, tz + 11.5); ch.boxes.push(addBoxDyn(tx + 15, tx + 45, tz + 10.7, tz + 12.3, y + .85, y - 1));
+      for (let k = -48; k <= 48; k += 8) for (const r2 of [-4, -1]) { if (Math.abs(k) < 6) continue; add(ch, new THREE.BoxGeometry(5, .45, .55), M.seat, tx + k, y + .45, tz + r2); add(ch, new THREE.BoxGeometry(5, .6, .1), M.seat, tx + k, y + .9, tz + r2 + .27); ch.boxes.push(addBoxDyn(tx + k - 2.5, tx + k + 2.5, tz + r2 - .3, tz + r2 + .35, y + .7, y - 1)); }
+      const board = canvasTex(256, 96, (g, w, h) => { g.fillStyle = '#101214'; g.fillRect(0, 0, w, h); g.font = 'bold 13px monospace'; const rows = [['SALIDAS', ''], ['MÉXICO', 'CANCELADO'], ['BOGOTÁ', 'CANCELADO'], ['MADRID', 'CANCELADO'], ['LIMA', 'CERRADO']]; rows.forEach(([a, b], i) => { g.fillStyle = i ? '#ffd040' : '#ffffff'; g.fillText(a, 10, 18 + i * 17); g.fillStyle = '#ff5040'; g.fillText(b, 150, 18 + i * 17); }); });
+      add(ch, new THREE.PlaneGeometry(6, 2.25), new THREE.MeshBasicMaterial({ map: board }), tx, y + 5, tz + 13.7, Math.PI, false);
+      for (let i = 0; i < 14; i++) { const bx = tx + R(-55, 55), bz = tz + R(-11, 11); add(ch, new THREE.BoxGeometry(.5, .25, .72), pick([M.bag, M.blue, M.red, M.seat]), bx, y + .13, bz, R(0, 6), false); }
+      for (let i = 0; i < 5; i++) bloodFloor(ch, tx + R(-50, 50), tz + R(-10, 10), y, R(.8, 1.6));
+      for (const [sx, sz] of [[tx - 30, tz], [tx + 10, tz + 3], [tx + 40, tz - 2], [tx - 5, tz - 6]]) hooks.spawn?.(sx, sz, false);
+    }
     add(ch, new THREE.CylinderGeometry(2.2, 2.6, 26, 12), M.conc, AIR.x - 50, y + 13, AIR.z + 128); add(ch, new THREE.CylinderGeometry(5, 4, 4, 10), M.glass, AIR.x - 50, y + 28, AIR.z + 128); ch.boxes.push(addBoxDyn(AIR.x - 52.6, AIR.x - 47.4, AIR.z + 125.4, AIR.z + 130.6, y + 30, y - 1));
-    { const hg = new THREE.CylinderGeometry(14, 14, 40, 20, 1, true, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2); add(ch, hg, M.metal, AIR.x - 220, y, AIR.z + 110); ch.boxes.push(addBoxDyn(AIR.x - 240, AIR.x - 200, AIR.z + 96, AIR.z + 99, y + 14, y - 1)); ch.boxes.push(addBoxDyn(AIR.x - 240, AIR.x - 200, AIR.z + 121, AIR.z + 124, y + 14, y - 1)); }
+    { const hg = new THREE.CylinderGeometry(14, 14, 40, 20, 1, true, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2); const hm = add(ch, hg, M.metal, AIR.x - 220, y, AIR.z + 110); hm.material = M.metal.clone(); hm.material.side = THREE.DoubleSide; ch.boxes.push(addBoxDyn(AIR.x - 240, AIR.x - 200, AIR.z + 96, AIR.z + 99, y + 14, y - 1)); ch.boxes.push(addBoxDyn(AIR.x - 240, AIR.x - 200, AIR.z + 121, AIR.z + 124, y + 14, y - 1));
+      // hangar: abierto por los dos lados; avioneta, cajas y herramientas
+      const r = { kind: 'big', x0: AIR.x - 240, x1: AIR.x - 200, z0: AIR.z + 97, z1: AIR.z + 123, cx: AIR.x - 220, cz: AIR.z + 110, h: y + 12, y, light: 30, dist: 40, door: { out: { x: AIR.x - 244, z: AIR.z + 110 }, in: { x: AIR.x - 236, z: AIR.z + 110 } } }; ch.rooms.push(r); hooks.room?.(r);
+      const pl = new THREE.Group(); const fu = new THREE.Mesh(new THREE.CapsuleGeometry(.7, 6, 4, 10).rotateZ(Math.PI / 2), M.plane); fu.position.y = 1.4; const wi = new THREE.Mesh(new THREE.BoxGeometry(1.4, .12, 10), M.plane); wi.position.set(.6, 2, 0); const ta = new THREE.Mesh(new THREE.BoxGeometry(.8, 1.4, .1), M.red); ta.position.set(-3.4, 2.2, 0); const st = new THREE.Mesh(new THREE.BoxGeometry(.7, .08, 3), M.plane); st.position.set(-3.4, 1.5, 0); pl.add(fu, wi, ta, st); pl.position.set(AIR.x - 218, y, AIR.z + 110); pl.traverse(o => { if (o.isMesh) { o.castShadow = true; ch.geos.push(o.geometry); } }); ch.grp.add(pl); ch.boxes.push(addBoxDyn(AIR.x - 222.5, AIR.x - 213.5, AIR.z + 109.3, AIR.z + 110.7, y + 2.2, y - 1));
+      crates(ch, AIR.x - 236, AIR.z + 100, y, 6, M.wood); crates(ch, AIR.x - 207, AIR.z + 118, y, 4, M.wood); bloodFloor(ch, AIR.x - 226, AIR.z + 106, y, 1.3);
+    }
     jet(ch, AIR.x + 210, AIR.z + 70, Math.PI / 2, false, y); jet(ch, AIR.x - 150, AIR.z - 6, 2.6, true, y);
     for (let i = 0; i < 3; i++) car(ch, AIR.x + R(-60, 120), AIR.z + R(90, 105), R(0, 6), rr() < .3);
-    loot(pi, [['water', AIR.x + 10, AIR.z + 112.8], ['can', AIR.x + 40, AIR.z + 112.8], ['med', AIR.x - 220, AIR.z + 110], ['can', AIR.x + 70, AIR.z + 112.8]]);
+    loot(pi, [['water', AIR.x + 10, AIR.z + 136, y + 1.18], ['can', AIR.x + 40, AIR.z + 136, y + 1.18], ['med', AIR.x - 236, AIR.z + 100, y + 1.05], ['can', AIR.x + 70, AIR.z + 136, y + 1.18], ['ammo', AIR.x + 60, AIR.z + 136, y + 1.18], ['water', AIR.x - 207, AIR.z + 118, y + 1.05]]);
     for (let i = 0; i < 3; i++) hooks.corpse?.(AIR.x + R(-40, 100), AIR.z + R(80, 108));
     return;
   }

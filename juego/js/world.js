@@ -348,7 +348,7 @@ function buildHouses() {
     // ---- interior y objetos
     if (!locked) {
       const [lx, lz] = toWorld(x, z, ry, 0, 0); const c = Math.abs(Math.round(Math.cos(ry)));
-      interiors.push({ kind: 'house', x0: lx - (c ? 6 : 7), x1: lx + (c ? 6 : 7), z0: lz - (c ? 7 : 6), z1: lz + (c ? 7 : 6), cx: lx, cz: lz, h: H });
+      interiors.push({ kind: 'house', x0: lx - (c ? 6 : 7), x1: lx + (c ? 6 : 7), z0: lz - (c ? 7 : 6), z1: lz + (c ? 7 : 6), cx: lx, cz: lz, h: H, door: (() => { const [ox, oz] = toWorld(x, z, ry, 0, 8.4), [ix, iz] = toWorld(x, z, ry, 0, 5.4); return { out: { x: ox, z: oz }, in: { x: ix, z: iz } }; })() });
       const spots = [[2.4, .95, -6.5, 'can'], [4.0, .95, -6.5, 'water'], [3.9, .78, 4.0, pick(['can', 'water'])], [-2.35, .52, -6.5, 'med'], [-4.0, .46, 3.0, pick(['can', 'ammo'])]];
       spots.forEach(([sx, sy, sz, k]) => { if (rnd() < .45) { const [wx, wz] = toWorld(x, z, ry, sx, sz); itemSpots.push({ x: wx, y: sy, z: wz, kind: k }); } });
     }
@@ -409,7 +409,7 @@ function buildShops() {
     if (rnd() < .5) { const [gx, gz] = toWorld(x, z, ry, R(-6, 4), R(-5, 5)); groundDecal(gx, gz, R(1.5, 2.4), R(1.5, 2.4), pick([14, 0, 13]), R(0, 6), .05); }
     const [cx, cz] = toWorld(x, z, ry, 0, 0); const c = Math.abs(Math.round(Math.cos(ry)));
     for (const im of Object.values(PP.build(false))) { im.computeBoundingSphere(); }
-    interiors.push({ kind: 'shop', x0: cx - (c ? 10 : 7), x1: cx + (c ? 10 : 7), z0: cz - (c ? 7 : 10), z1: cz + (c ? 7 : 10), cx, cz, h: H });
+    interiors.push({ kind: 'shop', x0: cx - (c ? 10 : 7), x1: cx + (c ? 10 : 7), z0: cz - (c ? 7 : 10), z1: cz + (c ? 7 : 10), cx, cz, h: H, door: (() => { const [ox, oz] = toWorld(x, z, ry, 0, 8.5), [ix, iz] = toWorld(x, z, ry, 0, 5); return { out: { x: ox, z: oz }, in: { x: ix, z: iz } }; })() });
   });
   flushPL(m => m !== glassMat);
   P.build(k => k === 'roof' || k.startsWith('sign'));
@@ -469,7 +469,7 @@ function buildOffices() {
     for (let i = 0; i < 2; i++) { const [gx, gz] = toWorld(x, z, ry, R(-w / 2 + 2, w / 2 - 2), R(-d / 2 + 2, d / 2 - 2)); groundDecal(gx, gz, R(1.5, 2.6), R(1.5, 2.6), pick([14, 0, 13]), R(0, 6), .05); }
     if (rnd() < .7) { const [wx, wz] = toWorld(x, z, ry, 0, d / 2 - 4.2); itemSpots.push({ x: wx + R(-1, 1), y: 1.03, z: wz, kind: pick(['ammo', 'med']) }); }
     const c = Math.abs(Math.round(Math.cos(ry)));
-    interiors.push({ kind: 'office', x0: x - (c ? w / 2 : d / 2), x1: x + (c ? w / 2 : d / 2), z0: z - (c ? d / 2 : w / 2), z1: z + (c ? d / 2 : w / 2), cx: x, cz: z, h: H });
+    interiors.push({ kind: 'office', x0: x - (c ? w / 2 : d / 2), x1: x + (c ? w / 2 : d / 2), z0: z - (c ? d / 2 : w / 2), z1: z + (c ? d / 2 : w / 2), cx: x, cz: z, h: H, door: (() => { const [ox, oz] = toWorld(x, z, ry, 0, d / 2 + 1.5), [ix, iz] = toWorld(x, z, ry, 0, d / 2 - 2.3); return { out: { x: ox, z: oz }, in: { x: ix, z: iz } }; })() });
   });
   flushPL(m => m !== glassMat);
   P.build(k => false);

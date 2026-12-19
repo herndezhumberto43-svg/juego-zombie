@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#0b0c0e">
+<meta name="color-scheme" content="dark">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Valle del Silencio</title>
@@ -22,7 +23,8 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 /* ---------- pantallas ---------- */
 .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:18px;text-align:center;padding:24px max(24px,env(safe-area-inset-right)) 24px max(24px,env(safe-area-inset-left));overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;
   background:radial-gradient(ellipse at 50% 40%,rgba(40,30,22,.55),rgba(5,6,8,.92) 70%);z-index:20;transition:opacity .35s ease-out}
-.screen.hide{opacity:0;pointer-events:none}
+.screen.hide,.screen.hide *{opacity:0;pointer-events:none!important}
+.screen.hide *{opacity:1}
 .bigbtn.hide{display:none}
 .screen .note{font-size:12px;color:#a89f8e;margin:0}
 .screen h1{font-size:clamp(34px,6vw,64px);letter-spacing:.04em;font-weight:800;text-shadow:0 4px 30px rgba(0,0,0,.8)}
@@ -148,6 +150,84 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
   .screen p{max-width:780px}
   .bigbtn{padding:12px 34px;font-size:16px}
 }
+
+/* ---------- cuenta, ajustes, avisos ---------- */
+.card{width:min(560px,100%);border-radius:20px;padding:18px 20px;display:flex;flex-direction:column;gap:14px;text-align:left}
+.who{display:flex;align-items:center;gap:12px;min-width:0}
+.who .wt{min-width:0;display:flex;flex-direction:column;gap:2px}
+.who b{font-size:15px;color:#f3efe6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who small{font-size:12px;color:#a89f8e}
+.av{flex:none;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;color:#1a1208;background:#ffb066}
+.av.guest{background:rgba(255,255,255,.14);color:#f3efe6}
+.legal{list-style:none;display:flex;flex-direction:column;gap:8px;font-size:12.5px;line-height:1.45;color:#cfc8b8}
+.legal li{padding-left:16px;position:relative}
+.legal li:before{content:"";position:absolute;left:2px;top:7px;width:6px;height:6px;border-radius:50%;background:#ffb066}
+.legal b{color:#f3efe6}
+.chk{display:flex;align-items:center;gap:12px;font-size:14px;color:#ece6da;min-height:44px;touch-action:manipulation;cursor:pointer}
+.chk input{appearance:none;-webkit-appearance:none;flex:none;width:24px;height:24px;border-radius:7px;border:2px solid rgba(255,255,255,.4);display:grid;place-items:center;transition:background 120ms ease-out,border-color 120ms ease-out}
+.chk input:checked{background:#ffb066;border-color:#ffb066}
+.chk input:checked:after{content:"";width:6px;height:11px;border:solid #1a1208;border-width:0 2.5px 2.5px 0;transform:translateY(-1px) rotate(45deg)}
+.bigbtn:disabled{opacity:.4;box-shadow:none;transform:none}
+.bigbtn.danger{background:#d9483a;color:#fff;box-shadow:0 10px 30px rgba(217,72,58,.3)}
+.bigbtn.danger:active{background:#e8604f}
+.hide2{display:none!important}
+.spin{width:22px;height:22px;border-radius:50%;border:3px solid rgba(255,255,255,.18);border-top-color:#ffb066;animation:sp 800ms linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+.chip{position:absolute;right:max(16px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));display:flex;align-items:center;gap:10px;padding:6px 14px 6px 6px;border-radius:999px;font-size:12px;text-align:left;max-width:min(320px,60vw)}
+.chip .av{width:30px;height:30px;font-size:13px}
+.chip b{font-size:13px}
+.chip small{font-size:11px}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#8ad66a;margin-right:5px;vertical-align:1px}
+.dot.off{background:#d9a54a}
+.sheetov,.dlgov{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));background:rgba(4,5,7,.6);transition:opacity 200ms ease-out}
+.sheetov.hide,.dlgov.hide{opacity:0;pointer-events:none;transition-duration:150ms}
+.sheetov.hide *,.dlgov.hide *,.talk.hide *{pointer-events:none!important}
+.sheet{width:min(620px,100%);max-height:100%;border-radius:22px;display:flex;flex-direction:column;overflow:hidden;background:rgba(18,20,23,.92);transform:translateY(0);transition:transform 240ms cubic-bezier(.23,1,.32,1)}
+.sheetov.hide .sheet{transform:translateY(14px);transition-duration:150ms}
+.sheet header{display:flex;align-items:center;justify-content:space-between;padding:14px 14px 10px 22px;border-bottom:1px solid rgba(255,255,255,.08)}
+.sheet header b{font-size:18px;letter-spacing:.02em}
+.x{width:44px;height:44px;border-radius:12px;border:0;background:rgba(255,255,255,.08);color:#f3efe6;display:grid;place-items:center;touch-action:manipulation;transition:transform 100ms ease-out}
+.x:active{transform:scale(.92)}
+.x svg{width:20px;height:20px}
+.sc{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:6px 22px 20px;text-align:left}
+.sc section{padding:14px 0;border-bottom:1px solid rgba(255,255,255,.07);display:flex;flex-direction:column;gap:10px}
+.sc section:last-child{border-bottom:0}
+.sc h3{font-size:11px;letter-spacing:.16em;color:#ffb066;font-weight:800}
+.small{font-size:12px;color:#a89f8e;line-height:1.45}
+.rowi{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:44px;font-size:14px;color:#ece6da}
+.rowi input[type=range]{width:min(240px,48%);accent-color:#ffb066;height:28px;touch-action:pan-x}
+.tog{flex:none;width:52px;height:30px;border-radius:999px;border:0;background:rgba(255,255,255,.16);position:relative;touch-action:manipulation;transition:background 160ms ease-out}
+.tog:after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#f3efe6;transition:transform 200ms cubic-bezier(.23,1,.32,1)}
+.tog.on{background:#ffb066}
+.tog.on:after{transform:translateX(22px)}
+.line{font:inherit;font-size:14px;font-weight:700;text-align:left;color:#f3efe6;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:13px 16px;min-height:48px;touch-action:manipulation;transition:transform 100ms ease-out,background 120ms}
+.line:active{transform:scale(.98);background:rgba(255,255,255,.12)}
+.line.danger{color:#ff8a7a;border-color:rgba(255,120,100,.3)}
+.line.quiet{background:none;border-color:transparent;padding-left:0;font-size:13px;min-height:44px}
+.line small{display:block;font-weight:500;font-size:12px;color:#a89f8e;margin-top:2px}
+.dlg{width:min(420px,100%);border-radius:22px;padding:22px;display:flex;flex-direction:column;gap:10px;text-align:left;background:rgba(20,22,25,.95);transform:scale(1);transition:transform 200ms cubic-bezier(.23,1,.32,1)}
+.dlgov.hide .dlg{transform:scale(.96);transition-duration:150ms}
+.dlg>b{font-size:18px;line-height:1.3}
+.dlg p{font-size:14px;line-height:1.5;color:#d6cfc0}
+.dlg .ic{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:rgba(217,72,58,.18);color:#ff8a7a}
+.dlg .ic svg{width:24px;height:24px}
+.dlg .facts{display:flex;gap:8px;flex-wrap:wrap}
+.dlg .facts span{font-size:12px;font-weight:700;padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.08);color:#ece6da}
+.dlg .row{justify-content:flex-end;margin-top:6px}
+.dlg .bigbtn{padding:12px 22px;font-size:14px;letter-spacing:.06em}
+.talk{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:22;width:min(520px,calc(100vw - 28px));transition:opacity 180ms ease-out,transform 220ms cubic-bezier(.23,1,.32,1)}
+.talk.hide{opacity:0;transform:translate(-50%,10px);pointer-events:none;transition-duration:140ms}
+.tk{border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:10px;background:rgba(16,18,21,.88)}
+.tk p{font-size:14px;line-height:1.45;color:#ece6da;font-style:italic}
+.tkopts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tkopts .line{font-size:13px;padding:11px 14px}
+.tkopts .line:disabled{opacity:.4}
+.saved{position:absolute;right:calc(86px + env(safe-area-inset-right,0px));top:calc(58px + env(safe-area-inset-top,0px));font-size:9px;font-weight:800;letter-spacing:.14em;color:#a7e38a;opacity:0;transition:opacity .3s ease-out;pointer-events:none;text-shadow:0 1px 3px #000}
+.saved.show{opacity:1}
+.saved.off{color:#e0b060}
+.weather{display:block;font-size:9px;letter-spacing:.14em;color:#9cc6ea;margin-top:3px}
+@media (prefers-reduced-motion:reduce){.sheet,.dlg,.talk,.sheetov.hide .sheet,.dlgov.hide .dlg,.talk.hide{transform:none!important}.talk.hide{transform:translateX(-50%)!important}}
+@media (max-height:520px){.card{padding:12px 16px;gap:9px}.legal{font-size:11.5px;gap:5px}.tkopts{grid-template-columns:1fr 1fr 1fr}}
 </style>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
 </head>
@@ -161,6 +241,7 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
   <div class="mini glass z" id="mmBtn" role="button" aria-label="Abrir mapa"><canvas id="mm" width="300" height="300"></canvas><b>MAPA</b></div>
   <div class="stats glass z" id="stats"></div>
   <div class="clock z" id="clock"></div>
+  <div class="saved z" id="saved">☁ GUARDADO</div>
   <div class="obj glass z" id="obj"></div>
   <div class="kills glass z" id="kills">ELIMINADOS 0</div>
   <div class="zone z" id="zone">ZONA SEGURA</div>
@@ -207,32 +288,45 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
   <div class="bar-load"><i id="loadBar"></i></div>
   <p id="loadTxt">Cargando el mundo…</p>
 </div>
+<div class="screen hide" id="sAcc">
+  <h1>Valle del <span>Silencio</span></h1>
+  <div class="card glass">
+    <div class="who"><div class="av guest" id="accAv">?</div><div class="wt"><b id="accName">Iniciando sesión…</b><small id="accSub">Conectando con tu cuenta</small></div><div class="spin" id="accSpin" style="margin-left:auto"></div></div>
+    <ul class="legal">
+      <li><b>Términos.</b> Juego gratuito de ficción con violencia y sangre, para mayores de 16 años. Es para uso personal: no se vende ni se puede copiar para venderlo.</li>
+      <li><b>Privacidad.</b> Solo guardamos tu progreso (día, objetos, sobrevivientes) y tus ajustes, en un espacio privado de tu cuenta que nadie más puede ver. No se vende ni se comparte. Puedes borrarlo en Ajustes.</li>
+      <li><b>Cookies.</b> No usamos cookies de publicidad ni de rastreo. Solo el almacenamiento del dispositivo, para jugar sin conexión y recordar tus ajustes.</li>
+    </ul>
+    <label class="chk" id="accChk"><input type="checkbox" id="accOk"><span>Leí y acepto los términos y la privacidad</span></label>
+    <div class="row"><button class="bigbtn" id="bAccGo" disabled>ENTRAR</button></div>
+    <div class="row hide2" id="accGuestRow"><button class="bigbtn sec" id="bAccRetry">REINTENTAR</button><button class="bigbtn sec" id="bAccGuest">JUGAR SIN CUENTA</button></div>
+  </div>
+</div>
 <div class="screen hide" id="sStart">
+  <div class="chip glass" id="chip"><div class="av" id="chipAv">?</div><div class="who" style="gap:0"><div class="wt"><b id="chipName"></b><small id="chipSub"></small></div></div></div>
   <h1>Valle del <span>Silencio</span></h1>
   <p>Día 1 después del brote. Estás solo en una plaza abandonada. Despéjala, consigue leña, enciende una fogata y levanta una cerca para convertirla en zona segura. Con los días, otros sobrevivientes pedirán ayuda por la radio. Fuera de la ciudad hay 6 × 6 km por explorar.</p>
   <div class="tips">
     <div><b>Mover:</b> arrastra con el dedo izquierdo</div>
     <div><b>Mirar:</b> arrastra con el dedo derecho</div>
     <div><b>Disparar:</b> mantén el botón rojo</div>
-    <div><b>Cabeza:</b> un tiro basta</div>
+    <div><b>Cabeza:</b> 1 o 2 tiros; al cuerpo, muchos más</div>
     <div><b>USAR:</b> recoger, hablar, talar, construir</div>
     <div><b>Leña:</b> acércate a un árbol y tálalo</div>
     <div><b>Radio:</b> la marca amarilla es alguien que pide ayuda</div>
-    <div><b>Brincar / agacharte / acostarte:</b> botones de la derecha</div>
+    <div><b>Saqueadores:</b> están armados; agáchate y busca cubrirte</div>
     <div><b>Mapa:</b> toca el minimapa</div>
-    <div><b>Objetos:</b> toca la lata, el agua o el botiquín</div>
-    <div><b>Sigilo:</b> agachado o acostado los zombies te notan menos</div>
-    <div><b>Afueras:</b> granjas, bosque, río, lago, sierra, aeropuerto y base militar</div>
-    <div><b>Agua:</b> bebe en el río, el lago o el pozo de las granjas</div>
+    <div><b>Lluvia:</b> los infectados se alteran… o se quedan quietos</div>
+    <div><b>Sigilo:</b> agachado o acostado te notan menos</div>
+    <div><b>Base militar:</b> sus zombies son más duros y rápidos</div>
   </div>
-  <div class="opt">Calidad: <button data-q="0">Baja</button><button data-q="1" class="on">Media</button><button data-q="2">Alta</button></div>
-  <div class="row"><button class="bigbtn hide" id="bContinue">CONTINUAR</button><button class="bigbtn" id="bPlay">JUGAR</button></div>
-  <p class="note">La partida se guarda sola en este dispositivo.</p>
+  <div class="row"><button class="bigbtn hide" id="bContinue">CONTINUAR</button><button class="bigbtn" id="bPlay">JUGAR</button><button class="bigbtn sec" id="bSettings">AJUSTES</button></div>
+  <p class="note" id="saveNote"></p>
 </div>
 <div class="screen hide" id="sPause">
   <h1>Pausa</h1>
-  <div class="opt">Sonido: <button id="bSnd" class="on">Sí</button></div>
-  <div class="row"><button class="bigbtn" id="bResume">CONTINUAR</button><button class="bigbtn sec" id="bRestart">REINICIAR</button></div>
+  <div class="row"><button class="bigbtn" id="bResume">CONTINUAR</button><button class="bigbtn sec" id="bPauseSet">AJUSTES</button><button class="bigbtn sec" id="bQuit">GUARDAR Y SALIR</button></div>
+  <p class="note" id="pauseNote"></p>
 </div>
 <div class="screen hide" id="sDead">
   <h1>Has <span>muerto</span></h1>
@@ -240,6 +334,48 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
   <button class="bigbtn" id="bAgain">VOLVER AL INICIO</button>
 </div>
 
+<div class="sheetov hide" id="sSet">
+  <div class="sheet glass" role="dialog" aria-modal="true" aria-labelledby="setT">
+    <header><b id="setT">Ajustes</b><button class="x" id="bSetClose" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    <div class="sc">
+      <section><h3>CUENTA</h3>
+        <div class="who"><div class="av" id="setAv">?</div><div class="wt"><b id="setName"></b><small id="setSync"></small></div></div>
+        <button class="line" id="bSaveNow">Guardar ahora</button>
+      </section>
+      <section><h3>JUEGO</h3>
+        <label class="rowi"><span>Volumen</span><input type="range" id="rVol" min="0" max="100" step="1"></label>
+        <label class="rowi"><span>Sensibilidad de la cámara</span><input type="range" id="rSens" min="40" max="200" step="5"></label>
+        <div class="rowi"><span>Calidad gráfica</span><div class="seg" id="segQ"><button data-q="0">BAJA</button><button data-q="1">MEDIA</button><button data-q="2">ALTA</button></div></div>
+        <div class="rowi"><span>Vibrar al recibir daño</span><button class="tog" id="tVib" role="switch" aria-label="Vibración"></button></div>
+      </section>
+      <section><h3>PARTIDA</h3>
+        <button class="line hide2" id="bRestore">Recuperar la copia de respaldo<small id="bkInfo"></small></button>
+        <button class="line danger" id="bNew">Nueva partida<small>Tu partida actual se guarda como respaldo</small></button>
+      </section>
+      <section><h3>PRIVACIDAD</h3>
+        <ul class="legal">
+      <li><b>Términos.</b> Juego gratuito de ficción con violencia y sangre, para mayores de 16 años. Es para uso personal: no se vende ni se puede copiar para venderlo.</li>
+      <li><b>Privacidad.</b> Solo guardamos tu progreso (día, objetos, sobrevivientes) y tus ajustes, en un espacio privado de tu cuenta que nadie más puede ver. No se vende ni se comparte. Puedes borrarlo en Ajustes.</li>
+      <li><b>Cookies.</b> No usamos cookies de publicidad ni de rastreo. Solo el almacenamiento del dispositivo, para jugar sin conexión y recordar tus ajustes.</li>
+    </ul>
+        <button class="line danger quiet" id="bDelete">Borrar todos mis datos del juego</button>
+      </section>
+      <section id="shareSec"><h3>COMPARTIR</h3><p class="small">Invita a alguien a jugar. Cada jugador tiene su propia partida.</p><claude-share></claude-share></section>
+    </div>
+  </div>
+</div>
+<div class="dlgov hide" id="dlg">
+  <div class="dlg glass" role="alertdialog" aria-modal="true" aria-labelledby="dlgT" aria-describedby="dlgB">
+    <div class="ic" id="dlgI"><svg viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg></div>
+    <b id="dlgT"></b><p id="dlgB"></p><div class="facts" id="dlgF"></div><p class="small" id="dlgN"></p>
+    <div class="row"><button class="bigbtn sec" id="dlgNo">CANCELAR</button><button class="bigbtn danger" id="dlgYes">ACEPTAR</button></div>
+  </div>
+</div>
+<div class="talk hide" id="talk"><div class="tk glass">
+  <div class="who"><div class="av" id="tkAv"></div><div class="wt"><b id="tkName"></b><small id="tkRole"></small></div></div>
+  <p id="tkLine"></p>
+  <div class="tkopts" id="tkOpts"></div>
+</div></div>
 <script type="module" src="./js/main.js"></script>
 </body>
 </html>

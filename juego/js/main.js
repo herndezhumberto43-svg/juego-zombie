@@ -4,12 +4,17 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { R, clamp, damp, collide, buildGrid, rayBoxes, rayHit, setSeed, groundAt } from './util.js';
 import { buildWorld, updateWorld, interiors, itemSpots, SAFE, PARK, roadPoint, HALF, GRID, ROAD, blocks, fires, decalGeo, decalMat, addFire, SZ, updateSafeZone } from './world.js';
 import * as T from './terrain.js';
-import { initZombies, spawnZombie, spawnCorpse, updateZombies, rayZombies, damage, noise, zombies, validSpawn } from './zombies.js';
+import { initZombies, spawnZombie, spawnCorpse, updateZombies, rayZombies, damage, noise, zombies, validSpawn, ZMOD, setNav } from './zombies.js';
 import * as A from './audio.js';
 import * as C from './colony.js';
+import * as ACCT from './account.js';
+import * as UIX from './ui.js';
 
 const $ = id => document.getElementById(id);
 const isTouch = matchMedia('(pointer: coarse)').matches;
+// la sesión se abre mientras carga el mundo
+const accP = ACCT.initAccount();
+let PREFS = { ...ACCT.PREFS_DEF };
 
 // ---------------------------------------------------------------- render
 const canvas = $('game');
@@ -63,7 +68,7 @@ $('loadTxt').textContent = 'Construyendo la ciudad…';
 await new Promise(r => setTimeout(r, 30));
 const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(hdr).texture; scene.environmentIntensity = .55; hdr.dispose(); pm.dispose();
 const preWorld = new Set(scene.children);
-buildWorld(scene); buildGrid();
+buildWorld(scene); buildGrid(); setNav(interiors);
 const cityObjs = scene.children.filter(o => !preWorld.has(o)); let cityShown = true;
 $('loadTxt').textContent = 'Construyendo el campo, el bosque y la sierra…';
 await new Promise(r => setTimeout(r, 30));
@@ -126,14 +131,18 @@ function applyQuality(q) {
   sun.shadow.mapSize.set(...[[1024, 1024], [2048, 2048], [2048, 2048]][q]); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
   maxZ = [12, 18, 26][q]; resize(); T.setTerrainQuality?.(q);
 }
-document.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => { document.querySelectorAll('[data-q]').forEach(x => x.classList.toggle('on', x === b)); applyQuality(+b.dataset.q); }));
 const smallScreen = Math.min(innerWidth, innerHeight) < 500;
 const q0 = isTouch ? (smallScreen ? 0 : 1) : 2; applyQuality(q0);
 // ---------------------------------------------------------------- mundo grande (se carga por partes)
+const dormant = [];
 T.initTerrain(scene, { quality: q0, models: gAnimals, hooks: {
   item: (kind, x, y, z) => items.push(makeItem({ kind, x, y, z })),
   fire: (x, z, y, s) => addFire(x, z, y, s),
   corpse: (x, z) => { if (window.__started && Math.hypot(x - player.pos.x, z - player.pos.z) < 130 && validSpawn(x, z)) spawnCorpse(x, z); },
+  // interiores del campo (aeropuerto, base): se puede entrar, tienen luz y los zombies saben usar la puerta
+  room: r => interiors.push(r), unroom: r => { const i = interiors.indexOf(r); if (i >= 0) interiors.splice(i, 1); },
+  // infectados que esperan dentro de un edificio: aparecen cuando te acercas
+  spawn: (x, z, mil) => { if (!dormant.some(d => Math.abs(d.x - x) < 1 && Math.abs(d.z - z) < 1)) dormant.push({ x, z, mil }); },
 } });
 T.buildCitySilhouette(blocks);
 const worldMap = T.worldMapCanvas(isTouch ? 320 : 400);
@@ -142,7 +151,42 @@ let zoneNow = null;
 // colonia: misión de la zona segura y sobrevivientes
 C.initColony(scene, { toast: (m, s) => toast(m, s), minutes: () => gameMin, player });
 const pAxe = C.makeTool('axe'), pHammer = C.makeTool('hammer');
-document.querySelectorAll('[data-q]').forEach(x => x.classList.toggle('on', +x.dataset.q === q0));
+
+// ---------------------------------------------------------------- lluvia
+// de vez en cuando llueve: a veces los infectados se alteran (rondan, gritan, te buscan) y otras se quedan quietos
+const W = { rain: 0, target: 0, mode: null, t: R(180, 360), boltT: 20, bolt: 0 };
+const RAIN_N = [1400, 2600, 4200][Math.max(0, quality)];
+const rainGeo = new THREE.BufferGeometry(); const rainPos = new Float32Array(RAIN_N * 6); const rainSeed = new Float32Array(RAIN_N * 3);
+for (let i = 0; i < RAIN_N; i++) { rainSeed[i * 3] = R(-30, 30); rainSeed[i * 3 + 1] = R(0, 24); rainSeed[i * 3 + 2] = R(-30, 30); }
+rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+const rainMat = new THREE.LineBasicMaterial({ color: 0xb8c4d0, transparent: true, opacity: 0, depthWrite: false, fog: false });
+const rainMesh = new THREE.LineSegments(rainGeo, rainMat); rainMesh.frustumCulled = false; rainMesh.visible = false; scene.add(rainMesh);
+function setRain(on, mode) {
+  if (on) { W.target = R(.65, 1); W.mode = mode || (Math.random() < .55 ? 'agit' : 'still'); W.t = R(45, 120); if (started) toast(W.mode === 'agit' ? 'Empezó a llover. Los infectados se oyen alterados…' : 'Empezó a llover. Los infectados se quedaron inmóviles… muévete sin hacer ruido.', 5); }
+  else { W.target = 0; W.t = R(300, 900); if (started && W.rain > .2) toast('Dejó de llover', 2.5); }
+}
+function updateRain(dt, camPos, indoor) {
+  W.t -= dt; if (W.t <= 0) setRain(W.target === 0);
+  W.rain = damp(W.rain, W.target, .35, dt); const r = W.rain;
+  ZMOD.agit = W.mode === 'agit' ? clamp(r * 1.5 - .3, 0, 1) : 0; ZMOD.still = W.mode === 'still' ? clamp(r * 1.5 - .3, 0, 1) : 0;
+  rainMesh.visible = r > .02 && !indoor;
+  if (rainMesh.visible) {
+    rainMat.opacity = .38 * r; const n = Math.floor(RAIN_N * Math.min(1, r * 1.2)); rainGeo.setDrawRange(0, n * 2);
+    const fall = t * 22, wx = .9, len = .7;
+    for (let i = 0; i < n; i++) {
+      const sx = rainSeed[i * 3], sy = rainSeed[i * 3 + 1], sz = rainSeed[i * 3 + 2];
+      const y = 24 - ((sy + fall) % 24);
+      const x = camPos.x + (((sx + camPos.x * 0) % 60) + 60) % 60 - 30 + (24 - y) * .05, z = camPos.z + sz;
+      const k = i * 6; rainPos[k] = x; rainPos[k + 1] = camPos.y - 8 + y; rainPos[k + 2] = z; rainPos[k + 3] = x - wx * .05; rainPos[k + 4] = camPos.y - 8 + y + len; rainPos[k + 5] = z;
+    }
+    rainGeo.attributes.position.needsUpdate = true;
+  }
+  // relámpagos y truenos
+  W.bolt = Math.max(0, W.bolt - dt * 4);
+  if (r > .55) { W.boltT -= dt; if (W.boltT <= 0) { W.boltT = R(18, 55); const near = Math.random() < .35; if (near) W.bolt = 1; A.thunder(near); } }
+  A.setRain(r, !!indoor);
+  $('clock').dataset.w = r > .25 ? (W.mode === 'agit' ? 'LLUVIA · ALTERADOS' : 'LLUVIA · QUIETOS') : '';
+}
 
 // ---------------------------------------------------------------- HUD
 const ICONS = {
@@ -375,6 +419,7 @@ function use() {
 let dmgFlash = 0, bloodOv = 0;
 function hitPlayer(amount) {
   if (!player.alive) return;
+  if (PREFS.vib && isTouch) navigator.vibrate?.(amount > 12 ? 70 : 40);
   player.hp -= amount; dmgFlash = 1; A.hurt(); recoil += .03; bloodOv = Math.min(1, bloodOv + .55); groundSplat.add(new THREE.Vector3(player.pos.x + R(-.5, .5), player.pos.y + .05, player.pos.z + R(-.5, .5)), UPV, R(.4, .7));
   if (player.hp <= 0) die('Te alcanzaron los infectados.');
 }
@@ -385,39 +430,86 @@ function die(why) {
   setTimeout(() => { $('sDead').classList.remove('hide'); $('hud').classList.remove('on'); }, 1800);
 }
 
-// ---------------------------------------------------------------- pantallas
-let started = false, paused = false;
-$('sLoad').classList.add('hide'); $('sStart').classList.remove('hide');
-// ---- guardado automático (en el navegador del dispositivo)
-const SAVE_KEY = 'valle-silencio-v1';
-function readSave() { try { const d = JSON.parse(localStorage.getItem(SAVE_KEY)); return d && d.v === 1 ? d : null; } catch (e) { return null; } }
-function writeSave() {
-  if (!started || !player.alive) return;
-  const P = player; const d = { v: 1, gameMin, p: { x: +P.pos.x.toFixed(2), z: +P.pos.z.toFixed(2), hp: P.hp, food: P.food, water: P.water, energy: P.energy, mag: P.mag, reserve: P.reserve, inv: P.inv, kills: P.kills }, col: C.serialize() };
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) { }
+// ---------------------------------------------------------------- pantallas, cuenta y guardado
+let started = false, paused = false, loaded = { save: null, backup: null, guest: null };
+const NCITY = itemSpots.length; // objetos de la ciudad (siempre en el mismo orden): se guarda cuáles ya tomaste
+function saveBody() {
+  const P = player;
+  return { gameMin: Math.round(gameMin * 10) / 10, p: { x: +P.pos.x.toFixed(2), z: +P.pos.z.toFixed(2), hp: Math.round(P.hp), food: Math.round(P.food), water: Math.round(P.water), energy: Math.round(P.energy), mag: P.mag, reserve: P.reserve, inv: { ...P.inv }, kills: P.kills },
+    col: C.serialize(), taken: items.slice(0, NCITY).map((it, i) => it.taken ? i : -1).filter(i => i >= 0) };
 }
-addEventListener('pagehide', writeSave);
-document.addEventListener('visibilitychange', () => { if (document.hidden) writeSave(); });
-const saved = readSave();
-if (saved) { $('bContinue').classList.remove('hide'); $('bContinue').textContent = `CONTINUAR · DÍA ${Math.floor(saved.gameMin / 1440) + 1}`; $('bPlay').textContent = 'NUEVA PARTIDA'; $('bPlay').classList.add('sec'); }
+async function writeSave(force = false) {
+  if (!started || !player.alive) return false;
+  const ok = await ACCT.saveGame(saveBody(), force); if (force || ok) UIX.savedFlash(); return ok;
+}
+addEventListener('pagehide', () => writeSave(true));
+document.addEventListener('visibilitychange', () => { if (document.hidden) writeSave(true); });
+function applyPrefs() {
+  A.setVolume(PREFS.vol);
+  const q = PREFS.quality >= 0 ? PREFS.quality : q0; if (q !== quality) applyQuality(q);
+}
 function startGame(msg) {
-  A.initAudio(); started = true; window.__started = true; $('sStart').classList.add('hide'); $('hud').classList.add('on');
-  toast(msg, 6); drawObjective();
+  A.initAudio(); A.setVolume(PREFS.vol); started = true; window.__started = true; $('sStart').classList.add('hide'); $('hud').classList.add('on');
+  toast(msg, 6); drawObjective(); updateHUD();
   if (document.documentElement.requestFullscreen && isTouch) document.documentElement.requestFullscreen().catch(() => {});
+  setTimeout(() => writeSave(true), 4000);
 }
-$('bPlay').addEventListener('click', () => {
-  if (saved && !confirm('¿Empezar una partida nueva? Se borrará la partida guardada.')) return;
-  try { localStorage.removeItem(SAVE_KEY); } catch (e) { }
-  C.newGame();
-  startGame('Esta plaza puede ser tu refugio. Despéjala: elimina a los zombies y retira los escombros.');
-});
-$('bContinue').addEventListener('click', () => {
-  const d = saved; gameMin = d.gameMin; Object.assign(player, { hp: d.p.hp, food: d.p.food, water: d.p.water, energy: d.p.energy, mag: d.p.mag, reserve: d.p.reserve, inv: d.p.inv, kills: d.p.kills });
+function newGame() { C.newGame(); startGame('Esta plaza puede ser tu refugio. Despéjala: elimina a los zombies y retira los escombros.'); }
+function continueGame(sv) {
+  const d = sv.body; gameMin = d.gameMin; Object.assign(player, { hp: d.p.hp, food: d.p.food, water: d.p.water, energy: d.p.energy, mag: d.p.mag, reserve: d.p.reserve, inv: d.p.inv, kills: d.p.kills });
   player.pos.set(d.p.x, T.walkHeight(d.p.x, d.p.z), d.p.z); T.updateTerrain(player.pos, 0, 0, true);
-  C.load(d.col); updateHUD();
-  startGame(`Día ${Math.floor(gameMin / 1440) + 1}. Continúas donde te quedaste.`);
+  for (const i of d.taken) { const it = items[i]; if (it && i < NCITY && !it.taken) { it.taken = true; scene.remove(it.mesh); } }
+  try { C.load(d.col); } catch (e) { console.warn('colonia', e); C.newGame(); }
+  updateHUD(); startGame(`Día ${Math.floor(gameMin / 1440) + 1}. Continúas donde te quedaste.`);
+}
+function paintMenu() {
+  UIX.paintChip();
+  const sv = loaded.save;
+  $('bContinue').classList.toggle('hide', !sv); $('bPlay').classList.toggle('hide', !!sv);
+  if (sv) $('bContinue').textContent = `CONTINUAR · DÍA ${Math.floor(sv.body.gameMin / 1440) + 1}`;
+  $('saveNote').textContent = ACCT.ACC.mode === 'cloud' ? 'Tu partida se guarda sola en tu cuenta: aunque borres la app o cambies de dispositivo, sigue intacta.' : 'Sin sesión: la partida solo se guarda en este dispositivo.';
+}
+const curFacts = () => UIX.factsOf(started ? saveBody() : loaded.save?.body);
+function setPause(p) { if (mapOpen && !p) return; if (UIX.talkOpen()) return; paused = p; $('sPause').classList.toggle('hide', !p); A.suspend(p); if (p) { writeSave(true); $('pauseNote').textContent = UIX.syncText(); } }
+UIX.initUI({
+  prefs: () => PREFS, quality: () => quality, inGame: () => started && player.alive,
+  setPrefs: p => { PREFS = p; ACCT.savePrefs(p); applyPrefs(); },
+  saveNow: () => writeSave(true), backup: () => loaded.backup,
+  askNewGame: async () => {
+    if (!started && !loaded.save) { $('sSet').classList.add('hide'); newGame(); return; }
+    const ok = await UIX.confirmDlg({ title: '¿Empezar una partida nueva?', body: started ? 'Se cerrará la partida que tienes abierta y empezarás otra vez desde el día 1, solo en la plaza.' : 'Tu partida guardada se cerrará y empezarás otra vez desde el día 1, solo en la plaza.',
+      facts: curFacts(), note: 'Guardaremos una copia de respaldo de esta partida: podrás recuperarla en Ajustes › Partida.', yes: 'EMPEZAR DE NUEVO',
+      work: () => ACCT.newGameReset(started && player.alive ? saveBody() : null) });
+    if (ok) { location.hash = 'nueva'; location.reload(); }
+  },
+  askRestore: async () => {
+    const b = loaded.backup; if (!b) return;
+    const ok = await UIX.confirmDlg({ title: '¿Recuperar la copia de respaldo?', body: 'La partida actual se reemplazará por la copia de respaldo.', facts: UIX.factsOf(b.body), yes: 'RECUPERAR', danger: false, work: () => ACCT.restoreBackup(b) });
+    if (ok) { location.hash = ''; location.reload(); }
+  },
+  askDelete: async () => {
+    const ok = await UIX.confirmDlg({ title: '¿Borrar todos tus datos del juego?', body: 'Se borrarán tu partida, la copia de respaldo y tus ajustes, en tu cuenta y en este dispositivo. No se puede deshacer.', yes: 'BORRAR TODO', work: () => ACCT.deleteAll() });
+    if (ok) { location.hash = ''; location.reload(); }
+  },
 });
-function setPause(p) { if (mapOpen && !p) return; paused = p; $('sPause').classList.toggle('hide', !p); A.suspend(p); }
+$('bPlay').addEventListener('click', () => { if (!loaded.save) newGame(); });
+$('bContinue').addEventListener('click', () => { if (loaded.save) continueGame(loaded.save); });
+$('bSettings').addEventListener('click', UIX.openSettings);
+$('bPauseSet').addEventListener('click', UIX.openSettings);
+$('bQuit').addEventListener('click', async () => { $('bQuit').disabled = true; $('bQuit').textContent = 'GUARDANDO…'; await writeSave(true); location.hash = ''; location.reload(); });
+// arranque: sesión → partida de esa cuenta → menú
+$('sLoad').classList.add('hide');
+(async () => {
+  PREFS = await UIX.signIn(accP); applyPrefs();
+  loaded = await ACCT.loadGame();
+  if (loaded.guest) {
+    const ok = await UIX.confirmDlg({ title: 'Hay una partida sin cuenta en este dispositivo', body: '¿Quieres pasarla a tu cuenta? Así quedará guardada aunque borres la app.', facts: UIX.factsOf(loaded.guest.body), yes: 'PASARLA A MI CUENTA', no: 'NO, GRACIAS', danger: false });
+    if (ok) loaded.save = ACCT.adoptGuest(loaded.guest);
+  }
+  paintMenu();
+  if (location.hash === '#nueva') { history.replaceState(null, '', location.pathname + location.search); newGame(); return; }
+  $('sStart').classList.remove('hide');
+})();
 // mapa completo: tocar el minimapa
 let mapOpen = false;
 let mapMode = 'city';
@@ -430,9 +522,7 @@ $('bMapClose').addEventListener('click', () => setMap(false));
 $('bigmap').addEventListener('click', e => { if (e.target.id === 'bigmap') setMap(false); });
 $('bPause').addEventListener('click', () => setPause(true));
 $('bResume').addEventListener('click', () => setPause(false));
-$('bRestart').addEventListener('click', () => { if (!confirm('¿Empezar de nuevo? Se borrará la partida guardada.')) return; try { localStorage.removeItem(SAVE_KEY); } catch (e) { } location.reload(); });
-$('bAgain').addEventListener('click', () => location.reload());
-$('bSnd').addEventListener('click', e => { const on = !A.soundOn(); A.setSound(on); e.target.classList.toggle('on', on); e.target.textContent = on ? 'Sí' : 'No'; });
+$('bAgain').addEventListener('click', () => { location.hash = ''; location.reload(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && started && player.alive && !mapOpen) setPause(true); });
 
 // ---------------------------------------------------------------- minimapa
@@ -543,7 +633,7 @@ function frame() {
   let mx = input.mx, my = input.my;
   if (keys.KeyW) my = -1; if (keys.KeyS) my = 1; if (keys.KeyA) mx = -1; if (keys.KeyD) mx = 1;
   const kRun = keys.ShiftLeft || keys.ShiftRight, kFire = keys.KeyF;
-  const sens = isTouch ? .0055 : .004;
+  const sens = (isTouch ? .0055 : .004) * PREFS.sens;
   yaw -= input.lookX * sens * (input.aim ? .55 : 1); pitch = clamp(pitch - input.lookY * sens * (input.aim ? .55 : 1), -1.0, .7); input.lookX = input.lookY = 0;
   const mag = Math.min(1, Math.hypot(mx, my));
   if (work && (mag > .35 || input.fire || input.aim || !alive)) { work = null; toast('Dejaste lo que estabas haciendo'); }
@@ -679,7 +769,8 @@ function frame() {
   // ---- cámara (sobre el hombro) con choque contra paredes
   indoorNow = null;
   for (const r of interiors) if (player.pos.x > r.x0 && player.pos.x < r.x1 && player.pos.z > r.z0 && player.pos.z < r.z1) { indoorNow = r; break; }
-  const wantDist = indoorNow ? (aimBlend > .5 ? 1.3 : 1.9) : (aimBlend > .5 ? 1.7 : 3.3);
+  const tight = indoorNow && indoorNow.kind !== 'big';
+  const wantDist = tight ? (aimBlend > .5 ? 1.3 : 1.9) : (aimBlend > .5 ? 1.7 : 3.3);
   camDist = damp(camDist, wantDist, 6, dt);
   const shoulder = .45 + aimBlend * .15;
   const eye = player.pos.y + 1.62 - .55 * stanceK[1] - 1.1 * stanceK[2];
@@ -711,10 +802,11 @@ function frame() {
   mateo.updateMatrixWorld(true); C.holdTool(pAxe, PB, alive && work?.kind === 'chop'); C.holdTool(pHammer, PB, alive && work?.kind === 'build');
   // ---- interiores: luz, puertas y sonido
   if (indoorNow !== prevIndoor) {
-    if (indoorNow) { roomLight.position.set(indoorNow.cx, indoorNow.h - .5, indoorNow.cz); roomLight.distance = indoorNow.kind === 'shop' ? 22 : 15; if (prevIndoor === null) A.door(); }
+    if (indoorNow) { roomLight.position.set(indoorNow.cx, indoorNow.h - .5, indoorNow.cz); roomLight.distance = indoorNow.dist || (indoorNow.kind === 'shop' ? 22 : 15); if (prevIndoor === null) A.door(); }
     A.setIndoor(!!indoorNow); prevIndoor = indoorNow;
   }
-  roomLight.intensity = damp(roomLight.intensity, indoorNow ? (indoorNow.kind === 'shop' ? 20 : 12) : 0, 5, dt);
+  roomLight.intensity = damp(roomLight.intensity, indoorNow ? (indoorNow.light || (indoorNow.kind === 'shop' ? 20 : 12)) : 0, 5, dt);
+  for (let i = dormant.length - 1; i >= 0; i--) { const d = dormant[i]; if (Math.hypot(d.x - player.pos.x, d.z - player.pos.z) < 105) { dormant.splice(i, 1); spawnZombie(d.x, d.z, d.mil ? 'soldier' : undefined, { mil: d.mil }); } }
 
   // ---- estadísticas
   const inPlaza = Math.abs(player.pos.x - SAFE.x) < SAFE.r && Math.abs(player.pos.z - SAFE.z) < SAFE.r, inSafe = inPlaza && SAFE.active;
@@ -743,7 +835,7 @@ function frame() {
   // ---- zombies: aparecen alrededor conforme pasa el tiempo
   spawnT -= dt;
   const dz0 = T.dangerAt(player.pos.x, player.pos.z);
-  const cap = Math.max(3, Math.round(Math.min(maxZ, 8 + Math.floor((gameMin - 480) / 60) * 2) * dz0.mult));
+  const cap = Math.max(3, Math.round(Math.min(maxZ, 8 + Math.floor((gameMin - 480) / 60) * 2) * dz0.mult * (1 + .3 * ZMOD.agit)));
   if (spawnT <= 0 && zombies.filter(z => z.alive).length < cap) {
     spawnT = R(1.5, 3.5);
     for (let k = 0; k < 12; k++) {
@@ -751,7 +843,7 @@ function frame() {
       // preferir que no aparezcan justo frente a la cámara
       const dot = Math.sin(a) * Math.sin(yaw) + Math.cos(a) * Math.cos(yaw);
       if (dot > .7 && d < 60) continue;
-      if (validSpawn(x, z)) { spawnZombie(x, z, dz0.kind && rnd2() < .8 ? dz0.kind : undefined); break; }
+      if (validSpawn(x, z)) { spawnZombie(x, z, dz0.kind && rnd2() < .8 ? dz0.kind : undefined, { mil: dz0.mil && rnd2() < .85 }); break; }
     }
   }
   updateZombies(dt, player, t, hitPlayer);
@@ -783,8 +875,10 @@ function frame() {
   hemi.intensity = .12 + .45 * dayK; scene.environmentIntensity = .2 + .8 * dayK;
   const fogC = new THREE.Color(0x1a2230).lerp(FOG, dayK); scene.fog.color.copy(fogC); scene.background.copy(fogC);
   sky.visible = dayK > .05; renderer.toneMappingExposure = .9 + .2 * dayK;
+  // lluvia: más oscuro, niebla gris, relámpagos
+  if (W.rain > .01) { const r = W.rain; sun.intensity *= 1 - .7 * r; hemi.intensity = hemi.intensity * (1 - .25 * r) + W.bolt * 2.2; scene.environmentIntensity *= 1 - .4 * r; renderer.toneMappingExposure -= .12 * r; scene.fog.color.lerp(new THREE.Color(0x6a7076).multiplyScalar(.35 + .65 * dayK), .6 * r); scene.background.copy(scene.fog.color); sky.visible = sky.visible && r < .5; }
   // linterna de noche
-  const night = dayK < .45;
+  const night = dayK < .45 || (W.rain > .6 && dayK < .7);
   flash.intensity = damp(flash.intensity, night && alive ? 60 : 0, 4, dt);
   if (flash.intensity > .5) { flash.position.set(player.pos.x, player.pos.y + 1.55, player.pos.z).addScaledVector(right, .25); flash.target.position.copy(flash.position).add(aimDir); }
 
@@ -794,14 +888,15 @@ function frame() {
   // mundo grande: cargar lo cercano, niebla según dónde estés, la ciudad solo cuando está cerca
   T.setPlayerStealth(player.stance > 0); T.updateTerrain(player.pos, dt, t); sky.position.copy(camera.position);
   const outK = clamp((Math.max(Math.abs(player.pos.x), Math.abs(player.pos.z)) - 380) / 260, 0, 1);
-  scene.fog.density = .0075 - .0042 * outK;
+  scene.fog.density = .0075 - .0042 * outK + .009 * W.rain;
+  updateRain(dt, camera.position, indoorNow);
   const showCity = !T.cityHidden(player.pos); if (showCity !== cityShown) { cityShown = showCity; for (const o of cityObjs) o.visible = showCity; for (const it of items) if (it.city && !it.taken) it.mesh.visible = showCity; }
   const zn = T.zoneName(player.pos.x, player.pos.z); if (zn !== zoneNow) zoneNow = zn;
   A.setFire(Math.max(C.state.fire ? clamp(1 - Math.hypot(player.pos.x - SAFE.x, player.pos.z - SAFE.z) / 18, 0, 1) : 0, clamp(1 - nearFire / 16, 0, 1)));
 
   // ---- HUD
   toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show');
-  hudT -= dt; if (hudT <= 0) { hudT = .5; updateHUD(); drawObjective(); saveT -= .5; if (saveT <= 0 && alive && !zombies.some(z => z.alive && z.state === 'chase' && z.obj.position.distanceTo(player.pos) < 20)) { saveT = 45; writeSave(); } const day = Math.floor(gameMin / 1440) + 1; const hh = Math.floor(hr), mi = Math.floor(gameMin % 60); $('clock').innerHTML = `<b>DÍA ${day}</b>${String(hh).padStart(2, '0')}:${String(mi).padStart(2, '0')}`; }
+  hudT -= dt; if (hudT <= 0) { hudT = .5; updateHUD(); drawObjective(); saveT -= .5; if (saveT <= 0 && alive && !zombies.some(z => z.alive && z.state === 'chase' && z.obj.position.distanceTo(player.pos) < 20)) { saveT = 45; writeSave(); } const day = Math.floor(gameMin / 1440) + 1; const hh = Math.floor(hr), mi = Math.floor(gameMin % 60); $('clock').innerHTML = `<b>DÍA ${day}</b>${String(hh).padStart(2, '0')}:${String(mi).padStart(2, '0')}${$('clock').dataset.w ? `<span class="weather">${$('clock').dataset.w}</span>` : ''}`; }
   mmT -= dt; if (mmT <= 0) { mmT = .1; drawMinimap(); }
 
   if (window.__cam) { camera.position.copy(window.__cam.p); camera.lookAt(window.__cam.l); sky.position.copy(camera.position); } // cámara libre (solo pruebas y fotos)
@@ -809,6 +904,6 @@ function frame() {
   window.STATS = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, z: zombies.length };
 }
 resize();
-window.GAME = { T, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys, PB, C, SZ, setGameMin: m => gameMin = m, getWork: () => work, writeSave, readSave };
+window.GAME = { W, setRain, ZMOD, T, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys, PB, C, SZ, setGameMin: m => gameMin = m, getWork: () => work, writeSave, ACCT, UIX, saveBody, loaded: () => loaded, prefs: () => PREFS };
 window.READY = true;
 frame();

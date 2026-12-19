@@ -7,6 +7,17 @@ import * as A from './audio.js';
 
 let scene, SRC = {}, CLIPS = {};
 export const zombies = [];
+// clima (lluvia): agit = alterados (rondan, te buscan, gritan más); still = se quedan quietos de la nada
+export const ZMOD = { agit: 0, still: 0 };
+// ganchos: cerca de la zona segura (las hordas la golpean) y puertas de los interiores
+export const HOOKS = { fence: null };
+let NAV = [];
+export function setNav(list) { NAV = list; }
+const roomAt = (x, z) => { for (const r of NAV) if (r.door && x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) return r; return null; };
+let screamCD = 0;
+// casco para los zombies de la base militar
+const helmetGeo = (() => { const g = new THREE.SphereGeometry(.15, 14, 8, 0, Math.PI * 2, 0, Math.PI * .52); const b = new THREE.CylinderGeometry(.168, .17, .018, 16).translate(0, -.005, 0); return [g, b]; })();
+const helmetMat = new THREE.MeshStandardMaterial({ color: 0x3e4630, roughness: .75, metalness: .1 });
 
 function zombieMap(srcTex, strength = 1) {
   const img = srcTex.image; const w = Math.min(img.width, 1024), h = Math.min(img.height, 1024);
@@ -112,8 +123,8 @@ export function makeHuman(def) {
   return { obj: g, model: o, mixer: mx, acts, bones };
 }
 
-export function spawnZombie(x, z, force) {
-  const k = rnd(); const kind = force || (k < .55 ? 'rpm' : k < .8 ? 'soldier' : 'mich');
+export function spawnZombie(x, z, force, opt = {}) {
+  const k = rnd(); const kind = opt.mil ? 'soldier' : force || (k < .55 ? 'rpm' : k < .8 ? 'soldier' : 'mich');
   const o = SU.clone(SRC[kind].scene);
   zombify(o, kind === 'mich' ? 1.2 : 1, kind === 'rpm' ? pick(zOutfits) : null);
   const g = new THREE.Group(); g.add(o); if (kind === 'soldier') o.rotation.y = Math.PI;
@@ -123,14 +134,19 @@ export function spawnZombie(x, z, force) {
   const mx = new THREE.AnimationMixer(o);
   const walk = mx.clipAction(CLIPS[kind].Walk), run = mx.clipAction(CLIPS[kind].Run);
   walk.play(); walk.time = R(0, walk.getClip().duration); run.play(); run.setEffectiveWeight(0);
-  const runner = kind === 'mich';
+  const mil = !!opt.mil;
+  const runner = kind === 'mich' || (mil && rnd() < .2);
+  if (mil) { // casco sobre la cabeza (sigue al hueso)
+    mx.update(0); o.updateMatrixWorld(true); const hb = bn('Head');
+    if (hb) { const hp = hb.getWorldPosition(new THREE.Vector3()); const hm = new THREE.Group(); hm.add(new THREE.Mesh(helmetGeo[0], helmetMat), new THREE.Mesh(helmetGeo[1], helmetMat)); hm.children.forEach(m => m.castShadow = true); hm.position.set(hp.x, hp.y + .11, hp.z); hm.rotation.y = g.rotation.y; scene.add(hm); hb.attach(hm); }
+  }
   const z0 = {
     obj: g, model: o, kind, mixer: mx, walk, run, runner,
     bones: { la: bn('LeftArm'), ra: bn('RightArm'), lf: bn('LeftForeArm'), head: bn('Head'), spine: bn('Spine1'), spine2: bn('Spine2') || bn('Spine1'), hips: bn('Hips') },
     off: { la: -1.25 + R(-.2, .2), ra: 1.25 + R(-.2, .2), lf: R(0, .3), hz: R(-.35, .35), hx: R(.1, .35), sx: R(.1, .3) },
-    hp: kind === 'soldier' ? 140 : runner ? 70 : 100, alive: true, dead: 0,
+    hp: mil ? 180 : kind === 'soldier' ? 140 : runner ? 70 : 100, alive: true, dead: 0, mil,
     state: 'wander', wanderT: 0, heading: g.rotation.y, speed: 0, atkT: 0, atkPhase: -1, groanT: R(2, 9), stuck: 0,
-    walkSpeed: R(.9, 1.35), alertR: R(16, 22), lastSeen: 0,
+    walkSpeed: mil ? R(1.25, 1.5) : R(.9, 1.35), alertR: mil ? R(22, 28) : R(16, 22), lastSeen: 0, raid: opt.raid || null, nav: null,
   };
   zombies.push(z0); return z0;
 }
@@ -158,9 +174,10 @@ export function rayZombies(o, d, maxD, assist = 1) {
   return best;
 }
 // daño; devuelve true si murió
+// cabeza: 1 o 2 tiros (militares, 2); cuerpo: muchos más
 export function damage(z, amount, head, dir) {
   if (!z.alive) return false;
-  z.hp -= head ? 999 : amount; z.state = 'chase'; z.lastSeen = 0;
+  z.hp -= head ? amount * 3 : amount * .65; z.state = 'chase'; z.lastSeen = 0;
   z.flinch = .18; z.flinchDir = dir;
   A.zombieHit(z.obj.position, head);
   if (z.hp <= 0) {
@@ -179,7 +196,7 @@ export function validSpawn(x, z) { return Math.abs(x) < WORLD - 20 && Math.abs(z
 
 const _q = new THREE.Quaternion(), _ax = new THREE.Vector3();
 export function updateZombies(dt, player, t, onHitPlayer) {
-  const pp = player.pos; const pSafe = SAFE.fenced && inSafe(pp.x, pp.z, -1);
+  const pp = player.pos; const pSafe = SAFE.fenced && inSafe(pp.x, pp.z, -1); screamCD -= dt;
   for (let i = zombies.length - 1; i >= 0; i--) {
     const z = zombies[i]; const zp = z.obj.position;
     const dx = pp.x - zp.x, dz = pp.z - zp.z, d = Math.hypot(dx, dz);
@@ -193,13 +210,38 @@ export function updateZombies(dt, player, t, onHitPlayer) {
       if (z.dead > 60 || d > 120) removeZombie(z);
       continue;
     }
-    if (d > 130) { removeZombie(z); continue; }
+    if (d > (z.raid ? 260 : 130)) { removeZombie(z); continue; }
     // ---- decisión
-    if (z.state !== 'chase' && !pSafe && (d < z.alertR * (player.running ? 1.6 : player.prone ? .35 : player.crouch ? .6 : 1))) { z.state = 'chase'; if (rnd() < .6) (z.runner ? A.zombieScream : A.groan)(zp); }
-    if (z.state === 'chase' && (d > 70 || pSafe)) z.state = 'wander';
-    let target = null, want = 0;
-    if (z.state === 'chase') { target = Math.atan2(dx, dz); want = z.runner ? 4.1 : z.walkSpeed * 1.25; }
-    else { z.wanderT -= dt; if (z.wanderT < 0) { z.wanderT = R(3, 8); z.heading += R(-1.5, 1.5); z.idle = rnd() < .3; } target = z.heading; want = z.idle ? 0 : z.walkSpeed * .55; }
+    const still = ZMOD.still > .5 && z.state !== 'chase';
+    const seeR = z.alertR * (player.running ? 1.6 : player.prone ? .35 : player.crouch ? .6 : 1) * (1 + .45 * ZMOD.agit) * (still ? .45 : 1);
+    if (z.state !== 'chase' && !pSafe && d < seeR) {
+      // te vio: grita y avisa a los que están cerca
+      z.state = 'chase'; z.lastSeen = 0;
+      if (screamCD <= 0) { screamCD = .7; A.zombieScream(zp); } else if (rnd() < .5) A.groan(zp);
+      for (const o of zombies) if (o !== z && o.alive && o.state !== 'chase' && o.obj.position.distanceToSquared(zp) < 196) { o.state = 'chase'; o.lastSeen = 0; }
+    }
+    if (z.state === 'chase' && (d > 70 + 40 * ZMOD.agit || pSafe)) z.state = 'wander';
+    let target = null, want = 0, tx = pp.x, tz = pp.z;
+    if (z.state === 'chase') {
+      // entrar (o salir) de donde estás: primero a la puerta, luego adentro
+      const pin = roomAt(pp.x, pp.z), zin = roomAt(zp.x, zp.z);
+      if (pin !== zin) {
+        if (zin && (!z.nav || z.nav.r !== zin)) z.nav = { r: zin, out: true, t: 0 };
+        else if (!zin && pin && (!z.nav || z.nav.r !== pin)) z.nav = { r: pin, out: false, t: 0 };
+        const n = z.nav, dr = n.r.door; n.t += dt;
+        const a = n.out ? dr.in : dr.out, b = n.out ? dr.out : dr.in;
+        if (!n.pass && Math.hypot(zp.x - a.x, zp.z - a.z) < 1.1) { n.pass = true; n.t = 0; }
+        const w = n.pass ? b : a; tx = w.x; tz = w.z;
+        if (n.pass && (Math.hypot(zp.x - b.x, zp.z - b.z) < .8 || n.t > 4)) z.nav = null;
+        if (n.t > 12) z.nav = null;
+      } else z.nav = null;
+      target = Math.atan2(tx - zp.x, tz - zp.z); want = z.runner ? (z.mil ? 4.4 : 4.1) : z.walkSpeed * (z.mil ? 1.55 : 1.25);
+    } else if (z.raid) { target = Math.atan2(z.raid.x - zp.x, z.raid.z - zp.z); want = z.walkSpeed * 1.1; }
+    else if (ZMOD.agit > .5 && d < 90) { // alterados por la lluvia: rondan hacia donde estás, más de prisa
+      z.wanderT -= dt; if (z.wanderT < 0) { z.wanderT = R(2, 5); z.heading = Math.atan2(dx, dz) + R(-.9, .9); z.idle = false; }
+      target = z.heading; want = z.runner && rnd() < .5 ? 3.2 : z.walkSpeed * 1.1;
+    }
+    else { z.wanderT -= dt; if (z.wanderT < 0) { z.wanderT = R(3, 8); z.heading += R(-1.5, 1.5); z.idle = rnd() < .3; } target = z.heading; want = z.idle || still ? 0 : z.walkSpeed * .55; }
     // ---- ataque
     if (z.state === 'chase' && d < 1.25) {
       want = 0; z.atkT -= dt;
@@ -207,8 +249,8 @@ export function updateZombies(dt, player, t, onHitPlayer) {
     }
     if (z.atkPhase >= 0) {
       z.atkPhase += dt;
-      if (z.atkPhase > .45 && !z.atkDone) { z.atkDone = true; if (d < 1.6 && !pSafe) onHitPlayer(z.kind === 'soldier' ? 12 : z.runner ? 8 : 10, z); }
-      if (z.atkPhase > 1.0) { z.atkPhase = -1; z.atkDone = false; z.atkT = R(.4, .8); }
+      if (z.atkPhase > .45 && !z.atkDone) { z.atkDone = true; if (d < 1.6 && !pSafe) onHitPlayer(z.mil ? 17 : z.kind === 'soldier' ? 12 : z.runner ? 8 : 10, z); else if (z.fenceAtk) A.fenceHit(zp); }
+      if (z.atkPhase > 1.0) { z.atkPhase = -1; z.atkDone = false; z.atkT = z.mil ? R(.25, .5) : R(.4, .8); }
     }
     if (z.flinch > 0) { z.flinch -= dt; want *= .2; }
     // ---- giro y movimiento
@@ -224,16 +266,22 @@ export function updateZombies(dt, player, t, onHitPlayer) {
     if (d < .7) { zp.x = pp.x - dx / d * .7; zp.z = pp.z - dz / d * .7; }
     collide(zp, .32);
     zp.y = walkHeight(zp.x, zp.z);
-    if (SAFE.fenced && inSafe(zp.x, zp.z, 2)) { const ex = zp.x - SAFE.x, ez = zp.z - SAFE.z; if (Math.abs(ex) > Math.abs(ez)) zp.x = SAFE.x + Math.sign(ex) * (SAFE.r + 2); else zp.z = SAFE.z + Math.sign(ez) * (SAFE.r + 2); z.heading += Math.PI; }
+    if (SAFE.fenced && inSafe(zp.x, zp.z, 2)) { const ex = zp.x - SAFE.x, ez = zp.z - SAFE.z; if (Math.abs(ex) > Math.abs(ez)) zp.x = SAFE.x + Math.sign(ex) * (SAFE.r + 2); else zp.z = SAFE.z + Math.sign(ez) * (SAFE.r + 2); if (!z.raid) z.heading += Math.PI; }
+    // horda: al llegar a la cerca la golpea hasta romperla
+    z.fenceAtk = false;
+    if (z.raid && z.state !== 'chase' && HOOKS.fence && inSafe(zp.x, zp.z, 3.2) && !inSafe(zp.x, zp.z, -.5)) {
+      if (HOOKS.fence(zp, dt)) { z.fenceAtk = true; z.speed = 0; z.obj.rotation.y = Math.atan2(SAFE.x - zp.x, SAFE.z - zp.z); if (z.atkPhase < 0) { z.atkT -= dt; if (z.atkT <= 0) z.atkPhase = 0; } }
+    }
+    if (z.raid && !SAFE.active && inSafe(zp.x, zp.z, -6)) z.raid = null; // ya entró
     // atorado contra algo: cambia de rumbo
     const moved = Math.hypot(zp.x - ox, zp.z - oz);
-    if (want > .3 && moved < want * dt * .25) { z.stuck += dt; if (z.stuck > .6) { z.heading = z.obj.rotation.y + R(1.2, 2.2) * (rnd() < .5 ? -1 : 1); if (z.state === 'chase') { z.state = 'wander'; z.wanderT = 1.2; setTimeout(() => { if (z.alive) z.state = 'chase'; }, 1200); } z.stuck = 0; } } else z.stuck = 0;
+    if (want > .3 && moved < want * dt * .25 && !z.fenceAtk) { z.stuck += dt; if (z.stuck > .6) { z.heading = z.obj.rotation.y + R(1.2, 2.2) * (rnd() < .5 ? -1 : 1); if (z.state === 'chase') { z.state = 'wander'; z.wanderT = 1.2; setTimeout(() => { if (z.alive) z.state = 'chase'; }, 1200); } z.stuck = 0; } } else z.stuck = 0;
     // ---- animación (solo cerca; lejos se congela para ahorrar)
     if (d < 75) {
       const runW = z.runner && z.speed > 2 ? 1 : 0;
       z.run.setEffectiveWeight(runW); z.walk.setEffectiveWeight(1 - runW);
       z.walk.timeScale = Math.max(.15, z.speed / 1.55); z.run.timeScale = Math.max(.3, z.speed / 4.3);
-      if (want === 0 && z.speed < .1) z.walk.timeScale = .08;
+      if (want === 0 && z.speed < .1) z.walk.timeScale = ZMOD.still > .5 && z.state !== 'chase' ? 0 : .08;
       z.mixer.update(dt);
       const b = z.bones, f = z.off;
       const swing = z.atkPhase >= 0 ? Math.sin(Math.min(1, z.atkPhase / .5) * Math.PI) * .9 : 0;
@@ -242,7 +290,7 @@ export function updateZombies(dt, player, t, onHitPlayer) {
       b.spine?.rotateX(f.sx + swing * .25 + (z.flinch > 0 ? -z.flinch * 2 : 0));
     }
     // ---- gemidos
-    if (d < 38) { z.groanT -= dt; if (z.groanT < 0) { z.groanT = R(8, 18); A.groan(zp); } }
+    if (d < 38 && !(ZMOD.still > .5 && z.state !== 'chase')) { z.groanT -= dt * (1 + 1.5 * ZMOD.agit); if (z.groanT < 0) { z.groanT = R(8, 18); if (ZMOD.agit > .5 && rnd() < .35 && screamCD <= 0) { screamCD = 2; A.zombieScream(zp); } else A.groan(zp); } }
   }
 }
 // cadáver tirado (no se mueve ni desaparece mientras estés cerca)

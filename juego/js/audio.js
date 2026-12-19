@@ -1,11 +1,11 @@
 // Sonidos sintetizados con Web Audio (sin archivos): disparos, pasos, zombies, ambiente.
-let ctx = null, master, sfx, amb, verb, noiseBuf, enabled = true;
+let ctx = null, master, sfx, amb, verb, noiseBuf, enabled = true, vol = .9;
 const rand = (a, b) => a + Math.random() * (b - a);
 
 export function initAudio() {
   if (ctx) { ctx.resume(); return; }
   ctx = new (window.AudioContext || window.webkitAudioContext)();
-  master = ctx.createGain(); master.gain.value = .9;
+  master = ctx.createGain(); master.gain.value = enabled ? vol : 0;
   const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
   master.connect(comp).connect(ctx.destination);
   sfx = ctx.createGain(); sfx.connect(master);
@@ -20,7 +20,9 @@ export function initAudio() {
   verb.buffer = ir; const vg = ctx.createGain(); vg.gain.value = .32; verb.connect(vg).connect(master);
   startAmbient();
 }
-export function setSound(on) { enabled = on; if (master) master.gain.setTargetAtTime(on ? .9 : 0, ctx.currentTime, .05); }
+export function setSound(on) { enabled = on; if (master) master.gain.setTargetAtTime(on ? vol : 0, ctx.currentTime, .05); }
+// volumen general 0..1 (ajustes)
+export function setVolume(v) { vol = Math.max(0, Math.min(1, v)) * .9; enabled = v > .001; if (master) master.gain.setTargetAtTime(enabled ? vol : 0, ctx.currentTime, .05); }
 export const soundOn = () => enabled;
 export function suspend(s) { if (!ctx) return; s ? ctx.suspend() : ctx.resume(); }
 
@@ -247,3 +249,37 @@ export function fireStart() {
   const n = noiseSrc(); const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(3000, t + .6);
   const g = ctx.createGain(); env(g, t, .3, .5, .9); n.connect(f).connect(g).connect(sfx); n.start(t); n.stop(t + 1.4);
 }
+
+// disparo de otra persona (saqueador, guardia): seco, con eco y según la distancia
+export function npcShot(p) {
+  if (!ctx || !enabled) return; const t = ctx.currentTime, out = panner(p);
+  const n = noiseSrc(); const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(5200, t); lp.frequency.exponentialRampToValueAtTime(500, t + .16);
+  const g = ctx.createGain(); env(g, t, .002, 1.6, .2); n.connect(lp).connect(g); g.connect(out); g.connect(verb); n.start(t); n.stop(t + .4);
+}
+// bala que pasa cerca (zumbido corto)
+export function whiz() {
+  if (!ctx || !enabled) return; const t = ctx.currentTime; const n = noiseSrc(); const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 4;
+  f.frequency.setValueAtTime(rand(3000, 4200), t); f.frequency.exponentialRampToValueAtTime(900, t + .12); const g = ctx.createGain(); env(g, t, .004, .25, .1); n.connect(f).connect(g).connect(sfx); n.start(t); n.stop(t + .2);
+}
+// lluvia: ruido continuo filtrado + gotas sueltas; v de 0 a 1 (bajo techo se oye apagada)
+let rainGain = null, rainLP = null, rainV = 0, rainIn = false;
+function ensureRain() {
+  if (rainGain || !ctx) return;
+  const n = noiseSrc(); rainLP = ctx.createBiquadFilter(); rainLP.type = 'lowpass'; rainLP.frequency.value = 5200;
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 380;
+  rainGain = ctx.createGain(); rainGain.gain.value = 0; n.connect(hp).connect(rainLP).connect(rainGain).connect(amb); n.start();
+  setInterval(() => { if (rainV > .05 && enabled) for (let i = 0; i < 3; i++) click(rand(2500, 7000), rainV * (rainIn ? .05 : .12), .015, amb); }, 70);
+}
+export function setRain(v, indoor) {
+  if (!ctx) return; ensureRain(); rainV = v; rainIn = indoor; const t = ctx.currentTime;
+  rainGain.gain.setTargetAtTime(v * (indoor ? .25 : .55), t, .8); rainLP.frequency.setTargetAtTime(indoor ? 900 : 5200, t, .4);
+}
+// trueno lejano: retumbo grave
+export function thunder(near) {
+  if (!ctx || !enabled) return; const t = ctx.currentTime + (near ? .1 : rand(.5, 2.2)); const d = rand(2.5, 4.5);
+  const n = noiseSrc(); const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(near ? 900 : 320, t); lp.frequency.exponentialRampToValueAtTime(80, t + d);
+  const g = ctx.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(near ? 1.2 : .7, t + .08); g.gain.exponentialRampToValueAtTime(.35, t + .6); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  n.connect(lp).connect(g); g.connect(amb); g.connect(verb); n.start(t); n.stop(t + d + .1);
+}
+// golpes contra la cerca de la zona segura
+export function fenceHit(p) { if (!ctx || !enabled) return; const t = ctx.currentTime, out = panner(p); const o = ctx.createOscillator(); o.type = 'square'; o.frequency.setValueAtTime(rand(90, 140), t); o.frequency.exponentialRampToValueAtTime(50, t + .12); const g = ctx.createGain(); env(g, t, .003, .5, .14); const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 700; o.connect(f).connect(g).connect(out); o.start(t); o.stop(t + .2); click(rand(1200, 2000), .3, .05); }
