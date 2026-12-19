@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { rnd, R, pick, canvasTex, noise, std, addBox, colliders } from './util.js';
+import { rnd, R, pick, canvasTex, noise, std, addBox, addBoxDyn, removeBox, colliders, regTree, unregTree, TREES } from './util.js';
 
 export const GRID = 120, ROAD = 18, HALF = 360, WALK = 4;
-export const SAFE = { x: -60, z: 60, r: 44 };
+export const SAFE = { x: -60, z: 60, r: 44, active: false, fenced: false };
 export const PARK = { x: 60, z: -60 };
 export const interiors = [];   // casas y tiendas por las que se puede entrar
 export const itemSpots = [];   // lugares donde aparecen objetos {x,y,z,kind}
@@ -524,7 +524,13 @@ function buildTrees() {
   const leafT = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#4a6a32'; g.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { g.fillStyle = pick(['#2c4a20', '#4a6e32', '#5d7f3a', '#263f1c', '#6b8a40']); g.beginPath(); g.ellipse(rnd() * w, rnd() * h, R(2, 5), R(1, 3), R(0, 3), 0, 7); g.fill(); } });
   const T = new THREE.InstancedMesh(trunk, std(0x5a4632, .95), trees.length), C = new THREE.InstancedMesh(crown, new THREE.MeshStandardMaterial({ map: leafT, roughness: .85 }), trees.length);
   const m = new THREE.Matrix4(), c = new THREE.Color();
-  trees.forEach(([x, z, s], i) => { m.compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, R(0, 6), 0)), new THREE.Vector3(s, s, s)); T.setMatrixAt(i, m); C.setMatrixAt(i, m); C.setColorAt(i, c.setHSL(R(.2, .28), R(.35, .5), R(.45, .6))); addBox(x - .3, x + .3, z - .3, z + .3, 4); });
+  const zero = new THREE.Matrix4().makeScale(0, 0, 0), trunkM = T.material, crownM = C.material;
+  trees.forEach(([x, z, s], i) => {
+    m.compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, R(0, 6), 0)), new THREE.Vector3(s, s, s)); T.setMatrixAt(i, m); C.setMatrixAt(i, m); C.setColorAt(i, c.setHSL(R(.2, .28), R(.35, .5), R(.45, .6)));
+    const box = addBox(x - .3, x + .3, z - .3, z + .3, 4);
+    const t = regTree({ x, z, y: 0, s, fall: { geos: [trunk, crown], mats: [trunkM, crownM], matrix: m.clone(), color: c.clone() } });
+    t.hide = () => { T.setMatrixAt(i, zero); C.setMatrixAt(i, zero); T.instanceMatrix.needsUpdate = C.instanceMatrix.needsUpdate = true; removeBox(box); unregTree(t); TREES.chopped.add(t.key); };
+  });
   T.castShadow = C.castShadow = true; T.receiveShadow = C.receiveShadow = true; scene.add(T, C);
 }
 function carGeos() {
@@ -640,64 +646,128 @@ export const blocks = [];   // {x,z,w,d,t}: b edificio, o oficina, h casa, s tie
 
 
 // ---------------------------------------------------------------- zona segura
-function fireSprites(x, z) {
+function fireSprites(x, z, parent) {
   const fireTex = canvasTex(64, 64, (g, w, h) => { const gr = g.createRadialGradient(32, 36, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,245,200,1)'); gr.addColorStop(.3, 'rgba(255,170,50,.9)'); gr.addColorStop(.7, 'rgba(230,70,10,.4)'); gr.addColorStop(1, 'rgba(150,20,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
   const grp = new THREE.Group(); grp.position.set(x, 0, z);
   for (let i = 0; i < 14; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, color: new THREE.Color().setHSL(R(.03, .1), 1, R(.5, .65)) })); sp.userData = { y0: R(.1, .9), s0: R(.5, 1.1), ph: R(0, 6) }; sp.position.set(R(-.35, .35), sp.userData.y0, R(-.35, .35)); grp.add(sp); }
-  scene.add(grp);
-  const L = new THREE.PointLight(0xff8a30, 25, 22, 1.6); L.position.set(x, 1.3, z); scene.add(L);
-  flicker.push({ light: L, grp, base: 25 });
+  (parent || scene).add(grp);
+  const L = new THREE.PointLight(0xff8a30, 25, 22, 1.6); L.position.set(x, 1.3, z); (parent || scene).add(L);
+  const f = { light: L, grp, base: 25 }; flicker.push(f); return f;
 }
+// La zona segura empieza como una plaza abandonada (escombros, sin cerca ni fogata).
+// colony.js la va armando con la misión: SZ guarda las piezas y los lugares importantes.
+export const SZ = { groups: {}, fence: [], debris: [], tents: [], seats: [] };
 function buildSafeZone() {
-  const { x, z } = SAFE; const r = 44; const P = new Parts();
+  const { x, z } = SAFE; const r = 44;
+  const root = new THREE.Group(); scene.add(root);
+  const grpOf = (P, name) => { const g = new THREE.Group(); const out = P.build(); for (const k in out) g.add(out[k]); root.add(g); if (name) SZ.groups[name] = g; return g; };
+  const dynBoxes = (list) => ({ list, ids: [], on: false, set(on) { if (on === this.on) return; this.on = on; if (on) this.ids = this.list.map(b => addBoxDyn(...b)); else { this.ids.forEach(removeBox); this.ids = []; } } });
   const conc = new THREE.MeshStandardMaterial({ map: concrete, roughness: .9 });
-  const plaza = new THREE.Mesh(new THREE.PlaneGeometry(2 * r + 4, 2 * r + 4).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: concrete.clone(), roughness: .9 })); plaza.material.map.repeat.set(16, 16); plaza.position.set(x, .02, z); plaza.receiveShadow = true; scene.add(plaza);
+  const plaza = new THREE.Mesh(new THREE.PlaneGeometry(2 * r + 4, 2 * r + 4).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: concrete.clone(), roughness: .9 })); plaza.material.map.repeat.set(16, 16); plaza.position.set(x, .02, z); plaza.receiveShadow = true; root.add(plaza);
+  // ---- cerca: 4 lados que se levantan con leña
   const barrier = mergeGeometries([new THREE.BoxGeometry(3, .35, .7).translate(0, .175, 0), new THREE.BoxGeometry(3, .55, .38).translate(0, .62, 0), new THREE.BoxGeometry(3, .1, .2).translate(0, .95, 0)]);
   const fenceG = mergeGeometries([new THREE.BoxGeometry(.06, 2.2, .06).translate(-1.5, 2.1, 0), new THREE.BoxGeometry(3, .05, .05).translate(0, 3.15, 0), new THREE.BoxGeometry(3, .05, .05).translate(0, 1.05, 0)]);
   const meshT = canvasTex(64, 64, (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(190,195,200,.9)'; g.lineWidth = 2; for (let i = -64; i < 128; i += 10) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 64, 64); g.moveTo(i + 64, 0); g.lineTo(i, 64); g.stroke(); } }, [3, 2]);
   const meshM = new THREE.MeshStandardMaterial({ map: meshT, transparent: true, alphaTest: .3, side: THREE.DoubleSide, metalness: .6, roughness: .5 });
   const meshG = new THREE.PlaneGeometry(3, 2.1).translate(0, 2.1, 0);
-  // perímetro con 4 puertas
-  for (const [dx, dz, ry] of [[0, -1, 0], [0, 1, 0], [-1, 0, Math.PI / 2], [1, 0, Math.PI / 2]]) {
+  const sandG = new THREE.BoxGeometry(2.2, .9, 1).translate(0, .45, 0);
+  const names = ['norte', 'sur', 'oeste', 'este'];
+  [[0, -1, 0], [0, 1, 0], [-1, 0, Math.PI / 2], [1, 0, Math.PI / 2]].forEach(([dx, dz, ry], si) => {
+    const P = new Parts(); const boxes = [];
     for (let t = -r + 1.5; t < r; t += 3) {
       if (Math.abs(t) < 5) continue;
       const px = x + (dx ? dx * r : t), pz = z + (dz ? dz * r : t);
       P.add('barrier', barrier, conc, placeM(px, 0, pz, ry, 0, 0, 0)); P.add('fence', fenceG, std(0x8a8e92, .5, .7), placeM(px, 0, pz, ry, 0, 0, 0)); P.add('nc:mesh', meshG, meshM, placeM(px, 0, pz, ry, 0, 0, 0));
     }
-    const ax = dx ? 'z' : 'x';
-    if (ax === 'x') { addBox(x - r, x - 5, z + dz * r - .4, z + dz * r + .4, 3.2); addBox(x + 5, x + r, z + dz * r - .4, z + dz * r + .4, 3.2); }
-    else { addBox(x + dx * r - .4, x + dx * r + .4, z - r, z - 5, 3.2); addBox(x + dx * r - .4, x + dx * r + .4, z + 5, z + r, 3.2); }
-    // sacos de arena en la puerta
-    for (const o of [-1, 1]) { const sx = x + (dx ? dx * (r + 1.5) : o * 6), sz = z + (dz ? dz * (r + 1.5) : o * 6); P.add('sand', new THREE.BoxGeometry(2.2, .9, 1).translate(0, .45, 0), std(0x9a8a62, 1), placeM(sx, 0, sz, ry, 0, 0, 0)); boxWorld(sx, sz, ry, 0, 0, 2.2, 1, .9); }
+    if (!dx) boxes.push([x - r, x - 5, z + dz * r - .4, z + dz * r + .4, 3.2], [x + 5, x + r, z + dz * r - .4, z + dz * r + .4, 3.2]);
+    else boxes.push([x + dx * r - .4, x + dx * r + .4, z - r, z - 5, 3.2], [x + dx * r - .4, x + dx * r + .4, z + 5, z + r, 3.2]);
+    for (const o of [-1, 1]) { const sx = x + (dx ? dx * (r + 1.5) : o * 6), sz = z + (dz ? dz * (r + 1.5) : o * 6); P.add('sand', sandG, std(0x9a8a62, 1), placeM(sx, 0, sz, ry, 0, 0, 0)); const c = Math.abs(Math.round(Math.cos(ry))); boxes.push(c ? [sx - 1.1, sx + 1.1, sz - .5, sz + .5, .9] : [sx - .5, sx + .5, sz - 1.1, sz + 1.1, .9]); }
+    const g = grpOf(P); g.visible = false;
+    SZ.fence.push({ name: names[si], grp: g, col: dynBoxes(boxes), x: x + dx * (r - 3), z: z + dz * (r - 3), gate: { x: x + dx * (r - 2), z: z + dz * (r - 2) }, out: { x: dx, z: dz } });
+  });
+  SZ.setFence = (i, on) => { const f = SZ.fence[i]; f.grp.visible = on; f.col.set(on); };
+  // ---- escombros que hay que retirar para despejar la plaza
+  const woodM = std(0x6a5038, .95), concM = std(0x8c877e, .95), tireM = std(0x1c1c1c, .9), bagM = std(0x18181a, .55), metM = std(0xb8b4aa, .6, .3);
+  [[-13, -9], [11, -17], [19, 7], [-21, 18], [5, 21], [-29, -5]].forEach(([ox, oz], di) => {
+    const px = x + ox, pz = z + oz, gw = [], gc = [], gt = [], gb = [], gm = [];
+    for (let i = 0; i < 14; i++) { const L = R(1.2, 2.8); gw.push(new THREE.BoxGeometry(L, R(.06, .12), R(.15, .3)).rotateX(R(-.4, .4)).rotateZ(R(-.5, .5)).rotateY(R(0, 3.1)).translate(R(-1.1, 1.1), R(.1, .95), R(-1.1, 1.1))); }
+    for (let i = 0; i < 8; i++) { const s = R(.25, .6); gc.push(new THREE.DodecahedronGeometry(s, 0).scale(1, R(.5, .9), 1).translate(R(-1.1, 1.1), s * .4, R(-1.1, 1.1))); }
+    for (let i = 0; i < 2; i++) gt.push(new THREE.TorusGeometry(.34, .13, 6, 12).rotateX(Math.PI / 2 + R(-.3, .3)).translate(R(-.9, .9), .13 + i * .26, R(-.9, .9)));
+    for (let i = 0; i < 3; i++) gb.push(new THREE.SphereGeometry(.35, 8, 6).scale(1, .8, 1.1).translate(R(-1.2, 1.2), .25, R(-1.2, 1.2)));
+    if (di % 2 === 0) gm.push(new THREE.BoxGeometry(.75, 1.6, .7).translate(0, .8, 0).rotateZ(1.25).rotateY(R(0, 3)).translate(R(-.4, .4), 0, R(-.4, .4)));
+    else gm.push(new THREE.BoxGeometry(1.4, .06, .8).rotateZ(.5).translate(0, .45, 0), new THREE.CylinderGeometry(.03, .03, .8, 5).rotateZ(.5).translate(.5, .3, .3));
+    const g = new THREE.Group(); g.position.set(px, 0, pz); root.add(g);
+    for (const [list, m] of [[gw, woodM], [gc, concM], [gt, tireM], [gb, bagM], [gm, metM]]) if (list.length) { const me = new THREE.Mesh(mergeGeometries(list.map(q => q.index ? q.toNonIndexed() : q)), m); me.castShadow = me.receiveShadow = true; g.add(me); }
+    const col = dynBoxes([[px - 1.3, px + 1.3, pz - 1.3, pz + 1.3, .9]]); col.set(true);
+    SZ.debris.push({ x: px, z: pz, grp: g, col, removed: false });
+  });
+  SZ.removeDebris = (i, instant) => { const d = SZ.debris[i]; if (d.removed) return; d.removed = true; d.col.set(false); if (instant) d.grp.visible = false; else d.t = 0; };
+  // ---- fogata: piedras siempre; troncos, fuego y bancas cuando se enciende
+  const P0 = new Parts();
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; P0.add('stone', new THREE.DodecahedronGeometry(.25, 0), std(0x7a7670, .9), placeM(x + Math.cos(a) * .9, .12, z + Math.sin(a) * .9, a, 0, 0, 0)); }
+  P0.add('ash', new THREE.CircleGeometry(.75, 12).rotateX(-Math.PI / 2), std(0x1e1c1a, 1), placeM(x, .03, z, 0, 0, 0, 0));
+  grpOf(P0); addBox(x - .9, x + .9, z - .9, z + .9, .35);
+  const P1 = new Parts();
+  for (let i = 0; i < 4; i++) P1.add('log', new THREE.CylinderGeometry(.09, .1, 1.2, 6).rotateZ(Math.PI / 2), std(0x3a2a1a, .95), placeM(x, .15, z, i * .8, 0, 0, 0, 0, 0, .3));
+  const fireG = grpOf(P1, 'fire'); const flick = fireSprites(x, z, fireG); fireG.visible = false; flick.base = 0; flick.light.intensity = 0;
+  SZ.fireSpot = { x, z };
+  SZ.setFire = on => { fireG.visible = on; flick.base = on ? 25 : 0; if (!on) flick.light.intensity = 0; };
+  const P2 = new Parts(); const benchBoxes = [];
+  for (const [lx, lz, r2] of [[-2.6, 0, Math.PI / 2], [2.6, 0, Math.PI / 2], [0, 2.6, 0]]) {
+    P2.add('bench', new THREE.BoxGeometry(2.2, .45, .45).translate(0, .22, 0), std(0x5a4030, .9), placeM(x + lx, 0, z + lz, r2, 0, 0, 0));
+    const c = Math.abs(Math.round(Math.cos(r2))); benchBoxes.push(c ? [x + lx - 1.1, x + lx + 1.1, z + lz - .22, z + lz + .22, .45] : [x + lx - .22, x + lx + .22, z + lz - 1.1, z + lz + 1.1, .45]);
+    // dos asientos por banca, mirando a la fogata
+    for (const o of [-.55, .55]) { const sx = x + lx + (c ? o : 0) + (lx ? Math.sign(lx) * .15 : 0), sz = z + lz + (c ? 0 : o) + (lz ? Math.sign(lz) * .15 : 0); const ry2 = Math.atan2(x - sx, z - sz); SZ.seats.push({ x: sx, z: sz, ry: ry2, wx: sx + Math.sin(ry2) * .75, wz: sz + Math.cos(ry2) * .75, used: null }); }
   }
-  // tiendas de campaña
+  const benchG = grpOf(P2, 'benches'); benchG.visible = false; const benchCol = dynBoxes(benchBoxes);
+  SZ.setBenches = on => { benchG.visible = on; benchCol.set(on); };
+  // ---- pila de leña junto a la fogata
+  SZ.woodpile = { x: x + 5, z: z - 4 };
+  { const logG = new THREE.CylinderGeometry(.11, .12, 1.3, 7).rotateZ(Math.PI / 2); const im = new THREE.InstancedMesh(logG, std(0x6e4e30, .95), 24); const m4 = new THREE.Matrix4();
+    for (let i = 0; i < 24; i++) { const row = Math.floor(i / 6), col = i % 6 - row * .5; m4.makeRotationY(R(-.08, .08)).setPosition(SZ.woodpile.x, .12 + row * .21, SZ.woodpile.z - 1.1 + col * .23 + row * .11); im.setMatrixAt(i, m4); }
+    im.count = 0; im.castShadow = im.receiveShadow = true; root.add(im);
+    SZ.setWood = n => { im.count = Math.min(24, Math.max(0, n * 2)); }; }
+  // ---- tiendas de campaña (una por sobreviviente adulto)
   const tentS = new THREE.Shape(); tentS.moveTo(-1.6, 0); tentS.lineTo(0, 2); tentS.lineTo(1.6, 0); tentS.closePath();
   const tent = new THREE.ExtrudeGeometry(tentS, { depth: 3.2, bevelEnabled: false }).translate(0, 0, -1.6);
   const tentC = [0x4a5a3a, 0x3a4a5a, 0x7a5a3a, 0x5a6a4a, 0x6a3a2a];
-  [[-22, -20, .3], [-14, -26, -.2], [20, -22, -.4], [26, -12, .2], [-26, 14, 1.5], [22, 22, 2.8], [-18, 26, -1.2]].forEach(([tx, tz, r2], i) => { P.add('tent', tent, std(0xffffff, .95), placeM(x + tx, 0, z + tz, r2, 0, 0, 0), tentC[i % 5]); addBox(x + tx - 1.7, x + tx + 1.7, z + tz - 1.7, z + tz + 1.7, 2); });
-  // cajas, mesas, tanque de agua, generador, huerto
+  [[-22, -20, .3], [-14, -26, -.2], [20, -22, -.4], [26, -12, .2], [-26, 14, 1.5], [22, 22, 2.8], [-18, 26, -1.2]].forEach(([tx, tz, r2], i) => {
+    const me = new THREE.Mesh(tent, std(tentC[i % 5], .95)); me.position.set(x + tx, 0, z + tz); me.rotation.y = r2; me.castShadow = me.receiveShadow = true; me.visible = false; root.add(me);
+    const col = dynBoxes([[x + tx - 1.7, x + tx + 1.7, z + tz - 1.7, z + tz + 1.7, 2]]);
+    // la puerta queda en el frente (eje z local)
+    const door = { x: x + tx + Math.sin(r2) * 2.6, z: z + tz + Math.cos(r2) * 2.6 };
+    SZ.tents.push({ mesh: me, col, x: x + tx, z: z + tz, ry: r2, door, on: false });
+  });
+  SZ.setTent = (i, on) => { const t = SZ.tents[i]; t.on = on; t.mesh.visible = on; t.col.set(on); };
+  // ---- provisiones del campamento: mesa, cajas, tanque de agua, generador, reflectores
   const crate = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0); const crateM = new THREE.MeshStandardMaterial({ map: canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#8a6a40'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 21) { g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(0, y, w, 2); } g.strokeStyle = '#5a4020'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8); g.beginPath(); g.moveTo(4, 4); g.lineTo(w - 4, h - 4); g.stroke(); }), roughness: .9 });
-  [[8, -14], [9.1, -14], [8.5, -12.9], [-10, 10], [-10, 11.1], [14, 12]].forEach(([cx, cz]) => { P.add('crate', crate, crateM, placeM(x + cx, 0, z + cz, R(-.2, .2), 0, 0, 0)); addBox(x + cx - .55, x + cx + .55, z + cz - .55, z + cz + .55, 1); });
-  P.add('table', G.table, std(0x8a6040, .7), placeM(x + 6, 0, z + 6, .4, 0, 0, 0)); addBox(x + 5.1, x + 6.9, z + 5.4, z + 6.6, .8);
-  const tank = new THREE.CylinderGeometry(1.2, 1.2, 2.4, 16).translate(0, 1.6, 0); P.add('tank', tank, std(0x2a5a8a, .5, .2), placeM(x - 30, 0, z - 30, 0, 0, 0, 0)); addBox(x - 31.2, x - 28.8, z - 31.2, z - 28.8, 2.8);
-  P.add('gen', new THREE.BoxGeometry(1.6, 1, 1).translate(0, .5, 0), std(0xc8a020, .5, .3), placeM(x + 30, 0, z - 30, .2, 0, 0, 0)); addBox(x + 29.1, x + 30.9, z - 30.6, z - 29.4, 1);
-  for (let i = 0; i < 4; i++) { P.add('bed', new THREE.BoxGeometry(2, .35, 1.2).translate(0, .18, 0), std(0x5a4a2a, 1), placeM(x + 28, 0, z + 18 + i * 2, 0, 0, 0, 0)); P.add('nc:crop', new THREE.ConeGeometry(.25, .6, 5).translate(0, .6, 0), std(0x4a8a3a, .8), placeM(x + 28, 0, z + 18 + i * 2, 0, R(-.6, .6), 0, 0)); }
-  // fogata con troncos y piedras
-  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; P.add('stone', new THREE.DodecahedronGeometry(.25, 0), std(0x7a7670, .9), placeM(x + Math.cos(a) * .9, .12, z + Math.sin(a) * .9, a, 0, 0, 0)); }
-  for (let i = 0; i < 4; i++) P.add('log', new THREE.CylinderGeometry(.09, .1, 1.2, 6).rotateZ(Math.PI / 2), std(0x3a2a1a, .95), placeM(x, .15, z, i * .8, 0, 0, 0, 0, 0, .3));
-  for (const [lx, lz, r2] of [[-2.6, 0, Math.PI / 2], [2.6, 0, Math.PI / 2], [0, 2.6, 0]]) { P.add('bench', new THREE.BoxGeometry(2.2, .45, .45).translate(0, .22, 0), std(0x5a4030, .9), placeM(x + lx, 0, z + lz, r2, 0, 0, 0)); boxWorld(x + lx, z + lz, r2, 0, 0, 2.2, .45, .45); }
-  fireSprites(x, z); addBox(x - .9, x + .9, z - .9, z + .9, .6);
-  // reflectores
-  for (const [lx, lz] of [[-r + 2, -r + 2], [r - 2, -r + 2], [-r + 2, r - 2], [r - 2, r - 2]]) { P.add('pole', new THREE.CylinderGeometry(.1, .12, 7, 6).translate(0, 3.5, 0), std(0x3a3a3a, .5, .6), placeM(x + lx, 0, z + lz, 0, 0, 0, 0)); }
-  // camión militar estacionado
+  const P3 = new Parts(); const supBoxes = [];
+  [[8, -14], [9.1, -14], [8.5, -12.9], [-10, 10], [-10, 11.1], [14, 12]].forEach(([cx, cz]) => { P3.add('crate', crate, crateM, placeM(x + cx, 0, z + cz, R(-.2, .2), 0, 0, 0)); supBoxes.push([x + cx - .55, x + cx + .55, z + cz - .55, z + cz + .55, 1]); });
+  P3.add('table', G.table, std(0x8a6040, .7), placeM(x + 6, 0, z + 6, .4, 0, 0, 0)); supBoxes.push([x + 5.1, x + 6.9, z + 5.4, z + 6.6, .8]);
+  P3.add('tank', new THREE.CylinderGeometry(1.2, 1.2, 2.4, 16).translate(0, 1.6, 0), std(0x2a5a8a, .5, .2), placeM(x - 30, 0, z - 30, 0, 0, 0, 0)); supBoxes.push([x - 31.2, x - 28.8, z - 31.2, z - 28.8, 2.8]);
+  P3.add('gen', new THREE.BoxGeometry(1.6, 1, 1).translate(0, .5, 0), std(0xc8a020, .5, .3), placeM(x + 30, 0, z - 30, .2, 0, 0, 0)); supBoxes.push([x + 29.1, x + 30.9, z - 30.6, z - 29.4, 1]);
+  for (const [lx, lz] of [[-r + 2, -r + 2], [r - 2, -r + 2], [-r + 2, r - 2], [r - 2, r - 2]]) P3.add('pole', new THREE.CylinderGeometry(.1, .12, 7, 6).translate(0, 3.5, 0), std(0x3a3a3a, .5, .6), placeM(x + lx, 0, z + lz, 0, 0, 0, 0));
+  const supG = grpOf(P3, 'supplies'); supG.visible = false; const supCol = dynBoxes(supBoxes);
+  SZ.table = { x: x + 6, z: z + 7.4 };
+  SZ.setSupplies = on => { supG.visible = on; supCol.set(on); };
+  // ---- huerto
+  const P4 = new Parts();
+  for (let i = 0; i < 4; i++) { P4.add('bed', new THREE.BoxGeometry(2, .35, 1.2).translate(0, .18, 0), std(0x5a4a2a, 1), placeM(x + 28, 0, z + 18 + i * 2, 0, 0, 0, 0)); for (let k = 0; k < 3; k++) P4.add('nc:crop', new THREE.ConeGeometry(.22, .6, 5).translate(0, .6, 0), std(0x4a8a3a, .8), placeM(x + 27.4 + k * .6, 0, z + 18 + i * 2, 0, R(-.6, .6), 0, 0)); }
+  const garG = grpOf(P4, 'garden'); garG.visible = false; SZ.garden = { x: x + 26, z: z + 21 };
+  SZ.setGarden = on => { garG.visible = on; };
+  // ---- camión militar abandonado (siempre ahí)
+  const P5 = new Parts();
   const truck = mergeGeometries([new THREE.BoxGeometry(2.4, 1.2, 7).translate(0, 1.3, 0), new THREE.BoxGeometry(2.4, 1.4, 2).translate(0, 2.4, 2.4), new THREE.BoxGeometry(2.5, 1.8, 4.6).translate(0, 2.8, -1.1)]);
-  P.add('truck', truck, std(0x4a5236, .85), placeM(x - 34, 0, z + 8, 0, 0, 0, 0)); addBox(x - 35.3, x - 32.7, z + 4.4, z + 11.6, 3.5);
-  P.add('truckW', mergeGeometries([[-1, 2.2], [1, 2.2], [-1, -2], [1, -2]].map(([wx, wz]) => new THREE.CylinderGeometry(.55, .55, .4, 12).rotateZ(Math.PI / 2).translate(wx * 1.25, .55, wz))), std(0x151515, .9), placeM(x - 34, 0, z + 8, 0, 0, 0, 0));
-  P.build();
-  // árboles de la plaza
+  P5.add('truck', truck, std(0x4a5236, .85), placeM(x - 34, 0, z + 8, 0, 0, 0, 0)); addBox(x - 35.3, x - 32.7, z + 4.4, z + 11.6, 3.5);
+  P5.add('truckW', mergeGeometries([[-1, 2.2], [1, 2.2], [-1, -2], [1, -2]].map(([wx, wz]) => new THREE.CylinderGeometry(.55, .55, .4, 12).rotateZ(Math.PI / 2).translate(wx * 1.25, .55, wz))), std(0x151515, .9), placeM(x - 34, 0, z + 8, 0, 0, 0, 0));
+  grpOf(P5); SZ.truck = { x: x - 31.5, z: z + 8 };
+  // árboles de la plaza (se pueden talar para leña)
   for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; trees.push([x + Math.cos(a) * 36, z + Math.sin(a) * 36, R(.9, 1.15)]); }
-  itemSpots.push({ x: x + 6.2, y: .8, z: z + 6, kind: 'water' }, { x: x + 5.6, y: .8, z: z + 6.1, kind: 'can' }, { x: x + 8.5, y: 1.0, z: z - 13, kind: 'ammo' });
+  // provisiones tiradas al inicio
+  itemSpots.push({ x: x + 4.2, y: .03, z: z + 12, kind: 'water' }, { x: x + 4.6, y: .03, z: z + 12.3, kind: 'can' }, { x: x - 8.5, y: .03, z: z - 2, kind: 'ammo' });
 }
+// anima los escombros que se retiran (se hunden y desaparecen)
+export function updateSafeZone(dt) { for (const d of SZ.debris) if (d.removed && d.t !== undefined && d.grp.visible) { d.t += dt; const k = Math.min(1, d.t / .7); d.grp.scale.setScalar(1 - k * .9); d.grp.position.y = -k * .4; if (k >= 1) d.grp.visible = false; } }
 
 // ---------------------------------------------------------------- parque
 function buildPark() {

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as SU from 'three/addons/utils/SkeletonUtils.js';
-import { canvasTex, addBoxDyn, removeBox } from './util.js';
+import { canvasTex, addBoxDyn, removeBox, TREES, treeKey, regTree, unregTree } from './util.js';
 
 export const WORLD = 3000, CITY = 400, CH = 160;
 
@@ -300,13 +300,14 @@ function inst(geo, mat, list, cast, grp, color) {
   list.forEach((m, i) => im.setMatrixAt(i, m)); if (color) color.forEach((c, i) => im.setColorAt(i, c));
   im.castShadow = cast; im.receiveShadow = true; im.computeBoundingSphere(); grp.add(im); return im;
 }
+const _zero = new THREE.Matrix4().makeScale(0, 0, 0);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _v = new THREE.Vector3();
 const mtx = (x, y, z, ry, sx, sy = sx, sz = sx, rx = 0, rz = 0) => new THREE.Matrix4().compose(_v.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _s.set(sx, sy, sz));
 
 function buildChunk(cx, cz) {
-  const x0 = cx * CH, z0 = cz * CH; const ch = { cx, cz, grp: new THREE.Group(), boxes: [], geos: [], animals: [] };
+  const x0 = cx * CH, z0 = cz * CH; const ch = { cx, cz, grp: new THREE.Group(), boxes: [], geos: [], animals: [], trees: [] };
   rr = mulberry((cx * 73856093) ^ (cz * 19349663) ^ 12345);
-  const box = (ax0, ax1, az0, az1, top, base) => ch.boxes.push(addBoxDyn(ax0, ax1, az0, az1, top, base));
+  const box = (ax0, ax1, az0, az1, top, base) => { const id = addBoxDyn(ax0, ax1, az0, az1, top, base); ch.boxes.push(id); return id; };
   // terreno
   const seg = 32; const g = new THREE.PlaneGeometry(CH, CH, seg, seg); g.rotateX(-Math.PI / 2); const p = g.attributes.position; const col = new Float32Array(p.count * 3); const uv = g.attributes.uv;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i) + x0 + CH / 2, z = p.getZ(i) + z0 + CH / 2; const h = heightAt(x, z); p.setY(i, h); groundColor(x, z, h, _c); col[i * 3] = _c.r; col[i * 3 + 1] = _c.g; col[i * 3 + 2] = _c.b; uv.setXY(i, x / 9, z / 9); }
@@ -321,14 +322,24 @@ function buildChunk(cx, cz) {
     if (rr() > d * .95 || d < .3) { if (rr() < .02 && d > .02 && !inWater(x, z)) bush.push([x, z]); continue; }
     if (pine.length + oak.length >= nT) break; const h = heightAt(x, z); if (h < -.3) continue;
     const isPine = h > 35 || x < -1500 || fbm(x / 300, z / 300, 2) > .1; const sc = R(.85, 1.4);
-    (isPine ? pine : oak).push(mtx(x, h - .2, z, R(0, 6), sc, sc * R(.9, 1.2), sc, R(-.04, .04), R(-.04, .04)));
-    (isPine ? pc : oc).push(new THREE.Color().setHSL(isPine ? R(.27, .32) : R(.18, .26), isPine ? R(.22, .32) : R(.3, .4), isPine ? R(.3, .4) : R(.36, .46)));
-    box(x - .35 * sc, x + .35 * sc, z - .35 * sc, z + .35 * sc, h + 7, h - 1);
+    const m4 = mtx(x, h - .2, z, R(0, 6), sc, sc * R(.9, 1.2), sc, R(-.04, .04), R(-.04, .04));
+    const col4 = new THREE.Color().setHSL(isPine ? R(.27, .32) : R(.18, .26), isPine ? R(.22, .32) : R(.3, .4), isPine ? R(.3, .4) : R(.36, .46));
+    if (TREES.chopped.has(treeKey(x, z))) continue; // ya talado
+    const arr = isPine ? pine : oak; ch.trees.push({ x, z, y: h, s: sc, pine: isPine, i: arr.length, m: m4, col: col4 });
+    arr.push(m4); (isPine ? pc : oc).push(col4);
+    ch.trees[ch.trees.length - 1].box = box(x - .35 * sc, x + .35 * sc, z - .35 * sc, z + .35 * sc, h + 7, h - 1);
   }
   for (let i = 0; i < 18 * dens; i++) { const x = x0 + rr() * CH, z = z0 + rr() * CH, h = heightAt(x, z); if (h < -.2 || inCity(x, z, 30)) continue; const d = forestDensity(x, z); if (d < .2 && rr() < .6) continue; const s = R(.5, 1.4); bush.push([x, z, s]); }
   const nR = (z0 < -1100 ? 28 : 8) * dens; for (let i = 0; i < nR; i++) { const x = x0 + rr() * CH, z = z0 + rr() * CH, h = heightAt(x, z); if (inCity(x, z, 40)) continue; const r2 = roadNear(x, z); if (r2.s && r2.d < r2.s.r.w) continue; const s = R(.4, z0 < -1100 ? 3 : 1.4); rock.push(mtx(x, h - s * .25, z, R(0, 6), s, s * R(.5, .8), s * R(.8, 1.2))); if (s > 1) box(x - s * .7, x + s * .7, z - s * .7, z + s * .7, h + s * .45, h - 1); }
-  inst(TG.pineT, barkMat, pine, true, ch.grp); inst(TG.pineL, leafMat, pine, true, ch.grp, pc);
-  inst(TG.oakT, barkMat, oak, true, ch.grp); inst(TG.oakL, leafMat, oak, true, ch.grp, oc);
+  const PT = inst(TG.pineT, barkMat, pine, true, ch.grp), PL = inst(TG.pineL, leafMat, pine, true, ch.grp, pc);
+  const OT = inst(TG.oakT, barkMat, oak, true, ch.grp), OL = inst(TG.oakL, leafMat, oak, true, ch.grp, oc);
+  // árboles talables: al talar se oculta la instancia y se quita su colisión
+  for (const t of ch.trees) {
+    const ims = t.pine ? [PT, PL] : [OT, OL];
+    t.fall = { geos: t.pine ? [TG.pineT, TG.pineL] : [TG.oakT, TG.oakL], mats: [barkMat, leafMat], matrix: t.m, color: t.col };
+    t.hide = () => { for (const im of ims) if (im) { im.setMatrixAt(t.i, _zero); im.instanceMatrix.needsUpdate = true; } const j = ch.boxes.indexOf(t.box); if (j >= 0) ch.boxes.splice(j, 1); removeBox(t.box); unregTree(t); TREES.chopped.add(t.key); };
+    regTree(t);
+  }
   inst(TG.bush, leafMat, bush.map(([x, z, s = R(.6, 1.3)]) => mtx(x, heightAt(x, z) - .1, z, R(0, 6), s, s * R(.7, 1), s)), false, ch.grp, bush.map(() => new THREE.Color().setHSL(R(.2, .28), .4, R(.32, .42))));
   inst(TG.rock, rockMat, rock, true, ch.grp);
   // carreteras
@@ -357,6 +368,7 @@ function buildChunk(cx, cz) {
   scene.add(ch.grp); return ch;
 }
 function disposeChunk(ch) {
+  for (const t of ch.trees) unregTree(t);
   scene.remove(ch.grp); ch.boxes.forEach(removeBox); ch.geos.forEach(g => g.dispose());
   ch.grp.traverse(o => { if (o.isInstancedMesh) o.dispose(); });
   for (const a of ch.animals) { const i = animals.indexOf(a); if (i >= 0) animals.splice(i, 1); scene.remove(a.obj); }

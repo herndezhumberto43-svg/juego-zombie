@@ -203,3 +203,47 @@ export function ricochet(p) {
 export function glass(p) {
   if (!ctx || !enabled) return; for (let i = 0; i < 6; i++) setTimeout(() => click(rand(4000, 8000), .25, .05), i * rand(20, 60));
 }
+
+// --- trabajo: hacha, árbol cayendo, escombros, martillo, radio ---
+export function chop(p) {
+  if (!ctx || !enabled) return; const t = ctx.currentTime, out = p ? panner(p) : sfx;
+  const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(rand(210, 260), t); o.frequency.exponentialRampToValueAtTime(90, t + .09);
+  const g = ctx.createGain(); env(g, t, .002, .9, .12); o.connect(g).connect(out); o.start(t); o.stop(t + .2);
+  const n = noiseSrc(); const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = rand(1100, 1500); f.Q.value = 3;
+  const ng = ctx.createGain(); env(ng, t, .001, .7, .07); n.connect(f).connect(ng).connect(out); if (!p) ng.connect(verb); n.start(t); n.stop(t + .15);
+}
+export function treeFall(p) {
+  if (!ctx || !enabled) return; const t = ctx.currentTime, out = panner(p);
+  // crujido de la madera
+  for (let i = 0; i < 7; i++) { const tt = t + i * .09 + rand(0, .04); const n = noiseSrc(); const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = rand(500, 900); f.Q.value = 9; const g = ctx.createGain(); env(g, tt, .005, .5, .08); n.connect(f).connect(g).connect(out); n.start(tt); n.stop(tt + .12); }
+  // golpe contra el suelo y ramas
+  const tt = t + 1.25; const o = ctx.createOscillator(); o.frequency.setValueAtTime(70, tt); o.frequency.exponentialRampToValueAtTime(28, tt + .45);
+  const g = ctx.createGain(); env(g, tt, .01, 1.4, .6); o.connect(g).connect(out); o.start(tt); o.stop(tt + .7);
+  const n = noiseSrc(); const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2400; const ng = ctx.createGain(); env(ng, tt, .01, .8, .9); n.connect(f).connect(ng).connect(out); n.start(tt); n.stop(tt + 1);
+}
+export function scrape() {
+  if (!ctx || !enabled) return; const t = ctx.currentTime;
+  const n = noiseSrc(); const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(rand(300, 500), t); f.frequency.linearRampToValueAtTime(rand(700, 1100), t + .35); f.Q.value = 2;
+  const g = ctx.createGain(); env(g, t, .04, .45, .35); n.connect(f).connect(g).connect(sfx); n.start(t); n.stop(t + .5);
+  setTimeout(() => click(rand(500, 800), .5, .08), rand(250, 380));
+}
+export function hammer(p) {
+  if (!ctx || !enabled) return; const t = ctx.currentTime, out = p ? panner(p) : sfx;
+  const o = ctx.createOscillator(); o.type = 'square'; o.frequency.setValueAtTime(rand(380, 460), t); o.frequency.exponentialRampToValueAtTime(160, t + .05);
+  const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1800; const g = ctx.createGain(); env(g, t, .001, .45, .07); o.connect(f).connect(g).connect(out); o.start(t); o.stop(t + .1);
+}
+export function radio() {
+  if (!ctx || !enabled) return; const t = ctx.currentTime;
+  // estática que sube y baja, con "voz" filtrada
+  const n = noiseSrc(); const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1800; f.Q.value = 1.2;
+  const g = ctx.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.25, t + .05); g.gain.setValueAtTime(.25, t + 2.2); g.gain.exponentialRampToValueAtTime(.0001, t + 2.6);
+  n.connect(f).connect(g).connect(sfx); n.start(t); n.stop(t + 2.7);
+  for (let i = 0; i < 9; i++) { const tt = t + .3 + i * .2 + rand(0, .06); const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(rand(140, 230), tt); o.frequency.linearRampToValueAtTime(rand(120, 200), tt + .16);
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = rand(900, 1500); bp.Q.value = 4; const og = ctx.createGain(); env(og, tt, .02, .12, .14); o.connect(bp).connect(og).connect(sfx); o.start(tt); o.stop(tt + .2); }
+  click(2600, .4, .03);
+}
+export function fireStart() {
+  if (!ctx || !enabled) return; const t = ctx.currentTime;
+  const n = noiseSrc(); const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(3000, t + .6);
+  const g = ctx.createGain(); env(g, t, .3, .5, .9); n.connect(f).connect(g).connect(sfx); n.start(t); n.stop(t + 1.4);
+}

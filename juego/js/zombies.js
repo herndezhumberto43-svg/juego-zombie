@@ -61,6 +61,57 @@ export function spawnNPC(kind, x, z, ry, outfit) {
   return { obj: g, mixer: mx };
 }
 
+// ---- sobrevivientes: mismo cuerpo, distinta ropa (y niños a escala con cabeza un poco más grande)
+const texCache = new Map();
+function texCanvas(tex, fn) {
+  const img = tex.image; const w = Math.min(img.width, 1024), h = Math.min(img.height, 1024);
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(img, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h); fn(d.data); g.putImageData(d, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.flipY = tex.flipY; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = tex.wrapS; t.wrapT = tex.wrapT; return t;
+}
+// gris claro: el color del material decide el color de la prenda
+const greyMap = tex => texCanvas(tex, p => { for (let i = 0; i < p.length; i += 4) { const l = Math.min(255, (p[i] * .3 + p[i + 1] * .59 + p[i + 2] * .11) * 1.25 + 18); p[i] = p[i + 1] = p[i + 2] = l; } });
+// Michelle es una sola textura: se tiñe la ropa (grises/negros y acentos rojos) y se respeta piel y cabello
+function tintMich(tex, top, accent, bottom) {
+  const T = new THREE.Color(top), A2 = new THREE.Color(accent ?? top), B = new THREE.Color(bottom ?? 0x3a4a6a);
+  return texCanvas(tex, p => {
+    for (let i = 0; i < p.length; i += 4) {
+      const r = p[i] / 255, g = p[i + 1] / 255, b = p[i + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), s = mx ? (mx - mn) / mx : 0;
+      let h = 0; if (mx !== mn) { h = mx === r ? ((g - b) / (mx - mn)) % 6 : mx === g ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4; h *= 60; if (h < 0) h += 360; }
+      let C = null, k = 0;
+      if (s > .4 && h > 38 && h < 70) { C = B; k = .25 + mx * .95; }            // pantalón (amarillo en el original)
+      else if (s < .22 && mx > .12 && mx < .75) { C = T; k = .3 + mx * 1.6; }    // blusa gris/negra
+      else if (s > .35 && ((h < 14 || h > 340) || (h > 165 && h < 205))) { C = A2; k = .55 + mx * .9; } // detalles rojos y turquesa
+      if (C) { p[i] = Math.min(255, C.r * k * 255); p[i + 1] = Math.min(255, C.g * k * 255); p[i + 2] = Math.min(255, C.b * k * 255); }
+    }
+  });
+}
+export function makeHuman(def) {
+  const kind = def.kind; const o = SU.clone(SRC[kind].scene);
+  o.traverse(m => {
+    if (!m.isMesh) return; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
+    const n = m.material.name;
+    if (kind === 'rpm') {
+      if (n === 'Wolf3D_Beard' && (def.child || def.beard === false)) m.visible = false;
+      if (n === 'Wolf3D_Headwear' && def.hat === false) m.visible = false;
+      const c = def.outfit?.[n];
+      if (c !== undefined) { const key = m.material.uuid + '|' + c; let mt = texCache.get(key); if (!mt) { mt = m.material.clone(); if (m.material.map) mt.map = greyMap(m.material.map); mt.color = new THREE.Color(c); texCache.set(key, mt); } m.material = mt; }
+      else if (def.skin && (n === 'Wolf3D_Skin' || n === 'Wolf3D_Body')) { m.material = m.material.clone(); m.material.color = new THREE.Color(def.skin); }
+    } else if (kind === 'mich' && def.outfit) {
+      const key = 'mich|' + def.outfit.top + '|' + def.outfit.accent + '|' + def.outfit.bottom; let mt = texCache.get(key);
+      if (!mt) { mt = m.material.clone(); mt.map = tintMich(m.material.map, def.outfit.top, def.outfit.accent, def.outfit.bottom); texCache.set(key, mt); } m.material = mt;
+    }
+  });
+  const g = new THREE.Group(); g.add(o); if (kind === 'soldier') o.rotation.y = Math.PI;
+  const pre = kind === 'rpm' ? '' : 'mixamorig'; const bn = n => o.getObjectByName(pre + n);
+  if (def.child) { o.scale.multiplyScalar(def.scale || .62); bn('Head')?.scale.setScalar(1.22); }
+  scene.add(g);
+  const mx = new THREE.AnimationMixer(o); const acts = {};
+  for (const k of ['Idle', 'Walk', 'Run']) { acts[k] = mx.clipAction(CLIPS[kind][k]); acts[k].play(); acts[k].setEffectiveWeight(k === 'Idle' ? 1 : 0); acts[k].time = R(0, 2); }
+  const bones = { hips: bn('Hips'), lu: bn('LeftUpLeg'), ll: bn('LeftLeg'), lft: bn('LeftFoot'), ru: bn('RightUpLeg'), rl: bn('RightLeg'), rft: bn('RightFoot'), la: bn('LeftArm'), lf: bn('LeftForeArm'), lh: bn('LeftHand'), ra: bn('RightArm'), rf: bn('RightForeArm'), rh: bn('RightHand'), sp: bn('Spine1'), sp2: bn('Spine2') || bn('Spine1'), head: bn('Head') };
+  return { obj: g, model: o, mixer: mx, acts, bones };
+}
+
 export function spawnZombie(x, z, force) {
   const k = rnd(); const kind = force || (k < .55 ? 'rpm' : k < .8 ? 'soldier' : 'mich');
   const o = SU.clone(SRC[kind].scene);
@@ -123,11 +174,12 @@ export function damage(z, amount, head, dir) {
 export function noise(p, r) { for (const z of zombies) if (z.alive && z.obj.position.distanceTo(p) < r) { z.state = 'chase'; z.lastSeen = 0; } }
 
 const inSafe = (x, z, m = 0) => Math.abs(x - SAFE.x) < SAFE.r + m && Math.abs(z - SAFE.z) < SAFE.r + m;
-export function validSpawn(x, z) { return Math.abs(x) < WORLD - 20 && Math.abs(z) < WORLD - 20 && !inSafe(x, z, 12) && !inWater(x, z) && !pointBlocked(x, walkHeight(x, z) + 1, z); }
+// SAFE.active: fogata encendida (ya no aparecen zombies dentro); SAFE.fenced: cerca completa (no pueden entrar)
+export function validSpawn(x, z) { return Math.abs(x) < WORLD - 20 && Math.abs(z) < WORLD - 20 && !(SAFE.active && inSafe(x, z, 12)) && !inWater(x, z) && !pointBlocked(x, walkHeight(x, z) + 1, z); }
 
 const _q = new THREE.Quaternion(), _ax = new THREE.Vector3();
 export function updateZombies(dt, player, t, onHitPlayer) {
-  const pp = player.pos; const pSafe = inSafe(pp.x, pp.z, -1);
+  const pp = player.pos; const pSafe = SAFE.fenced && inSafe(pp.x, pp.z, -1);
   for (let i = zombies.length - 1; i >= 0; i--) {
     const z = zombies[i]; const zp = z.obj.position;
     const dx = pp.x - zp.x, dz = pp.z - zp.z, d = Math.hypot(dx, dz);
@@ -172,7 +224,7 @@ export function updateZombies(dt, player, t, onHitPlayer) {
     if (d < .7) { zp.x = pp.x - dx / d * .7; zp.z = pp.z - dz / d * .7; }
     collide(zp, .32);
     zp.y = walkHeight(zp.x, zp.z);
-    if (inSafe(zp.x, zp.z, 2)) { const ex = zp.x - SAFE.x, ez = zp.z - SAFE.z; if (Math.abs(ex) > Math.abs(ez)) zp.x = SAFE.x + Math.sign(ex) * (SAFE.r + 2); else zp.z = SAFE.z + Math.sign(ez) * (SAFE.r + 2); z.heading += Math.PI; }
+    if (SAFE.fenced && inSafe(zp.x, zp.z, 2)) { const ex = zp.x - SAFE.x, ez = zp.z - SAFE.z; if (Math.abs(ex) > Math.abs(ez)) zp.x = SAFE.x + Math.sign(ex) * (SAFE.r + 2); else zp.z = SAFE.z + Math.sign(ez) * (SAFE.r + 2); z.heading += Math.PI; }
     // atorado contra algo: cambia de rumbo
     const moved = Math.hypot(zp.x - ox, zp.z - oz);
     if (want > .3 && moved < want * dt * .25) { z.stuck += dt; if (z.stuck > .6) { z.heading = z.obj.rotation.y + R(1.2, 2.2) * (rnd() < .5 ? -1 : 1); if (z.state === 'chase') { z.state = 'wander'; z.wanderT = 1.2; setTimeout(() => { if (z.alive) z.state = 'chase'; }, 1200); } z.stuck = 0; } } else z.stuck = 0;

@@ -35,7 +35,7 @@ export const colliders = [];
 export function addBox(x0, x1, z0, z1, h = 4) {
   if (x0 > x1) [x0, x1] = [x1, x0];
   if (z0 > z1) [z0, z1] = [z1, z0];
-  colliders.push({ x0, x1, z0, z1, h });
+  colliders.push({ x0, x1, z0, z1, h }); return colliders.length - 1;
 }
 // rejilla espacial para buscar cajas cercanas rápido
 const CELL = 16; const grid = new Map();
@@ -127,4 +127,21 @@ function rayAABB(o, d, c) {
   }
   if (tmin > 0) { _n[0] = ax === 0 ? sg : 0; _n[1] = ax === 1 ? sg : 0; _n[2] = ax === 2 ? sg : 0; }
   return tmin;
+}
+
+// ---- árboles que se pueden talar (ciudad y bosque), en una rejilla de 8 m
+// cada árbol: { x, z, y, s, hide(), fall: { geos, mats, matrix } }
+export const TREES = { cells: new Map(), chopped: new Set() };
+const TC = 8;
+export const treeKey = (x, z) => Math.round(x * 4) + ',' + Math.round(z * 4);
+export function regTree(t) { t.key = treeKey(t.x, t.z); t.cell = Math.floor(t.x / TC) * 10007 + Math.floor(t.z / TC); let l = TREES.cells.get(t.cell); if (!l) TREES.cells.set(t.cell, l = []); l.push(t); return t; }
+export function unregTree(t) { const l = TREES.cells.get(t.cell); if (l) { const i = l.indexOf(t); if (i >= 0) l.splice(i, 1); } }
+export function nearestTree(x, z, r, ok) {
+  let best = null, bd = r;
+  for (let gx = Math.floor((x - r) / TC); gx <= Math.floor((x + r) / TC); gx++)
+    for (let gz = Math.floor((z - r) / TC); gz <= Math.floor((z + r) / TC); gz++) {
+      const l = TREES.cells.get(gx * 10007 + gz); if (!l) continue;
+      for (const t of l) { const d = Math.hypot(t.x - x, t.z - z); if (d < bd && (!ok || ok(t))) { bd = d; best = t; } }
+    }
+  return best;
 }

@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { R, clamp, damp, collide, buildGrid, rayBoxes, rayHit, setSeed, groundAt } from './util.js';
-import { buildWorld, updateWorld, interiors, itemSpots, SAFE, PARK, roadPoint, HALF, GRID, ROAD, blocks, fires, decalGeo, decalMat, addFire } from './world.js';
+import { buildWorld, updateWorld, interiors, itemSpots, SAFE, PARK, roadPoint, HALF, GRID, ROAD, blocks, fires, decalGeo, decalMat, addFire, SZ, updateSafeZone } from './world.js';
 import * as T from './terrain.js';
-import { initZombies, spawnZombie, spawnCorpse, updateZombies, rayZombies, damage, noise, zombies, validSpawn, spawnNPC } from './zombies.js';
+import { initZombies, spawnZombie, spawnCorpse, updateZombies, rayZombies, damage, noise, zombies, validSpawn } from './zombies.js';
 import * as A from './audio.js';
+import * as C from './colony.js';
 
 const $ = id => document.getElementById(id);
 const isTouch = matchMedia('(pointer: coarse)').matches;
@@ -97,11 +98,6 @@ const muzzleTip = new THREE.Object3D(); muzzleTip.position.set(0, .015, .76); ri
 const fireTex = new THREE.CanvasTexture((() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,250,220,1)'); gr.addColorStop(.35, 'rgba(255,180,60,.9)'); gr.addColorStop(1, 'rgba(255,90,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c; })());
 const flashSpr = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); flashSpr.scale.setScalar(.5); flashSpr.visible = false; scene.add(flashSpr);
 
-// aliados en la zona segura
-const npcs = [
-  { ...spawnNPC('mich', SAFE.x - 2.4, SAFE.z - 1.2, 1.1), name: 'Ana', role: 'médica', next: 0 },
-  { ...spawnNPC('soldier', SAFE.x + 2.2, SAFE.z - 1.6, -1.0), name: 'Raúl', role: 'exmilitar', next: 0 },
-];
 
 // objetos para recoger
 const ITEM = {
@@ -143,6 +139,9 @@ T.buildCitySilhouette(blocks);
 const worldMap = T.worldMapCanvas(isTouch ? 320 : 400);
 T.updateTerrain(new THREE.Vector3(SAFE.x, 0, SAFE.z), 0, 0, true);
 let zoneNow = null;
+// colonia: misión de la zona segura y sobrevivientes
+C.initColony(scene, { toast: (m, s) => toast(m, s), minutes: () => gameMin, player });
+const pAxe = C.makeTool('axe'), pHammer = C.makeTool('hammer');
 document.querySelectorAll('[data-q]').forEach(x => x.classList.toggle('on', +x.dataset.q === q0));
 
 // ---------------------------------------------------------------- HUD
@@ -156,7 +155,12 @@ $('stats').innerHTML = STATS.map(([k, n, c]) => `<div class="st" id="st-${k}"><s
 const statEls = STATS.map(([k]) => [k, $('st-' + k), $('st-' + k).querySelector('i')]);
 $('slots').innerHTML = ['can', 'water', 'med'].map(k => `<div class="slot glass" data-slot="${k}" role="button" aria-label="${ITEM[k].name}">${ICONS[k]}<em></em></div>`).join('');
 document.querySelectorAll('[data-slot]').forEach(el => el.addEventListener('pointerdown', e => { e.preventDefault(); useItem(el.dataset.slot); }));
-let toastT = 0;
+let toastT = 0, objHTML = '';
+function drawObjective() {
+  const o = C.objective();
+  const h = `<b>${o.title}</b>${o.lines.map(l => `<div>${l}</div>`).join('')}<div class="w"><span>LEÑA ${o.wood}/${C.WOOD_MAX}</span>${C.state.lit ? `<span>PILA ${o.pile}</span>` : ''}${o.fuelH ? `<span>🔥 ${o.fuelH} h</span>` : ''}</div>`;
+  if (h !== objHTML) { objHTML = h; $('obj').innerHTML = h; }
+}
 function toast(msg, s = 2.4) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); toastT = s; }
 function updateHUD() {
   for (const [k, row, bar] of statEls) { const v = clamp(player[k], 0, 100); bar.style.width = v + '%'; row.classList.toggle('low', v < 25); }
@@ -338,11 +342,11 @@ function shoot() {
 }
 
 // ---------------------------------------------------------------- usar (recoger, hablar, puertas)
-let nearest = null;
+let nearest = null, work = null; // work: acción con tiempo (talar, retirar escombros, construir)
 function findUsable() {
   let best = null, bd = 2.0;
   for (const it of items) { if (it.taken) continue; const d = Math.hypot(it.x - player.pos.x, it.z - player.pos.z); if (d < bd && Math.abs(it.y - player.pos.y - 1) < 1.3) { bd = d; best = { type: 'item', it, label: 'Recoger ' + ITEM[it.kind].name }; } }
-  for (const n of npcs) { const d = n.obj.position.distanceTo(player.pos); if (d < 2.4 && d < bd + .5) { bd = d; best = { type: 'npc', n, label: `Hablar con ${n.name} (${n.role})` }; } }
+  if (!best) { const c = C.usable(player.pos); if (c) best = { type: 'colony', c, label: c.label }; }
   if (!best) for (const w of T.wells) if (Math.hypot(w.x - player.pos.x, w.z - player.pos.z) < 2.2) best = { type: 'drink', label: 'Sacar agua del pozo y beber' };
   if (!best && T.inWater(player.pos.x, player.pos.z)) best = { type: 'drink', label: 'Beber agua' };
   return best;
@@ -359,13 +363,11 @@ function use() {
   } else if (nearest.type === 'drink') {
     if (player.water > 97) return toast('No tienes sed');
     player.water = Math.min(100, player.water + 35); A.drink(); toast('Bebiste agua  +35 sed'); updateHUD();
-  } else if (nearest.type === 'npc') {
-    const n = nearest.n;
-    if (gameMin < n.next) { toast(n.name === 'Ana' ? 'Ana: "Ya te revisé. Vuelve más tarde."' : 'Raúl: "No me queda más por ahora. Sal a buscar."', 3); return; }
-    n.next = gameMin + 120;
-    if (n.name === 'Ana') { player.hp = 100; A.bandage(); toast('Ana: "Quédate quieto… listo, te curé las heridas."', 3.2); }
-    else { player.reserve += 30; A.reloadSound(); toast('Raúl: "Toma 30 balas. No las desperdicies."', 3.2); }
-    updateHUD();
+  } else if (nearest.type === 'colony') {
+    const c = nearest.c;
+    if (c.now) { c.now(); updateHUD(); }
+    else if (c.info) toast(c.info, 3);
+    else if (c.work && !work) { if (player.stance) setStance(0); work = { ...c.work, t: 0, label: c.label, x: c.work.tree ? c.work.tree.x : null, z: c.work.tree ? c.work.tree.z : null, snd: 0 }; }
   }
 }
 
@@ -386,10 +388,34 @@ function die(why) {
 // ---------------------------------------------------------------- pantallas
 let started = false, paused = false;
 $('sLoad').classList.add('hide'); $('sStart').classList.remove('hide');
-$('bPlay').addEventListener('click', () => {
+// ---- guardado automático (en el navegador del dispositivo)
+const SAVE_KEY = 'valle-silencio-v1';
+function readSave() { try { const d = JSON.parse(localStorage.getItem(SAVE_KEY)); return d && d.v === 1 ? d : null; } catch (e) { return null; } }
+function writeSave() {
+  if (!started || !player.alive) return;
+  const P = player; const d = { v: 1, gameMin, p: { x: +P.pos.x.toFixed(2), z: +P.pos.z.toFixed(2), hp: P.hp, food: P.food, water: P.water, energy: P.energy, mag: P.mag, reserve: P.reserve, inv: P.inv, kills: P.kills }, col: C.serialize() };
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) { }
+}
+addEventListener('pagehide', writeSave);
+document.addEventListener('visibilitychange', () => { if (document.hidden) writeSave(); });
+const saved = readSave();
+if (saved) { $('bContinue').classList.remove('hide'); $('bContinue').textContent = `CONTINUAR · DÍA ${Math.floor(saved.gameMin / 1440) + 1}`; $('bPlay').textContent = 'NUEVA PARTIDA'; $('bPlay').classList.add('sec'); }
+function startGame(msg) {
   A.initAudio(); started = true; window.__started = true; $('sStart').classList.add('hide'); $('hud').classList.add('on');
-  toast('Estás en la zona segura. Sal a buscar provisiones.', 3.5);
+  toast(msg, 6); drawObjective();
   if (document.documentElement.requestFullscreen && isTouch) document.documentElement.requestFullscreen().catch(() => {});
+}
+$('bPlay').addEventListener('click', () => {
+  if (saved && !confirm('¿Empezar una partida nueva? Se borrará la partida guardada.')) return;
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) { }
+  C.newGame();
+  startGame('Esta plaza puede ser tu refugio. Despéjala: elimina a los zombies y retira los escombros.');
+});
+$('bContinue').addEventListener('click', () => {
+  const d = saved; gameMin = d.gameMin; Object.assign(player, { hp: d.p.hp, food: d.p.food, water: d.p.water, energy: d.p.energy, mag: d.p.mag, reserve: d.p.reserve, inv: d.p.inv, kills: d.p.kills });
+  player.pos.set(d.p.x, T.walkHeight(d.p.x, d.p.z), d.p.z); T.updateTerrain(player.pos, 0, 0, true);
+  C.load(d.col); updateHUD();
+  startGame(`Día ${Math.floor(gameMin / 1440) + 1}. Continúas donde te quedaste.`);
 });
 function setPause(p) { if (mapOpen && !p) return; paused = p; $('sPause').classList.toggle('hide', !p); A.suspend(p); }
 // mapa completo: tocar el minimapa
@@ -404,7 +430,7 @@ $('bMapClose').addEventListener('click', () => setMap(false));
 $('bigmap').addEventListener('click', e => { if (e.target.id === 'bigmap') setMap(false); });
 $('bPause').addEventListener('click', () => setPause(true));
 $('bResume').addEventListener('click', () => setPause(false));
-$('bRestart').addEventListener('click', () => location.reload());
+$('bRestart').addEventListener('click', () => { if (!confirm('¿Empezar de nuevo? Se borrará la partida guardada.')) return; try { localStorage.removeItem(SAVE_KEY); } catch (e) { } location.reload(); });
 $('bAgain').addEventListener('click', () => location.reload());
 $('bSnd').addEventListener('click', e => { const on = !A.soundOn(); A.setSound(on); e.target.classList.toggle('on', on); e.target.textContent = on ? 'Sí' : 'No'; });
 document.addEventListener('visibilitychange', () => { if (document.hidden && started && player.alive && !mapOpen) setPause(true); });
@@ -417,15 +443,18 @@ function drawMinimap() {
   mg.drawImage(worldMap, -T.WORLD, -T.WORLD, 2 * T.WORLD, 2 * T.WORLD);
   mg.fillStyle = '#5c5e5c';
   for (let i = -HALF; i <= HALF; i += GRID) { mg.fillRect(-HALF - 9, i - ROAD / 2, 2 * HALF + 18, ROAD); mg.fillRect(i - ROAD / 2, -HALF - 9, ROAD, 2 * HALF + 18); }
-  mg.fillStyle = 'rgba(120,200,110,.55)'; mg.fillRect(SAFE.x - SAFE.r, SAFE.z - SAFE.r, SAFE.r * 2, SAFE.r * 2);
+  mg.fillStyle = SAFE.active ? 'rgba(120,200,110,.55)' : 'rgba(255,190,90,.28)'; mg.fillRect(SAFE.x - SAFE.r, SAFE.z - SAFE.r, SAFE.r * 2, SAFE.r * 2);
   mg.fillStyle = '#8a8478'; for (const r of interiors) mg.fillRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0);
   mg.fillStyle = '#ffd36a'; for (const it of items) if (!it.taken && Math.abs(it.x - player.pos.x) < 100 && Math.abs(it.z - player.pos.z) < 100) mg.fillRect(it.x - 1.2, it.z - 1.2, 2.4, 2.4);
   mg.fillStyle = '#ff4a3a'; for (const z of zombies) if (z.alive) { mg.beginPath(); mg.arc(z.obj.position.x, z.obj.position.z, 1.8, 0, 7); mg.fill(); }
+  for (const s of C.survivors) if (!s.hidden) { mg.fillStyle = s.state === 'pending' ? '#ffd23a' : '#9ae08a'; mg.beginPath(); mg.arc(s.obj.position.x, s.obj.position.z, s.state === 'pending' ? 3.2 + Math.sin(t * 6) : 2, 0, 7); mg.fill(); }
   mg.restore();
   mg.fillStyle = '#fff'; mg.beginPath(); mg.moveTo(W / 2, W / 2 - 9); mg.lineTo(W / 2 - 6, W / 2 + 6); mg.lineTo(W / 2 + 6, W / 2 + 6); mg.fill();
   // flecha a la zona segura
   const sx = SAFE.x - player.pos.x, sz = SAFE.z - player.pos.z; const sd = Math.hypot(sx, sz);
-  if (sd > 90) { const a = Math.atan2(sx, sz) - yaw; const r = 128; mg.fillStyle = '#9ae08a'; mg.beginPath(); mg.arc(W / 2 - Math.sin(a) * r, W / 2 - Math.cos(a) * r, 7, 0, 7); mg.fill(); }
+  if (sd > 90) { const a = Math.atan2(sx, sz) - yaw; const r = 128; mg.fillStyle = SAFE.active ? '#9ae08a' : '#ffbe5a'; mg.beginPath(); mg.arc(W / 2 - Math.sin(a) * r, W / 2 - Math.cos(a) * r, 7, 0, 7); mg.fill(); }
+  // flecha amarilla hacia quien pide ayuda
+  for (const m of C.markers()) if (m.kind === 'help') { const hx = m.x - player.pos.x, hz = m.z - player.pos.z; if (Math.hypot(hx, hz) * 1.6 > 125) { const a = Math.atan2(hx, hz) - yaw; const r = 128; const cx = W / 2 - Math.sin(a) * r, cy = W / 2 - Math.cos(a) * r; mg.fillStyle = '#ffd23a'; mg.beginPath(); mg.arc(cx, cy, 9, 0, 7); mg.fill(); mg.fillStyle = '#1a1208'; mg.font = '900 13px system-ui'; mg.textAlign = 'center'; mg.fillText('!', cx, cy + 5); } }
 }
 
 const bm = $('bm'), bg = bm.getContext('2d');
@@ -439,8 +468,9 @@ function drawBigMap() {
   bg.fillStyle = '#6a8a4a'; bg.fillRect(PARK.x - 46, PARK.z - 46, 92, 92);
   const colB = { b: '#86817a', o: '#c9b37a', h: '#a8906e', s: '#c98a5a' };
   for (const b of blocks) { bg.fillStyle = colB[b.t]; bg.fillRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d); }
-  bg.fillStyle = 'rgba(120,210,110,.55)'; bg.fillRect(SAFE.x - SAFE.r, SAFE.z - SAFE.r, SAFE.r * 2, SAFE.r * 2);
-  bg.strokeStyle = '#9ae08a'; bg.lineWidth = 2; bg.strokeRect(SAFE.x - SAFE.r, SAFE.z - SAFE.r, SAFE.r * 2, SAFE.r * 2);
+  bg.fillStyle = SAFE.active ? 'rgba(120,210,110,.55)' : 'rgba(255,190,90,.3)'; bg.fillRect(SAFE.x - SAFE.r, SAFE.z - SAFE.r, SAFE.r * 2, SAFE.r * 2);
+  bg.strokeStyle = SAFE.active ? '#9ae08a' : '#ffbe5a'; bg.lineWidth = 2; if (!SAFE.fenced) bg.setLineDash([6, 5]); bg.strokeRect(SAFE.x - SAFE.r, SAFE.z - SAFE.r, SAFE.r * 2, SAFE.r * 2); bg.setLineDash([]);
+  for (const s of C.survivors) if (!s.hidden) { bg.fillStyle = s.state === 'pending' ? '#ffd23a' : '#9ae08a'; bg.beginPath(); bg.arc(s.obj.position.x, s.obj.position.z, s.state === 'pending' ? 7 : 3.5, 0, 7); bg.fill(); if (s.state === 'pending') { bg.fillStyle = '#1a1208'; bg.font = '900 10px system-ui'; bg.textAlign = 'center'; bg.fillText('!', s.obj.position.x, s.obj.position.z + 3.5); } }
   bg.fillStyle = '#ff9a3a'; for (const f of fires) { bg.beginPath(); bg.arc(f.x, f.z, 5, 0, 7); bg.fill(); }
   bg.fillStyle = '#ffd36a'; for (const it of items) if (!it.taken && Math.hypot(it.x - player.pos.x, it.z - player.pos.z) < 90) bg.fillRect(it.x - 2, it.z - 2, 4, 4);
   bg.fillStyle = '#ff4a3a'; for (const z of zombies) if (z.alive && z.obj.position.distanceTo(player.pos) < 80) { bg.beginPath(); bg.arc(z.obj.position.x, z.obj.position.z, 2.6, 0, 7); bg.fill(); }
@@ -455,7 +485,8 @@ function drawWorldMap(S, dpr) {
   bg.setTransform(1, 0, 0, 1, 0, 0); bg.imageSmoothingEnabled = true; bg.drawImage(worldMap, 0, 0, S, S);
   // la ciudad con sus calles
   bg.fillStyle = '#5a5c5a'; for (let i = -HALF; i <= HALF; i += GRID) { const [a, b] = P(-HALF - 9, i - ROAD / 2); bg.fillRect(a, b, (2 * HALF + 18) * k, Math.max(1, ROAD * k)); const [c, d] = P(i - ROAD / 2, -HALF - 9); bg.fillRect(c, d, Math.max(1, ROAD * k), (2 * HALF + 18) * k); }
-  { const [a, b] = P(SAFE.x - SAFE.r, SAFE.z - SAFE.r); bg.fillStyle = 'rgba(120,210,110,.8)'; bg.fillRect(a, b, SAFE.r * 2 * k, SAFE.r * 2 * k); }
+  { const [a, b] = P(SAFE.x - SAFE.r, SAFE.z - SAFE.r); bg.fillStyle = SAFE.active ? 'rgba(120,210,110,.8)' : 'rgba(255,190,90,.8)'; bg.fillRect(a, b, SAFE.r * 2 * k, SAFE.r * 2 * k); }
+  for (const m of C.markers()) if (m.kind === 'help') { const [a, b] = P(m.x, m.z); bg.fillStyle = '#ffd23a'; bg.beginPath(); bg.arc(a, b, 5 * dpr, 0, 7); bg.fill(); }
   // peligro
   { const [a, b] = P(T.BASE.x, T.BASE.z); bg.strokeStyle = 'rgba(224,80,64,.9)'; bg.lineWidth = 2 * dpr; bg.beginPath(); bg.arc(a, b, 200 * k, 0, 7); bg.stroke(); }
   bg.fillStyle = '#ff9a3a'; for (const f of fires) { const [a, b] = P(f.x, f.z); bg.beginPath(); bg.arc(a, b, 2.2 * dpr, 0, 7); bg.fill(); }
@@ -473,7 +504,7 @@ function drawWorldMap(S, dpr) {
 // ---------------------------------------------------------------- bucle
 const clock = new THREE.Clock();
 const stanceK = [0, 0, 0]; let crawlPh = 0; const cl0 = () => new THREE.Vector3(Math.cos(player.heading), 0, -Math.sin(player.heading));
-let gameMin = 8 * 60, t = 0, stepT = 0, spawnT = 0, hudT = 0, mmT = 0, indoorNow = null, prevIndoor = null;
+let saveT = 45, gameMin = 8 * 60, t = 0, stepT = 0, spawnT = 0, hudT = 0, mmT = 0, indoorNow = null, prevIndoor = null;
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(); let camDist = 3.2;
 const tmpV = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
 // inicial: zombies alrededor de la ciudad
@@ -515,6 +546,7 @@ function frame() {
   const sens = isTouch ? .0055 : .004;
   yaw -= input.lookX * sens * (input.aim ? .55 : 1); pitch = clamp(pitch - input.lookY * sens * (input.aim ? .55 : 1), -1.0, .7); input.lookX = input.lookY = 0;
   const mag = Math.min(1, Math.hypot(mx, my));
+  if (work && (mag > .35 || input.fire || input.aim || !alive)) { work = null; toast('Dejaste lo que estabas haciendo'); }
   const aiming = alive && (input.aim || fireHold > 0 || input.fire || kFire);
   if ((input.run || kRun) && player.stance > 0 && mag > .2) setStance(0);
   player.running = alive && (input.run || kRun) && mag > .2 && player.energy > 1 && !aiming && player.stance === 0 && !T.inWater(player.pos.x, player.pos.z);
@@ -542,6 +574,7 @@ function frame() {
   // orientación del personaje
   let targetH = player.heading;
   if (aiming) targetH = yaw; else if (hs > .3) targetH = Math.atan2(player.vel.x, player.vel.z);
+  if (work && work.x !== null) targetH = Math.atan2(work.x - player.pos.x, work.z - player.pos.z);
   let dh = ((targetH - player.heading + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
   if (alive) player.heading += dh * Math.min(1, dt * (aiming ? 18 : 10));
   pg.position.copy(player.pos); pg.rotation.y = player.heading;
@@ -603,6 +636,8 @@ function frame() {
     mateo.updateMatrixWorld(true);
   }
   if (alive && airborne && stanceK[2] < .1) { mateo.updateMatrixWorld(true); const f = new THREE.Vector3(Math.sin(player.heading), 0, Math.cos(player.heading)); aimBone(PB.lu, PB.ll, f.clone().multiplyScalar(.5).add(new THREE.Vector3(0, -1, 0)), .7); aimBone(PB.ll, PB.lft, f.clone().multiplyScalar(-.6).add(new THREE.Vector3(0, -1, 0)), .7); }
+  // trabajando: talar, levantar escombros, martillar, prender fuego
+  if (alive && work) { mateo.updateMatrixWorld(true); mateo.position.y += C.applyPose(PB, work.kind, work.t, player.heading, mateo); mateo.updateMatrixWorld(true); }
   // brazos apuntando (sobre la animación)
   const aimDir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch + .08), Math.sin(pitch + .08), Math.cos(yaw) * Math.cos(pitch + .08));
   const cl = new THREE.Vector3(Math.cos(player.heading), 0, -Math.sin(player.heading)); // izquierda del personaje
@@ -673,6 +708,7 @@ function frame() {
   for (let i = puffs.length - 1; i >= 0; i--) { const p = puffs[i]; p.age += dt; p.v.y -= p.grav * dt; p.s.position.addScaledVector(p.v, dt); if (p.s.position.y < .05) { p.s.position.y = .05; p.v.set(0, 0, 0); } p.s.material.opacity = .9 * (1 - p.age / p.life); p.s.scale.setScalar(p.size * (1 + p.age)); if (p.age > p.life) { scene.remove(p.s); p.s.material.dispose(); puffs.splice(i, 1); } }
   if (hitmT > 0) { hitmT -= dt; if (hitmT <= 0) $('hitm').classList.remove('show'); }
 
+  mateo.updateMatrixWorld(true); C.holdTool(pAxe, PB, alive && work?.kind === 'chop'); C.holdTool(pHammer, PB, alive && work?.kind === 'build');
   // ---- interiores: luz, puertas y sonido
   if (indoorNow !== prevIndoor) {
     if (indoorNow) { roomLight.position.set(indoorNow.cx, indoorNow.h - .5, indoorNow.cz); roomLight.distance = indoorNow.kind === 'shop' ? 22 : 15; if (prevIndoor === null) A.door(); }
@@ -681,7 +717,7 @@ function frame() {
   roomLight.intensity = damp(roomLight.intensity, indoorNow ? (indoorNow.kind === 'shop' ? 20 : 12) : 0, 5, dt);
 
   // ---- estadísticas
-  const inSafe = Math.abs(player.pos.x - SAFE.x) < SAFE.r && Math.abs(player.pos.z - SAFE.z) < SAFE.r;
+  const inPlaza = Math.abs(player.pos.x - SAFE.x) < SAFE.r && Math.abs(player.pos.z - SAFE.z) < SAFE.r, inSafe = inPlaza && SAFE.active;
   if (alive) {
     player.food -= dt * 100 / 720; player.water -= dt * 100 / 480;
     player.energy = clamp(player.energy + dt * (player.running ? -11 : hs > .5 ? 3 : 7), 0, 100);
@@ -689,7 +725,7 @@ function frame() {
     if (inSafe && player.food > 20 && player.water > 20) player.hp = Math.min(100, player.hp + dt * 1.2);
     if (player.hp < 30) A.heartbeat(t, player.hp < 15 ? .55 : .85);
   }
-  $('zone').classList.toggle('show', inSafe || !!(zoneNow && zoneNow !== 'Afueras')); $('zone').classList.toggle('region', !inSafe); { const zt = inSafe ? 'ZONA SEGURA' : (zoneNow || '').toUpperCase(); if ($('zone').textContent !== zt) $('zone').textContent = zt; }
+  $('zone').classList.toggle('show', inPlaza || !!(zoneNow && zoneNow !== 'Afueras')); $('zone').classList.toggle('region', !inSafe); { const zt = inSafe ? 'ZONA SEGURA' : inPlaza ? 'PLAZA ABANDONADA' : (zoneNow || '').toUpperCase(); if ($('zone').textContent !== zt) $('zone').textContent = zt; }
   dmgFlash = Math.max(0, dmgFlash - dt * 1.6);
   $('dmg').style.opacity = Math.max(dmgFlash, player.hp < 30 ? (30 - player.hp) / 45 : 0).toFixed(2);
   bloodOv = Math.max(player.hp < 25 ? .35 : 0, bloodOv - dt * .12); $('bloodov').style.opacity = bloodOv.toFixed(2);
@@ -719,14 +755,22 @@ function frame() {
     }
   }
   updateZombies(dt, player, t, hitPlayer);
-  for (const n of npcs) { n.mixer.update(dt); const dx = player.pos.x - n.obj.position.x, dz = player.pos.z - n.obj.position.z; if (Math.hypot(dx, dz) < 6) { const want = Math.atan2(dx, dz); let d2 = ((want - n.obj.rotation.y + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; n.obj.rotation.y += d2 * Math.min(1, dt * 2); } }
-  // los aliados no se atraviesan
-  for (const n of npcs) { const dx = player.pos.x - n.obj.position.x, dz = player.pos.z - n.obj.position.z, d = Math.hypot(dx, dz); if (d < .7 && d > 0) { player.pos.x = n.obj.position.x + dx / d * .7; player.pos.z = n.obj.position.z + dz / d * .7; } }
+  // sobrevivientes y misión de la zona segura
+  C.updateColony(dt, { player, minutes: gameMin, hour: (gameMin / 60) % 24, heading: player.heading, camDist: p => p.distanceTo(camera.position) });
+  updateSafeZone(dt);
 
   // ---- usar
-  nearest = alive ? findUsable() : null;
+  nearest = alive && !work ? findUsable() : null;
   const pr = $('prompt');
-  if (nearest) { pr.textContent = (isTouch ? 'USAR · ' : 'E · ') + nearest.label; pr.classList.add('show'); } else pr.classList.remove('show');
+  if (work) {
+    work.t += dt; const k = Math.min(1, work.t / work.dur);
+    // sonidos del trabajo
+    if (work.kind === 'chop') { const ph = (work.t * .75) % 1, ph0 = ((work.t - dt) * .75) % 1; if (ph0 < .96 && ph >= .96) A.chop(); }
+    if (work.kind === 'build' && Math.floor(work.t * 9 / Math.PI / 2 + .25) !== Math.floor((work.t - dt) * 9 / Math.PI / 2 + .25)) A.hammer();
+    if (work.kind === 'dig' && Math.floor(work.t / 1.1) !== Math.floor((work.t - dt) / 1.1)) A.scrape();
+    pr.textContent = work.label.replace(/ \(.*\)$/, '') + '…  ' + Math.round(k * 100) + '%'; pr.style.setProperty('--p', (k * 100).toFixed(1) + '%'); pr.classList.add('show', 'work');
+    if (k >= 1) { const w = work; work = null; w.done(); updateHUD(); }
+  } else if (nearest) { pr.textContent = (isTouch ? 'USAR · ' : 'E · ') + nearest.label; pr.classList.add('show'); pr.classList.remove('work'); } else pr.classList.remove('show', 'work');
   document.querySelector('[data-b=use]').classList.toggle('on', !!nearest);
 
   // ---- día y noche (1 minuto de juego por segundo)
@@ -753,17 +797,18 @@ function frame() {
   scene.fog.density = .0075 - .0042 * outK;
   const showCity = !T.cityHidden(player.pos); if (showCity !== cityShown) { cityShown = showCity; for (const o of cityObjs) o.visible = showCity; for (const it of items) if (it.city && !it.taken) it.mesh.visible = showCity; }
   const zn = T.zoneName(player.pos.x, player.pos.z); if (zn !== zoneNow) zoneNow = zn;
-  A.setFire(Math.max(clamp(1 - Math.hypot(player.pos.x - SAFE.x, player.pos.z - SAFE.z) / 18, 0, 1), clamp(1 - nearFire / 16, 0, 1)));
+  A.setFire(Math.max(C.state.fire ? clamp(1 - Math.hypot(player.pos.x - SAFE.x, player.pos.z - SAFE.z) / 18, 0, 1) : 0, clamp(1 - nearFire / 16, 0, 1)));
 
   // ---- HUD
   toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show');
-  hudT -= dt; if (hudT <= 0) { hudT = .5; updateHUD(); const day = Math.floor(gameMin / 1440) + 1; const hh = Math.floor(hr), mi = Math.floor(gameMin % 60); $('clock').innerHTML = `<b>DÍA ${day}</b>${String(hh).padStart(2, '0')}:${String(mi).padStart(2, '0')}`; }
+  hudT -= dt; if (hudT <= 0) { hudT = .5; updateHUD(); drawObjective(); saveT -= .5; if (saveT <= 0 && alive && !zombies.some(z => z.alive && z.state === 'chase' && z.obj.position.distanceTo(player.pos) < 20)) { saveT = 45; writeSave(); } const day = Math.floor(gameMin / 1440) + 1; const hh = Math.floor(hr), mi = Math.floor(gameMin % 60); $('clock').innerHTML = `<b>DÍA ${day}</b>${String(hh).padStart(2, '0')}:${String(mi).padStart(2, '0')}`; }
   mmT -= dt; if (mmT <= 0) { mmT = .1; drawMinimap(); }
 
+  if (window.__cam) { camera.position.copy(window.__cam.p); camera.lookAt(window.__cam.l); sky.position.copy(camera.position); } // cámara libre (solo pruebas y fotos)
   renderer.render(scene, camera);
   window.STATS = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, z: zombies.length };
 }
 resize();
-window.GAME = { T, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys, PB };
+window.GAME = { T, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys, PB, C, SZ, setGameMin: m => gameMin = m, getWork: () => work, writeSave, readSave };
 window.READY = true;
 frame();
