@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { R, clamp, damp, collide, buildGrid, rayBoxes, setSeed } from './util.js';
 import { buildWorld, updateWorld, interiors, itemSpots, SAFE, roadPoint, HALF, GRID, ROAD } from './world.js';
@@ -38,12 +37,26 @@ manager.onProgress = (u, l, t) => { $('loadBar').style.width = (l / t * 100) + '
 const GL = new GLTFLoader(manager);
 setSeed(20261219);
 let gMateo, gSoldier, gMich, gRpm, hdr;
+// en claude.ai los modelos van como texto base64 (.b64.txt); en local, el .glb directo
+const LOCAL = /^(localhost|127\.|192\.168\.)/.test(location.hostname) && !location.search.includes('b64');
+let loadedN = 0;
+async function model(n) {
+  let g;
+  if (LOCAL) g = await GL.loadAsync('./assets/' + n);
+  else {
+    const r = await fetch('./assets/' + n + '.b64.txt'); if (!r.ok) throw new Error(n + ' (' + r.status + ')');
+    const bin = atob((await r.text()).trim()); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    g = await GL.parseAsync(u.buffer, './assets/');
+  }
+  $('loadBar').style.width = (++loadedN / 4 * 100) + '%'; return g;
+}
 try {
-  [gMateo, gSoldier, gMich, gRpm, hdr] = await Promise.all([GL.loadAsync('./assets/mateo.glb'), GL.loadAsync('./assets/Soldier.glb'), GL.loadAsync('./assets/Michelle.glb'), GL.loadAsync('./assets/rpm.glb'), new RGBELoader(manager).loadAsync('./assets/urban.hdr')]);
+  [gMateo, gSoldier, gMich, gRpm, hdr] = await Promise.all([model('mateo.glb'), model('Soldier.glb'), model('Michelle.glb'), model('rpm.glb'), new THREE.TextureLoader(manager).loadAsync('./assets/urban.png')]);
+  hdr.mapping = THREE.EquirectangularReflectionMapping; hdr.colorSpace = THREE.SRGBColorSpace;
 } catch (e) { $('loadTxt').textContent = 'No se pudo cargar: ' + e.message; throw e; }
 $('loadTxt').textContent = 'Construyendo la ciudad…';
 await new Promise(r => setTimeout(r, 30));
-const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(hdr).texture; scene.environmentIntensity = .55; hdr.dispose();
+const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(hdr).texture; scene.environmentIntensity = .55; hdr.dispose(); pm.dispose();
 buildWorld(scene); buildGrid();
 initZombies(scene, gSoldier, gMich, gRpm);
 
@@ -490,7 +503,7 @@ function frame() {
   su.sunPosition.value.copy(sunDir);
   sun.position.copy(player.pos).addScaledVector(sunDir, 120); sun.target.position.copy(player.pos);
   sun.intensity = .15 + 2.5 * dayK; sun.color.setHSL(.09, .5 + .4 * (1 - dayK), .55 + .35 * dayK);
-  hemi.intensity = .12 + .45 * dayK; scene.environmentIntensity = .12 + .45 * dayK;
+  hemi.intensity = .12 + .45 * dayK; scene.environmentIntensity = .2 + .8 * dayK;
   const fogC = new THREE.Color(0x1a2230).lerp(FOG, dayK); scene.fog.color.copy(fogC); scene.background.copy(fogC);
   sky.visible = dayK > .05; renderer.toneMappingExposure = .9 + .2 * dayK;
   // linterna de noche
