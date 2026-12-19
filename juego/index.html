@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#0b0c0e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Valle del Silencio</title>
+<meta name="claude:search" content="Juego de supervivencia zombie en 3D en tercera persona para tablet, con controles táctiles. Recorres una ciudad abierta con casas y tiendas amuebladas, buscas comida, agua, medicinas y munición, y disparas a infectados. Tiene zona segura con aliados, ciclo de día y noche, minimapa y sonido. Estilo shooter de mundo abierto y survival horror.">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;overscroll-behavior:none}
+html,body{width:100%;height:100dvh;overflow:hidden;background:#0b0c0e;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#f3efe6}
+body{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block}
+.layer{position:fixed;inset:0;pointer-events:none}
+.layer>*{pointer-events:auto}
+.glass{background:rgba(12,14,16,.45);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- pantallas ---------- */
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:24px;
+  background:radial-gradient(ellipse at 50% 40%,rgba(40,30,22,.55),rgba(5,6,8,.92) 70%);z-index:20;transition:opacity .35s ease-out}
+.screen.hide{opacity:0;pointer-events:none}
+.screen h1{font-size:clamp(34px,6vw,64px);letter-spacing:.04em;font-weight:800;text-shadow:0 4px 30px rgba(0,0,0,.8)}
+.screen h1 span{color:#ffb066}
+.screen p{max-width:560px;color:#d6cfc0;line-height:1.5;font-size:15px}
+.screen .tips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 22px;font-size:13px;color:#cfc8b8;text-align:left;max-width:560px}
+.screen .tips b{color:#ffb066}
+.bigbtn{pointer-events:auto;font:inherit;font-weight:800;font-size:18px;letter-spacing:.12em;color:#1a1208;background:#ffb066;border:0;border-radius:999px;padding:16px 46px;
+  box-shadow:0 10px 40px rgba(255,160,80,.35);touch-action:manipulation;transition:transform 120ms ease-out,background 120ms}
+.bigbtn:active{transform:scale(.96);background:#ffc58c}
+.bigbtn.sec{background:rgba(255,255,255,.12);color:#f3efe6;box-shadow:none;border:1px solid rgba(255,255,255,.2)}
+.row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.bar-load{width:min(420px,70vw);height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+.bar-load i{display:block;height:100%;width:0;background:#ffb066;transition:width .2s ease-out}
+.opt{display:flex;gap:8px;align-items:center;font-size:14px;color:#d6cfc0}
+.opt button{font:inherit;font-weight:700;font-size:13px;color:#f3efe6;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:8px 14px;touch-action:manipulation}
+.opt button.on{background:#ffb066;color:#1a1208;border-color:#ffb066}
+
+/* ---------- HUD ---------- */
+#hud{opacity:0;transition:opacity .4s ease-out}
+#hud.on{opacity:1}
+.mini{position:absolute;left:calc(18px + env(safe-area-inset-left,0px));top:calc(18px + env(safe-area-inset-top,0px));width:150px;height:150px;border-radius:50%;overflow:hidden;border:2px solid rgba(255,255,255,.35);box-shadow:0 6px 24px rgba(0,0,0,.5);pointer-events:none}
+.mini canvas{width:100%;height:100%;display:block}
+.stats{position:absolute;left:calc(18px + env(safe-area-inset-left,0px));top:calc(180px + env(safe-area-inset-top,0px));width:190px;padding:9px 12px;border-radius:12px;pointer-events:none}
+.st{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:11px;font-weight:700}
+.st span{width:54px;color:#ddd6c8}
+.st .t{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.16);overflow:hidden}
+.st .t i{display:block;height:100%;border-radius:3px;transition:width .3s linear}
+.st.low span{color:#ff8a7a}
+.clock{position:absolute;right:calc(20px + env(safe-area-inset-right,0px));top:calc(84px + env(safe-area-inset-top,0px));font-size:13px;font-weight:700;text-align:right;text-shadow:0 1px 4px rgba(0,0,0,.9);pointer-events:none}
+.clock b{display:block;font-size:10px;letter-spacing:.14em;color:#ffb066;margin-bottom:3px}
+.topbtns{position:absolute;right:calc(18px + env(safe-area-inset-right,0px));top:calc(18px + env(safe-area-inset-top,0px));display:flex;gap:10px}
+.ib{width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;color:#f3efe6;touch-action:manipulation;transition:transform 100ms ease-out}
+.ib:active{transform:scale(.92)}
+.ib svg{width:24px;height:24px}
+.ammo{position:absolute;right:calc(170px + env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));font-weight:800;font-size:26px;text-shadow:0 2px 8px rgba(0,0,0,.9);pointer-events:none;text-align:right}
+.ammo small{font-size:14px;color:#cfc8b8}
+.ammo em{display:block;font-style:normal;font-size:10px;letter-spacing:.14em;color:#ffb066}
+.slots{position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;gap:8px}
+.slot{width:58px;height:58px;border-radius:12px;display:flex;align-items:center;justify-content:center;position:relative;color:#f3efe6;touch-action:manipulation;transition:transform 100ms ease-out,border-color 150ms}
+.slot:active{transform:scale(.92)}
+.slot svg{width:26px;height:26px}
+.slot em{position:absolute;right:5px;bottom:3px;font-style:normal;font-size:11px;font-weight:800}
+.slot.empty{opacity:.4}
+.slot.on{border-color:#ffb066;box-shadow:0 0 0 2px rgba(255,176,102,.35)}
+.kills{position:absolute;left:50%;top:calc(16px + env(safe-area-inset-top,0px));transform:translateX(-50%);font-size:12px;font-weight:800;letter-spacing:.12em;padding:7px 14px;border-radius:999px;pointer-events:none}
+.toast{position:absolute;left:50%;top:calc(62px + env(safe-area-inset-top,0px));transform:translate(-50%,-6px);padding:9px 18px;border-radius:999px;font-size:14px;font-weight:700;opacity:0;transition:opacity .2s ease-out,transform .2s ease-out;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.prompt{position:absolute;left:50%;top:62%;transform:translateX(-50%);padding:9px 16px;border-radius:12px;font-size:15px;font-weight:700;display:none;align-items:center;gap:10px;pointer-events:none}
+.prompt.show{display:flex}
+.cross{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;pointer-events:none;opacity:.55;transition:opacity .15s,transform .15s ease-out}
+.cross.aim{opacity:1;transform:scale(.8)}
+.cross:before,.cross:after{content:"";position:absolute;background:#fff;box-shadow:0 0 3px rgba(0,0,0,.9)}
+.cross:before{left:16px;top:0;width:2px;height:11px;box-shadow:0 23px 0 #fff}
+.cross:after{top:16px;left:0;height:2px;width:11px;box-shadow:23px 0 0 #fff}
+.hitm{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;opacity:0;transition:opacity .25s;pointer-events:none}
+.hitm.show{opacity:1;transition:none}
+.hitm:before,.hitm:after{content:"";position:absolute;left:12px;top:-2px;width:2px;height:30px;background:#ff5a4a;transform:rotate(45deg)}
+.hitm:after{transform:rotate(-45deg)}
+.dmg{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(160,10,0,.75));opacity:0;transition:opacity .5s ease-out}
+.zone{position:absolute;left:50%;top:calc(110px + env(safe-area-inset-top,0px));transform:translateX(-50%);font-size:11px;letter-spacing:.2em;font-weight:800;color:#a7e38a;text-shadow:0 1px 4px #000;opacity:0;transition:opacity .4s;pointer-events:none}
+.zone.show{opacity:1}
+
+/* controles táctiles */
+.joyzone{position:absolute;left:0;bottom:0;width:42%;height:70%}
+.joy{position:absolute;width:170px;height:170px;margin:-85px 0 0 -85px;border-radius:50%;border:2px solid rgba(255,255,255,.22);background:radial-gradient(circle,rgba(255,255,255,.07),rgba(255,255,255,.02));pointer-events:none;opacity:.55;transition:opacity .2s}
+.joy.act{opacity:1}
+.joy i{position:absolute;left:50%;top:50%;width:70px;height:70px;margin:-35px 0 0 -35px;border-radius:50%;background:rgba(255,255,255,.3);border:2px solid rgba(255,255,255,.5)}
+.joy em{position:absolute;left:50%;top:-22px;transform:translateX(-50%);font-size:10px;font-style:normal;letter-spacing:.14em;color:rgba(255,255,255,.6)}
+.btn{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:9px;font-weight:800;letter-spacing:.08em;color:rgba(255,255,255,.8);touch-action:none;transition:transform 90ms ease-out,background 120ms}
+.btn svg{width:26px;height:26px;margin-bottom:2px;color:#fff}
+.btn.down{transform:scale(.92)}
+.btn.on{background:rgba(255,176,102,.45);border-color:#ffb066}
+.b-fire{right:calc(40px + env(safe-area-inset-right,0px));bottom:calc(70px + env(safe-area-inset-bottom,0px));width:120px;height:120px;background:rgba(200,50,40,.38);border:2px solid rgba(255,140,120,.6)}
+.b-fire svg{width:40px;height:40px}
+.b2{width:72px;height:72px}
+.b-aim{right:calc(176px + env(safe-area-inset-right,0px));bottom:calc(60px + env(safe-area-inset-bottom,0px))}
+.b-run{right:calc(30px + env(safe-area-inset-right,0px));bottom:calc(210px + env(safe-area-inset-bottom,0px))}
+.b-reload{right:calc(130px + env(safe-area-inset-right,0px));bottom:calc(250px + env(safe-area-inset-bottom,0px))}
+.b-use{right:calc(176px + env(safe-area-inset-right,0px));bottom:calc(158px + env(safe-area-inset-bottom,0px));background:rgba(255,170,60,.28);border-color:rgba(255,200,120,.6)}
+.lookzone{position:absolute;right:0;top:0;width:58%;height:100%}
+@media (hover:hover) and (pointer:fine){.ib:hover,.slot:hover{border-color:rgba(255,255,255,.35)}}
+.rot{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0d0f10;color:#f3efe6;font-weight:700;text-align:center;padding:30px}
+.rot svg{width:64px;height:64px}
+@media (orientation:portrait) and (pointer:coarse){.rot{display:flex}}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div class="layer" id="hud">
+  <div class="lookzone" id="lookzone"></div>
+  <div class="joyzone" id="joyzone"></div>
+  <div class="joy" id="joy"><em>MOVER</em><i></i></div>
+  <div class="mini glass"><canvas id="mm" width="300" height="300"></canvas></div>
+  <div class="stats glass" id="stats"></div>
+  <div class="clock" id="clock"></div>
+  <div class="kills glass" id="kills">ELIMINADOS 0</div>
+  <div class="zone" id="zone">ZONA SEGURA</div>
+  <div class="topbtns"><div class="ib glass" id="bPause" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></div></div>
+  <div class="toast glass" id="toast"></div>
+  <div class="prompt glass" id="prompt"></div>
+  <div class="cross" id="cross"></div>
+  <div class="hitm" id="hitm"></div>
+  <div class="ammo" id="ammo"></div>
+  <div class="slots" id="slots"></div>
+  <div class="btn b-fire glass" data-b="fire"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>DISPARAR</div>
+  <div class="btn b2 b-aim glass" data-b="aim"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/></svg>APUNTAR</div>
+  <div class="btn b2 b-run glass" data-b="run"><svg viewBox="0 0 24 24"><path d="M13 4a1.5 1.5 0 1 0 0 .1M9 20l3-6 3 3v4M7 12l3-4 4 1 3 3M12 14l-2-4"/></svg>CORRER</div>
+  <div class="btn b2 b-reload glass" data-b="reload"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>RECARGAR</div>
+  <div class="btn b2 b-use glass" data-b="use"><svg viewBox="0 0 24 24"><path d="M8 13V5a1.5 1.5 0 0 1 3 0v6M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5a1.5 1.5 0 0 1 3 0v8c0 4-3 7-6 7s-5-2-6-4l-2-4a1.5 1.5 0 0 1 2.5-1.5L8 13"/></svg>USAR</div>
+</div>
+<div class="dmg" id="dmg"></div>
+
+<div class="screen" id="sLoad">
+  <h1>Valle del <span>Silencio</span></h1>
+  <div class="bar-load"><i id="loadBar"></i></div>
+  <p id="loadTxt">Cargando el mundo…</p>
+</div>
+<div class="screen hide" id="sStart">
+  <h1>Valle del <span>Silencio</span></h1>
+  <p>Día 1 después del brote. Empiezas en la zona segura. Sal a buscar comida, agua, medicinas y munición, y vuelve antes de que te rodeen.</p>
+  <div class="tips">
+    <div><b>Mover:</b> arrastra con el dedo izquierdo</div>
+    <div><b>Mirar:</b> arrastra con el dedo derecho</div>
+    <div><b>Disparar:</b> mantén el botón rojo</div>
+    <div><b>Cabeza:</b> un tiro basta</div>
+    <div><b>USAR:</b> recoger y abrir</div>
+    <div><b>Objetos:</b> toca la lata, el agua o el botiquín para usarlos</div>
+  </div>
+  <div class="opt">Calidad: <button data-q="0">Baja</button><button data-q="1" class="on">Media</button><button data-q="2">Alta</button></div>
+  <button class="bigbtn" id="bPlay">JUGAR</button>
+</div>
+<div class="screen hide" id="sPause">
+  <h1>Pausa</h1>
+  <div class="opt">Sonido: <button id="bSnd" class="on">Sí</button></div>
+  <div class="row"><button class="bigbtn" id="bResume">CONTINUAR</button><button class="bigbtn sec" id="bRestart">REINICIAR</button></div>
+</div>
+<div class="screen hide" id="sDead">
+  <h1>Has <span>muerto</span></h1>
+  <p id="deadTxt"></p>
+  <button class="bigbtn" id="bAgain">VOLVER A INTENTAR</button>
+</div>
+<div class="rot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="7" width="16" height="10" rx="2"/><path d="M8 3h5a5 5 0 0 1 5 4"/><path d="M16 5l2 2 2-2"/></svg>Gira la tablet en horizontal para jugar</div>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

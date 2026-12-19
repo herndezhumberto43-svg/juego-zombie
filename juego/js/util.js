@@ -1,0 +1,99 @@
+import * as THREE from 'three';
+
+let seed = 1337;
+export const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+export const setSeed = s => { seed = s; };
+export const R = (a, b) => a + rnd() * (b - a);
+export const pick = a => a[Math.floor(rnd() * a.length)];
+export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+export const lerp = (a, b, t) => a + (b - a) * t;
+export const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
+
+export function canvasTex(w, h, draw, rep) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); draw(g, w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+  if (rep) t.repeat.set(...rep);
+  return t;
+}
+export function noise(g, w, h, n, cols, a, s = 3) {
+  for (let i = 0; i < n; i++) { g.globalAlpha = a * rnd(); g.fillStyle = pick(cols); g.fillRect(rnd() * w, rnd() * h, R(1, s), R(1, s)); }
+  g.globalAlpha = 1;
+}
+const matCache = new Map();
+export const std = (c, r = .8, m = 0, extra = {}) => {
+  const k = c + '|' + r + '|' + m + '|' + JSON.stringify(Object.keys(extra));
+  if (!Object.keys(extra).length && matCache.has(k)) return matCache.get(k);
+  const mat = new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...extra });
+  if (!Object.keys(extra).length) matCache.set(k, mat);
+  return mat;
+};
+
+// Colisiones: cajas alineadas a los ejes {x0,x1,z0,z1,h}
+export const colliders = [];
+export function addBox(x0, x1, z0, z1, h = 4) {
+  if (x0 > x1) [x0, x1] = [x1, x0];
+  if (z0 > z1) [z0, z1] = [z1, z0];
+  colliders.push({ x0, x1, z0, z1, h });
+}
+// rejilla espacial para buscar cajas cercanas rápido
+const CELL = 16; const grid = new Map();
+export function buildGrid() {
+  grid.clear();
+  colliders.forEach((c, i) => {
+    for (let gx = Math.floor(c.x0 / CELL); gx <= Math.floor(c.x1 / CELL); gx++)
+      for (let gz = Math.floor(c.z0 / CELL); gz <= Math.floor(c.z1 / CELL); gz++) {
+        const k = gx * 10007 + gz; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i);
+      }
+  });
+}
+export function nearBoxes(x, z, r = 2) {
+  const out = new Set();
+  for (let gx = Math.floor((x - r) / CELL); gx <= Math.floor((x + r) / CELL); gx++)
+    for (let gz = Math.floor((z - r) / CELL); gz <= Math.floor((z + r) / CELL); gz++) {
+      const l = grid.get(gx * 10007 + gz); if (l) l.forEach(i => out.add(i));
+    }
+  return [...out].map(i => colliders[i]);
+}
+// empuja un círculo fuera de las cajas
+export function collide(p, rad) {
+  for (const c of nearBoxes(p.x, p.z, rad + 1)) {
+    const cx = clamp(p.x, c.x0, c.x1), cz = clamp(p.z, c.z0, c.z1);
+    let dx = p.x - cx, dz = p.z - cz; const d2 = dx * dx + dz * dz;
+    if (d2 < rad * rad) {
+      if (d2 > 1e-8) { const d = Math.sqrt(d2), push = rad - d; p.x += dx / d * push; p.z += dz / d * push; }
+      else { // dentro de la caja: salir por el lado más cercano
+        const l = p.x - c.x0, r2 = c.x1 - p.x, t = p.z - c.z0, b = c.z1 - p.z; const m = Math.min(l, r2, t, b);
+        if (m === l) p.x = c.x0 - rad; else if (m === r2) p.x = c.x1 + rad; else if (m === t) p.z = c.z0 - rad; else p.z = c.z1 + rad;
+      }
+    }
+  }
+}
+export function pointBlocked(x, y, z) {
+  for (const c of nearBoxes(x, z, .5)) if (x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1 && y < c.h) return true;
+  return false;
+}
+// rayo contra cajas (devuelve distancia o Infinity)
+export function rayBoxes(o, d, maxD) {
+  let best = maxD;
+  const steps = Math.ceil(maxD / 8);
+  const seen = new Set();
+  for (let s = 0; s <= steps; s++) {
+    const px = o.x + d.x * s * 8, pz = o.z + d.z * s * 8;
+    for (const c of nearBoxes(px, pz, 9)) {
+      if (seen.has(c)) continue; seen.add(c);
+      const t = rayAABB(o, d, c); if (t < best) best = t;
+    }
+    if (s * 8 > best) break;
+  }
+  return best;
+}
+function rayAABB(o, d, c) {
+  let tmin = 0, tmax = Infinity;
+  for (const [oa, da, a0, a1] of [[o.x, d.x, c.x0, c.x1], [o.y, d.y, 0, c.h], [o.z, d.z, c.z0, c.z1]]) {
+    if (Math.abs(da) < 1e-9) { if (oa < a0 || oa > a1) return Infinity; }
+    else { let t1 = (a0 - oa) / da, t2 = (a1 - oa) / da; if (t1 > t2) [t1, t2] = [t2, t1]; tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2); if (tmin > tmax) return Infinity; }
+  }
+  return tmin;
+}
