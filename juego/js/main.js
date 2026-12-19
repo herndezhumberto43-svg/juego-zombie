@@ -46,7 +46,8 @@ const GL = new GLTFLoader(manager);
 setSeed(20261219);
 let gMateo, gSoldier, gMich, gRpm, hdr, gAnimals = {};
 // en claude.ai los modelos van como texto base64 (.b64.txt); en local, el .glb directo
-const LOCAL = /^(localhost|127\.|192\.168\.)/.test(location.hostname) && !location.search.includes('b64');
+// en GitHub Pages también están los .glb: se cargan directo (más rápido)
+const LOCAL = (/^(localhost|127\.|192\.168\.)/.test(location.hostname) || location.hostname.endsWith('github.io')) && !location.search.includes('b64');
 let loadedN = 0;
 async function model(n) {
   let g;
