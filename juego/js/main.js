@@ -472,7 +472,7 @@ function drawWorldMap(S, dpr) {
 
 // ---------------------------------------------------------------- bucle
 const clock = new THREE.Clock();
-const stanceK = [0, 0, 0]; const cl0 = () => new THREE.Vector3(Math.cos(player.heading), 0, -Math.sin(player.heading));
+const stanceK = [0, 0, 0]; let crawlPh = 0; const cl0 = () => new THREE.Vector3(Math.cos(player.heading), 0, -Math.sin(player.heading));
 let gameMin = 8 * 60, t = 0, stepT = 0, spawnT = 0, hudT = 0, mmT = 0, indoorNow = null, prevIndoor = null;
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(); let camDist = 3.2;
 const tmpV = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
@@ -487,6 +487,10 @@ let screamT = R(18, 35), shotsT = R(35, 70);
 updateHUD();
 
 function wp(o) { return o.getWorldPosition(new THREE.Vector3()); }
+function rotWorld(bone, axis, ang) {
+  const q = bone.getWorldQuaternion(new THREE.Quaternion()), pq = bone.parent.getWorldQuaternion(new THREE.Quaternion());
+  bone.quaternion.copy(pq.invert().multiply(new THREE.Quaternion().setFromAxisAngle(axis, ang).multiply(q))); bone.updateMatrixWorld(true);
+}
 function aimBone(bone, child, dir, w) {
   if (!bone || !child || w <= 0) return;
   bone.updateMatrixWorld(true);
@@ -545,7 +549,8 @@ function frame() {
   // ---- animación del jugador
   const wRun = player.running ? clamp((hs - 2.6) / 2, 0, 1) : 0, wWalk = clamp(hs / 1.2, 0, 1) * (1 - wRun), wIdle = 1 - wWalk - wRun;
   if (alive) {
-    PA.Idle?.setEffectiveWeight(wIdle); PA.Walk?.setEffectiveWeight(wWalk); PA.Run?.setEffectiveWeight(wRun);
+    const pk = player.stance === 2 ? 1 : 0; // acostado: sin caminata de fondo, el arrastre lo hacen los huesos
+    PA.Idle?.setEffectiveWeight(pk ? 1 : wIdle); PA.Walk?.setEffectiveWeight(pk ? 0 : wWalk); PA.Run?.setEffectiveWeight(pk ? 0 : wRun);
     if (PA.Walk) PA.Walk.timeScale = Math.max(.6, hs / 1.45); if (PA.Run) PA.Run.timeScale = Math.max(.7, hs / 5.0);
     // retrocediendo mientras apunta: la caminata va en reversa
     if (aiming && PA.Walk) { const back = player.vel.x * fwd.x + player.vel.z * fwd.z < -.4; PA.Walk.timeScale *= back ? -1 : 1; }
@@ -554,7 +559,32 @@ function frame() {
   aimBlend = damp(aimBlend, aiming ? 1 : 0, 14, dt);
   // postura: agachado (piernas dobladas) o acostado (boca abajo)
   stanceK[1] = damp(stanceK[1], player.stance === 1 ? 1 : 0, 10, dt); stanceK[2] = damp(stanceK[2], player.stance === 2 ? 1 : 0, 8, dt);
-  mateo.position.set(0, .12 * stanceK[2], -.95 * stanceK[2]); mateo.rotation.x = stanceK[2] * Math.PI / 2;
+  // acostado: el cuerpo sigue la inclinación del suelo
+  let slope = 0; if (stanceK[2] > .01) { const fx = Math.sin(player.heading), fz = Math.cos(player.heading); slope = Math.atan2(T.walkHeight(player.pos.x + fx * .9, player.pos.z + fz * .9) - T.walkHeight(player.pos.x - fx * .9, player.pos.z - fz * .9), 1.8); }
+  mateo.position.set(0, .12 * stanceK[2], -.95 * stanceK[2]); mateo.rotation.x = stanceK[2] * (Math.PI / 2 - slope);
+  if (alive && stanceK[2] > .01) {
+    // arrastre pecho a tierra: brazo y pierna contrarios avanzan juntos, la rodilla sube de lado
+    mateo.updateMatrixWorld(true);
+    const w = stanceK[2], f = new THREE.Vector3(Math.sin(player.heading), 0, Math.cos(player.heading)), L = cl0(), dn = new THREE.Vector3(0, -1, 0);
+    const moving = hs > .12; if (moving) crawlPh += dt * (2.2 + hs * 3.2);
+    const sn = Math.sin(crawlPh);
+    // la animación base deja el cuerpo ladeado: se nivelan cadera y hombros (pecho y vientre al suelo)
+    const level = (bone, a, b2) => { if (!bone || !a || !b2) return; const pa = wp(a), pb2 = wp(b2), d = pb2.clone().sub(pa); const ang = Math.atan2(d.y, Math.hypot(d.x, d.z)); rotWorld(bone, f, ang * w); };
+    level(PB.hips, PB.lu, PB.ru); level(PB.sp, PB.la, PB.ra);
+    for (const [up, lo, ft, side, ph] of [[PB.lu, PB.ll, PB.lft, 1, sn], [PB.ru, PB.rl, PB.rft, -1, -sn]]) {
+      const k = moving ? Math.max(0, ph) : 0; // cuánto sube esta rodilla
+      aimBone(up, lo, f.clone().multiplyScalar(-1 + k * 1.05).addScaledVector(L, side * (.16 + k * .8)).addScaledVector(dn, .04), w);
+      aimBone(lo, ft, f.clone().multiplyScalar(-1).addScaledVector(L, side * (.08 - k * .25)).addScaledVector(dn, .02 + k * .06), w);
+    }
+    const aw = w * (1 - aimBlend);
+    for (const [ua, fa, hd, side, ph] of [[PB.la, PB.lf, PB.lh, 1, -sn], [PB.ra, PB.rf, PB.rh, -1, sn]]) {
+      const reach = moving ? ph * .5 + .5 : .55; // 1 = brazo estirado al frente
+      aimBone(ua, fa, f.clone().multiplyScalar(.2 + reach * .8).addScaledVector(L, side * (.75 - reach * .45)).addScaledVector(dn, .45), aw);
+      aimBone(fa, hd, f.clone().multiplyScalar(.6 + reach * .4).addScaledVector(L, side * -(.55 - reach * .35)).addScaledVector(dn, .04), aw);
+    }
+    if (PB.sp) { PB.sp.rotateZ(Math.sin(crawlPh) * .12 * w * (moving ? 1 : 0)); PB.sp.updateMatrixWorld(true); }
+    if (PB.head) { PB.head.rotateX(-1.15 * w); PB.head.updateMatrixWorld(true); }
+  }
   if (alive && stanceK[1] > .01) {
     // agachado táctico (tipo policía): rodillas flexionadas, pierna izquierda adelantada,
     // torso inclinado hacia adelante y arma lista; los pies se quedan en el suelo
@@ -586,6 +616,15 @@ function frame() {
     aimBone(PB.rf, PB.rh, aimDir.clone().multiplyScalar(.9).addScaledVector(cl, .5).add(new THREE.Vector3(0, .12, 0)), w);
     aimBone(PB.la, PB.lf, aimDir.clone().multiplyScalar(.85).addScaledVector(cl, -.5).add(new THREE.Vector3(0, -.35, 0)), w);
     aimBone(PB.lf, PB.lh, aimDir.clone().multiplyScalar(1).addScaledVector(cl, -.15).add(new THREE.Vector3(0, .05, 0)), w);
+  }
+  // acostado: que nada del cuerpo quede bajo el piso (tronco apoyado, brazos y piernas encima)
+  if (alive && stanceK[2] > .01) {
+    mateo.updateMatrixWorld(true);
+    const gAt = p => Math.max(T.walkHeight(p.x, p.z), groundAt(p.x, p.z, player.pos.y + .3));
+    let torso = -1e9, limbs = -1e9;
+    for (const [b, r] of [[PB.hips, .15], [PB.sp, .16], [PB.sp2, .17]]) if (b) { const p = wp(b); torso = Math.max(torso, gAt(p) + r - p.y); }
+    for (const [b, r] of [[PB.head, .13], [PB.lh, .03], [PB.rh, .03], [PB.lft, .07], [PB.rft, .07], [PB.ll, .08], [PB.rl, .08], [PB.lf, .05], [PB.rf, .05]]) if (b) { const p = wp(b); limbs = Math.max(limbs, gAt(p) + r - p.y); }
+    mateo.position.y += Math.max(torso, limbs) * stanceK[2]; mateo.updateMatrixWorld(true);
   }
   // rifle: en las manos al apuntar, a la espalda si no
   if (PB.rh && alive) {
@@ -725,6 +764,6 @@ function frame() {
   window.STATS = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, z: zombies.length };
 }
 resize();
-window.GAME = { T, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys };
+window.GAME = { T, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys, PB };
 window.READY = true;
 frame();
