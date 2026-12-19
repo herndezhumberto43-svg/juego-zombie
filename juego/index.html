@@ -88,6 +88,7 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 .bloodov{position:fixed;inset:0;pointer-events:none;opacity:0;background-size:100% 100%;background-repeat:no-repeat}
 .zone{position:absolute;left:50%;top:calc(104px + env(safe-area-inset-top,0px));transform:translateX(-50%);font-size:11px;letter-spacing:.2em;font-weight:800;color:#a7e38a;text-shadow:0 1px 4px #000;opacity:0;transition:opacity .4s;pointer-events:none}
 .zone.show{opacity:1}
+.zone.region{color:#f3efe6}
 
 /* controles táctiles */
 .joyzone{position:absolute;left:0;bottom:0;width:42%;height:66%}
@@ -127,6 +128,11 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 .maphead{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:center;font-size:12px;font-weight:700;color:#d6cfc0}
 .maphead i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .maphead .bigbtn{padding:9px 22px;font-size:13px}
+.seg{display:flex;background:rgba(255,255,255,.08);border-radius:999px;padding:3px;gap:2px}
+.seg button{font:inherit;font-size:11px;font-weight:800;letter-spacing:.1em;color:#d6cfc0;background:none;border:0;border-radius:999px;padding:7px 14px;touch-action:manipulation;-webkit-user-select:none;user-select:none;transition:background .15s ease-out,color .15s ease-out}
+.seg button.on{background:#ffb066;color:#1a1208}
+.seg button:active{transform:scale(.96)}
+#bigmap.world .lg-city,#bigmap:not(.world) .lg-world{display:none}
 @media (orientation:landscape){.mapov{flex-direction:row}.maphead{flex-direction:column;align-items:flex-start;width:150px;flex:none}}
 @media (max-height:520px){
   .screen{gap:10px;padding-top:14px;padding-bottom:14px}
@@ -170,11 +176,17 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 <div class="dmg" id="dmg"></div>
 <div class="mapov hide" id="bigmap">
   <div class="maphead">
-    <b style="font-size:15px;color:#f3efe6;letter-spacing:.08em">MAPA DE LA CIUDAD</b>
-    <span><i style="background:#9ae08a"></i>Zona segura</span>
-    <span><i style="background:#c98a5a"></i>Tiendas</span>
-    <span><i style="background:#c9b37a"></i>Oficinas abiertas</span>
-    <span><i style="background:#a8906e"></i>Casas</span>
+    <b style="font-size:15px;color:#f3efe6;letter-spacing:.08em" id="mapTitle">MAPA</b>
+    <div class="seg"><button id="bMapWorld" class="on">MUNDO</button><button id="bMapCity">CIUDAD</button></div>
+    <span class="lg-city"><i style="background:#9ae08a"></i>Zona segura</span>
+    <span class="lg-city"><i style="background:#c98a5a"></i>Tiendas</span>
+    <span class="lg-city"><i style="background:#c9b37a"></i>Oficinas abiertas</span>
+    <span class="lg-city"><i style="background:#a8906e"></i>Casas</span>
+    <span class="lg-world"><i style="background:#4d5e38"></i>Bosque</span>
+    <span class="lg-world"><i style="background:#a89a5c"></i>Cultivos</span>
+    <span class="lg-world"><i style="background:#8a2a1e"></i>Granjas</span>
+    <span class="lg-world"><i style="background:#335c73"></i>Agua</span>
+    <span class="lg-world"><i style="background:#e05040;border-radius:50%"></i>Peligro</span>
     <span><i style="background:#ff9a3a;border-radius:50%"></i>Fuego</span>
     <span><i style="background:#ff4a3a;border-radius:50%"></i>Infectados cerca</span>
     <button class="bigbtn sec" id="bMapClose">CERRAR</button>
@@ -189,7 +201,7 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 </div>
 <div class="screen hide" id="sStart">
   <h1>Valle del <span>Silencio</span></h1>
-  <p>Día 1 después del brote. Empiezas en la zona segura. Sal a buscar comida, agua, medicinas y munición, y vuelve antes de que te rodeen.</p>
+  <p>Día 1 después del brote. Empiezas en la zona segura. Sal a buscar comida, agua, medicinas y munición, y vuelve antes de que te rodeen. Fuera de la ciudad hay 6 × 6 km por explorar.</p>
   <div class="tips">
     <div><b>Mover:</b> arrastra con el dedo izquierdo</div>
     <div><b>Mirar:</b> arrastra con el dedo derecho</div>
@@ -200,6 +212,8 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
     <div><b>Mapa:</b> toca el minimapa</div>
     <div><b>Objetos:</b> toca la lata, el agua o el botiquín</div>
     <div><b>Sigilo:</b> agachado o acostado los zombies te notan menos</div>
+    <div><b>Afueras:</b> granjas, bosque, río, lago, sierra, aeropuerto y base militar</div>
+    <div><b>Agua:</b> bebe en el río, el lago o el pozo de las granjas</div>
   </div>
   <div class="opt">Calidad: <button data-q="0">Baja</button><button data-q="1" class="on">Media</button><button data-q="2">Alta</button></div>
   <button class="bigbtn" id="bPlay">JUGAR</button>

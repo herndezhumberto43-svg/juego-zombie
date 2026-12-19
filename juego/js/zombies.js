@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import * as SU from 'three/addons/utils/SkeletonUtils.js';
 import { R, rnd, pick, collide, pointBlocked } from './util.js';
 import { SAFE } from './world.js';
+import { walkHeight, WORLD, inWater } from './terrain.js';
 import * as A from './audio.js';
 
 let scene, SRC = {}, CLIPS = {};
@@ -60,13 +61,13 @@ export function spawnNPC(kind, x, z, ry, outfit) {
   return { obj: g, mixer: mx };
 }
 
-export function spawnZombie(x, z) {
-  const k = rnd(); const kind = k < .55 ? 'rpm' : k < .8 ? 'soldier' : 'mich';
+export function spawnZombie(x, z, force) {
+  const k = rnd(); const kind = force || (k < .55 ? 'rpm' : k < .8 ? 'soldier' : 'mich');
   const o = SU.clone(SRC[kind].scene);
   zombify(o, kind === 'mich' ? 1.2 : 1, kind === 'rpm' ? pick(zOutfits) : null);
   const g = new THREE.Group(); g.add(o); if (kind === 'soldier') o.rotation.y = Math.PI;
   const s = R(.94, 1.06); o.scale.multiplyScalar(s);
-  g.position.set(x, 0, z); g.rotation.y = R(0, 6.28); scene.add(g);
+  g.position.set(x, walkHeight(x, z), z); g.rotation.y = R(0, 6.28); scene.add(g);
   const pre = kind === 'rpm' ? '' : 'mixamorig'; const bn = n => o.getObjectByName(pre + n);
   const mx = new THREE.AnimationMixer(o);
   const walk = mx.clipAction(CLIPS[kind].Walk), run = mx.clipAction(CLIPS[kind].Run);
@@ -122,7 +123,7 @@ export function damage(z, amount, head, dir) {
 export function noise(p, r) { for (const z of zombies) if (z.alive && z.obj.position.distanceTo(p) < r) { z.state = 'chase'; z.lastSeen = 0; } }
 
 const inSafe = (x, z, m = 0) => Math.abs(x - SAFE.x) < SAFE.r + m && Math.abs(z - SAFE.z) < SAFE.r + m;
-export function validSpawn(x, z) { return !inSafe(x, z, 12) && !pointBlocked(x, 1, z) && Math.abs(x) < 390 && Math.abs(z) < 390; }
+export function validSpawn(x, z) { return Math.abs(x) < WORLD - 20 && Math.abs(z) < WORLD - 20 && !inSafe(x, z, 12) && !inWater(x, z) && !pointBlocked(x, walkHeight(x, z) + 1, z); }
 
 const _q = new THREE.Quaternion(), _ax = new THREE.Vector3();
 export function updateZombies(dt, player, t, onHitPlayer) {
@@ -170,6 +171,7 @@ export function updateZombies(dt, player, t, onHitPlayer) {
     // no se meten al jugador ni a la zona segura
     if (d < .7) { zp.x = pp.x - dx / d * .7; zp.z = pp.z - dz / d * .7; }
     collide(zp, .32);
+    zp.y = walkHeight(zp.x, zp.z);
     if (inSafe(zp.x, zp.z, 2)) { const ex = zp.x - SAFE.x, ez = zp.z - SAFE.z; if (Math.abs(ex) > Math.abs(ez)) zp.x = SAFE.x + Math.sign(ex) * (SAFE.r + 2); else zp.z = SAFE.z + Math.sign(ez) * (SAFE.r + 2); z.heading += Math.PI; }
     // atorado contra algo: cambia de rumbo
     const moved = Math.hypot(zp.x - ox, zp.z - oz);

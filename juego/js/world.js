@@ -479,7 +479,7 @@ function buildOffices() {
 const roofMat = std(0x4e4b46, .95), shopFront = std(0x1a2026, .08, .7, { envMapIntensity: 1.2 }), awn = std(0x2a2a2a, .6);
 function building(x, z, w, d, h, type, k, enterable) {
   const m = facMat(type, k % 2); const uw = type === 'glass' ? 16 : 14, uh = type === 'glass' ? 22 : 20;
-  const base = enterable ? 4.6 : 0; blocks.push({ x, z, w, d, t: enterable ? 'o' : 'b' });
+  const base = enterable ? 4.6 : 0; blocks.push({ x, z, w, d, h, t: enterable ? 'o' : 'b' });
   const g = boxUV(w, h - base, d, uw, uh).translate(x, base + (h - base) / 2, z); push(m, g);
   push(roofMat, new THREE.BoxGeometry(w + .6, .8, d + .6).translate(x, h + .4, z));
   push(roofMat, new THREE.BoxGeometry(w * .3, R(2, 4), d * .25).translate(x + R(-w * .2, w * .2), h + 1.6, z + R(-d * .2, d * .2)));
@@ -500,9 +500,7 @@ function building(x, z, w, d, h, type, k, enterable) {
 
 // ---------------------------------------------------------------- calles
 function buildRoads() {
-  const grassT = new THREE.TextureLoader().load('./assets/grass.jpg'); grassT.wrapS = grassT.wrapT = THREE.RepeatWrapping; grassT.repeat.set(300, 300); grassT.colorSpace = THREE.SRGBColorSpace; grassT.anisotropy = 4;
-  const gnd = new THREE.Mesh(new THREE.PlaneGeometry(1800, 1800), new THREE.MeshStandardMaterial({ map: grassT, color: 0x9aa080, roughness: 1 }));
-  gnd.rotation.x = -Math.PI / 2; gnd.position.y = -.02; gnd.receiveShadow = true; scene.add(gnd);
+  // el suelo (pasto y cerros) lo pone terrain.js
   const roads = [], walks = [], lines = [];
   for (let i = -HALF; i <= HALF; i += GRID) {
     roads.push(new THREE.PlaneGeometry(2 * HALF + ROAD, ROAD).rotateX(-Math.PI / 2).translate(0, .01, i));
@@ -515,8 +513,6 @@ function buildRoads() {
   const r = new THREE.Mesh(mergeGeometries(roads), new THREE.MeshStandardMaterial({ map: asphalt, roughness: .92, envMapIntensity: .5 })); r.receiveShadow = true; scene.add(r);
   const w = new THREE.Mesh(mergeGeometries(walks), new THREE.MeshStandardMaterial({ map: concrete, roughness: .9 })); w.receiveShadow = true; scene.add(w);
   const l = new THREE.Mesh(mergeGeometries(lines), std(0xe9e3cc, .6)); scene.add(l);
-  // borde del mapa
-  const E = HALF + 40; addBox(-E - 5, E + 5, -E - 5, -E, 50); addBox(-E - 5, E + 5, E, E + 5, 50); addBox(-E - 5, -E, -E, E, 50); addBox(E, E + 5, -E, E, 50);
 }
 
 // ---------------------------------------------------------------- árboles, autos, postes, basura
@@ -630,7 +626,7 @@ function buildProps() {
 export const fires = [];
 const fireTexG = canvasTex(64, 64, (g, w, h) => { const gr = g.createRadialGradient(32, 36, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,245,200,1)'); gr.addColorStop(.3, 'rgba(255,170,50,.9)'); gr.addColorStop(.7, 'rgba(230,70,10,.4)'); gr.addColorStop(1, 'rgba(150,20,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
 const smokeTex = canvasTex(64, 64, (g, w, h) => { for (let i = 0; i < 8; i++) { const x = 32 + R(-8, 8), y = 32 + R(-8, 8); const gr = g.createRadialGradient(x, y, 0, x, y, R(18, 30)); gr.addColorStop(0, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); } });
-function addFire(x, z, y = 0, s = 1) {
+export function addFire(x, z, y = 0, s = 1) {
   const grp = new THREE.Group(); grp.position.set(x, y, z); grp.visible = false;
   for (let i = 0; i < 8; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTexG, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, color: new THREE.Color().setHSL(R(.03, .1), 1, R(.5, .62)) })); sp.userData = { fire: true, y0: R(0, .5) * s, s0: R(.6, 1.3) * s, ph: R(0, 6), r: R(-.6, .6) * s, q: R(-.6, .6) * s }; sp.position.set(sp.userData.r, sp.userData.y0, sp.userData.q); grp.add(sp); }
   for (let i = 0; i < 5; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, depthWrite: false, color: 0x2a2826, opacity: .5 })); sp.userData = { smoke: true, ph: i / 5, s: s, dx: R(-.4, .4) }; grp.add(sp); }
@@ -731,7 +727,7 @@ export function buildWorld(sc) {
     if (cx === SAFE.x && cz === SAFE.z) continue;
     if (cx === PARK.x && cz === PARK.z) continue;
     if (isSuburb(cx, cz)) {
-      for (const lx of [-30, 0, 30]) for (const [lz, ry] of [[-28, Math.PI], [28, 0]]) { house(cx + lx, cz + lz, ry, rnd() < .35); blocks.push({ x: cx + lx, z: cz + lz, w: 12, d: 14, t: 'h' }); }
+      for (const lx of [-30, 0, 30]) for (const [lz, ry] of [[-28, Math.PI], [28, 0]]) { house(cx + lx, cz + lz, ry, rnd() < .35); blocks.push({ x: cx + lx, z: cz + lz, w: 12, d: 14, h: 6.5, t: 'h' }); }
       for (let i = 0; i < 8; i++) trees.push([cx + R(-44, 44), cz + R(-8, 8), R(.8, 1.2)]);
       // cosas tiradas en los jardines
       for (let i = 0; i < 6; i++) props.push([pick(['clothes', 'suitcase', 'bike', 'box', 'tire', 'mattress', 'bin']), cx + R(-44, 44), cz + R(-10, 10), R(0, 6), rnd() < .5]);
@@ -739,7 +735,7 @@ export function buildWorld(sc) {
     }
     // centro: una tienda en la orilla sur, una oficina abierta en la orilla norte, el resto edificios
     const shopAt = [cx + pick([-28, 0, 28]), cz + inner / 2 - 8];
-    shops.push({ x: shopAt[0], z: shopAt[1], ry: 0 }); blocks.push({ x: shopAt[0], z: shopAt[1], w: 20, d: 14, t: 's' });
+    shops.push({ x: shopAt[0], z: shopAt[1], ry: 0 }); blocks.push({ x: shopAt[0], z: shopAt[1], w: 20, d: 14, h: 5.5, t: 's' });
     const openIx = pick([-1, 0, 1]);
     const dist = Math.hypot(cx, cz); const tall = Math.max(0, 1 - dist / 380);
     for (const ix of [-1, 0, 1]) for (const iz of [-1, 0, 1]) {

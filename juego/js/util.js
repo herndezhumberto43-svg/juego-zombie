@@ -42,6 +42,7 @@ const CELL = 16; const grid = new Map();
 export function buildGrid() {
   grid.clear();
   colliders.forEach((c, i) => {
+    if (!c) return;
     for (let gx = Math.floor(c.x0 / CELL); gx <= Math.floor(c.x1 / CELL); gx++)
       for (let gz = Math.floor(c.z0 / CELL); gz <= Math.floor(c.z1 / CELL); gz++) {
         const k = gx * 10007 + gz; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i);
@@ -54,13 +55,30 @@ export function nearBoxes(x, z, r = 2) {
     for (let gz = Math.floor((z - r) / CELL); gz <= Math.floor((z + r) / CELL); gz++) {
       const l = grid.get(gx * 10007 + gz); if (l) l.forEach(i => out.add(i));
     }
-  return [...out].map(i => colliders[i]);
+  const r2 = []; for (const i of out) { const c = colliders[i]; if (c) r2.push(c); } return r2;
+}
+// cajas que se agregan y quitan en vivo (mundo que se carga por partes); b = altura de la base
+const freeIds = [];
+export function addBoxDyn(x0, x1, z0, z1, h, b) {
+  if (x0 > x1) [x0, x1] = [x1, x0];
+  if (z0 > z1) [z0, z1] = [z1, z0];
+  const c = { x0, x1, z0, z1, h, b }; const i = freeIds.length ? freeIds.pop() : colliders.length; colliders[i] = c;
+  for (let gx = Math.floor(x0 / CELL); gx <= Math.floor(x1 / CELL); gx++)
+    for (let gz = Math.floor(z0 / CELL); gz <= Math.floor(z1 / CELL); gz++) { const k = gx * 10007 + gz; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); }
+  return i;
+}
+export function removeBox(i) {
+  const c = colliders[i]; if (!c) return;
+  for (let gx = Math.floor(c.x0 / CELL); gx <= Math.floor(c.x1 / CELL); gx++)
+    for (let gz = Math.floor(c.z0 / CELL); gz <= Math.floor(c.z1 / CELL); gz++) { const l = grid.get(gx * 10007 + gz); if (l) { const j = l.indexOf(i); if (j >= 0) l.splice(j, 1); } }
+  colliders[i] = null; freeIds.push(i);
 }
 // empuja un círculo fuera de las cajas
 export function collide(p, rad) {
   const py = p.y || 0;
   for (const c of nearBoxes(p.x, p.z, rad + 1)) {
     if (c.h < py + .05) continue; // estás encima (saltaste sobre algo bajo)
+    if (c.b !== undefined && c.b > py + 1.7) continue; // pasa por encima (puente)
     const cx = clamp(p.x, c.x0, c.x1), cz = clamp(p.z, c.z0, c.z1);
     let dx = p.x - cx, dz = p.z - cz; const d2 = dx * dx + dz * dz;
     if (d2 < rad * rad) {
@@ -74,12 +92,12 @@ export function collide(p, rad) {
 }
 // altura del piso bajo los pies: cosas bajas a las que te subiste
 export function groundAt(x, z, y) {
-  let g = 0;
-  for (const c of nearBoxes(x, z, 1)) if (c.h < 2.6 && c.h <= y + .06 && x > c.x0 - .15 && x < c.x1 + .15 && z > c.z0 - .15 && z < c.z1 + .15) g = Math.max(g, c.h);
+  let g = -1e9;
+  for (const c of nearBoxes(x, z, 1)) if (c.h - (c.b ?? 0) < 2.6 && c.h <= y + .06 && x > c.x0 - .15 && x < c.x1 + .15 && z > c.z0 - .15 && z < c.z1 + .15) g = Math.max(g, c.h);
   return g;
 }
 export function pointBlocked(x, y, z) {
-  for (const c of nearBoxes(x, z, .5)) if (x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1 && y < c.h) return true;
+  for (const c of nearBoxes(x, z, .5)) if (x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1 && y < c.h && y > (c.b ?? -1)) return true;
   return false;
 }
 // rayo contra cajas (devuelve distancia o maxD); la normal de la cara tocada queda en rayHit.n
@@ -101,7 +119,7 @@ export function rayBoxes(o, d, maxD) {
 const _n = [0, 0, 0];
 function rayAABB(o, d, c) {
   let tmin = 0, tmax = Infinity, ax = -1, sg = 0;
-  const A = [[o.x, d.x, c.x0, c.x1], [o.y, d.y, -1, c.h], [o.z, d.z, c.z0, c.z1]];
+  const A = [[o.x, d.x, c.x0, c.x1], [o.y, d.y, c.b ?? -1, c.h], [o.z, d.z, c.z0, c.z1]];
   for (let i = 0; i < 3; i++) {
     const [oa, da, a0, a1] = A[i];
     if (Math.abs(da) < 1e-9) { if (oa < a0 || oa > a1) return Infinity; }
