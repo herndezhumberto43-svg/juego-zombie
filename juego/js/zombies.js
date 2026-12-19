@@ -135,13 +135,14 @@ export function updateZombies(dt, player, t, onHitPlayer) {
       z.dead += dt; const k = Math.min(1, z.dead / .55); const e = k * k;
       z.obj.rotation.set(0, z.fallDir + Math.PI, 0); z.model.rotation.x = -e * Math.PI / 2 * .96;
       if (z.dead < .6) z.mixer.update(dt);
-      if (z.dead > 20) zp.y -= dt * .25;
-      if (z.dead > 24 || d > 120) removeZombie(z);
+      if (z.corpse) { if (d > 150) removeZombie(z); continue; }
+      if (z.dead > 55) zp.y -= dt * .25;
+      if (z.dead > 60 || d > 120) removeZombie(z);
       continue;
     }
     if (d > 130) { removeZombie(z); continue; }
     // ---- decisión
-    if (z.state !== 'chase' && !pSafe && (d < z.alertR * (player.running ? 1.6 : player.crouch ? .6 : 1))) { z.state = 'chase'; if (rnd() < .6) (z.runner ? A.zombieScream : A.groan)(zp); }
+    if (z.state !== 'chase' && !pSafe && (d < z.alertR * (player.running ? 1.6 : player.prone ? .35 : player.crouch ? .6 : 1))) { z.state = 'chase'; if (rnd() < .6) (z.runner ? A.zombieScream : A.groan)(zp); }
     if (z.state === 'chase' && (d > 70 || pSafe)) z.state = 'wander';
     let target = null, want = 0;
     if (z.state === 'chase') { target = Math.atan2(dx, dz); want = z.runner ? 4.1 : z.walkSpeed * 1.25; }
@@ -187,7 +188,13 @@ export function updateZombies(dt, player, t, onHitPlayer) {
       b.spine?.rotateX(f.sx + swing * .25 + (z.flinch > 0 ? -z.flinch * 2 : 0));
     }
     // ---- gemidos
-    if (d < 38) { z.groanT -= dt; if (z.groanT < 0) { z.groanT = R(4, 11); A.groan(zp); } }
+    if (d < 38) { z.groanT -= dt; if (z.groanT < 0) { z.groanT = R(8, 18); A.groan(zp); } }
   }
+}
+// cadáver tirado (no se mueve ni desaparece mientras estés cerca)
+export function spawnCorpse(x, z) {
+  const c = spawnZombie(x, z); c.alive = false; c.corpse = true; c.dead = 1; c.fallDir = R(0, 6.28);
+  c.obj.rotation.set(0, c.fallDir + Math.PI, 0); c.model.rotation.x = -Math.PI / 2 * .96; c.mixer.update(0);
+  return c;
 }
 export function clearZombies() { while (zombies.length) removeZombie(zombies[0]); }

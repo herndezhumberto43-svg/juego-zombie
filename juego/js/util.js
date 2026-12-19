@@ -58,7 +58,9 @@ export function nearBoxes(x, z, r = 2) {
 }
 // empuja un círculo fuera de las cajas
 export function collide(p, rad) {
+  const py = p.y || 0;
   for (const c of nearBoxes(p.x, p.z, rad + 1)) {
+    if (c.h < py + .05) continue; // estás encima (saltaste sobre algo bajo)
     const cx = clamp(p.x, c.x0, c.x1), cz = clamp(p.z, c.z0, c.z1);
     let dx = p.x - cx, dz = p.z - cz; const d2 = dx * dx + dz * dz;
     if (d2 < rad * rad) {
@@ -69,6 +71,12 @@ export function collide(p, rad) {
       }
     }
   }
+}
+// altura del piso bajo los pies: cosas bajas a las que te subiste
+export function groundAt(x, z, y) {
+  let g = 0;
+  for (const c of nearBoxes(x, z, 1)) if (c.h < 2.6 && c.h <= y + .06 && x > c.x0 - .15 && x < c.x1 + .15 && z > c.z0 - .15 && z < c.z1 + .15) g = Math.max(g, c.h);
+  return g;
 }
 export function pointBlocked(x, y, z) {
   for (const c of nearBoxes(x, z, .5)) if (x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1 && y < c.h) return true;

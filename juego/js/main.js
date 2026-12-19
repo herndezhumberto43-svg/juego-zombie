@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Sky } from 'three/addons/objects/Sky.js';
-import { R, clamp, damp, collide, buildGrid, rayBoxes, setSeed } from './util.js';
-import { buildWorld, updateWorld, interiors, itemSpots, SAFE, roadPoint, HALF, GRID, ROAD } from './world.js';
-import { initZombies, spawnZombie, spawnNPC, updateZombies, rayZombies, damage, noise, zombies, validSpawn } from './zombies.js';
+import { R, clamp, damp, collide, buildGrid, rayBoxes, rayHit, setSeed, groundAt } from './util.js';
+import { buildWorld, updateWorld, interiors, itemSpots, SAFE, PARK, roadPoint, HALF, GRID, ROAD, blocks, fires, decalGeo, decalMat } from './world.js';
+import { initZombies, spawnZombie, spawnCorpse, updateZombies, rayZombies, damage, noise, zombies, validSpawn, spawnNPC } from './zombies.js';
 import * as A from './audio.js';
 
 const $ = id => document.getElementById(id);
@@ -61,7 +61,7 @@ buildWorld(scene); buildGrid();
 initZombies(scene, gSoldier, gMich, gRpm);
 
 // ---------------------------------------------------------------- jugador
-const player = { pos: new THREE.Vector3(SAFE.x + 3, 0, SAFE.z + 8), heading: Math.PI, vel: new THREE.Vector3(), running: false, crouch: false,
+const player = { pos: new THREE.Vector3(SAFE.x + 3, 0, SAFE.z + 8), heading: Math.PI, vel: new THREE.Vector3(), running: false, crouch: false, prone: false, stance: 0, vy: 0, ground: 0,
   hp: 100, food: 100, water: 100, energy: 100, mag: 24, reserve: 90, inv: { can: 1, water: 1, med: 0 }, kills: 0, alive: true };
 const pg = new THREE.Group(); scene.add(pg);
 const mateo = gMateo.scene; pg.add(mateo);
@@ -69,7 +69,7 @@ mateo.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = tru
 const pmix = new THREE.AnimationMixer(mateo); const PA = {};
 for (const c of gMateo.animations) { const a = pmix.clipAction(c); a.play(); a.setEffectiveWeight(c.name === 'Idle' ? 1 : 0); PA[c.name] = a; }
 const pb = n => mateo.getObjectByName('mixamorig' + n);
-const PB = { la: pb('LeftArm'), lf: pb('LeftForeArm'), lh: pb('LeftHand'), ra: pb('RightArm'), rf: pb('RightForeArm'), rh: pb('RightHand'), sp: pb('Spine1'), sp2: pb('Spine2'), head: pb('Head') };
+const PB = { hips: pb('Hips'), lu: pb('LeftUpLeg'), ll: pb('LeftLeg'), lft: pb('LeftFoot'), ru: pb('RightUpLeg'), rl: pb('RightLeg'), rft: pb('RightFoot'), la: pb('LeftArm'), lf: pb('LeftForeArm'), lh: pb('LeftHand'), ra: pb('RightArm'), rf: pb('RightForeArm'), rh: pb('RightHand'), sp: pb('Spine1'), sp2: pb('Spine2'), head: pb('Head') };
 
 // rifle hecho con piezas
 const rifle = new THREE.Group();
@@ -121,8 +121,9 @@ function applyQuality(q) {
   maxZ = [12, 18, 26][q]; resize();
 }
 document.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => { document.querySelectorAll('[data-q]').forEach(x => x.classList.toggle('on', x === b)); applyQuality(+b.dataset.q); }));
-applyQuality(isTouch ? 1 : 2);
-if (!isTouch) document.querySelectorAll('[data-q]').forEach(x => x.classList.toggle('on', x.dataset.q === '2'));
+const smallScreen = Math.min(innerWidth, innerHeight) < 500;
+const q0 = isTouch ? (smallScreen ? 0 : 1) : 2; applyQuality(q0);
+document.querySelectorAll('[data-q]').forEach(x => x.classList.toggle('on', +x.dataset.q === q0));
 
 // ---------------------------------------------------------------- HUD
 const ICONS = {
@@ -156,11 +157,20 @@ function useItem(k) {
 const input = { mx: 0, my: 0, fire: false, aim: false, run: false, lookX: 0, lookY: 0 };
 let yaw = Math.PI, pitch = -.12;
 const joyEl = $('joy'), joyIn = joyEl.querySelector('i');
-const joyRest = () => { joyEl.style.left = (Math.max(110, innerWidth * .11)) + 'px'; joyEl.style.top = (innerHeight - 150) + 'px'; };
+let UI = 1; // escala del HUD (la fija el CSS con --s)
+function setUI() { UI = clamp(Math.min(innerWidth, innerHeight) / 800, .6, 1.15); document.documentElement.style.setProperty('--s', UI.toFixed(3)); }
+setUI(); addEventListener('resize', setUI);
+// sangre en la pantalla cuando te muerden
+{ const c = document.createElement('canvas'); c.width = 512; c.height = 320; const g = c.getContext('2d');
+  for (let i = 0; i < 70; i++) { const edge = Math.random() < .5; const x = edge ? (Math.random() < .5 ? R(0, 90) : R(422, 512)) : R(0, 512), y = edge ? R(0, 320) : (Math.random() < .5 ? R(0, 60) : R(260, 320));
+    g.fillStyle = `rgba(${90 + Math.random() * 50 | 0},4,2,${R(.35, .8)})`; g.beginPath(); g.ellipse(x, y, R(4, 34), R(3, 22), R(0, 3), 0, 7); g.fill();
+    if (Math.random() < .3) { g.fillRect(x - 1.5, y, 3, R(10, 60)); } }
+  $('bloodov').style.backgroundImage = `url(${c.toDataURL()})`; }
+const joyRest = () => { joyEl.style.left = (Math.max(90 * UI, innerWidth * .11) / UI) + 'px'; joyEl.style.top = ((innerHeight - 150 * UI) / UI) + 'px'; };
 joyRest(); addEventListener('resize', joyRest);
 let joyId = null, joy0 = { x: 0, y: 0 };
-$('joyzone').addEventListener('pointerdown', e => { if (joyId !== null) return; joyId = e.pointerId; joy0 = { x: e.clientX, y: e.clientY }; joyEl.style.left = e.clientX + 'px'; joyEl.style.top = e.clientY + 'px'; joyEl.classList.add('act'); e.target.setPointerCapture(e.pointerId); });
-$('joyzone').addEventListener('pointermove', e => { if (e.pointerId !== joyId) return; let dx = e.clientX - joy0.x, dy = e.clientY - joy0.y; const d = Math.hypot(dx, dy), m = 62; if (d > m) { dx *= m / d; dy *= m / d; } input.mx = dx / m; input.my = dy / m; joyIn.style.transform = `translate(${dx}px,${dy}px)`; });
+$('joyzone').addEventListener('pointerdown', e => { if (joyId !== null) return; joyId = e.pointerId; joy0 = { x: e.clientX, y: e.clientY }; joyEl.style.left = e.clientX / UI + 'px'; joyEl.style.top = e.clientY / UI + 'px'; joyEl.classList.add('act'); e.target.setPointerCapture(e.pointerId); });
+$('joyzone').addEventListener('pointermove', e => { if (e.pointerId !== joyId) return; let dx = e.clientX - joy0.x, dy = e.clientY - joy0.y; const d = Math.hypot(dx, dy), m = 62 * UI; if (d > m) { dx *= m / d; dy *= m / d; } input.mx = dx / m; input.my = dy / m; joyIn.style.transform = `translate(${dx / UI}px,${dy / UI}px)`; });
 const joyEnd = e => { if (e.pointerId !== joyId) return; joyId = null; input.mx = input.my = 0; joyIn.style.transform = ''; joyEl.classList.remove('act'); joyRest(); };
 $('joyzone').addEventListener('pointerup', joyEnd); $('joyzone').addEventListener('pointercancel', joyEnd);
 // mirar: arrastre en la mitad derecha
@@ -179,6 +189,9 @@ document.querySelectorAll('[data-b]').forEach(el => {
     if (b === 'run') { input.run = !input.run; el.classList.toggle('on', input.run); }
     if (b === 'reload') reload();
     if (b === 'use') use();
+    if (b === 'jump') jump();
+    if (b === 'crouch') setStance(player.stance === 1 ? 0 : 1);
+    if (b === 'prone') setStance(player.stance === 2 ? 0 : 2);
   });
   el.addEventListener('pointermove', e => { if (!last || b !== 'fire') return; input.lookX += e.clientX - last.x; input.lookY += e.clientY - last.y; last = { x: e.clientX, y: e.clientY }; });
   const up = () => { el.classList.remove('down'); last = null; if (b === 'fire') input.fire = false; };
@@ -188,13 +201,31 @@ document.querySelectorAll('[data-b]').forEach(el => {
 const keys = {};
 addEventListener('keydown', e => {
   keys[e.code] = true;
+  if (e.repeat) return;
   if (e.code === 'KeyR') reload(); if (e.code === 'KeyE') use();
+  if (e.code === 'Space') { e.preventDefault(); jump(); } if (e.code === 'KeyC') setStance(player.stance === 1 ? 0 : 1); if (e.code === 'KeyZ') setStance(player.stance === 2 ? 0 : 2);
+  if (e.code === 'KeyM' && started) setMap(!mapOpen);
   if (e.code === 'Digit1') useItem('can'); if (e.code === 'Digit2') useItem('water'); if (e.code === 'Digit3') useItem('med');
   if (e.code === 'KeyQ') { input.aim = !input.aim; document.querySelector('[data-b=aim]').classList.toggle('on', input.aim); }
-  if (e.code === 'Escape' && started) setPause(!paused);
+  if (e.code === 'Escape' && started) { if (mapOpen) setMap(false); else setPause(!paused); }
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+// ---------------------------------------------------------------- posturas: de pie, agachado, acostado y salto
+function setStance(st) {
+  if (!player.alive || player.pos.y > player.ground + .05) return;
+  if (st === 0 && player.stance > 0 && player.pos.y < 2.5 && rayBoxes(new THREE.Vector3(player.pos.x, player.pos.y + .3, player.pos.z), new THREE.Vector3(0, 1, 0), 1.6) < 1.5) { toast('No hay espacio para levantarte'); return; }
+  player.stance = st; player.crouch = st > 0; player.prone = st === 2;
+  if (st) { input.run = false; document.querySelector('[data-b=run]')?.classList.remove('on'); }
+  document.querySelector('[data-b=crouch]')?.classList.toggle('on', st === 1); document.querySelector('[data-b=prone]')?.classList.toggle('on', st === 2);
+}
+function jump() {
+  if (!player.alive || paused) return;
+  if (player.stance > 0) { setStance(0); return; }
+  if (player.pos.y > player.ground + .05) return;
+  player.vy = 4.6; A.step(false, !!indoorNow);
+}
 
 // ---------------------------------------------------------------- arma
 let reloading = 0, fireCD = 0, aimBlend = 0, recoil = 0, fireHold = 0, hitmT = 0;
@@ -217,13 +248,21 @@ function puff(p, color, n, size, spread, grav) {
 // manchas de sangre en el suelo
 const bloodTex = new THREE.CanvasTexture((() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); for (let i = 0; i < 14; i++) { g.fillStyle = `rgba(${70 + Math.random() * 40 | 0},5,3,${.5 + Math.random() * .4})`; g.beginPath(); g.ellipse(64 + R(-30, 30), 64 + R(-30, 30), R(3, 20), R(3, 14), R(0, 3), 0, 7); g.fill(); } return c; })());
 bloodTex.colorSpace = THREE.SRGBColorSpace;
-const decals = [];
-function bloodDecal(x, z) {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.4).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: bloodTex, transparent: true, depthWrite: false, roughness: .4, polygonOffset: true, polygonOffsetFactor: -4 }));
-  m.position.set(x, .06, z); m.rotation.y = R(0, 6); scene.add(m); decals.push(m);
-  if (decals.length > 40) { const o = decals.shift(); scene.remove(o); o.material.dispose(); o.geometry.dispose(); }
+// calcomanías en tiempo real: balazos en paredes, sangre en paredes y charcos que crecen
+class DecalPool {
+  constructor(cell, size, n) { this.im = new THREE.InstancedMesh(decalGeo(cell, 1, 1), decalMat, n); this.im.count = 0; this.i = 0; this.n = n; this.im.frustumCulled = false; this.im.renderOrder = 1; this.im.receiveShadow = true; scene.add(this.im); this.size = size; }
+  add(p, n, s = 1, rot = R(0, 6.28)) {
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), rot));
+    const m = new THREE.Matrix4().compose(p.clone().addScaledVector(n, .012), q, new THREE.Vector3(this.size * s, this.size * s, 1));
+    const k = this.i; this.im.setMatrixAt(k, m); this.i = (this.i + 1) % this.n; this.im.count = Math.min(this.n, this.im.count + 1); this.im.instanceMatrix.needsUpdate = true; return { k, p: p.clone(), n: n.clone(), q };
+  }
+  scale(e, s) { this.im.setMatrixAt(e.k, new THREE.Matrix4().compose(e.p.clone().addScaledVector(e.n, .012), e.q, new THREE.Vector3(this.size * s, this.size * s, 1))); this.im.instanceMatrix.needsUpdate = true; }
 }
+const holes = new DecalPool(15, .16, 120), wallBlood = new DecalPool(0, 1.3, 40), drips = new DecalPool(2, 1.1, 20), pools = new DecalPool(14, 2.2, 24), groundSplat = new DecalPool(0, .9, 40);
+const UPV = new THREE.Vector3(0, 1, 0), growing = [];
+function bloodDecal(x, z) { const e = pools.add(new THREE.Vector3(x, .05, z), UPV, .05); growing.push({ e, t: 0, max: R(.8, 1.25) }); }
 const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _mz = new THREE.Vector3();
+const rnd2 = Math.random;
 function shoot() {
   if (reloading > 0) return;
   if (player.mag <= 0) { A.emptyClick(); fireCD = .3; if (player.reserve > 0) reload(); return; }
@@ -240,11 +279,22 @@ function shoot() {
   let end;
   if (hit.z && hit.t > skip) {
     end = hit.p; const killed = damage(hit.z, R(30, 40), hit.head, _d);
-    puff(hit.p, 0x7a0a06, hit.head ? 10 : 6, .18, 1.6, 6); hitmT = .25; $('hitm').classList.add('show');
+    puff(hit.p, 0x7a0a06, hit.head ? 12 : 7, .2, 1.8, 6); puff(hit.p.clone().addScaledVector(_d, .3), 0x5a0604, 4, .12, 2.6, 9); hitmT = .25; $('hitm').classList.add('show'); A.splat(hit.p);
+    // la sangre sale por detrás: mancha la pared cercana o el piso
+    const wb = rayBoxes(hit.p, _d, 3.2);
+    if (wb < 3.2) { const wp2 = hit.p.clone().addScaledVector(_d, wb); const n = new THREE.Vector3(rayHit.n.x, rayHit.n.y, rayHit.n.z); wallBlood.add(wp2, n, R(.7, 1.3)); if (rnd2() < .5 && wp2.y > .9) drips.add(wp2.clone().add(new THREE.Vector3(0, -.45, 0)), n, R(.8, 1.1), 0); }
+    else groundSplat.add(new THREE.Vector3(hit.p.x + _d.x * R(.6, 1.8), .05, hit.p.z + _d.z * R(.6, 1.8)), UPV, R(.6, 1.2));
     if (killed) { player.kills++; bloodDecal(hit.z.obj.position.x + _d.x * .8, hit.z.obj.position.z + _d.z * .8); updateHUD(); }
   } else {
-    end = _o.clone().addScaledVector(_d, Math.min(wall, 160));
-    if (wall < 160) puff(end, 0xb8b0a0, 4, .25, .7, 1.5);
+    const gT = _d.y < -.001 ? -_o.y / _d.y : Infinity; // el suelo
+    const dist = Math.min(wall, gT, 160);
+    end = _o.clone().addScaledVector(_d, dist);
+    if (dist < 160) {
+      const n = dist === wall ? new THREE.Vector3(rayHit.n.x, rayHit.n.y, rayHit.n.z) : UPV;
+      if (dist === gT) end.y = .03;
+      holes.add(end, n, R(.8, 1.3)); puff(end, 0xb8b0a0, 5, .22, .9, 2.5);
+      if (dist < 60 && rnd2() < .35) A.ricochet(end);
+    }
   }
   const g = new THREE.BufferGeometry().setFromPoints([_mz.clone(), end]); const l = new THREE.Line(g, tracerMat.clone()); scene.add(l); tracers.push({ l, t: .06 });
   muzzleLight.position.copy(_mz); muzzleLight.intensity = 30; flashSpr.position.copy(_mz); flashSpr.visible = true; flashSpr.material.rotation = R(0, 6); flashSpr.scale.setScalar(R(.35, .55));
@@ -278,10 +328,10 @@ function use() {
 }
 
 // ---------------------------------------------------------------- daño al jugador
-let dmgFlash = 0;
+let dmgFlash = 0, bloodOv = 0;
 function hitPlayer(amount) {
   if (!player.alive) return;
-  player.hp -= amount; dmgFlash = 1; A.hurt(); recoil += .03;
+  player.hp -= amount; dmgFlash = 1; A.hurt(); recoil += .03; bloodOv = Math.min(1, bloodOv + .55); groundSplat.add(new THREE.Vector3(player.pos.x + R(-.5, .5), .05, player.pos.z + R(-.5, .5)), UPV, R(.4, .7));
   if (player.hp <= 0) die('Te alcanzaron los infectados.');
 }
 function die(why) {
@@ -299,13 +349,19 @@ $('bPlay').addEventListener('click', () => {
   toast('Estás en la zona segura. Sal a buscar provisiones.', 3.5);
   if (document.documentElement.requestFullscreen && isTouch) document.documentElement.requestFullscreen().catch(() => {});
 });
-function setPause(p) { paused = p; $('sPause').classList.toggle('hide', !p); A.suspend(p); }
+function setPause(p) { if (mapOpen && !p) return; paused = p; $('sPause').classList.toggle('hide', !p); A.suspend(p); }
+// mapa completo: tocar el minimapa
+let mapOpen = false;
+function setMap(o) { if (!player.alive) return; mapOpen = o; paused = o; $('bigmap').classList.toggle('hide', !o); if (o) drawBigMap(); }
+$('mmBtn').addEventListener('click', () => started && setMap(true));
+$('bMapClose').addEventListener('click', () => setMap(false));
+$('bigmap').addEventListener('click', e => { if (e.target.id === 'bigmap') setMap(false); });
 $('bPause').addEventListener('click', () => setPause(true));
 $('bResume').addEventListener('click', () => setPause(false));
 $('bRestart').addEventListener('click', () => location.reload());
 $('bAgain').addEventListener('click', () => location.reload());
 $('bSnd').addEventListener('click', e => { const on = !A.soundOn(); A.setSound(on); e.target.classList.toggle('on', on); e.target.textContent = on ? 'Sí' : 'No'; });
-document.addEventListener('visibilitychange', () => { if (document.hidden && started && player.alive) setPause(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && started && player.alive && !mapOpen) setPause(true); });
 
 // ---------------------------------------------------------------- minimapa
 const mm = $('mm'), mg = mm.getContext('2d');
@@ -325,13 +381,41 @@ function drawMinimap() {
   if (sd > 90) { const a = Math.atan2(sx, sz) - yaw; const r = 128; mg.fillStyle = '#9ae08a'; mg.beginPath(); mg.arc(W / 2 - Math.sin(a) * r, W / 2 - Math.cos(a) * r, 7, 0, 7); mg.fill(); }
 }
 
+const bm = $('bm'), bg = bm.getContext('2d');
+function drawBigMap() {
+  const box = bm.parentElement.getBoundingClientRect(); const S = Math.floor(Math.min(box.width, box.height)); const dpr = Math.min(2, devicePixelRatio || 1);
+  bm.width = bm.height = S * dpr; bm.style.width = bm.style.height = S + 'px';
+  const E = HALF + 30, k = S * dpr / (2 * E); bg.setTransform(k, 0, 0, k, E * k, E * k);
+  bg.fillStyle = '#3d4a36'; bg.fillRect(-E, -E, 2 * E, 2 * E);
+  bg.fillStyle = '#5a5c5a'; for (let i = -HALF; i <= HALF; i += GRID) { bg.fillRect(-HALF - 9, i - ROAD / 2, 2 * HALF + 18, ROAD); bg.fillRect(i - ROAD / 2, -HALF - 9, ROAD, 2 * HALF + 18); }
+  bg.fillStyle = '#6a8a4a'; bg.fillRect(PARK.x - 46, PARK.z - 46, 92, 92);
+  const colB = { b: '#86817a', o: '#c9b37a', h: '#a8906e', s: '#c98a5a' };
+  for (const b of blocks) { bg.fillStyle = colB[b.t]; bg.fillRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d); }
+  bg.fillStyle = 'rgba(120,210,110,.55)'; bg.fillRect(SAFE.x - SAFE.r, SAFE.z - SAFE.r, SAFE.r * 2, SAFE.r * 2);
+  bg.strokeStyle = '#9ae08a'; bg.lineWidth = 2; bg.strokeRect(SAFE.x - SAFE.r, SAFE.z - SAFE.r, SAFE.r * 2, SAFE.r * 2);
+  bg.fillStyle = '#ff9a3a'; for (const f of fires) { bg.beginPath(); bg.arc(f.x, f.z, 5, 0, 7); bg.fill(); }
+  bg.fillStyle = '#ffd36a'; for (const it of items) if (!it.taken && Math.hypot(it.x - player.pos.x, it.z - player.pos.z) < 90) bg.fillRect(it.x - 2, it.z - 2, 4, 4);
+  bg.fillStyle = '#ff4a3a'; for (const z of zombies) if (z.alive && z.obj.position.distanceTo(player.pos) < 80) { bg.beginPath(); bg.arc(z.obj.position.x, z.obj.position.z, 2.6, 0, 7); bg.fill(); }
+  // jugador: flecha hacia donde mira la cámara
+  bg.save(); bg.translate(player.pos.x, player.pos.z); bg.rotate(Math.PI - yaw); bg.fillStyle = '#fff'; bg.strokeStyle = '#000'; bg.lineWidth = 1.5;
+  bg.beginPath(); bg.moveTo(0, -11); bg.lineTo(-7, 8); bg.lineTo(0, 4); bg.lineTo(7, 8); bg.closePath(); bg.fill(); bg.stroke(); bg.restore();
+  bg.setTransform(1, 0, 0, 1, 0, 0);
+}
+
 // ---------------------------------------------------------------- bucle
 const clock = new THREE.Clock();
+const stanceK = [0, 0, 0]; const cl0 = () => new THREE.Vector3(Math.cos(player.heading), 0, -Math.sin(player.heading));
 let gameMin = 8 * 60, t = 0, stepT = 0, spawnT = 0, hudT = 0, mmT = 0, indoorNow = null, prevIndoor = null;
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(); let camDist = 3.2;
 const tmpV = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
 // inicial: zombies alrededor de la ciudad
 for (let i = 0; i < 10; i++) { for (let k = 0; k < 20; k++) { const p = roadPoint(); const d = Math.hypot(p.x - player.pos.x, p.z - player.pos.z); if (d > 55 && d < 120 && validSpawn(p.x, p.z)) { spawnZombie(p.x, p.z); break; } } }
+const corpses = [];
+function placeCorpse() {
+  for (let k = 0; k < 20; k++) { const a = R(0, 6.28), d = R(25, 95); const x = player.pos.x + Math.sin(a) * d, z = player.pos.z + Math.cos(a) * d; if (validSpawn(x, z)) { const c = spawnCorpse(x, z); corpses.push(c); bloodDecal(x + R(-.4, .4), z + R(-.4, .4)); growing.at(-1).t = 99; pools.scale(growing.at(-1).e, growing.at(-1).max); return; } }
+}
+for (let i = 0; i < 6; i++) placeCorpse();
+let screamT = R(18, 35), shotsT = R(35, 70);
 updateHUD();
 
 function wp(o) { return o.getWorldPosition(new THREE.Vector3()); }
@@ -348,19 +432,20 @@ function aimBone(bone, child, dir, w) {
 function frame() {
   requestAnimationFrame(frame);
   let dt = Math.min(clock.getDelta(), .05);
-  if (!started || paused) { if (!started) { t += dt; const a = t * .05; camera.position.set(SAFE.x + Math.sin(a) * 40, 22, SAFE.z + Math.cos(a) * 40); camera.lookAt(SAFE.x, 2, SAFE.z); updateWorld(t); renderer.render(scene, camera); } return; }
+  if (!started || paused) { if (!started) { t += dt; const a = t * .05; camera.position.set(SAFE.x + Math.sin(a) * 40, 22, SAFE.z + Math.cos(a) * 40); camera.lookAt(SAFE.x, 2, SAFE.z); updateWorld(t, camera.position); renderer.render(scene, camera); } return; }
   t += dt;
   const alive = player.alive;
 
   // ---- entrada
   let mx = input.mx, my = input.my;
   if (keys.KeyW) my = -1; if (keys.KeyS) my = 1; if (keys.KeyA) mx = -1; if (keys.KeyD) mx = 1;
-  const kRun = keys.ShiftLeft || keys.ShiftRight, kFire = keys.Space || keys.KeyF;
+  const kRun = keys.ShiftLeft || keys.ShiftRight, kFire = keys.KeyF;
   const sens = isTouch ? .0055 : .004;
   yaw -= input.lookX * sens * (input.aim ? .55 : 1); pitch = clamp(pitch - input.lookY * sens * (input.aim ? .55 : 1), -1.0, .7); input.lookX = input.lookY = 0;
   const mag = Math.min(1, Math.hypot(mx, my));
   const aiming = alive && (input.aim || fireHold > 0 || input.fire || kFire);
-  player.running = alive && (input.run || kRun || mag > .98 && isTouch && false) && mag > .2 && player.energy > 1 && !aiming;
+  if ((input.run || kRun) && player.stance > 0 && mag > .2) setStance(0);
+  player.running = alive && (input.run || kRun) && mag > .2 && player.energy > 1 && !aiming && player.stance === 0;
   if (player.energy <= 1 && (input.run || kRun) && mag > .2 && !player._tiredMsg) { toast('Estás agotado'); player._tiredMsg = true; }
   if (player.energy > 20) player._tiredMsg = false;
 
@@ -368,11 +453,17 @@ function frame() {
   const fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), right = new THREE.Vector3(-Math.cos(yaw), 0, Math.sin(yaw));
   const wish = new THREE.Vector3().addScaledVector(fwd, -my).addScaledVector(right, mx);
   if (wish.lengthSq() > 1) wish.normalize();
-  const speed = !alive ? 0 : player.running ? 5.4 : (aiming ? 2.0 : 2.6) * (mag > .1 ? .45 + .55 * mag : 0);
+  const stMul = [1, .55, .28][player.stance];
+  const speed = !alive ? 0 : player.running ? 5.4 : (aiming ? 2.0 : 2.6) * stMul * (mag > .1 ? .45 + .55 * mag : 0);
   const tv = wish.clone().multiplyScalar(speed * (mag > .1 ? 1 : 0));
   player.vel.x = damp(player.vel.x, tv.x, 10, dt); player.vel.z = damp(player.vel.z, tv.z, 10, dt);
   player.pos.x += player.vel.x * dt; player.pos.z += player.vel.z * dt;
   collide(player.pos, .38);
+  // salto y gravedad; se puede subir a cosas bajas (bancas, cajas, barreras)
+  player.ground = groundAt(player.pos.x, player.pos.z, player.pos.y);
+  if (player.vy !== 0 || player.pos.y > player.ground) { player.vy -= 12 * dt; player.pos.y += player.vy * dt; if (player.pos.y <= player.ground) { if (player.vy < -3) A.step(true, !!indoorNow); player.pos.y = player.ground; player.vy = 0; } }
+  else player.pos.y = player.ground;
+  const airborne = player.pos.y > player.ground + .05;
   const hs = Math.hypot(player.vel.x, player.vel.z);
   // orientación del personaje
   let targetH = player.heading;
@@ -391,12 +482,26 @@ function frame() {
     pmix.update(dt);
   }
   aimBlend = damp(aimBlend, aiming ? 1 : 0, 14, dt);
+  // postura: agachado (piernas dobladas) o acostado (boca abajo)
+  stanceK[1] = damp(stanceK[1], player.stance === 1 ? 1 : 0, 10, dt); stanceK[2] = damp(stanceK[2], player.stance === 2 ? 1 : 0, 8, dt);
+  mateo.position.set(0, -.36 * stanceK[1] + .12 * stanceK[2], -.95 * stanceK[2]); mateo.rotation.x = stanceK[2] * Math.PI / 2;
+  if (alive && stanceK[1] > .01) {
+    mateo.updateMatrixWorld(true);
+    const f = new THREE.Vector3(Math.sin(player.heading), 0, Math.cos(player.heading)), dn = new THREE.Vector3(0, -1, 0);
+    const ph = hs > .2 ? Math.sin(t * 7) * .35 : 0, w = stanceK[1];
+    aimBone(PB.lu, PB.ll, f.clone().multiplyScalar(.95 + ph).add(dn.clone().multiplyScalar(.22)).addScaledVector(cl0(), .18), w);
+    aimBone(PB.ll, PB.lft, f.clone().multiplyScalar(-.25).add(dn), w);
+    aimBone(PB.ru, PB.rl, f.clone().multiplyScalar(.95 - ph).add(dn.clone().multiplyScalar(.22)).addScaledVector(cl0(), -.18), w);
+    aimBone(PB.rl, PB.rft, f.clone().multiplyScalar(-.25).add(dn), w);
+    if (PB.sp) { PB.sp.rotateX(.35 * w); PB.sp.updateMatrixWorld(true); }
+  }
+  if (alive && airborne && stanceK[2] < .1) { mateo.updateMatrixWorld(true); const f = new THREE.Vector3(Math.sin(player.heading), 0, Math.cos(player.heading)); aimBone(PB.lu, PB.ll, f.clone().multiplyScalar(.5).add(new THREE.Vector3(0, -1, 0)), .7); aimBone(PB.ll, PB.lft, f.clone().multiplyScalar(-.6).add(new THREE.Vector3(0, -1, 0)), .7); }
   // brazos apuntando (sobre la animación)
   const aimDir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch + .08), Math.sin(pitch + .08), Math.cos(yaw) * Math.cos(pitch + .08));
   const cl = new THREE.Vector3(Math.cos(player.heading), 0, -Math.sin(player.heading)); // izquierda del personaje
   if (alive) {
     mateo.updateMatrixWorld(true);
-    if (PB.sp && aimBlend > .01) { PB.sp.rotateX(-pitch * .45 * aimBlend); PB.sp.updateMatrixWorld(true); }
+    if (PB.sp && aimBlend > .01 && player.stance !== 2) { PB.sp.rotateX(-pitch * .45 * aimBlend); PB.sp.updateMatrixWorld(true); }
     const w = aimBlend;
     aimBone(PB.ra, PB.rf, aimDir.clone().multiplyScalar(.55).addScaledVector(cl, -.25).add(new THREE.Vector3(0, -.62, 0)), w);
     aimBone(PB.rf, PB.rh, aimDir.clone().multiplyScalar(.9).addScaledVector(cl, .5).add(new THREE.Vector3(0, .12, 0)), w);
@@ -424,10 +529,11 @@ function frame() {
   const wantDist = indoorNow ? (aimBlend > .5 ? 1.3 : 1.9) : (aimBlend > .5 ? 1.7 : 3.3);
   camDist = damp(camDist, wantDist, 6, dt);
   const shoulder = .45 + aimBlend * .15;
-  const pivot = new THREE.Vector3(player.pos.x, 1.62, player.pos.z).addScaledVector(right, shoulder * Math.min(1, camDist / 1.6));
+  const eye = player.pos.y + 1.62 - .55 * stanceK[1] - 1.1 * stanceK[2];
+  const pivot = new THREE.Vector3(player.pos.x, eye, player.pos.z).addScaledVector(right, shoulder * Math.min(1, camDist / 1.6));
   const back = new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
   let want = camDist + recoil * 2;
-  const headPivot = new THREE.Vector3(player.pos.x, 1.62, player.pos.z);
+  const headPivot = new THREE.Vector3(player.pos.x, eye, player.pos.z);
   const toPivot = pivot.clone().sub(headPivot); const lp = toPivot.length();
   if (lp > .01) { const hitP = rayBoxes(headPivot, toPivot.clone().normalize(), lp + .2); if (hitP < lp + .2) pivot.copy(headPivot).addScaledVector(toPivot.normalize(), Math.max(0, hitP - .22)); }
   const hitD = rayBoxes(pivot, back, want + .3); if (hitD < want + .3) want = Math.max(.35, hitD - .3);
@@ -437,7 +543,7 @@ function frame() {
   camera.position.copy(camPos);
   camLook.copy(pivot).addScaledVector(back, -10); camera.lookAt(camLook);
   camera.rotateX(recoil * .6); recoil = damp(recoil, 0, 9, dt);
-  camera.fov = damp(camera.fov, aimBlend > .5 ? 50 : 62, 10, dt); camera.updateProjectionMatrix();
+  const baseFov = camera.aspect < 1 ? 78 : 62; camera.fov = damp(camera.fov, aimBlend > .5 ? baseFov - 12 : baseFov, 10, dt); camera.updateProjectionMatrix();
   $('cross').classList.toggle('aim', aimBlend > .5);
 
   // ---- disparo
@@ -468,6 +574,14 @@ function frame() {
   $('zone').classList.toggle('show', inSafe);
   dmgFlash = Math.max(0, dmgFlash - dt * 1.6);
   $('dmg').style.opacity = Math.max(dmgFlash, player.hp < 30 ? (30 - player.hp) / 45 : 0).toFixed(2);
+  bloodOv = Math.max(player.hp < 25 ? .35 : 0, bloodOv - dt * .12); $('bloodov').style.opacity = bloodOv.toFixed(2);
+  for (let i = growing.length - 1; i >= 0; i--) { const g = growing[i]; g.t += dt; const k = Math.min(1, g.t / 6); pools.scale(g.e, .15 + (g.max - .15) * (1 - (1 - k) * (1 - k))); if (k >= 1) growing.splice(i, 1); }
+  // gritos lejanos y disparos a lo lejos (no muy seguido)
+  screamT -= dt; if (screamT <= 0) { screamT = R(25, 60); const a = R(0, 6.28), d = R(30, 70); A.scream(new THREE.Vector3(player.pos.x + Math.sin(a) * d, 1.6, player.pos.z + Math.cos(a) * d)); }
+  shotsT -= dt; if (shotsT <= 0) { shotsT = R(40, 90); const a = R(0, 6.28), d = R(120, 220); A.distantShots(new THREE.Vector3(player.pos.x + Math.sin(a) * d, 2, player.pos.z + Math.cos(a) * d)); }
+  // cadáveres: siempre hay algunos cerca
+  for (let i = corpses.length - 1; i >= 0; i--) if (!zombies.includes(corpses[i])) corpses.splice(i, 1);
+  if (corpses.length < 6 && rnd2() < dt) placeCorpse();
 
   // ---- pasos
   if (alive && hs > .6) { stepT -= dt * hs / (player.running ? 2.6 : 1.5); if (stepT <= 0) { stepT = .5; A.step(player.running, !!indoorNow); } }
@@ -513,8 +627,8 @@ function frame() {
 
   // ---- audio y mundo
   camera.getWorldDirection(tmpV); A.setListener(camera.position, tmpV);
-  A.setFire(clamp(1 - Math.hypot(player.pos.x - SAFE.x, player.pos.z - SAFE.z) / 18, 0, 1));
-  updateWorld(t);
+  const nearFire = updateWorld(t, player.pos);
+  A.setFire(Math.max(clamp(1 - Math.hypot(player.pos.x - SAFE.x, player.pos.z - SAFE.z) / 18, 0, 1), clamp(1 - nearFire / 16, 0, 1)));
 
   // ---- HUD
   toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show');
@@ -525,6 +639,6 @@ function frame() {
   window.STATS = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, z: zombies.length };
 }
 resize();
-window.GAME = { setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys };
+window.GAME = { dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys };
 window.READY = true;
 frame();
