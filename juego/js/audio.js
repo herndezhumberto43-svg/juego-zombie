@@ -43,15 +43,25 @@ function panner(p) {
 }
 
 // --- armas ---
-export function gunshot() {
+// kind: rifle (seco), pistol (más corto y agudo), shotgun (grave y largo)
+export function gunshot(kind = 'rifle') {
   if (!ctx || !enabled) return; const t = ctx.currentTime;
-  const n = noiseSrc(); const bp = ctx.createBiquadFilter(); bp.type = 'lowpass'; bp.frequency.setValueAtTime(7000, t); bp.frequency.exponentialRampToValueAtTime(600, t + .18);
-  const g = ctx.createGain(); env(g, t, .002, 1.4, .22); n.connect(bp).connect(g); g.connect(sfx); g.connect(verb); n.start(t); n.stop(t + .5);
-  const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(40, t + .15);
-  const og = ctx.createGain(); env(og, t, .002, 1.1, .16); o.connect(og).connect(sfx); o.start(t); o.stop(t + .3);
-  // casquillo al caer
-  setTimeout(() => click(rand(3500, 5200), .05, .12), rand(260, 420));
+  const K = { rifle: [7000, 600, 1.4, .22, 140, 1.1], pistol: [9000, 900, 1.05, .14, 190, .7], shotgun: [5000, 300, 1.8, .38, 90, 1.5] }[kind] || [7000, 600, 1.4, .22, 140, 1.1];
+  const n = noiseSrc(); const bp = ctx.createBiquadFilter(); bp.type = 'lowpass'; bp.frequency.setValueAtTime(K[0], t); bp.frequency.exponentialRampToValueAtTime(K[1], t + K[3] * .8);
+  const g = ctx.createGain(); env(g, t, .002, K[2], K[3]); n.connect(bp).connect(g); g.connect(sfx); g.connect(verb); n.start(t); n.stop(t + .7);
+  const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(K[4], t); o.frequency.exponentialRampToValueAtTime(35, t + .15);
+  const og = ctx.createGain(); env(og, t, .002, K[5], K[3] * .75); o.connect(og).connect(sfx); o.start(t); o.stop(t + .4);
+  // casquillo al caer; la escopeta además corre la corredera
+  if (kind === 'shotgun') { setTimeout(() => click(1400, .25, .05), 330); setTimeout(() => click(1900, .25, .05), 470); }
+  else setTimeout(() => click(rand(3500, 5200), .05, .12), rand(260, 420));
 }
+// machetazo: silbido corto
+export function swish() {
+  if (!ctx || !enabled) return; const t = ctx.currentTime; const n = noiseSrc(); const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 2;
+  bp.frequency.setValueAtTime(900, t); bp.frequency.exponentialRampToValueAtTime(3200, t + .16); const g = ctx.createGain(); env(g, t, .02, .35, .16); n.connect(bp).connect(g).connect(sfx); n.start(t); n.stop(t + .3);
+}
+export function slash(p) { click(700, .5, .07); setTimeout(() => click(320, .35, .09), 40); }
+export function weaponSwap() { click(2400, .12, .03); setTimeout(() => click(1600, .14, .04), 90); }
 function click(freq = 3000, vol = .2, dur = .03, dest) {
   if (!ctx) return; const t = ctx.currentTime; const n = noiseSrc(); const hp = ctx.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = freq; hp.Q.value = 6;
   const g = ctx.createGain(); env(g, t, .001, vol, dur); n.connect(hp).connect(g).connect(dest || sfx); n.start(t); n.stop(t + dur + .05);

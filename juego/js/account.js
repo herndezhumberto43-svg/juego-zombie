@@ -42,6 +42,16 @@ function stable(v) { if (v === null || typeof v !== 'object') return JSON.string
 function checksum(rec) { const s = stable([rec.rev, rec.body]); let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); }
 const num = (v, lo, hi, def = lo) => (typeof v === 'number' && isFinite(v)) ? Math.min(hi, Math.max(lo, v)) : def;
 
+// armas: solo nombres conocidos y cantidades dentro de rango (partidas viejas no traen esto)
+const WK = ['pistol', 'rifle', 'shotgun', 'machete'];
+function weapons(p) {
+  if (!p.owned || typeof p.owned !== 'object') return {};
+  const o = p.owned, m = p.mags || {}, a = p.ammo || {};
+  const owned = { pistol: !!o.pistol, rifle: !!o.rifle, shotgun: !!o.shotgun, machete: !!o.machete };
+  return { weapon: WK.includes(p.weapon) ? p.weapon : 'pistol', owned,
+    mags: { pistol: num(m.pistol, 0, 12, 12) | 0, rifle: num(m.rifle, 0, 24, 24) | 0, shotgun: num(m.shotgun, 0, 6, 6) | 0 },
+    ammo: { pistol: num(a.pistol, 0, 9999, 0) | 0, rifle: num(a.rifle, 0, 9999, 0) | 0, shells: num(a.shells, 0, 9999, 0) | 0 } };
+}
 // revisa que el guardado esté completo y con valores razonables (nunca se ejecuta nada de él)
 export function validRec(rec) {
   if (!rec || typeof rec !== 'object' || rec.game !== GAME || rec.v !== 2 || typeof rec.rev !== 'number') return null;
@@ -52,7 +62,8 @@ export function validRec(rec) {
     gameMin: num(b.gameMin, 0, 1e7, 480),
     p: { x: num(p.x, -3000, 3000, 0), z: num(p.z, -3000, 3000, 0), hp: num(p.hp, 1, 100, 100), food: num(p.food, 0, 100, 80), water: num(p.water, 0, 100, 80), energy: num(p.energy, 0, 100, 100),
       mag: num(p.mag, 0, 24, 24) | 0, reserve: num(p.reserve, 0, 9999, 48) | 0, kills: num(p.kills, 0, 1e7, 0) | 0,
-      inv: { can: num(inv.can, 0, 999, 0) | 0, water: num(inv.water, 0, 999, 0) | 0, med: num(inv.med, 0, 999, 0) | 0 } },
+      inv: { can: num(inv.can, 0, 999, 0) | 0, water: num(inv.water, 0, 999, 0) | 0, med: num(inv.med, 0, 999, 0) | 0 },
+      ...weapons(p) },
     col: b.col, taken: Array.isArray(b.taken) ? b.taken.filter(n => Number.isInteger(n) && n >= 0).slice(0, 5000) : [] } };
 }
 const wrap = (body, rev) => { const r = { game: GAME, v: 2, rev, at: Date.now(), body }; r.sum = checksum(r); return r; };

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { R, clamp, damp, collide, buildGrid, rayBoxes, rayHit, setSeed, groundAt } from './util.js';
-import { buildWorld, updateWorld, interiors, itemSpots, SAFE, PARK, roadPoint, HALF, GRID, ROAD, blocks, fires, decalGeo, decalMat, addFire, SZ, updateSafeZone } from './world.js';
+import { buildWorld, updateWorld, interiors, itemSpots, SAFE, PARK, roadPoint, HALF, GRID, ROAD, blocks, fires, decalGeo, decalMat, addFire, SZ, updateSafeZone, checkpoints } from './world.js';
 import * as T from './terrain.js';
 import { initZombies, spawnZombie, spawnCorpse, updateZombies, rayZombies, damage, noise, zombies, validSpawn, ZMOD, setNav } from './zombies.js';
 import * as A from './audio.js';
@@ -77,7 +77,19 @@ initZombies(scene, gSoldier, gMich, gRpm);
 
 // ---------------------------------------------------------------- jugador
 const player = { pos: new THREE.Vector3(SAFE.x + 3, 0, SAFE.z + 8), heading: Math.PI, vel: new THREE.Vector3(), running: false, crouch: false, prone: false, stance: 0, vy: 0, ground: 0,
-  hp: 100, food: 100, water: 100, energy: 100, mag: 24, reserve: 90, inv: { can: 1, water: 1, med: 0 }, kills: 0, alive: true };
+  hp: 100, food: 100, water: 100, energy: 100, inv: { can: 1, water: 1, med: 0 }, kills: 0, alive: true,
+  weapon: 'pistol', owned: { pistol: true, machete: true, rifle: false, shotgun: false }, mags: { pistol: 12, rifle: 24, shotgun: 6 }, ammo: { pistol: 36, rifle: 0, shells: 0 } };
+// armas: daño por tiro (la cabeza multiplica x3 en zombies.js), cadencia, dispersión, ruido
+const WPN = {
+  pistol: { id: 'pistol', name: 'PISTOLA', mag: 12, ammo: 'pistol', dmg: [30, 38], cd: .26, spread: [.007, .03], pellets: 1, range: 110, noise: 55, kick: .04, reload: 1.3, snd: 'pistol', ammoName: 'balas de pistola' },
+  rifle: { id: 'rifle', name: 'RIFLE', mag: 24, ammo: 'rifle', dmg: [30, 40], cd: .12, spread: [.006, .025], pellets: 1, range: 160, noise: 70, kick: .05, reload: 1.9, snd: 'rifle', ammoName: 'balas de rifle' },
+  shotgun: { id: 'shotgun', name: 'ESCOPETA', mag: 6, ammo: 'shells', dmg: [13, 19], cd: .85, spread: [.045, .065], pellets: 8, range: 38, noise: 90, kick: .13, reload: 2.6, snd: 'shotgun', ammoName: 'cartuchos' },
+  machete: { id: 'machete', name: 'MACHETE', melee: true, dmg: [55, 70], cd: .62 },
+};
+const ORDER = ['pistol', 'rifle', 'shotgun', 'machete'];
+// mag y reserve siguen existiendo (los usan la colonia y el guardado viejo): apuntan al arma en la mano
+Object.defineProperty(player, 'mag', { get() { return player.mags[player.weapon] ?? 0; }, set(v) { if (player.mags[player.weapon] !== undefined) player.mags[player.weapon] = v; } });
+Object.defineProperty(player, 'reserve', { get() { return player.ammo[WPN[player.weapon].ammo || 'pistol']; }, set(v) { player.ammo[WPN[player.weapon].ammo || 'pistol'] = Math.max(0, v | 0); } });
 const pg = new THREE.Group(); scene.add(pg);
 const mateo = gMateo.scene; pg.add(mateo);
 mateo.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
@@ -100,7 +112,15 @@ const rifle = new THREE.Group();
   add(new THREE.BoxGeometry(.03, .04, .12), dark, 0, .07, .05);            // mira
 }
 scene.add(rifle);
-const muzzleTip = new THREE.Object3D(); muzzleTip.position.set(0, .015, .76); rifle.add(muzzleTip);
+rifle.userData.tip = new THREE.Object3D(); rifle.userData.tip.position.set(0, .015, .76); rifle.add(rifle.userData.tip);
+const gunParts = (list, tipZ) => { const g = new THREE.Group(); for (const [geo, m, x, y, z, rx] of list) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); if (rx) o.rotation.x = rx; o.castShadow = true; g.add(o); } g.userData.tip = new THREE.Object3D(); g.userData.tip.position.set(0, .02, tipZ); g.add(g.userData.tip); g.visible = false; scene.add(g); return g; };
+const steelD = new THREE.MeshStandardMaterial({ color: 0x1b1c1e, roughness: .45, metalness: .7 }), woodD = new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: .7 }), polyD = new THREE.MeshStandardMaterial({ color: 0x2a2b2d, roughness: .8 });
+const pistolM = gunParts([[new THREE.BoxGeometry(.035, .045, .2), steelD, 0, .02, .07], [new THREE.BoxGeometry(.032, .1, .045), polyD, 0, -.04, -.005, .25], [new THREE.BoxGeometry(.01, .03, .04), steelD, 0, -.015, .045]], .18);
+const shotgunM = gunParts([[new THREE.CylinderGeometry(.017, .017, .62, 8).rotateX(Math.PI / 2), steelD, 0, .02, .45], [new THREE.CylinderGeometry(.014, .014, .5, 8).rotateX(Math.PI / 2), steelD, 0, -.015, .4], [new THREE.BoxGeometry(.055, .075, .26), steelD, 0, 0, .04],
+  [new THREE.BoxGeometry(.05, .05, .2), woodD, 0, -.02, .36], [new THREE.BoxGeometry(.048, .11, .3), woodD, 0, -.035, -.24, .12]], .78);
+const macheteM = gunParts([[new THREE.BoxGeometry(.03, .035, .13), new THREE.MeshStandardMaterial({ color: 0x18120e, roughness: .9 }), 0, 0, -.02], [new THREE.BoxGeometry(.006, .055, .46), new THREE.MeshStandardMaterial({ color: 0x9a9ea2, roughness: .3, metalness: .85 }), 0, .008, .27]], .5);
+const gunMesh = { rifle, pistol: pistolM, shotgun: shotgunM, machete: macheteM };
+let muzzleTip = pistolM.userData.tip;
 const fireTex = new THREE.CanvasTexture((() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,250,220,1)'); gr.addColorStop(.35, 'rgba(255,180,60,.9)'); gr.addColorStop(1, 'rgba(255,90,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c; })());
 const flashSpr = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); flashSpr.scale.setScalar(.5); flashSpr.visible = false; scene.add(flashSpr);
 
@@ -109,6 +129,7 @@ const flashSpr = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTex, blend
 const ITEM = {
   can: { name: 'lata de comida', col: 0xb8322a }, water: { name: 'botella de agua', col: 0x3a7ad8 },
   med: { name: 'botiquín', col: 0xeeeeee }, ammo: { name: 'caja de munición', col: 0x5a6a3a }, meat: { name: 'carne', col: 0x7a2a22 },
+  shotgun: { name: 'escopeta', col: 0x333333 }, rifle: { name: 'rifle', col: 0x333333 },
 };
 const itemGeo = {
   can: new THREE.CylinderGeometry(.06, .06, .14, 12).translate(0, .07, 0), water: new THREE.CylinderGeometry(.05, .05, .26, 10).translate(0, .13, 0),
@@ -117,12 +138,18 @@ const itemGeo = {
 };
 const crossMat = new THREE.MeshBasicMaterial({ color: 0xcc2020 });
 function makeItem(s) {
+  if (s.kind === 'shotgun' || s.kind === 'rifle') { // el arma tirada en el piso
+    const m = (s.kind === 'rifle' ? rifle : shotgunM).clone(); m.visible = true; m.rotation.set(0, R(0, 6), Math.PI / 2); m.position.set(s.x, s.y + .05, s.z); scene.add(m);
+    return { ...s, mesh: m, taken: false };
+  }
   const m = new THREE.Mesh(itemGeo[s.kind], new THREE.MeshStandardMaterial({ color: ITEM[s.kind].col, roughness: s.kind === 'water' ? .1 : .5, metalness: s.kind === 'can' ? .5 : 0, transparent: s.kind === 'water', opacity: s.kind === 'water' ? .8 : 1 }));
   if (s.kind === 'med') { const c1 = new THREE.Mesh(new THREE.BoxGeometry(.1, .03, .002), crossMat); c1.position.set(0, .08, .091); const c2 = c1.clone(); c2.scale.set(.3, 3.3, 1); m.add(c1, c2); }
   m.position.set(s.x, s.y, s.z); m.rotation.y = R(0, 6); m.castShadow = true; scene.add(m);
   return { ...s, mesh: m, taken: false };
 }
 const items = itemSpots.map(s => ({ ...makeItem(s), city: true }));
+// escopetas en algunos retenes de policía (si ya tienes una, te dan cartuchos)
+checkpoints.slice(0, 4).forEach(c => items.push(makeItem({ kind: 'shotgun', x: c.x + 1.2, y: .02, z: c.z - 1 })));
 
 // ---------------------------------------------------------------- calidad
 let quality = 1, maxZ = 18;
@@ -150,7 +177,7 @@ const worldMap = T.worldMapCanvas(isTouch ? 320 : 400);
 T.updateTerrain(new THREE.Vector3(SAFE.x, 0, SAFE.z), 0, 0, true);
 let zoneNow = null;
 // colonia: misión de la zona segura y sobrevivientes
-C.initColony(scene, { toast: (m, s) => toast(m, s), minutes: () => gameMin, player,
+C.initColony(scene, { toast: (m, s) => toast(m, s), minutes: () => gameMin, player, giveWeapon: k => giveWeapon(k),
   // conversación: el juego se detiene mientras el menú está abierto
   talk: menu => { paused = true; UIX.openTalk(menu, () => { paused = false; clock.getDelta(); updateHUD(); }); } });
 RA.initRaiders(scene, { toast: (m, s) => toast(m, s), item: (kind, x, y, z) => items.push(makeItem({ kind, x, y, z })) });
@@ -214,7 +241,7 @@ function toast(msg, s = 2.4) { const t = $('toast'); t.textContent = msg; t.clas
 function updateHUD() {
   for (const [k, row, bar] of statEls) { const v = clamp(player[k], 0, 100); bar.style.width = v + '%'; row.classList.toggle('low', v < 25); }
   document.querySelectorAll('[data-slot]').forEach(el => { const n = player.inv[el.dataset.slot]; el.querySelector('em').textContent = n; el.classList.toggle('empty', !n); });
-  $('ammo').innerHTML = `${player.mag}<small> / ${player.reserve}</small><em>${reloading > 0 ? 'RECARGANDO…' : 'RIFLE'}</em>`;
+  { const w = WPN[player.weapon], n = ORDER.filter(k => player.owned[k]).length; $('ammo').innerHTML = (w.melee ? `<b class="mel">∞</b>` : `${player.mag}<small> / ${player.reserve}</small>`) + `<em>${reloading > 0 ? 'RECARGANDO…' : w.name}${n > 1 ? ' <i>⇄</i>' : ''}</em>`; }
   $('kills').textContent = 'ELIMINADOS ' + player.kills;
 }
 function useItem(k) {
@@ -261,6 +288,7 @@ document.querySelectorAll('[data-b]').forEach(el => {
     if (b === 'aim') { input.aim = !input.aim; el.classList.toggle('on', input.aim); }
     if (b === 'run') { input.run = !input.run; el.classList.toggle('on', input.run); }
     if (b === 'reload') reload();
+    if (b === 'weapon') switchWeapon();
     if (b === 'use') use();
     if (b === 'jump') jump();
     if (b === 'crouch') setStance(player.stance === 1 ? 0 : 1);
@@ -275,7 +303,7 @@ const keys = {};
 addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.repeat) return;
-  if (e.code === 'KeyR') reload(); if (e.code === 'KeyE') use();
+  if (e.code === 'KeyQ') switchWeapon(); if (e.code.startsWith('Digit') && +e.code[5] >= 1 && +e.code[5] <= 4) switchWeapon(ORDER[+e.code[5] - 1]); if (e.code === 'KeyR') reload(); if (e.code === 'KeyE') use();
   if (e.code === 'Space') { e.preventDefault(); jump(); } if (e.code === 'KeyC') setStance(player.stance === 1 ? 0 : 1); if (e.code === 'KeyZ') setStance(player.stance === 2 ? 0 : 2);
   if (e.code === 'KeyM' && started) setMap(!mapOpen);
   if (e.code === 'Digit1') useItem('can'); if (e.code === 'Digit2') useItem('water'); if (e.code === 'Digit3') useItem('med');
@@ -303,9 +331,9 @@ function jump() {
 // ---------------------------------------------------------------- arma
 let reloading = 0, fireCD = 0, aimBlend = 0, recoil = 0, fireHold = 0, hitmT = 0;
 function reload() {
-  if (!player.alive || reloading > 0 || player.mag >= 24) return;
-  if (player.reserve <= 0) { toast('Sin munición de reserva'); A.emptyClick(); return; }
-  reloading = 1.9; A.reloadSound(); updateHUD();
+  const w = WPN[player.weapon]; if (w.melee || !player.alive || reloading > 0 || player.mag >= w.mag) return;
+  if (player.reserve <= 0) { toast(`Sin ${w.ammoName}`); A.emptyClick(); return; }
+  reloading = w.reload; A.reloadSound(); updateHUD();
 }
 const tracers = [];
 const tracerMat = new THREE.LineBasicMaterial({ color: 0xffe0a0, transparent: true, opacity: .9 });
@@ -346,39 +374,45 @@ function terrainRay(o, d, maxD) {
   }
   return Infinity;
 }
+const _d0 = new THREE.Vector3();
 function shoot() {
+  const w = WPN[player.weapon];
+  if (w.melee) return swing();
   if (reloading > 0) return;
   if (player.mag <= 0) { A.emptyClick(); fireCD = .3; if (player.reserve > 0) reload(); return; }
-  player.mag--; fireCD = .12; recoil = Math.min(recoil + .05, .14); fireHold = .6;
-  A.gunshot(); noise(player.pos, 70); shotAt = player.pos.clone();
-  // rayo desde la cámara al centro de la mira
-  camera.getWorldPosition(_o); camera.getWorldDirection(_d);
-  const spread = aimBlend > .5 ? .006 : .025; _d.x += R(-spread, spread); _d.y += R(-spread, spread); _d.z += R(-spread, spread); _d.normalize();
+  player.mag--; fireCD = w.cd; recoil = Math.min(recoil + w.kick, .22); fireHold = .6;
+  A.gunshot(w.snd); noise(player.pos, w.noise); shotAt = player.pos.clone(); T.scare(player.pos, 90);
+  // rayo desde la cámara al centro de la mira (la escopeta lanza varios perdigones)
+  camera.getWorldPosition(_o); camera.getWorldDirection(_d0); muzzleTip.getWorldPosition(_mz);
+  const spread = aimBlend > .5 ? w.spread[0] : w.spread[1];
+  for (let k = 0; k < w.pellets; k++) { _d.copy(_d0); _d.x += R(-spread, spread); _d.y += R(-spread, spread); _d.z += R(-spread, spread); _d.normalize(); ray(w, k < 3); }
+  muzzleLight.position.copy(_mz); muzzleLight.intensity = w.pellets > 1 ? 45 : 30; flashSpr.position.copy(_mz); flashSpr.visible = true; flashSpr.material.rotation = R(0, 6); flashSpr.scale.setScalar(R(.35, .55) * (w.pellets > 1 ? 1.5 : player.weapon === 'pistol' ? .7 : 1));
+  updateHUD();
+}
+function ray(w, trace) {
+  const MX = w.range, dmg = () => R(w.dmg[0], w.dmg[1]);
   const skip = _o.distanceTo(player.pos.clone().setY(player.pos.y + 1.5)) * .9;
-  const wallB = rayBoxes(_o, _d, 160); const bN = { ...rayHit.n }; const gT = terrainRay(_o, _d, Math.min(wallB, 160));
+  const wallB = rayBoxes(_o, _d, MX); const bN = { ...rayHit.n }; const gT = terrainRay(_o, _d, Math.min(wallB, MX));
   const wall = Math.min(wallB, gT);
-  T.scare(player.pos, 90);
-  let hit = rayZombies(_o, _d, Math.min(wall, 160), isTouch ? 1.3 : 1.1);
+  let hit = rayZombies(_o, _d, Math.min(wall, MX), isTouch ? 1.3 : 1.1);
   // saqueadores: si hay uno antes que cualquier zombie, recibe el tiro
-  const rh = RA.rayRaiders(_o, _d, Math.min(wall, hit.z ? hit.t : 160), isTouch ? 1.25 : 1.05);
+  const rh = RA.rayRaiders(_o, _d, Math.min(wall, hit.z ? hit.t : MX), isTouch ? 1.25 : 1.05);
   if (rh.r && rh.t > skip) {
-    muzzleTip.getWorldPosition(_mz); puff(rh.p, 0x7a0a06, rh.head ? 12 : 7, .2, 1.8, 6); A.splat(rh.p); hitmT = .25; $('hitm').classList.add('show');
+    puff(rh.p, 0x7a0a06, rh.head ? 12 : 7, .2, 1.8, 6); A.splat(rh.p); hitmT = .25; $('hitm').classList.add('show');
     groundSplat.add(new THREE.Vector3(rh.p.x + _d.x, T.heightAt(rh.p.x + _d.x, rh.p.z + _d.z) + .05, rh.p.z + _d.z), UPV, R(.5, 1));
-    if (RA.hurtRaider(rh.r, R(30, 40), rh.head, _d)) { player.kills++; updateHUD(); }
-    const g = new THREE.BufferGeometry().setFromPoints([_mz.clone(), rh.p]); const l = new THREE.Line(g, tracerMat.clone()); scene.add(l); tracers.push({ l, t: .06 });
-    muzzleLight.position.copy(_mz); muzzleLight.intensity = 30; flashSpr.position.copy(_mz); flashSpr.visible = true; flashSpr.material.rotation = R(0, 6); flashSpr.scale.setScalar(R(.35, .55));
-    updateHUD(); return;
+    if (RA.hurtRaider(rh.r, dmg(), rh.head, _d)) { player.kills++; updateHUD(); }
+    if (trace) { const g = new THREE.BufferGeometry().setFromPoints([_mz.clone(), rh.p]); const l = new THREE.Line(g, tracerMat.clone()); scene.add(l); tracers.push({ l, t: .06 }); }
+    return;
   }
-  if (!hit.z && isTouch && aimBlend > .5) { const h2 = rayZombies(_o, _d, Math.min(wall, 35), 2.0); if (h2.z) hit = { ...h2, head: false }; } // ayuda de puntería táctil
-  muzzleTip.getWorldPosition(_mz);
+  if (!hit.z && isTouch && aimBlend > .5 && w.pellets === 1) { const h2 = rayZombies(_o, _d, Math.min(wall, 35), 2.0); if (h2.z) hit = { ...h2, head: false }; } // ayuda de puntería táctil
   let end;
-  const ah = T.rayAnimals(_o, _d, Math.min(wall, hit.z ? hit.t : 160));
+  const ah = T.rayAnimals(_o, _d, Math.min(wall, hit.z ? hit.t : MX));
   if (ah && ah.t > skip) {
     end = ah.p; puff(ah.p, 0x7a0a06, 7, .2, 1.8, 6); A.splat(ah.p); hitmT = .25; $('hitm').classList.add('show');
     groundSplat.add(new THREE.Vector3(ah.p.x + _d.x, T.heightAt(ah.p.x + _d.x, ah.p.z + _d.z) + .05, ah.p.z + _d.z), UPV, R(.5, .9));
-    if (T.hurtAnimal(ah.a, R(30, 40))) toast(ah.a.name === 'Horse' ? 'Cazaste un caballo: recoge la carne' : 'Cazaste un zorro: recoge la carne', 2.6);
+    if (T.hurtAnimal(ah.a, dmg())) toast(ah.a.name === 'Horse' ? 'Cazaste un caballo: recoge la carne' : 'Cazaste un zorro: recoge la carne', 2.6);
   } else if (hit.z && hit.t > skip) {
-    end = hit.p; const killed = damage(hit.z, R(30, 40), hit.head, _d);
+    end = hit.p; const killed = damage(hit.z, dmg(), hit.head, _d);
     puff(hit.p, 0x7a0a06, hit.head ? 12 : 7, .2, 1.8, 6); puff(hit.p.clone().addScaledVector(_d, .3), 0x5a0604, 4, .12, 2.6, 9); hitmT = .25; $('hitm').classList.add('show'); A.splat(hit.p);
     // la sangre sale por detrás: mancha la pared cercana o el piso
     const wb = rayBoxes(hit.p, _d, 3.2);
@@ -386,18 +420,50 @@ function shoot() {
     else { const gx = hit.p.x + _d.x * R(.6, 1.8), gz = hit.p.z + _d.z * R(.6, 1.8); groundSplat.add(new THREE.Vector3(gx, Math.max(0, T.heightAt(gx, gz)) + .05, gz), UPV, R(.6, 1.2)); }
     if (killed) { player.kills++; bloodDecal(hit.z.obj.position.x + _d.x * .8, hit.z.obj.position.z + _d.z * .8); updateHUD(); }
   } else {
-    const dist = Math.min(wall, 160);
+    const dist = Math.min(wall, MX);
     end = _o.clone().addScaledVector(_d, dist);
-    if (dist < 160) {
+    if (dist < MX) {
       const n = dist === wallB ? new THREE.Vector3(bN.x, bN.y, bN.z) : UPV;
       if (dist === gT) end.y = T.heightAt(end.x, end.z) + .03;
       holes.add(end, n, R(.8, 1.3)); puff(end, 0xb8b0a0, 5, .22, .9, 2.5);
       if (dist < 60 && rnd2() < .35) A.ricochet(end);
     }
   }
-  const g = new THREE.BufferGeometry().setFromPoints([_mz.clone(), end]); const l = new THREE.Line(g, tracerMat.clone()); scene.add(l); tracers.push({ l, t: .06 });
-  muzzleLight.position.copy(_mz); muzzleLight.intensity = 30; flashSpr.position.copy(_mz); flashSpr.visible = true; flashSpr.material.rotation = R(0, 6); flashSpr.scale.setScalar(R(.35, .55));
-  updateHUD();
+  if (trace) { const g = new THREE.BufferGeometry().setFromPoints([_mz.clone(), end]); const l = new THREE.Line(g, tracerMat.clone()); scene.add(l); tracers.push({ l, t: .06 }); }
+}
+// machete: golpe al frente (zombies y saqueadores a menos de 2.3 m, en un arco de ~70°)
+let swingT = -1;
+function swing() {
+  const w = WPN.machete; fireCD = w.cd; swingT = 0; A.swish();
+  setTimeout(() => {
+    if (!player.alive) return;
+    const f = new THREE.Vector3(Math.sin(player.heading), 0, Math.cos(player.heading)); let best = null, bd = 2.3, raider = false;
+    const test = (p, r, isR) => { const dx = p.x - player.pos.x, dz = p.z - player.pos.z, d = Math.hypot(dx, dz); if (d < bd && (dx * f.x + dz * f.z) / (d || 1) > .55) { bd = d; best = r; raider = isR; } };
+    for (const z of zombies) if (z.alive) test(z.obj.position, z, false);
+    for (const r of RA.raiders) if (r.alive) test(r.obj.position, r, true);
+    if (!best) return;
+    const head = Math.random() < (player.stance ? .2 : .35), p = best.obj.position.clone().setY(best.obj.position.y + (head ? 1.6 : 1.2));
+    A.slash(p); puff(p, 0x7a0a06, head ? 12 : 8, .2, 1.8, 6); hitmT = .25; $('hitm').classList.add('show'); noise(player.pos, 8);
+    groundSplat.add(new THREE.Vector3(p.x + f.x * .6, T.heightAt(p.x, p.z) + .05, p.z + f.z * .6), UPV, R(.5, 1));
+    const killed = raider ? RA.hurtRaider(best, R(w.dmg[0], w.dmg[1]), head, f) : damage(best, R(w.dmg[0], w.dmg[1]), head, f);
+    if (killed) { player.kills++; if (!raider) bloodDecal(best.obj.position.x + f.x * .8, best.obj.position.z + f.z * .8); }
+    updateHUD();
+  }, 170);
+}
+// cambiar de arma (solo las que ya tienes)
+function switchWeapon(to) {
+  if (!player.alive || work) return;
+  const own = ORDER.filter(k => player.owned[k]); if (own.length < 2) return toast('Solo tienes esta arma. Busca más en el mundo.');
+  const next = to && player.owned[to] ? to : own[(own.indexOf(player.weapon) + 1) % own.length]; if (next === player.weapon) return;
+  player.weapon = next; reloading = 0; muzzleTip = gunMesh[next].userData.tip; A.weaponSwap(); fireCD = .35; updateHUD();
+}
+// recoger un arma nueva (si ya la tienes, te quedas con su munición)
+function giveWeapon(k, quiet) {
+  const w = WPN[k]; if (!w) return;
+  if (player.owned[k]) { const n = k === 'shotgun' ? 6 : 15; player.ammo[w.ammo] += n; if (!quiet) toast(`Ya tenías ${w.name.toLowerCase()}: +${n} ${w.ammoName}`); return; }
+  player.owned[k] = true; player.ammo[w.ammo] += k === 'shotgun' ? 8 : 30;
+  if (!quiet) toast(`¡${w.name[0] + w.name.slice(1).toLowerCase()}! Toca el contador de balas (o Q) para cambiar de arma.`, 4.5);
+  switchWeapon(k);
 }
 
 // ---------------------------------------------------------------- usar (recoger, hablar, puertas)
@@ -415,7 +481,12 @@ function use() {
   if (!nearest) return;
   if (nearest.type === 'item') {
     const it = nearest.it; it.taken = true; scene.remove(it.mesh); A.pickup();
-    if (it.kind === 'ammo') { const n = Math.round(R(12, 30)); player.reserve += n; toast(`+${n} balas`); }
+    if (it.kind === 'ammo') {
+      // la caja trae munición de alguna de tus armas de fuego
+      const guns = ORDER.filter(k => player.owned[k] && !WPN[k].melee), k = guns[Math.floor(Math.random() * guns.length)] || 'pistol', w = WPN[k];
+      const n = Math.round(k === 'shotgun' ? R(4, 9) : k === 'pistol' ? R(8, 18) : R(12, 30)); player.ammo[w.ammo] += n; toast(`+${n} ${w.ammoName}`);
+    }
+    else if (WPN[it.kind]) giveWeapon(it.kind);
     else if (it.kind === 'meat') { player.inv.can++; toast('Recogiste carne (cuenta como comida)'); }
     else { player.inv[it.kind]++; toast('Recogiste ' + ITEM[it.kind].name); }
     updateHUD();
@@ -450,7 +521,7 @@ let started = false, paused = false, loaded = { save: null, backup: null, guest:
 const NCITY = itemSpots.length; // objetos de la ciudad (siempre en el mismo orden): se guarda cuáles ya tomaste
 function saveBody() {
   const P = player;
-  return { gameMin: Math.round(gameMin * 10) / 10, p: { x: +P.pos.x.toFixed(2), z: +P.pos.z.toFixed(2), hp: Math.round(P.hp), food: Math.round(P.food), water: Math.round(P.water), energy: Math.round(P.energy), mag: P.mag, reserve: P.reserve, inv: { ...P.inv }, kills: P.kills },
+  return { gameMin: Math.round(gameMin * 10) / 10, p: { x: +P.pos.x.toFixed(2), z: +P.pos.z.toFixed(2), hp: Math.round(P.hp), food: Math.round(P.food), water: Math.round(P.water), energy: Math.round(P.energy), mag: P.mag, reserve: P.reserve, inv: { ...P.inv }, kills: P.kills, weapon: P.weapon, owned: { ...P.owned }, mags: { ...P.mags }, ammo: { ...P.ammo } },
     col: C.serialize(), taken: items.slice(0, NCITY).map((it, i) => it.taken ? i : -1).filter(i => i >= 0) };
 }
 async function writeSave(force = false) {
@@ -471,7 +542,10 @@ function startGame(msg) {
 }
 function newGame() { C.newGame(); startGame('Esta plaza puede ser tu refugio. Despéjala: elimina a los zombies y retira los escombros.'); }
 function continueGame(sv) {
-  const d = sv.body; gameMin = d.gameMin; Object.assign(player, { hp: d.p.hp, food: d.p.food, water: d.p.water, energy: d.p.energy, mag: d.p.mag, reserve: d.p.reserve, inv: d.p.inv, kills: d.p.kills });
+  const d = sv.body; gameMin = d.gameMin; Object.assign(player, { hp: d.p.hp, food: d.p.food, water: d.p.water, energy: d.p.energy, inv: d.p.inv, kills: d.p.kills });
+  if (d.p.owned) { Object.assign(player.owned, d.p.owned); Object.assign(player.mags, d.p.mags); Object.assign(player.ammo, d.p.ammo); player.weapon = player.owned[d.p.weapon] ? d.p.weapon : 'pistol'; }
+  else { player.owned.rifle = true; player.weapon = 'rifle'; player.mags.rifle = d.p.mag; player.ammo.rifle = d.p.reserve; } // partida de antes de las armas nuevas
+  muzzleTip = gunMesh[player.weapon].userData.tip;
   player.pos.set(d.p.x, T.walkHeight(d.p.x, d.p.z), d.p.z); T.updateTerrain(player.pos, 0, 0, true);
   for (const i of d.taken) { const it = items[i]; if (it && i < NCITY && !it.taken) { it.taken = true; scene.remove(it.mesh); } }
   try { C.load(d.col); } catch (e) { console.warn('colonia', e); C.newGame(); }
@@ -652,7 +726,7 @@ function frame() {
   yaw -= input.lookX * sens * (input.aim ? .55 : 1); pitch = clamp(pitch - input.lookY * sens * (input.aim ? .55 : 1), -1.0, .7); input.lookX = input.lookY = 0;
   const mag = Math.min(1, Math.hypot(mx, my));
   if (work && (mag > .35 || input.fire || input.aim || !alive)) { work = null; toast('Dejaste lo que estabas haciendo'); }
-  const aiming = alive && (input.aim || fireHold > 0 || input.fire || kFire);
+  const aiming = alive && (input.aim || fireHold > 0 || ((input.fire || kFire) && !WPN[player.weapon].melee));
   if ((input.run || kRun) && player.stance > 0 && mag > .2) setStance(0);
   player.running = alive && (input.run || kRun) && mag > .2 && player.energy > 1 && !aiming && player.stance === 0 && !T.inWater(player.pos.x, player.pos.z);
   if (player.energy <= 1 && (input.run || kRun) && mag > .2 && !player._tiredMsg) { toast('Estás agotado'); player._tiredMsg = true; }
@@ -743,6 +817,8 @@ function frame() {
   if (alive && airborne && stanceK[2] < .1) { mateo.updateMatrixWorld(true); const f = new THREE.Vector3(Math.sin(player.heading), 0, Math.cos(player.heading)); aimBone(PB.lu, PB.ll, f.clone().multiplyScalar(.5).add(new THREE.Vector3(0, -1, 0)), .7); aimBone(PB.ll, PB.lft, f.clone().multiplyScalar(-.6).add(new THREE.Vector3(0, -1, 0)), .7); }
   // trabajando: talar, levantar escombros, martillar, prender fuego
   if (alive && work) { mateo.updateMatrixWorld(true); mateo.position.y += C.applyPose(PB, work.kind, work.t, player.heading, mateo); mateo.updateMatrixWorld(true); }
+  // machetazo: el brazo derecho sube y baja en diagonal
+  if (alive && swingT >= 0 && !work) { mateo.updateMatrixWorld(true); C.applyPose(PB, 'chop', (.35 + Math.min(1, swingT / .4) * .63) / .75, player.heading, mateo, .9); mateo.updateMatrixWorld(true); }
   // brazos apuntando (sobre la animación)
   const aimDir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch + .08), Math.sin(pitch + .08), Math.cos(yaw) * Math.cos(pitch + .08));
   const cl = new THREE.Vector3(Math.cos(player.heading), 0, -Math.sin(player.heading)); // izquierda del personaje
@@ -766,20 +842,29 @@ function frame() {
     for (const [b, r] of [[PB.head, .13], [PB.lh, .03], [PB.rh, .03], [PB.lft, .07], [PB.rft, .07], [PB.ll, .08], [PB.rl, .08], [PB.lf, .05], [PB.rf, .05]]) if (b) { const p = wp(b); limbs = Math.max(limbs, gAt(p) + r - p.y); }
     mateo.position.y += Math.max(torso, limbs) * stanceK[2]; mateo.updateMatrixWorld(true);
   }
-  // rifle: en las manos al apuntar, a la espalda si no
+  // armas: la que está en la mano (al apuntar o agachado), las demás guardadas: largas a la espalda, pistola y machete a la cintura
   if (PB.rh && alive) {
     mateo.updateMatrixWorld(true);
-    const hand = wp(PB.rh);
-    if (aimBlend + stanceK[1] * (1 - stanceK[2]) > .35) {
-      rifle.position.copy(hand).addScaledVector(aimDir, .04).add(new THREE.Vector3(0, .03, 0));
-      rifle.lookAt(tmpV.copy(rifle.position).add(aimDir));
-    } else {
-      const back = wp(PB.sp2).addScaledVector(new THREE.Vector3(Math.sin(player.heading), 0, Math.cos(player.heading)), -.2);
-      rifle.position.copy(back);
-      const dir = new THREE.Vector3(0, 1, 0).addScaledVector(cl, .9).normalize();
-      rifle.lookAt(tmpV.copy(back).add(dir)); rifle.rotateZ(Math.PI / 2);
+    const hand = wp(PB.rh), fwd = new THREE.Vector3(Math.sin(player.heading), 0, Math.cos(player.heading)), dn = new THREE.Vector3(0, -1, 0);
+    const ready = aimBlend + stanceK[1] * (1 - stanceK[2]) > .35;
+    let backN = 0;
+    for (const k of ORDER) {
+      const g = gunMesh[k]; g.visible = !!player.owned[k]; if (!g.visible) continue;
+      const inHand = k === player.weapon && (ready || k === 'machete');
+      if (inHand) {
+        g.position.copy(hand);
+        if (k === 'machete') { const d = swingT >= 0 ? aimDir.clone().lerp(fwd.clone().add(new THREE.Vector3(0, -.5, 0)), Math.min(1, swingT / .25)) : fwd.clone().multiplyScalar(.6).add(new THREE.Vector3(0, -.8, 0)); g.lookAt(tmpV.copy(hand).add(d)); }
+        else { g.position.addScaledVector(aimDir, .04).add(new THREE.Vector3(0, .03, 0)); g.lookAt(tmpV.copy(g.position).add(aimDir)); }
+      } else if (k === 'rifle' || k === 'shotgun') {
+        const n2 = backN++; const side = 1; const back = wp(PB.sp2).addScaledVector(fwd, -.2 - n2 * .07).addScaledVector(cl, n2 * .1);
+        g.position.copy(back); const dir = new THREE.Vector3(0, 1, 0).addScaledVector(cl, .9 * side).normalize();
+        g.lookAt(tmpV.copy(back).add(dir)); g.rotateZ(Math.PI / 2);
+      } else {
+        const hip = wp(PB.hips).addScaledVector(cl, k === 'pistol' ? -.19 : .19).addScaledVector(fwd, k === 'pistol' ? 0 : -.05);
+        g.position.copy(hip); g.lookAt(tmpV.copy(hip).add(dn).addScaledVector(fwd, .15));
+      }
     }
-  }
+  } else if (!alive) for (const k of ORDER) gunMesh[k].visible = false;
 
   // ---- cámara (sobre el hombro) con choque contra paredes
   indoorNow = null;
@@ -807,8 +892,9 @@ function frame() {
 
   // ---- disparo
   fireCD -= dt; fireHold -= dt;
-  if (alive && (input.fire || kFire) && fireCD <= 0 && aimBlend > .55) shoot();
-  if (reloading > 0) { reloading -= dt; if (reloading <= 0) { const n = Math.min(24 - player.mag, player.reserve); player.mag += n; player.reserve -= n; updateHUD(); } }
+  if (alive && (input.fire || kFire) && fireCD <= 0 && (aimBlend > .55 || WPN[player.weapon].melee)) shoot();
+  if (swingT >= 0) { swingT += dt; if (swingT > .45) swingT = -1; }
+  if (reloading > 0) { reloading -= dt; if (reloading <= 0) { const n = Math.min(WPN[player.weapon].mag - player.mag, player.reserve); player.mag += n; player.reserve -= n; updateHUD(); } }
   muzzleLight.intensity = damp(muzzleLight.intensity, 0, 40, dt); if (muzzleLight.intensity < 2) flashSpr.visible = false;
   for (let i = tracers.length - 1; i >= 0; i--) { const tr = tracers[i]; tr.t -= dt; tr.l.material.opacity = Math.max(0, tr.t / .06); if (tr.t <= 0) { scene.remove(tr.l); tr.l.geometry.dispose(); tr.l.material.dispose(); tracers.splice(i, 1); } }
   for (let i = puffs.length - 1; i >= 0; i--) { const p = puffs[i]; p.age += dt; p.v.y -= p.grav * dt; p.s.position.addScaledVector(p.v, dt); if (p.s.position.y < .05) { p.s.position.y = .05; p.v.set(0, 0, 0); } p.s.material.opacity = .9 * (1 - p.age / p.life); p.s.scale.setScalar(p.size * (1 + p.age)); if (p.age > p.life) { scene.remove(p.s); p.s.material.dispose(); puffs.splice(i, 1); } }
@@ -920,6 +1006,6 @@ function frame() {
   window.STATS = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, z: zombies.length };
 }
 resize();
-window.GAME = { W, setRain, ZMOD, T, RA, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys, PB, C, SZ, setGameMin: m => gameMin = m, getWork: () => work, writeSave, ACCT, UIX, saveBody, loaded: () => loaded, prefs: () => PREFS };
+window.GAME = { W, setRain, ZMOD, T, RA, WPN, switchWeapon, giveWeapon, swing, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys, PB, C, SZ, setGameMin: m => gameMin = m, getWork: () => work, writeSave, ACCT, UIX, saveBody, loaded: () => loaded, prefs: () => PREFS };
 window.READY = true;
 frame();

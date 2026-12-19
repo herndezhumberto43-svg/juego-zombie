@@ -427,6 +427,7 @@ function joinZone(s) {
   s.state = 'home'; s.task = null; C.pending = null; C.next++; C.lastRescue = api.minutes(); C.arrivalAt = arrivalTime(C.next);
   if (!s.def.child) { const used = new Set(S.map(o => o.tent)); for (let i = 0; i < SZ.tents.length; i++) if (!used.has(i)) { s.tent = i; break; } }
   api.toast(s.def.join, 5);
+  if (s.def.id === 'raul') setTimeout(() => { api.toast('Raúl: "Toma mi rifle de repuesto. Con esa pistola no vas a llegar lejos."', 4); setTimeout(() => api.giveWeapon?.('rifle'), 4200); }, 5300);
   if (!C.fire) setTimeout(() => api.toast(`${s.def.name}: "Esta plaza todavía no es segura… necesitamos la fogata encendida."`, 4), 5200);
   syncWorld();
 }

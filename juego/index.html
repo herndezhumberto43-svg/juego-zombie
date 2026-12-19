@@ -68,6 +68,10 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 .ammo{position:absolute;right:calc(266px + env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));font-weight:800;font-size:26px;text-shadow:0 2px 8px rgba(0,0,0,.9);pointer-events:none;text-align:right;white-space:nowrap}
 .ammo small{font-size:14px;color:#cfc8b8}
 .ammo em{display:block;font-style:normal;font-size:10px;letter-spacing:.14em;color:#ffb066}
+.ammo{pointer-events:auto;touch-action:manipulation;user-select:none;-webkit-user-select:none;padding:8px 10px;margin:-8px -10px;border-radius:14px;transition:transform 100ms ease-out,background 120ms}
+.ammo.down{transform:scale(.96);background:rgba(255,255,255,.08)}
+.ammo em i{font-style:normal;display:inline-block;margin-left:4px;padding:1px 5px;border-radius:6px;background:rgba(255,176,102,.18)}
+.ammo .mel{font-size:24px}
 .slots{position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;gap:8px}
 .slot{width:58px;height:58px;border-radius:12px;display:flex;align-items:center;justify-content:center;position:relative;color:#f3efe6;touch-action:manipulation;transition:transform 100ms ease-out,border-color 150ms}
 .slot:active{transform:scale(.92)}
@@ -250,7 +254,7 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
   <div class="prompt glass z" id="prompt"></div>
   <div class="cross" id="cross"></div>
   <div class="hitm" id="hitm"></div>
-  <div class="ammo z" id="ammo"></div>
+  <div class="ammo z" id="ammo" data-b="weapon" role="button" aria-label="Cambiar de arma"></div>
   <div class="slots z" id="slots"></div>
   <div class="btn b-fire glass z" data-b="fire"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>DISPARAR</div>
   <div class="btn z b2 b-aim glass" data-b="aim"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/></svg>APUNTAR</div>

@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rnd, R, pick, canvasTex, noise, std, addBox, addBoxDyn, removeBox, colliders, regTree, unregTree, TREES } from './util.js';
 
 export const GRID = 120, ROAD = 18, HALF = 360, WALK = 4;
+export const checkpoints = []; // retenes de policía (ahí puede haber una escopeta)
 export const SAFE = { x: -60, z: 60, r: 44, active: false, fenced: false };
 export const PARK = { x: 60, z: -60 };
 export const interiors = [];   // casas y tiendas por las que se puede entrar
@@ -876,6 +877,7 @@ export function buildWorld(sc) {
   // retenes abandonados en algunos cruces: patrulla, ambulancia, vallas, conos, bolsas para cadáveres
   for (let i = -HALF + GRID; i < HALF; i += GRID) for (let j = -HALF + GRID; j < HALF; j += GRID) {
     if (nearSafe(i, j, 70) || rnd() > .3 || !freeAt(i, j, 12)) continue;
+    checkpoints.push({ x: i, z: j });
     const ry = pick([0, Math.PI / 2]), c = Math.cos(ry), sn = Math.sin(ry);
     const at = (a, b) => [i + a * c + b * sn, j - a * sn + b * c];
     let [px, pz] = at(-4, 3); cars.push([px, pz, ry + .5, false, false, 'pol']);
