@@ -1,39 +1,114 @@
 // Cuenta y guardado.
-// La cuenta de Claude identifica al jugador. Cada partida se guarda en el espacio privado de esa
-// cuenta (data/users/<id>/…: nadie más puede leerlo ni escribirlo) y, además, en este dispositivo.
+// Cada jugador se registra con correo, contraseña y nombre de jugador (Firebase Authentication).
+// Su partida se guarda en su espacio privado (Firestore: users/<id>/data/…), que las reglas de
+// seguridad solo dejan leer y escribir a él, y además en este dispositivo.
 // Cada guardado lleva un número de revisión y una suma de verificación: si llega dañado se usa la
 // copia de respaldo. Sin cuenta se puede jugar, pero solo se guarda en el dispositivo.
+import { FIREBASE } from './firebase-config.js';
 
-export const TERMS_V = 1;
-const GAME = 'valle-silencio';
-export const ACC = { mode: 'loading', uid: null, name: '', cloudRead: false, lastCloud: 0, status: '', readonly: false };
-let db = null;
+export const TERMS_V = 2;
+const GAME = 'valle-silencio'; // nombre interno de los guardados (no cambia aunque el juego cambie de nombre)
+export const ACC = { mode: 'loading', uid: null, name: '', email: '', cloudRead: false, lastCloud: 0, status: '', readonly: false, server: !!FIREBASE };
+let F = null, auth = null, fs = null, user = null;
 const subs = new Set();
 export const onAccount = f => { subs.add(f); return () => subs.delete(f); };
 const emit = () => subs.forEach(f => { try { f(ACC); } catch (e) { } });
 const timeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout' }), ms))]);
 
-// ---------------------------------------------------------------- iniciar sesión
+// ---------------------------------------------------------------- conexión y sesión guardada
+async function boot() {
+  if (F || !FIREBASE) return !!F;
+  F = await import('../lib/firebase.js');
+  const app = F.initializeApp(FIREBASE);
+  auth = F.initializeAuth(app, { persistence: [F.indexedDBLocalPersistence, F.browserLocalPersistence] });
+  auth.languageCode = 'es';
+  fs = F.getFirestore(app);
+  return true;
+}
+// recupera la sesión de este dispositivo (si el jugador ya había entrado)
 export async function initAccount() {
   ACC.mode = 'loading'; emit();
   try {
-    const cl = window.claude;
-    if (!cl || typeof cl.use !== 'function') throw 0;
-    const [u, d] = await timeout(Promise.all([cl.use('user'), cl.use('db')]), 15000);
-    if (!u || !d) throw 0;
-    const id = await timeout(u.id(), 8000);
-    if (typeof id !== 'string' || !id) throw 0;
-    db = d; ACC.uid = id;
-    try { const me = await timeout(u.me(), 5000); ACC.name = (me && typeof me.name === 'string') ? me.name.slice(0, 40) : ''; } catch (e) { }
-    ACC.mode = 'cloud';
-  } catch (e) { db = null; ACC.uid = null; ACC.mode = 'guest'; }
+    if (!(await timeout(boot(), 15000))) throw 0;
+    const u = await timeout(new Promise(res => { const off = F.onAuthStateChanged(auth, x => { off(); res(x); }); }), 15000);
+    if (u) await useUser(u); else toGuest();
+  } catch (e) { toGuest(); }
   emit(); return ACC;
+}
+function toGuest() { user = null; ACC.uid = null; ACC.name = ''; ACC.email = ''; ACC.mode = 'guest'; ACC.cloudRead = false; ACC.status = ''; }
+async function useUser(u) {
+  user = u; ACC.uid = u.uid; ACC.email = u.email || ''; ACC.name = u.displayName || '';
+  if (!ACC.name) { try { const d = await timeout(F.getDoc(F.doc(fs, 'users', u.uid)), 8000); if (d.exists()) ACC.name = String(d.data().name || '').slice(0, 16); } catch (e) { } }
+  ACC.mode = 'cloud'; ACC.cloudRead = false; ACC.readonly = false; rev = 0;
+}
+
+// mensajes claros para cada error de la cuenta
+const ERR = {
+  'auth/email-already-in-use': 'Ese correo ya tiene una cuenta. Toca "Entrar".',
+  'auth/invalid-email': 'Ese correo no es válido.',
+  'auth/weak-password': 'La contraseña debe tener al menos 6 caracteres.',
+  'auth/missing-password': 'Escribe tu contraseña.',
+  'auth/invalid-credential': 'El correo o la contraseña no coinciden.',
+  'auth/wrong-password': 'El correo o la contraseña no coinciden.',
+  'auth/user-not-found': 'No hay ninguna cuenta con ese correo.',
+  'auth/too-many-requests': 'Demasiados intentos. Espera unos minutos y vuelve a probar.',
+  'auth/network-request-failed': 'Sin conexión a internet. Revisa tu red.',
+  'auth/requires-recent-login': 'Por seguridad, vuelve a entrar con tu contraseña y repite esto.',
+  'auth/user-disabled': 'Esta cuenta está desactivada.',
+  timeout: 'El servidor no responde. Revisa tu conexión.',
+  'name-taken': 'Ese nombre de jugador ya está en uso. Elige otro.',
+  'name-bad': 'El nombre debe tener de 3 a 16 letras, números o guion bajo (_), sin espacios.',
+  'no-server': 'Las cuentas todavía no están activadas en este juego.',
+};
+export const errText = e => ERR[e?.code] || ERR[e]
+  || (/api-key|configuration-not-found|operation-not-allowed|unauthorized-domain|permission-denied/.test(e?.code || '') ? 'El servidor de cuentas no está bien configurado. Juega sin cuenta mientras lo arreglamos.' : '')
+  || 'Algo salió mal. Intenta otra vez.';
+const NAME_RE = /^[A-Za-z0-9_ÁÉÍÓÚÜÑáéíóúüñ]{3,16}$/;
+const nameKey = n => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export const validName = n => NAME_RE.test(n || '');
+
+// crear cuenta: el nombre de jugador es único (se reserva en usernames/<nombre>)
+export async function register(email, pass, name) {
+  if (!(await boot())) throw { code: 'no-server' };
+  name = (name || '').trim(); if (!validName(name)) throw { code: 'name-bad' };
+  const key = nameKey(name), nref = F.doc(fs, 'usernames', key);
+  const pre = await timeout(F.getDoc(nref), 10000); if (pre.exists()) throw { code: 'name-taken' };
+  const cred = await timeout(F.createUserWithEmailAndPassword(auth, email.trim(), pass), 20000);
+  try {
+    await timeout(F.runTransaction(fs, async tx => {
+      const s = await tx.get(nref); if (s.exists()) throw { code: 'name-taken' };
+      tx.set(nref, { uid: cred.user.uid });
+      tx.set(F.doc(fs, 'users', cred.user.uid), { name, created: F.serverTimestamp() });
+    }), 15000);
+  } catch (e) { try { await F.deleteUser(cred.user); } catch (x) { } throw e; } // sin nombre no queda la cuenta a medias
+  try { await F.updateProfile(cred.user, { displayName: name }); } catch (e) { }
+  F.sendEmailVerification(cred.user).catch(() => { });
+  await useUser(cred.user); ACC.name = name; emit(); return ACC;
+}
+export async function login(email, pass) {
+  if (!(await boot())) throw { code: 'no-server' };
+  const cred = await timeout(F.signInWithEmailAndPassword(auth, email.trim(), pass), 20000);
+  await useUser(cred.user); emit(); return ACC;
+}
+export async function resetPass(email) {
+  if (!(await boot())) throw { code: 'no-server' };
+  await timeout(F.sendPasswordResetEmail(auth, email.trim()), 15000);
+}
+export async function logout() { if (auth) { try { await F.signOut(auth); } catch (e) { } } toGuest(); rev = 0; sessionBackup = null; emit(); }
+// borrar la cuenta por completo: partidas, nombre de jugador y la cuenta misma
+export async function deleteAccount() {
+  if (!user) return;
+  await deleteAll();
+  const key = ACC.name ? nameKey(ACC.name) : null;
+  try { if (key) await F.deleteDoc(F.doc(fs, 'usernames', key)); await F.deleteDoc(F.doc(fs, 'users', user.uid)); } catch (e) { }
+  await F.deleteUser(user); // puede pedir volver a entrar (auth/requires-recent-login)
+  toGuest(); emit();
 }
 
 // ---------------------------------------------------------------- utilidades
 const who = () => ACC.mode === 'cloud' ? ACC.uid : 'guest';
 const lkey = name => `${GAME}:${name}:${who()}`;
-const docOf = name => db.doc(`data/users/${ACC.uid}/${name}`);
+const docOf = name => F.doc(fs, 'users', ACC.uid, 'data', name);
 function lget(k) { try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 function lset(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
 function ldel(k) { try { localStorage.removeItem(k); } catch (e) { } }
@@ -70,7 +145,7 @@ const wrap = (body, rev) => { const r = { game: GAME, v: 2, rev, at: Date.now(),
 
 // ---------------------------------------------------------------- leer la partida
 let rev = 0, sessionBackup = null, backupDone = false, lastTry = 0, readTry = 0;
-async function cloudGet(name) { const snap = await timeout(docOf(name).get(), 10000); return snap && snap.exists ? snap.data() : null; }
+async function cloudGet(name) { const snap = await timeout(F.getDoc(docOf(name)), 10000); if (!snap.exists()) return null; try { return JSON.parse(snap.data().rec); } catch (e) { return { broken: true }; } }
 
 // devuelve { save, backup, guest } — save/backup: {rev, at, body} ya revisados; guest: partida sin cuenta en este dispositivo
 export async function loadGame() {
@@ -101,14 +176,13 @@ export function adoptGuest(g) { ldel(`${GAME}:save:guest`); rev = g.rev; session
 // ---------------------------------------------------------------- guardar
 const inflight = {}, queued = {};
 async function cloudSet(name, data) {
-  if (!db || ACC.readonly) return false;
+  if (!user || ACC.readonly) return false;
   if (inflight[name]) { queued[name] = data; return inflight[name]; }
   const run = (async () => {
     let ok = false;
-    try { await timeout(docOf(name).set(data), 15000); ok = true; ACC.lastCloud = Date.now(); ACC.status = 'ok'; }
+    try { await timeout(F.setDoc(docOf(name), { rec: JSON.stringify(data), at: Date.now() }), 15000); ok = true; ACC.lastCloud = Date.now(); ACC.status = 'ok'; }
     catch (e) {
-      const c = e && e.code; ACC.status = c === 'quota_exceeded' ? 'full' : c === 'invalid_argument' || c === 'revoked' || c === 'not_granted' ? 'readonly' : 'offline';
-      if (ACC.status === 'readonly') ACC.readonly = true;
+      const c = e && e.code; ACC.status = c === 'resource-exhausted' ? 'full' : c === 'permission-denied' || c === 'unauthenticated' ? 'denied' : 'offline';
     }
     emit(); return ok;
   })();
@@ -116,7 +190,7 @@ async function cloudSet(name, data) {
   if (queued[name]) { const q = queued[name]; queued[name] = null; cloudSet(name, q); }
   return ok;
 }
-async function cloudDel(name) { if (!db || ACC.readonly) return; try { await timeout(docOf(name).delete(), 10000); } catch (e) { } }
+async function cloudDel(name) { if (!user) return; try { await timeout(F.deleteDoc(docOf(name)), 10000); } catch (e) { } }
 // si la nube no respondió al empezar, se vuelve a leer antes de escribir encima
 async function ensureCloudRead() {
   if (ACC.cloudRead || ACC.mode !== 'cloud' || Date.now() - readTry < 60000) return ACC.cloudRead;
@@ -157,8 +231,8 @@ export async function deleteAll() {
 }
 
 // ---------------------------------------------------------------- ajustes y aceptación de términos
-export const PREFS_DEF = { terms: 0, vol: .8, sens: 1, quality: -1, vib: true };
-function cleanPrefs(p) { p = p && typeof p === 'object' ? p : {}; return { terms: num(p.terms, 0, 99, 0) | 0, vol: num(p.vol, 0, 1, .8), sens: num(p.sens, .4, 2, 1), quality: num(p.quality, -1, 2, -1) | 0, vib: p.vib !== false }; }
+export const PREFS_DEF = { terms: 0, vol: .8, sens: 1, quality: -1, vib: true, guest: false };
+function cleanPrefs(p) { p = p && typeof p === 'object' ? p : {}; return { terms: num(p.terms, 0, 99, 0) | 0, vol: num(p.vol, 0, 1, .8), sens: num(p.sens, .4, 2, 1), quality: num(p.quality, -1, 2, -1) | 0, vib: p.vib !== false, guest: p.guest === true }; }
 export async function loadPrefs() {
   let p = cleanPrefs(lget(lkey('prefs')));
   if (ACC.mode === 'cloud') { try { const c = await cloudGet('prefs'); if (c) p = cleanPrefs(c); } catch (e) { } }

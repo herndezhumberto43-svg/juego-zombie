@@ -9,13 +9,13 @@ const initial = n => (n || '?').trim().charAt(0).toUpperCase() || '?';
 function paintWho(av, nameEl, subEl, sub) {
   const cloud = ACC.mode === 'cloud';
   av.textContent = cloud ? initial(ACC.name || 'J') : '?'; av.classList.toggle('guest', !cloud);
-  nameEl.textContent = cloud ? (ACC.name || 'Tu cuenta') : ACC.mode === 'loading' ? 'Iniciando sesión…' : 'Sin sesión';
+  nameEl.textContent = cloud ? (ACC.name || 'Jugador') : ACC.mode === 'loading' ? 'Abriendo sesión…' : 'Sin cuenta';
   if (subEl) subEl.textContent = sub;
 }
 function ago(ms) { const s = Math.round((Date.now() - ms) / 1000); if (s < 60) return 'hace un momento'; const m = Math.round(s / 60); if (m < 60) return `hace ${m} min`; const h = Math.round(m / 60); return `hace ${h} h`; }
 export function syncText() {
   if (ACC.mode !== 'cloud') return 'Solo en este dispositivo';
-  if (ACC.readonly) return 'Tu cuenta no permite guardar aquí: solo en el dispositivo';
+  if (ACC.status === 'denied') return 'El servidor rechazó el guardado: guardado en el dispositivo';
   if (ACC.status === 'offline') return 'Sin conexión: guardado en el dispositivo';
   if (ACC.status === 'full') return 'La nube está llena: guardado en el dispositivo';
   return ACC.lastCloud ? `Guardado en tu cuenta · ${ago(ACC.lastCloud)}` : 'Guardado en tu cuenta';
@@ -48,6 +48,8 @@ export function openSettings() {
   document.querySelectorAll('#segQ [data-q]').forEach(b => b.classList.toggle('on', +b.dataset.q === H.quality()));
   $('tVib').classList.toggle('on', p.vib); $('tVib').setAttribute('aria-checked', p.vib);
   paintWho($('setAv'), $('setName'), $('setSync'), syncText());
+  const cloud = ACC.mode === 'cloud'; $('bLogin').classList.toggle('hide2', cloud || !ACC.server); $('bLogout').classList.toggle('hide2', !cloud); $('bDelAcc').classList.toggle('hide2', !cloud);
+  if (cloud && ACC.email) $('setSync').textContent = ACC.email + ' · ' + syncText();
   $('bSaveNow').classList.toggle('hide2', !H.inGame());
   const b = H.backup(); $('bRestore').classList.toggle('hide2', !b);
   if (b) $('bkInfo').textContent = factsOf(b.body).join(' · ');
@@ -84,33 +86,71 @@ export function savedFlash() {
   clearTimeout(savedT); savedT = setTimeout(() => el.classList.remove('show'), 1600);
 }
 
-// ---------------------------------------------------------------- iniciar sesión
-// muestra la pantalla de cuenta hasta que haya sesión (o el jugador elija jugar sin cuenta)
-// y haya aceptado los términos. Devuelve los ajustes de esa cuenta.
-export async function signIn(accP) {
-  const scr = $('sAcc'); show(scr, true);
-  const legal = scr.querySelector('.legal'), chk = $('accChk'), ok = $('accOk'), go = $('bAccGo'), gRow = $('accGuestRow'), spin = $('accSpin');
-  const set = (name, sub) => { paintWho($('accAv'), $('accName'), $('accSub'), sub); if (name) $('accName').textContent = name; };
-  for (;;) {
-    set(null, 'Conectando con tu cuenta…'); spin.style.display = ''; legal.style.display = chk.style.display = 'none'; go.parentElement.classList.add('hide2'); gRow.classList.add('hide2');
-    await accP; spin.style.display = 'none';
-    const prefs = await ACCT.loadPrefs();
-    const needTerms = prefs.terms < ACCT.TERMS_V;
-    if (ACC.mode === 'cloud') {
-      set(null, 'Sesión iniciada · tu progreso se guarda en tu cuenta');
-      if (!needTerms) { await new Promise(r => setTimeout(r, 450)); show(scr, false); return prefs; }
-      legal.style.display = chk.style.display = ''; go.parentElement.classList.remove('hide2'); ok.checked = false; go.disabled = true; go.textContent = 'ENTRAR';
-      await new Promise(r => { ok.onchange = () => { go.disabled = !ok.checked; }; go.onclick = () => ok.checked && r(); });
-      prefs.terms = ACCT.TERMS_V; ACCT.savePrefs(prefs); show(scr, false); return prefs;
-    }
-    // sin sesión: reintentar o jugar solo en este dispositivo
-    set(null, 'No se pudo abrir tu cuenta. Ábrelo desde la app de Claude con tu sesión para guardar en la nube; sin cuenta, la partida solo queda en este dispositivo.');
-    gRow.classList.remove('hide2'); legal.style.display = chk.style.display = needTerms ? '' : 'none'; ok.checked = !needTerms;
-    const gBtn = $('bAccGuest'); gBtn.disabled = needTerms; ok.onchange = () => { gBtn.disabled = !ok.checked; };
-    const choice = await new Promise(r => { $('bAccRetry').onclick = () => r('retry'); gBtn.onclick = () => ok.checked && r('guest'); });
-    if (choice === 'guest') { if (needTerms) { prefs.terms = ACCT.TERMS_V; ACCT.savePrefs(prefs); } show(scr, false); return prefs; }
-    accP = ACCT.initAccount();
-  }
+// ---------------------------------------------------------------- crear cuenta / entrar
+// Muestra la pantalla de cuenta hasta que el jugador entre, cree su cuenta o elija jugar sin cuenta.
+// Si ya había una sesión en este dispositivo (o ya eligió jugar sin cuenta), no la vuelve a mostrar.
+// force: mostrarla siempre (desde Ajustes). Devuelve los ajustes del jugador.
+export async function signIn(accP, force = false) {
+  const scr = $('sAcc'), load = $('accLoad'), form = $('accForm');
+  load.classList.remove('hide2'); form.classList.add('hide2');
+  await accP;
+  let prefs = await ACCT.loadPrefs();
+  if (!force && prefs.terms >= ACCT.TERMS_V && (ACC.mode === 'cloud' || prefs.guest)) return prefs;
+  show(scr, true); load.classList.add('hide2'); form.classList.remove('hide2');
+  const name = $('inName'), mail = $('inMail'), pass = $('inPass'), err = $('accErr'), go = $('bAccGo'), ok = $('accOk');
+  const tabs = form.querySelectorAll('.tabs [data-m]');
+  // con sesión pero sin aceptar los términos nuevos: solo eso
+  const termsOnly = ACC.mode === 'cloud';
+  let mode = 'new';
+  const say = (t, good) => { err.textContent = t || ''; err.classList.toggle('ok', !!good); };
+  const paint = () => {
+    tabs.forEach(b => { const on = b.dataset.m === mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    form.querySelector('.tabs').classList.toggle('hide2', termsOnly || !ACC.server);
+    $('fName').classList.toggle('hide2', mode !== 'new' || termsOnly || !ACC.server);
+    mail.parentElement.classList.toggle('hide2', termsOnly || !ACC.server); pass.parentElement.classList.toggle('hide2', termsOnly || !ACC.server);
+    $('accLegal').classList.toggle('hide2', mode !== 'new' && !termsOnly); $('accChk').classList.toggle('hide2', mode !== 'new' && !termsOnly);
+    pass.autocomplete = mode === 'new' ? 'new-password' : 'current-password';
+    go.textContent = termsOnly ? 'CONTINUAR' : !ACC.server ? 'JUGAR' : mode === 'new' ? 'CREAR CUENTA' : 'ENTRAR';
+    $('bForgot').classList.toggle('hide2', mode !== 'in' || termsOnly); $('bAccGuest').classList.toggle('hide2', termsOnly || !ACC.server);
+    if (!ACC.server) say('Las cuentas todavía no están activadas: por ahora tu partida se guarda solo en este dispositivo.');
+    if (termsOnly) say(`Hola, ${ACC.name || 'jugador'}. Actualizamos los términos y la privacidad: léelos y acepta para seguir.`, true);
+  };
+  tabs.forEach(b => b.onclick = () => { mode = b.dataset.m; say(''); paint(); (mode === 'new' ? name : mail).focus({ preventScroll: true }); });
+  $('bEye').onclick = () => { const v = pass.type === 'password'; pass.type = v ? 'text' : 'password'; $('bEye').textContent = v ? 'OCULTAR' : 'VER'; $('bEye').setAttribute('aria-label', v ? 'Ocultar contraseña' : 'Mostrar contraseña'); };
+  [name, mail, pass].forEach(i => i.oninput = () => { i.removeAttribute('aria-invalid'); });
+  paint();
+  const bad = (el, t) => { el.setAttribute('aria-invalid', 'true'); el.focus({ preventScroll: true }); say(t); return null; };
+  const busy = (on, t) => { go.disabled = on; [...form.querySelectorAll('input,button')].forEach(x => { if (x !== go) x.disabled = on; }); if (t) go.textContent = t; };
+  const accept = () => { prefs.terms = ACCT.TERMS_V; ACCT.savePrefs(prefs); };
+  return new Promise(resolve => {
+    const done = async (p) => { show(scr, false); resolve(p); };
+    form.onsubmit = async e => {
+      e.preventDefault(); say('');
+      if (termsOnly || !ACC.server) { if (!ok.checked) return say('Para jugar, acepta los términos y la privacidad.'); if (!ACC.server) prefs.guest = true; accept(); return done(prefs); }
+      const em = mail.value.trim(), pw = pass.value;
+      if (mode === 'new' && !ACCT.validName(name.value.trim())) return bad(name, ACCT.errText('name-bad'));
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) return bad(mail, 'Escribe un correo válido.');
+      if (pw.length < 6) return bad(pass, 'La contraseña debe tener al menos 6 caracteres.');
+      if (mode === 'new' && !ok.checked) return say('Para crear tu cuenta, acepta los términos y la privacidad.');
+      busy(true, mode === 'new' ? 'CREANDO…' : 'ENTRANDO…');
+      try {
+        if (mode === 'new') await ACCT.register(em, pw, name.value.trim()); else await ACCT.login(em, pw);
+        prefs = await ACCT.loadPrefs();
+        if (mode === 'new') accept();
+        busy(false); pass.value = '';
+        if (prefs.terms < ACCT.TERMS_V) { mode = 'terms'; resolve(await signIn(Promise.resolve(), true)); show(scr, false); return; }
+        done(prefs);
+      } catch (x) { busy(false); paint(); say(ACCT.errText(x)); }
+    };
+    $('bForgot').onclick = async () => {
+      const em = mail.value.trim(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) return bad(mail, 'Escribe tu correo arriba y vuelve a tocar "¿Olvidaste tu contraseña?".');
+      busy(true); try { await ACCT.resetPass(em); say(`Si ${em} tiene una cuenta, te llegará un correo para cambiar la contraseña. Revisa también la carpeta de spam.`, true); } catch (x) { say(ACCT.errText(x)); } busy(false); paint();
+    };
+    $('bAccGuest').onclick = () => {
+      if (!ok.checked) { mode = 'new'; paint(); return say('Para jugar sin cuenta, acepta los términos y la privacidad. Tu partida solo quedará en este dispositivo.'); }
+      prefs.guest = true; accept(); done(prefs);
+    };
+  });
 }
 
 // ---------------------------------------------------------------- arranque de la interfaz
@@ -130,5 +170,8 @@ export function initUI(hooks) {
   $('bNew').addEventListener('click', () => H.askNewGame());
   $('bRestore').addEventListener('click', () => H.askRestore());
   $('bDelete').addEventListener('click', () => H.askDelete());
+  $('bLogin').addEventListener('click', () => H.askLogin());
+  $('bLogout').addEventListener('click', () => H.askLogout());
+  $('bDelAcc').addEventListener('click', () => H.askDelAcc());
   ACCT.onAccount(() => { paintChip(); if (!$('sSet').classList.contains('hide')) $('setSync').textContent = syncText(); });
 }

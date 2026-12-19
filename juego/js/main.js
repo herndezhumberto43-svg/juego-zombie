@@ -577,6 +577,23 @@ UIX.initUI({
     const ok = await UIX.confirmDlg({ title: '¿Recuperar la copia de respaldo?', body: 'La partida actual se reemplazará por la copia de respaldo.', facts: UIX.factsOf(b.body), yes: 'RECUPERAR', danger: false, work: () => ACCT.restoreBackup(b) });
     if (ok) { location.hash = ''; location.reload(); }
   },
+  askLogin: async () => {
+    const ok = await UIX.confirmDlg({ title: 'Crear cuenta o entrar', body: 'Guardaremos tu partida y se abrirá la pantalla de cuenta. Si tu cuenta no tiene partida, podrás pasarle la de este dispositivo.', yes: 'CONTINUAR', danger: false, work: () => writeSave(true) });
+    if (ok) { location.hash = 'cuenta'; location.reload(); }
+  },
+  askLogout: async () => {
+    const ok = await UIX.confirmDlg({ title: '¿Cerrar sesión?', body: `Tu partida queda guardada en la cuenta de ${ACCT.ACC.name || 'este jugador'}. En este dispositivo se cerrará la sesión y podrá entrar otra persona.`, facts: curFacts(), yes: 'CERRAR SESIÓN',
+      work: async () => { await writeSave(true); await ACCT.logout(); } });
+    if (ok) { location.hash = 'cuenta'; location.reload(); }
+  },
+  askDelAcc: async () => {
+    let msg = '';
+    const ok = await UIX.confirmDlg({ title: '¿Borrar tu cuenta por completo?', body: 'Se borrarán tu cuenta, tu nombre de jugador, tus partidas y tus ajustes, en el servidor y en este dispositivo. No se puede deshacer.', yes: 'BORRAR MI CUENTA',
+      work: async () => { try { await ACCT.deleteAccount(); } catch (e) { msg = ACCT.errText(e); } } });
+    if (!ok) return;
+    if (msg) { await UIX.confirmDlg({ title: 'No se pudo borrar la cuenta', body: msg, yes: 'ENTENDIDO', no: 'CERRAR', danger: false }); return; }
+    location.hash = 'cuenta'; location.reload();
+  },
   askDelete: async () => {
     const ok = await UIX.confirmDlg({ title: '¿Borrar todos tus datos del juego?', body: 'Se borrarán tu partida, la copia de respaldo y tus ajustes, en tu cuenta y en este dispositivo. No se puede deshacer.', yes: 'BORRAR TODO', work: () => ACCT.deleteAll() });
     if (ok) { location.hash = ''; location.reload(); }
@@ -590,7 +607,8 @@ $('bQuit').addEventListener('click', async () => { $('bQuit').disabled = true; $
 // arranque: sesión → partida de esa cuenta → menú
 $('sLoad').classList.add('hide');
 (async () => {
-  PREFS = await UIX.signIn(accP); applyPrefs();
+  const wantAcc = location.hash === '#cuenta'; if (wantAcc) history.replaceState(null, '', location.pathname + location.search);
+  PREFS = await UIX.signIn(accP, wantAcc); applyPrefs();
   loaded = await ACCT.loadGame();
   if (loaded.guest) {
     const ok = await UIX.confirmDlg({ title: 'Hay una partida sin cuenta en este dispositivo', body: '¿Quieres pasarla a tu cuenta? Así quedará guardada aunque borres la app.', facts: UIX.factsOf(loaded.guest.body), yes: 'PASARLA A MI CUENTA', no: 'NO, GRACIAS', danger: false });

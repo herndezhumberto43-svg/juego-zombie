@@ -181,6 +181,25 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 .chk input:checked{background:#ffb066;border-color:#ffb066}
 .chk input:checked:after{content:"";width:6px;height:11px;border:solid #1a1208;border-width:0 2.5px 2.5px 0;transform:translateY(-1px) rotate(45deg)}
 .bigbtn:disabled{opacity:.4;box-shadow:none;transform:none}
+.acc form{display:flex;flex-direction:column;gap:12px}
+.tabs{align-self:stretch;display:grid;grid-template-columns:1fr 1fr}
+.tabs button{min-height:40px}
+.fld{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;letter-spacing:.04em;color:#a89f8e;position:relative}
+.fld input{font:inherit;font-size:16px;font-weight:500;letter-spacing:0;color:#f3efe6;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:12px 14px;min-height:48px;outline:none;transition:border-color 120ms,background 120ms;width:100%;box-sizing:border-box}
+.fld input:focus{border-color:#ffb066;background:rgba(255,255,255,.1)}
+.fld input[aria-invalid=true]{border-color:#ff8a7a}
+.fld.pw input{padding-right:64px}
+.eye{position:absolute;right:6px;bottom:6px;height:36px;padding:0 10px;font:inherit;font-size:11px;font-weight:800;letter-spacing:.08em;color:#cfc8b8;background:none;border:0;border-radius:8px;touch-action:manipulation}
+.eye:active{background:rgba(255,255,255,.1)}
+.err{min-height:0;font-size:13px;color:#ff9a8a;line-height:1.4}
+.err:empty{display:none}
+.err.ok{color:#9ae08a}
+.links{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.lnk{font:inherit;font-size:13px;font-weight:700;color:#ffb066;background:none;border:0;padding:10px 2px;min-height:44px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.lnk:active{opacity:.6}
+.spinrow{display:flex;align-items:center;gap:12px;font-size:14px;color:#cfc8b8;min-height:48px}
+@media (max-height:520px){.acc form{gap:8px}.fld input{min-height:42px;padding:9px 12px}.legal li{font-size:11px}}
+@media (max-height:520px){#sAcc .appicon{display:none}#sAcc h1{font-size:24px}}
 .bigbtn.danger{background:#d9483a;color:#fff;box-shadow:0 10px 30px rgba(217,72,58,.3)}
 .bigbtn.danger:active{background:#e8604f}
 .hide2{display:none!important}
@@ -303,16 +322,23 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 </div>
 <div class="screen hide" id="sAcc">
   <img class="appicon" src="icons/icon-192.png" alt="" width="84" height="84"><h1>Último <span>Refugio</span></h1>
-  <div class="card glass">
-    <div class="who"><div class="av guest" id="accAv">?</div><div class="wt"><b id="accName">Iniciando sesión…</b><small id="accSub">Conectando con tu cuenta</small></div><div class="spin" id="accSpin" style="margin-left:auto"></div></div>
-    <ul class="legal">
-      <li><b>Términos.</b> Juego gratuito de ficción con violencia y sangre, para mayores de 16 años. Es para uso personal: no se vende ni se puede copiar para venderlo.</li>
-      <li><b>Privacidad.</b> Solo guardamos tu progreso (día, objetos, sobrevivientes) y tus ajustes, en un espacio privado de tu cuenta que nadie más puede ver. No se vende ni se comparte. Puedes borrarlo en Ajustes.</li>
-      <li><b>Cookies.</b> No usamos cookies de publicidad ni de rastreo. Solo el almacenamiento del dispositivo, para jugar sin conexión y recordar tus ajustes.</li>
-    </ul>
-    <label class="chk" id="accChk"><input type="checkbox" id="accOk"><span>Leí y acepto los términos y la privacidad</span></label>
-    <div class="row"><button class="bigbtn" id="bAccGo" disabled>ENTRAR</button></div>
-    <div class="row hide2" id="accGuestRow"><button class="bigbtn sec" id="bAccRetry">REINTENTAR</button><button class="bigbtn sec" id="bAccGuest">JUGAR SIN CUENTA</button></div>
+  <div class="card glass acc">
+    <div class="spinrow" id="accLoad"><div class="spin"></div><span>Abriendo tu sesión…</span></div>
+    <form id="accForm" class="hide2" novalidate autocomplete="on">
+      <div class="seg tabs" role="tablist"><button type="button" role="tab" data-m="new" class="on">CREAR CUENTA</button><button type="button" role="tab" data-m="in">ENTRAR</button></div>
+      <label class="fld" id="fName"><span>Nombre de jugador</span><input id="inName" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="16" placeholder="Así te verán los demás" enterkeyhint="next"></label>
+      <label class="fld"><span>Correo</span><input id="inMail" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="tucorreo@ejemplo.com" enterkeyhint="next"></label>
+      <label class="fld pw"><span>Contraseña</span><input id="inPass" name="password" type="password" autocomplete="new-password" minlength="6" placeholder="Mínimo 6 caracteres" enterkeyhint="go"><button type="button" class="eye" id="bEye" aria-label="Mostrar contraseña">VER</button></label>
+      <p class="err" id="accErr" role="alert"></p>
+      <ul class="legal" id="accLegal">
+        <li><b>Términos.</b> Juego gratuito de ficción con violencia y sangre, para mayores de 16 años. Uso personal: no se vende ni se copia para venderlo.</li>
+        <li><b>Privacidad.</b> Guardamos tu correo, tu nombre de jugador, tu progreso y tus ajustes en Firebase (Google), en un espacio que solo tú puedes leer. No se vende ni se comparte. Puedes borrar tu cuenta en Ajustes.</li>
+        <li><b>Cookies.</b> Sin cookies de publicidad ni de rastreo. Solo el almacenamiento del dispositivo para mantener tu sesión y jugar sin conexión.</li>
+      </ul>
+      <label class="chk" id="accChk"><input type="checkbox" id="accOk"><span>Leí y acepto los términos y la privacidad</span></label>
+      <div class="row"><button class="bigbtn" id="bAccGo" type="submit">CREAR CUENTA</button></div>
+      <div class="links"><button type="button" class="lnk" id="bForgot">¿Olvidaste tu contraseña?</button><button type="button" class="lnk" id="bAccGuest">Jugar sin cuenta</button></div>
+    </form>
   </div>
 </div>
 <div class="screen hide" id="sStart">
@@ -356,6 +382,8 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
       <section><h3>CUENTA</h3>
         <div class="who"><div class="av" id="setAv">?</div><div class="wt"><b id="setName"></b><small id="setSync"></small></div></div>
         <button class="line" id="bSaveNow">Guardar ahora</button>
+        <button class="line hide2" id="bLogin">Crear cuenta o entrar<small>Para que tu partida no se pierda aunque borres la app</small></button>
+        <button class="line hide2" id="bLogout">Cerrar sesión<small>Tu partida queda guardada en tu cuenta</small></button>
       </section>
       <section><h3>JUEGO</h3>
         <label class="rowi"><span>Volumen</span><input type="range" id="rVol" min="0" max="100" step="1"></label>
@@ -370,12 +398,12 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
       <section><h3>PRIVACIDAD</h3>
         <ul class="legal">
       <li><b>Términos.</b> Juego gratuito de ficción con violencia y sangre, para mayores de 16 años. Es para uso personal: no se vende ni se puede copiar para venderlo.</li>
-      <li><b>Privacidad.</b> Solo guardamos tu progreso (día, objetos, sobrevivientes) y tus ajustes, en un espacio privado de tu cuenta que nadie más puede ver. No se vende ni se comparte. Puedes borrarlo en Ajustes.</li>
-      <li><b>Cookies.</b> No usamos cookies de publicidad ni de rastreo. Solo el almacenamiento del dispositivo, para jugar sin conexión y recordar tus ajustes.</li>
+      <li><b>Privacidad.</b> Guardamos tu correo, tu nombre de jugador, tu progreso y tus ajustes en Firebase (Google), en un espacio que solo tú puedes leer. No se vende ni se comparte.</li>
+      <li><b>Cookies.</b> Sin cookies de publicidad ni de rastreo. Solo el almacenamiento del dispositivo para mantener tu sesión y jugar sin conexión.</li>
     </ul>
-        <button class="line danger quiet" id="bDelete">Borrar todos mis datos del juego</button>
+        <button class="line danger quiet" id="bDelete">Borrar mis partidas</button>
+        <button class="line danger quiet hide2" id="bDelAcc">Borrar mi cuenta por completo</button>
       </section>
-      <section id="shareSec"><h3>COMPARTIR</h3><p class="small">Invita a alguien a jugar. Cada jugador tiene su propia partida.</p><claude-share></claude-share></section>
     </div>
   </div>
 </div>
