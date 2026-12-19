@@ -1,0 +1,7 @@
+{
+  "appId": "io.github.ultimorefugio",
+  "appName": "Último Refugio",
+  "webDir": "www",
+  "android": { "allowMixedContent": false, "backgroundColor": "#0b0c0e" },
+  "server": { "androidScheme": "https", "hostname": "localhost" }
+}

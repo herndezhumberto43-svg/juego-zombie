@@ -1,0 +1,11 @@
+{
+  "name": "ultimo-refugio-apk",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Empaqueta el juego de la carpeta juego/ como app de Android con Capacitor.",
+  "dependencies": {
+    "@capacitor/android": "^7.4.0",
+    "@capacitor/cli": "^7.4.0",
+    "@capacitor/core": "^7.4.0"
+  }
+}
