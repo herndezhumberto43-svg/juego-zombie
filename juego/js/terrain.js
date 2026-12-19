@@ -364,6 +364,25 @@ function buildChunk(cx, cz) {
       if (k) { const a = pos.length / 3 - 4; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } k++;
     }
     if (idx.length) { const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); rg.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); rg.setIndex(idx); rg.computeVertexNormals(); const rm = new THREE.Mesh(rg, s.r.dirt ? dirtMat : roadMat); rm.receiveShadow = true; ch.grp.add(rm); ch.geos.push(rg); }
+    if (!s.r.dirt) {
+      const inside = (px, pz) => px >= x0 && px < x0 + CH && pz >= z0 && pz < z0 + CH && !inCity(px, pz, 12) && Math.abs(px - riverX(pz)) > 70;
+      const ry = Math.atan2(dx, dz), nx = dz, nz = -dx;
+      // la fila de autos que nunca salió: los primeros ~260 m desde cada salida de la ciudad
+      if (Math.hypot(s.ax, s.az) < CITY + 20) for (const lane of [-1, 1]) for (let t = 10; t < 260; t += 5.2 + (rr() < .1 ? R(4, 14) : R(0, .8))) {
+        const px = s.ax + dx * t + nx * lane * 2.8, pz = s.az + dz * t + nz * lane * 2.8; if (!inside(px, pz)) continue;
+        const odd = rr() < .1; car(ch, px, pz, ry + (odd ? R(-.7, .7) : R(-.06, .06)), rr() < .06, { y: roadLevel(px, pz) });
+        if (rr() < .18) bloodFloor(ch, px + nx * R(1.8, 3), pz + nz * R(1.8, 3), roadLevel(px, pz), R(.8, 1.4));
+      }
+      // autos volteados en las laderas junto a la carretera
+      for (let i = 0; i < 3; i++) {
+        if (rr() > .45) continue; const t = rr() * s.len, side = rr() < .5 ? -1 : 1, off = s.r.w / 2 + R(5, 22);
+        const px = s.ax + dx * t + nx * side * off, pz = s.az + dz * t + nz * side * off; if (!inside(px, pz) || inCity(px, pz, 40)) continue;
+        const sl = Math.abs(heightAt(px + nx * 3, pz + nz * 3) - heightAt(px - nx * 3, pz - nz * 3)) / 6;
+        if (sl > .06 || rr() < .3) wreck(ch, px, pz, ry + R(-1.2, 1.2));
+      }
+      // sangre en el asfalto
+      for (let i = 0; i < 3; i++) { if (rr() > .5) continue; const t = rr() * s.len; const px = s.ax + dx * t + nx * R(-4, 4), pz = s.az + dz * t + nz * R(-4, 4); if (inside(px, pz)) bloodFloor(ch, px, pz, roadLevel(px, pz), R(.7, 1.6)); }
+    }
     // autos abandonados en la carretera
     if (!s.r.dirt) for (let i = 0; i < 2; i++) { if (rr() > .35) continue; const t = rr() * s.len; const px = s.ax + dx * t + dz * R(-3, 3), pz = s.az + dz * t - dx * R(-3, 3); if (px < x0 || px > x0 + CH || pz < z0 || pz > z0 + CH || inCity(px, pz, 30) || Math.abs(px - riverX(pz)) < 70) continue; car(ch, px, pz, Math.atan2(dx, dz) + R(-.5, .5), rr() < .3); }
   }
@@ -425,13 +444,23 @@ function crates(ch, x, z, y, n, mat = M.crate) { for (let i = 0; i < n; i++) { c
 function gable(w, d, h) { const s = new THREE.Shape(); s.moveTo(-w / 2 - .4, 0); s.lineTo(0, h); s.lineTo(w / 2 + .4, 0); s.lineTo(-w / 2 - .4, 0); const g = new THREE.ExtrudeGeometry(s, { depth: d + .8, bevelEnabled: false }); g.translate(0, 0, -d / 2 - .4); return g; }
 function item(kind, x, z, y = null) { hooks.item?.(kind, x, (y ?? heightAt(x, z)) + .02, z); }
 function loot(pi, list) { if (poiDone.has(pi)) return; poiDone.add(pi); for (const [k, x, z, y] of list) item(k, x, z, y); }
-function car(ch, x, z, ry, burnt) {
-  const h = heightAt(x, z); const body = burnt ? M.burnt : new THREE.MeshLambertMaterial({ color: pick([0x6a7078, 0x8a2a22, 0x2a3a5a, 0xc8c4b8, 0x3a4a3a, 0x1e1e20]) });
+function car(ch, x, z, ry, burnt, o = {}) {
+  const h = o.y ?? heightAt(x, z); const body = burnt ? M.burnt : new THREE.MeshLambertMaterial({ color: pick([0x6a7078, 0x8a2a22, 0x2a3a5a, 0xc8c4b8, 0x3a4a3a, 0x1e1e20]) });
   const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(1.8, .7, 4.3), body); b.position.y = .65; const c = new THREE.Mesh(new THREE.BoxGeometry(1.6, .6, 2.2), burnt ? M.burnt : M.glass); c.position.set(0, 1.25, -.2);
   g.add(b, c); for (const [wx, wz] of [[-.85, 1.3], [.85, 1.3], [-.85, -1.3], [.85, -1.3]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.34, .34, .25, 10).rotateZ(Math.PI / 2), M.dark); w.position.set(wx, .34, wz); g.add(w); }
-  g.position.set(x, h, z); g.rotation.y = ry; g.traverse(o => { if (o.isMesh) { o.castShadow = true; ch.geos.push(o.geometry); } }); ch.grp.add(g);
+  // o.flip: 1 = de techo, 2 = de lado; o.pitch/o.roll siguen la pendiente
+  const lift = o.flip === 1 ? 1.5 : o.flip === 2 ? .9 : 0;
+  g.position.set(x, h + lift, z); g.rotation.order = 'YXZ'; g.rotation.set(o.pitch || 0, ry, (o.roll || 0) + (o.flip === 1 ? Math.PI : o.flip === 2 ? Math.PI / 2 : 0)); g.traverse(o => { if (o.isMesh) { o.castShadow = true; ch.geos.push(o.geometry); } }); ch.grp.add(g);
   ch.boxes.push(addBoxDyn(x - 1.6, x + 1.6, z - 1.6, z + 1.6, h + 1.5, h - 1));
-  if (burnt && rr() < .5) hooks.fire?.(x, z, h + .9, .8);
+  if (burnt && !o.flip && rr() < .5) hooks.fire?.(x, z, h + .9, .8);
+}
+// auto que se salió de la carretera y quedó volteado en la ladera
+function wreck(ch, x, z, ry) {
+  const h = heightAt(x, z), fx = Math.sin(ry), fz = Math.cos(ry), rx = Math.cos(ry), rz = -Math.sin(ry);
+  const df = (heightAt(x + fx * 2, z + fz * 2) - heightAt(x - fx * 2, z - fz * 2)) / 4, dr = (heightAt(x + rx, z + rz) - heightAt(x - rx, z - rz)) / 2;
+  const flip = rr() < .65 ? 1 : 2; car(ch, x, z, ry, rr() < .2, { y: h, flip, pitch: -Math.atan(df), roll: flip === 1 ? -Math.atan(dr) : Math.atan(dr) });
+  if (rr() < .7) bloodFloor(ch, x + R(-3, 3), z + R(-3, 3), heightAt(x, z) - .04, R(.9, 1.6));
+  for (let i = 0; i < 3; i++) if (rr() < .6) { const px = x + R(-6, 6), pz = z + R(-6, 6); add(ch, new THREE.BoxGeometry(R(.2, .6), .05, R(.2, .8)), M.dark, px, heightAt(px, pz) + .04, pz, R(0, 6), false); }
 }
 function bridge(ch) {
   const z = -50, x = riverX(z); const s = SEGS.find(q => !q.r.dirt && q.x0 < x && q.x1 > x && q.z0 < z && q.z1 > z); if (!s) return;

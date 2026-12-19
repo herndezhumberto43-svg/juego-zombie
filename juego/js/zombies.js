@@ -146,7 +146,7 @@ export function spawnZombie(x, z, force, opt = {}) {
     off: { la: -1.25 + R(-.2, .2), ra: 1.25 + R(-.2, .2), lf: R(0, .3), hz: R(-.35, .35), hx: R(.1, .35), sx: R(.1, .3) },
     hp: mil ? 180 : kind === 'soldier' ? 140 : runner ? 70 : 100, alive: true, dead: 0, mil,
     state: 'wander', wanderT: 0, heading: g.rotation.y, speed: 0, atkT: 0, atkPhase: -1, groanT: R(2, 9), stuck: 0,
-    walkSpeed: mil ? R(1.25, 1.5) : R(.9, 1.35), alertR: mil ? R(22, 28) : R(16, 22), lastSeen: 0, raid: opt.raid || null, nav: null,
+    walkSpeed: mil ? R(1.25, 1.5) : R(.9, 1.35), alertR: mil ? R(22, 28) : R(16, 22), lastSeen: 0, raid: opt.raid || null, horde: !!opt.raid, nav: null,
   };
   zombies.push(z0); return z0;
 }
@@ -269,10 +269,10 @@ export function updateZombies(dt, player, t, onHitPlayer) {
     if (SAFE.fenced && inSafe(zp.x, zp.z, 2)) { const ex = zp.x - SAFE.x, ez = zp.z - SAFE.z; if (Math.abs(ex) > Math.abs(ez)) zp.x = SAFE.x + Math.sign(ex) * (SAFE.r + 2); else zp.z = SAFE.z + Math.sign(ez) * (SAFE.r + 2); if (!z.raid) z.heading += Math.PI; }
     // horda: al llegar a la cerca la golpea hasta romperla
     z.fenceAtk = false;
-    if (z.raid && z.state !== 'chase' && HOOKS.fence && inSafe(zp.x, zp.z, 3.2) && !inSafe(zp.x, zp.z, -.5)) {
+    if (z.raid && (z.state !== 'chase' || pSafe) && HOOKS.fence && inSafe(zp.x, zp.z, 3.2) && !inSafe(zp.x, zp.z, -.5)) {
       if (HOOKS.fence(zp, dt)) { z.fenceAtk = true; z.speed = 0; z.obj.rotation.y = Math.atan2(SAFE.x - zp.x, SAFE.z - zp.z); if (z.atkPhase < 0) { z.atkT -= dt; if (z.atkT <= 0) z.atkPhase = 0; } }
     }
-    if (z.raid && !SAFE.active && inSafe(zp.x, zp.z, -6)) z.raid = null; // ya entró
+    if (z.raid && inSafe(zp.x, zp.z, -6)) z.raid = null; // ya entró
     // atorado contra algo: cambia de rumbo
     const moved = Math.hypot(zp.x - ox, zp.z - oz);
     if (want > .3 && moved < want * dt * .25 && !z.fenceAtk) { z.stuck += dt; if (z.stuck > .6) { z.heading = z.obj.rotation.y + R(1.2, 2.2) * (rnd() < .5 ? -1 : 1); if (z.state === 'chase') { z.state = 'wander'; z.wanderT = 1.2; setTimeout(() => { if (z.alive) z.state = 'chase'; }, 1200); } z.stuck = 0; } } else z.stuck = 0;

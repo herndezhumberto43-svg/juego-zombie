@@ -7,6 +7,7 @@ import * as T from './terrain.js';
 import { initZombies, spawnZombie, spawnCorpse, updateZombies, rayZombies, damage, noise, zombies, validSpawn, ZMOD, setNav } from './zombies.js';
 import * as A from './audio.js';
 import * as C from './colony.js';
+import * as RA from './raiders.js';
 import * as ACCT from './account.js';
 import * as UIX from './ui.js';
 
@@ -149,7 +150,11 @@ const worldMap = T.worldMapCanvas(isTouch ? 320 : 400);
 T.updateTerrain(new THREE.Vector3(SAFE.x, 0, SAFE.z), 0, 0, true);
 let zoneNow = null;
 // colonia: misión de la zona segura y sobrevivientes
-C.initColony(scene, { toast: (m, s) => toast(m, s), minutes: () => gameMin, player });
+C.initColony(scene, { toast: (m, s) => toast(m, s), minutes: () => gameMin, player,
+  // conversación: el juego se detiene mientras el menú está abierto
+  talk: menu => { paused = true; UIX.openTalk(menu, () => { paused = false; clock.getDelta(); updateHUD(); }); } });
+RA.initRaiders(scene, { toast: (m, s) => toast(m, s), item: (kind, x, y, z) => items.push(makeItem({ kind, x, y, z })) });
+let shotAt = null;
 const pAxe = C.makeTool('axe'), pHammer = C.makeTool('hammer');
 
 // ---------------------------------------------------------------- lluvia
@@ -345,7 +350,7 @@ function shoot() {
   if (reloading > 0) return;
   if (player.mag <= 0) { A.emptyClick(); fireCD = .3; if (player.reserve > 0) reload(); return; }
   player.mag--; fireCD = .12; recoil = Math.min(recoil + .05, .14); fireHold = .6;
-  A.gunshot(); noise(player.pos, 70);
+  A.gunshot(); noise(player.pos, 70); shotAt = player.pos.clone();
   // rayo desde la cámara al centro de la mira
   camera.getWorldPosition(_o); camera.getWorldDirection(_d);
   const spread = aimBlend > .5 ? .006 : .025; _d.x += R(-spread, spread); _d.y += R(-spread, spread); _d.z += R(-spread, spread); _d.normalize();
@@ -354,6 +359,16 @@ function shoot() {
   const wall = Math.min(wallB, gT);
   T.scare(player.pos, 90);
   let hit = rayZombies(_o, _d, Math.min(wall, 160), isTouch ? 1.3 : 1.1);
+  // saqueadores: si hay uno antes que cualquier zombie, recibe el tiro
+  const rh = RA.rayRaiders(_o, _d, Math.min(wall, hit.z ? hit.t : 160), isTouch ? 1.25 : 1.05);
+  if (rh.r && rh.t > skip) {
+    muzzleTip.getWorldPosition(_mz); puff(rh.p, 0x7a0a06, rh.head ? 12 : 7, .2, 1.8, 6); A.splat(rh.p); hitmT = .25; $('hitm').classList.add('show');
+    groundSplat.add(new THREE.Vector3(rh.p.x + _d.x, T.heightAt(rh.p.x + _d.x, rh.p.z + _d.z) + .05, rh.p.z + _d.z), UPV, R(.5, 1));
+    if (RA.hurtRaider(rh.r, R(30, 40), rh.head, _d)) { player.kills++; updateHUD(); }
+    const g = new THREE.BufferGeometry().setFromPoints([_mz.clone(), rh.p]); const l = new THREE.Line(g, tracerMat.clone()); scene.add(l); tracers.push({ l, t: .06 });
+    muzzleLight.position.copy(_mz); muzzleLight.intensity = 30; flashSpr.position.copy(_mz); flashSpr.visible = true; flashSpr.material.rotation = R(0, 6); flashSpr.scale.setScalar(R(.35, .55));
+    updateHUD(); return;
+  }
   if (!hit.z && isTouch && aimBlend > .5) { const h2 = rayZombies(_o, _d, Math.min(wall, 35), 2.0); if (h2.z) hit = { ...h2, head: false }; } // ayuda de puntería táctil
   muzzleTip.getWorldPosition(_mz);
   let end;
@@ -417,11 +432,11 @@ function use() {
 
 // ---------------------------------------------------------------- daño al jugador
 let dmgFlash = 0, bloodOv = 0;
-function hitPlayer(amount) {
+function hitPlayer(amount, src) {
   if (!player.alive) return;
   if (PREFS.vib && isTouch) navigator.vibrate?.(amount > 12 ? 70 : 40);
   player.hp -= amount; dmgFlash = 1; A.hurt(); recoil += .03; bloodOv = Math.min(1, bloodOv + .55); groundSplat.add(new THREE.Vector3(player.pos.x + R(-.5, .5), player.pos.y + .05, player.pos.z + R(-.5, .5)), UPV, R(.4, .7));
-  if (player.hp <= 0) die('Te alcanzaron los infectados.');
+  if (player.hp <= 0) die(src === 'raider' ? 'Te mataron unos saqueadores.' : 'Te alcanzaron los infectados.');
 }
 function die(why) {
   player.alive = false; player.hp = 0; updateHUD();
@@ -849,6 +864,7 @@ function frame() {
   updateZombies(dt, player, t, hitPlayer);
   // sobrevivientes y misión de la zona segura
   C.updateColony(dt, { player, minutes: gameMin, hour: (gameMin / 60) % 24, heading: player.heading, camDist: p => p.distanceTo(camera.position) });
+  { const hr = (gameMin / 60) % 24; RA.updateRaiders(dt, { player, minutes: gameMin, night: hr < 6 || hr >= 20, rain: W.rain > .3, shotAt, hit: hitPlayer, camDist: p => p.distanceTo(camera.position) }); shotAt = null; }
   updateSafeZone(dt);
 
   // ---- usar
@@ -904,6 +920,6 @@ function frame() {
   window.STATS = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, z: zombies.length };
 }
 resize();
-window.GAME = { W, setRain, ZMOD, T, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys, PB, C, SZ, setGameMin: m => gameMin = m, getWork: () => work, writeSave, ACCT, UIX, saveBody, loaded: () => loaded, prefs: () => PREFS };
+window.GAME = { W, setRain, ZMOD, T, RA, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys, PB, C, SZ, setGameMin: m => gameMin = m, getWork: () => work, writeSave, ACCT, UIX, saveBody, loaded: () => loaded, prefs: () => PREFS };
 window.READY = true;
 frame();

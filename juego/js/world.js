@@ -822,6 +822,37 @@ export function buildWorld(sc) {
   flush();
   buildSafeZone(); buildPark();
   buildHouses(); buildShops(); buildOffices();
+  // embotellamientos: filas de autos defensa con defensa (la gente intentó huir de la ciudad)
+  const jamCars = [];
+  const freeAt = (px, pz, m = 4.6) => !jamCars.some(([x, z]) => Math.abs(x - px) < m && Math.abs(z - pz) < m);
+  const jam = (horiz, line, t0, t1, dir, lanes) => {
+    for (const lane of lanes) {
+      let t = t0 + R(0, 4);
+      while (dir > 0 ? t < t1 : t > t1) {
+        const off = lane * R(2.4, 2.9); const px = horiz ? t : line + off, pz = horiz ? line + off : t;
+        const along = horiz ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? -Math.PI / 2 : Math.PI / 2);
+        if (!nearSafe(px, pz, 60) && freeAt(px, pz)) {
+          const bump = rnd() < .12; const ry = along + (bump ? R(-.6, .6) : R(-.07, .07)); const burnt = rnd() < .06;
+          const r = rnd(); cars.push([px, pz, ry, burnt, false, r < .03 ? 'pol' : r < .05 ? 'amb' : '']); jamCars.push([px, pz]);
+          const sx = horiz ? 0 : 1.6, sz = horiz ? 1.6 : 0; const s = pick([-1, 1]);
+          if (rnd() < .22) groundDecal(px + sx * s * 1.4, pz + sz * s * 1.4, R(1.4, 2.6), R(1.4, 2.6), pick([14, 0]));
+          if (rnd() < .14) groundDecal(px + sx * s * 3, pz + sz * s * 3, 1.3, R(4, 8), 13, along + Math.PI / 2 + R(-.6, .6));
+          if (rnd() < .2) props.push([pick(['suitcase', 'suitcase', 'clothes', 'bodybag', 'box', 'paper']), px + sx * s * 2.2, pz + sz * s * 2.2, R(0, 6), rnd() < .5]);
+          if (burnt) groundDecal(px, pz, 5.5, 5.5, 12, ry, .04);
+        }
+        t += dir * (bump(R(5.1, 5.9)));
+      }
+    }
+  };
+  function bump(v) { return rnd() < .1 ? v + R(3, 9) : v; } // a veces queda un hueco en la fila
+  // las cuatro salidas de la ciudad, llenas hacia afuera
+  jam(true, 0, 30, HALF - 4, 1, [1, -1]); jam(true, 0, -30, -HALF + 4, -1, [-1, 1]);
+  jam(false, 0, 30, HALF - 4, 1, [1, -1]); jam(false, 0, -30, -HALF + 4, -1, [-1, 1]);
+  // algunas calles más, atascadas a medias
+  for (let k = 0; k < 7; k++) {
+    const horiz = rnd() < .5, line = -HALF + GRID * (1 + Math.floor(rnd() * 5)), t0 = R(-HALF + 20, HALF - 120), dir = pick([-1, 1]);
+    jam(horiz, line, t0, t0 + dir * R(40, 110), dir, [pick([-1, 1])]);
+  }
   // autos, postes, basura, sangre en calles
   for (let i = -HALF; i <= HALF; i += GRID) for (let t = -HALF + 12; t < HALF - 12; t += R(9, 26)) {
     if (Math.abs(((t + HALF) % GRID) - 0) < ROAD || Math.abs(((t + HALF) % GRID) - GRID) < ROAD) continue;
@@ -829,10 +860,14 @@ export function buildWorld(sc) {
     if (rnd() < .28) { const side = pick([-1, 1]); const px = t, pz = i + side * (ROAD / 2 - 1.6); if (!nearSafe(px, pz)) cars.push([px, pz, (side > 0 ? 0 : Math.PI) + R(-.08, .08), rnd() < .15, false, kind()]); }
     if (rnd() < .22) { const side = pick([-1, 1]); const px = i + side * (ROAD / 2 - 1.6), pz = t; if (!nearSafe(px, pz)) cars.push([px, pz, (side > 0 ? -Math.PI / 2 : Math.PI / 2) + R(-.08, .08), rnd() < .15, false, kind()]); }
     // choques en medio de la calle
-    if (rnd() < .07) { const h = rnd() < .5, px = h ? t : i + R(-4, 4), pz = h ? i + R(-4, 4) : t; if (!nearSafe(px, pz, 56)) { const burnt = rnd() < .45, flip = !burnt && rnd() < .35; cars.push([px, pz, R(0, 6), burnt, flip, '']); if (burnt && rnd() < .55) addFire(px, pz, .6, 1.1); groundDecal(px + R(-3, 3), pz + R(-3, 3), 3, 3, pick([14, 0])); for (let j = 0; j < 3; j++) props.push([pick(['suitcase', 'clothes', 'paper', 'tire', 'box']), px + R(-5, 5), pz + R(-5, 5), R(0, 6), false]); } }
+    if (rnd() < .07) { const h = rnd() < .5, px = h ? t : i + R(-4, 4), pz = h ? i + R(-4, 4) : t; if (!nearSafe(px, pz, 56) && freeAt(px, pz, 6)) { const burnt = rnd() < .45, flip = !burnt && rnd() < .35; cars.push([px, pz, R(0, 6), burnt, flip, '']); if (burnt && rnd() < .55) addFire(px, pz, .6, 1.1); groundDecal(px + R(-3, 3), pz + R(-3, 3), 3, 3, pick([14, 0])); for (let j = 0; j < 3; j++) props.push([pick(['suitcase', 'clothes', 'paper', 'tire', 'box']), px + R(-5, 5), pz + R(-5, 5), R(0, 6), false]); } }
     if (rnd() < .35) bags.push([t + R(-2, 2), i + pick([-1, 1]) * (ROAD / 2 + R(.6, 3))]);
     if (rnd() < .3) bags.push([i + pick([-1, 1]) * (ROAD / 2 + R(.6, 3)), t + R(-2, 2)]);
-    if (rnd() < .16) blood.push([t + R(-6, 6), i + R(-6, 6)]);
+    if (rnd() < .42) blood.push([t + R(-7, 7), i + R(-7, 7)]);
+    if (rnd() < .3) blood.push([i + R(-7, 7), t + R(-7, 7)]);
+    // rastros: alguien fue arrastrado por la banqueta
+    if (rnd() < .12) { const side = pick([-1, 1]); groundDecal(t, i + side * (ROAD / 2 + R(.5, 2.5)), 1.3, R(5, 10), 13, Math.PI / 2 + R(-.4, .4)); }
+    if (rnd() < .1) { const side = pick([-1, 1]); groundDecal(i + side * (ROAD / 2 + R(.5, 2.5)), t, 1.3, R(5, 10), 13, R(-.4, .4)); }
     // cosas abandonadas en las banquetas
     if (rnd() < .5) { const side = pick([-1, 1]); const px = t + R(-3, 3), pz = i + side * (ROAD / 2 + R(.8, 3.2)); if (!nearSafe(px, pz)) props.push([pick(['suitcase', 'bin', 'bin', 'cone', 'cart', 'mattress', 'tire', 'box', 'box', 'bike', 'bodybag', 'clothes', 'paper', 'paper', 'barrel']), px, pz, R(0, 6), rnd() < .45]); }
     if (rnd() < .4) { const side = pick([-1, 1]); const px = i + side * (ROAD / 2 + R(.8, 3.2)), pz = t + R(-3, 3); if (!nearSafe(px, pz)) props.push([pick(['suitcase', 'bin', 'cone', 'cart', 'box', 'bike', 'bodybag', 'clothes', 'paper', 'barrel']), px, pz, R(0, 6), rnd() < .45]); }
@@ -840,7 +875,7 @@ export function buildWorld(sc) {
   }
   // retenes abandonados en algunos cruces: patrulla, ambulancia, vallas, conos, bolsas para cadáveres
   for (let i = -HALF + GRID; i < HALF; i += GRID) for (let j = -HALF + GRID; j < HALF; j += GRID) {
-    if (nearSafe(i, j, 70) || rnd() > .3) continue;
+    if (nearSafe(i, j, 70) || rnd() > .3 || !freeAt(i, j, 12)) continue;
     const ry = pick([0, Math.PI / 2]), c = Math.cos(ry), sn = Math.sin(ry);
     const at = (a, b) => [i + a * c + b * sn, j - a * sn + b * c];
     let [px, pz] = at(-4, 3); cars.push([px, pz, ry + .5, false, false, 'pol']);
