@@ -484,16 +484,23 @@ function frame() {
   aimBlend = damp(aimBlend, aiming ? 1 : 0, 14, dt);
   // postura: agachado (piernas dobladas) o acostado (boca abajo)
   stanceK[1] = damp(stanceK[1], player.stance === 1 ? 1 : 0, 10, dt); stanceK[2] = damp(stanceK[2], player.stance === 2 ? 1 : 0, 8, dt);
-  mateo.position.set(0, -.36 * stanceK[1] + .12 * stanceK[2], -.95 * stanceK[2]); mateo.rotation.x = stanceK[2] * Math.PI / 2;
+  mateo.position.set(0, .12 * stanceK[2], -.95 * stanceK[2]); mateo.rotation.x = stanceK[2] * Math.PI / 2;
   if (alive && stanceK[1] > .01) {
+    // agachado táctico (tipo policía): rodillas flexionadas, pierna izquierda adelantada,
+    // torso inclinado hacia adelante y arma lista; los pies se quedan en el suelo
     mateo.updateMatrixWorld(true);
+    const foot0 = Math.min(wp(PB.lft).y, wp(PB.rft).y);
     const f = new THREE.Vector3(Math.sin(player.heading), 0, Math.cos(player.heading)), dn = new THREE.Vector3(0, -1, 0);
-    const ph = hs > .2 ? Math.sin(t * 7) * .35 : 0, w = stanceK[1];
-    aimBone(PB.lu, PB.ll, f.clone().multiplyScalar(.95 + ph).add(dn.clone().multiplyScalar(.22)).addScaledVector(cl0(), .18), w);
-    aimBone(PB.ll, PB.lft, f.clone().multiplyScalar(-.25).add(dn), w);
-    aimBone(PB.ru, PB.rl, f.clone().multiplyScalar(.95 - ph).add(dn.clone().multiplyScalar(.22)).addScaledVector(cl0(), -.18), w);
-    aimBone(PB.rl, PB.rft, f.clone().multiplyScalar(-.25).add(dn), w);
-    if (PB.sp) { PB.sp.rotateX(.35 * w); PB.sp.updateMatrixWorld(true); }
+    const ph = hs > .2 ? Math.sin(t * 6) * .3 : 0, w = stanceK[1];
+    aimBone(PB.lu, PB.ll, f.clone().multiplyScalar(1.15 + ph).add(dn).addScaledVector(cl0(), .16), w);
+    aimBone(PB.ll, PB.lft, f.clone().multiplyScalar(-.42).add(dn), w);
+    aimBone(PB.ru, PB.rl, f.clone().multiplyScalar(.85 - ph).add(dn).addScaledVector(cl0(), -.16), w);
+    aimBone(PB.rl, PB.rft, f.clone().multiplyScalar(-.62).add(dn), w);
+    if (PB.sp) { PB.sp.rotateX(.42 * w); PB.sp.updateMatrixWorld(true); }
+    if (PB.head) { PB.head.rotateX(-.3 * w); PB.head.updateMatrixWorld(true); }
+    mateo.updateMatrixWorld(true);
+    const foot1 = Math.min(wp(PB.lft).y, wp(PB.rft).y); mateo.position.y += foot0 - foot1;
+    mateo.updateMatrixWorld(true);
   }
   if (alive && airborne && stanceK[2] < .1) { mateo.updateMatrixWorld(true); const f = new THREE.Vector3(Math.sin(player.heading), 0, Math.cos(player.heading)); aimBone(PB.lu, PB.ll, f.clone().multiplyScalar(.5).add(new THREE.Vector3(0, -1, 0)), .7); aimBone(PB.ll, PB.lft, f.clone().multiplyScalar(-.6).add(new THREE.Vector3(0, -1, 0)), .7); }
   // brazos apuntando (sobre la animación)
@@ -502,7 +509,9 @@ function frame() {
   if (alive) {
     mateo.updateMatrixWorld(true);
     if (PB.sp && aimBlend > .01 && player.stance !== 2) { PB.sp.rotateX(-pitch * .45 * aimBlend); PB.sp.updateMatrixWorld(true); }
-    const w = aimBlend;
+    // agachado sin apuntar: rifle en las manos apuntando al frente y abajo (posición baja lista)
+    const low = stanceK[1] * (1 - stanceK[2]) * (1 - aimBlend), w = Math.min(1, aimBlend + low);
+    if (low > .01) { const ld = new THREE.Vector3(Math.sin(player.heading) * .92, -.38, Math.cos(player.heading) * .92); aimDir.lerp(ld, low / Math.max(w, .001)).normalize(); }
     aimBone(PB.ra, PB.rf, aimDir.clone().multiplyScalar(.55).addScaledVector(cl, -.25).add(new THREE.Vector3(0, -.62, 0)), w);
     aimBone(PB.rf, PB.rh, aimDir.clone().multiplyScalar(.9).addScaledVector(cl, .5).add(new THREE.Vector3(0, .12, 0)), w);
     aimBone(PB.la, PB.lf, aimDir.clone().multiplyScalar(.85).addScaledVector(cl, -.5).add(new THREE.Vector3(0, -.35, 0)), w);
@@ -512,7 +521,7 @@ function frame() {
   if (PB.rh && alive) {
     mateo.updateMatrixWorld(true);
     const hand = wp(PB.rh);
-    if (aimBlend > .35) {
+    if (aimBlend + stanceK[1] * (1 - stanceK[2]) > .35) {
       rifle.position.copy(hand).addScaledVector(aimDir, .04).add(new THREE.Vector3(0, .03, 0));
       rifle.lookAt(tmpV.copy(rifle.position).add(aimDir));
     } else {
