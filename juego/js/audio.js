@@ -140,9 +140,9 @@ function startAmbient() {
   const distant = () => {
     if (enabled) {
       const k = Math.random();
-      if (k < .4) siren(); else if (k < .8) crow(); else { const a = Math.random() * 6.28; voice({ x: Math.cos(a) * 60, y: 1.6, z: Math.sin(a) * 60 }, rand(230, 300), 1.4, .5, 2); }
+      if (k < .5) siren(); else crow();
     }
-    setTimeout(distant, rand(14000, 30000));
+    setTimeout(distant, rand(22000, 45000));
   };
   setTimeout(distant, 6000);
 }
@@ -160,3 +160,46 @@ function crow() {
 }
 export function setFire(v) { if (fireGain) fireGain.gain.setTargetAtTime(v * .25, ctx.currentTime, .3); }
 export function setIndoor(v) { if (windGain) windGain.gain.setTargetAtTime(v ? .06 : .22, ctx.currentTime, .5); }
+
+// grito lejano de infectado: largo, desgarrado, con eco de calle
+export function scream(p) {
+  if (!ctx || !enabled) return; const t = ctx.currentTime, out = panner(p); const d = rand(1.4, 2.3);
+  const g = ctx.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.9, t + .12); g.gain.setValueAtTime(.8, t + d * .55); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  const f0 = rand(330, 450);
+  for (const det of [1, 1.013, .5]) {
+    const o = ctx.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f0 * det * .8, t); o.frequency.linearRampToValueAtTime(f0 * det * 1.35, t + d * .3); o.frequency.linearRampToValueAtTime(f0 * det * .7, t + d);
+    const lfo = ctx.createOscillator(); lfo.frequency.value = rand(14, 24); const lg = ctx.createGain(); lg.gain.value = f0 * .05; lfo.connect(lg).connect(o.frequency);
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = det === .5 ? 700 : rand(1300, 1900); f.Q.value = 2.5;
+    o.connect(f).connect(g); o.start(t); o.stop(t + d + .1); lfo.start(t); lfo.stop(t + d + .1);
+  }
+  const n = noiseSrc(); const nf = ctx.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 2500; nf.Q.value = 1; const ng = ctx.createGain(); ng.gain.value = .35;
+  n.connect(nf).connect(ng).connect(g); n.start(t); n.stop(t + d + .1);
+  g.connect(out); const vs = ctx.createGain(); vs.gain.value = .9; g.connect(vs).connect(verb);
+}
+// tiroteo lejano: ráfaga apagada por la distancia
+export function distantShots(p) {
+  if (!ctx || !enabled) return; const out = panner(p); const k = 2 + Math.floor(Math.random() * 5);
+  for (let i = 0; i < k; i++) {
+    const t = ctx.currentTime + i * rand(.12, .35);
+    const n = noiseSrc(); const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = rand(700, 1100);
+    const g = ctx.createGain(); env(g, t, .003, 1.2, .3); n.connect(lp).connect(g); g.connect(out); g.connect(verb); n.start(t); n.stop(t + .5);
+  }
+}
+// salpicadura de sangre / impacto húmedo
+export function splat(p) {
+  if (!ctx || !enabled) return; const t = ctx.currentTime, out = panner(p);
+  const n = noiseSrc(); const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(1400, t); f.frequency.exponentialRampToValueAtTime(200, t + .2);
+  const g = ctx.createGain(); env(g, t, .003, .6, .22); n.connect(f).connect(g).connect(out); n.start(t); n.stop(t + .3);
+}
+// impacto de bala en pared
+export function ricochet(p) {
+  if (!ctx || !enabled) return; const t = ctx.currentTime, out = panner(p);
+  const n = noiseSrc(); const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = rand(1800, 3200); f.Q.value = 2;
+  const g = ctx.createGain(); env(g, t, .001, .5, .08); n.connect(f).connect(g).connect(out); n.start(t); n.stop(t + .15);
+  if (Math.random() < .25) { const o = ctx.createOscillator(); o.frequency.setValueAtTime(rand(2500, 3500), t); o.frequency.exponentialRampToValueAtTime(rand(700, 1000), t + .35); const og = ctx.createGain(); env(og, t, .005, .08, .35); o.connect(og).connect(out); o.start(t); o.stop(t + .4); }
+}
+// vidrio que cruje al pisar / romper
+export function glass(p) {
+  if (!ctx || !enabled) return; for (let i = 0; i < 6; i++) setTimeout(() => click(rand(4000, 8000), .25, .05), i * rand(20, 60));
+}

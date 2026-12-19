@@ -74,7 +74,8 @@ export function pointBlocked(x, y, z) {
   for (const c of nearBoxes(x, z, .5)) if (x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1 && y < c.h) return true;
   return false;
 }
-// rayo contra cajas (devuelve distancia o Infinity)
+// rayo contra cajas (devuelve distancia o maxD); la normal de la cara tocada queda en rayHit.n
+export const rayHit = { n: { x: 0, y: 0, z: 0 } };
 export function rayBoxes(o, d, maxD) {
   let best = maxD;
   const steps = Math.ceil(maxD / 8);
@@ -83,17 +84,21 @@ export function rayBoxes(o, d, maxD) {
     const px = o.x + d.x * s * 8, pz = o.z + d.z * s * 8;
     for (const c of nearBoxes(px, pz, 9)) {
       if (seen.has(c)) continue; seen.add(c);
-      const t = rayAABB(o, d, c); if (t < best) best = t;
+      const t = rayAABB(o, d, c); if (t < best) { best = t; rayHit.n.x = _n[0]; rayHit.n.y = _n[1]; rayHit.n.z = _n[2]; }
     }
     if (s * 8 > best) break;
   }
   return best;
 }
+const _n = [0, 0, 0];
 function rayAABB(o, d, c) {
-  let tmin = 0, tmax = Infinity;
-  for (const [oa, da, a0, a1] of [[o.x, d.x, c.x0, c.x1], [o.y, d.y, 0, c.h], [o.z, d.z, c.z0, c.z1]]) {
+  let tmin = 0, tmax = Infinity, ax = -1, sg = 0;
+  const A = [[o.x, d.x, c.x0, c.x1], [o.y, d.y, -1, c.h], [o.z, d.z, c.z0, c.z1]];
+  for (let i = 0; i < 3; i++) {
+    const [oa, da, a0, a1] = A[i];
     if (Math.abs(da) < 1e-9) { if (oa < a0 || oa > a1) return Infinity; }
-    else { let t1 = (a0 - oa) / da, t2 = (a1 - oa) / da; if (t1 > t2) [t1, t2] = [t2, t1]; tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2); if (tmin > tmax) return Infinity; }
+    else { let t1 = (a0 - oa) / da, t2 = (a1 - oa) / da, s = -1; if (t1 > t2) { [t1, t2] = [t2, t1]; s = 1; } if (t1 > tmin) { tmin = t1; ax = i; sg = s; } tmax = Math.min(tmax, t2); if (tmin > tmax) return Infinity; }
   }
+  if (tmin > 0) { _n[0] = ax === 0 ? sg : 0; _n[1] = ax === 1 ? sg : 0; _n[2] = ax === 2 ? sg : 0; }
   return tmin;
 }
