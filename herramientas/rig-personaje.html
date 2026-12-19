@@ -1,0 +1,136 @@
+<!DOCTYPE html><html><body><script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
+import * as SU from 'three/addons/utils/SkeletonUtils.js';
+const log=(...a)=>console.log(a.join(' '));
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const gl=new GLTFLoader();
+const sol=await gl.loadAsync('a/Soldier.glb');const mat=await gl.loadAsync('a/mateo_s.glb');
+// ---------- Mateo: normalizar (pies en 0, altura 1.78, de frente a +z) ----------
+let src=null;mat.scene.traverse(o=>{if(o.isMesh)src=o});mat.scene.updateMatrixWorld(true);
+const geo=src.geometry.clone();geo.applyMatrix4(src.matrixWorld);geo.computeBoundingBox();
+const bb=geo.boundingBox;const HT=1.78,sc=HT/(bb.max.y-bb.min.y);
+geo.translate(-(bb.min.x+bb.max.x)/2,-bb.min.y,-(bb.min.z+bb.max.z)/2);geo.scale(sc,sc,sc);geo.computeBoundingBox();
+const P=geo.attributes.position,N=P.count;log('verts',N,'bb',geo.boundingBox.min.toArray().map(v=>v.toFixed(3)),geo.boundingBox.max.toArray().map(v=>v.toFixed(3)));
+const pts=[];for(let i=0;i<N;i++)pts.push(V(P.getX(i),P.getY(i),P.getZ(i)));
+const spl=[];{const I=geo.index.array;const A=V(),Bv=V(),C=V(),e1=V(),e2=V();let area=0;const ar=[];for(let t=0;t<I.length;t+=3){A.fromBufferAttribute(P,I[t]);Bv.fromBufferAttribute(P,I[t+1]);C.fromBufferAttribute(P,I[t+2]);const a2=e1.subVectors(Bv,A).cross(e2.subVectors(C,A)).length()/2;ar.push(a2);area+=a2}
+  const dens=250000/area;let acc=0;for(let t=0,k=0;t<I.length;t+=3,k++){acc+=ar[k]*dens;while(acc>=1){acc-=1;A.fromBufferAttribute(P,I[t]);Bv.fromBufferAttribute(P,I[t+1]);C.fromBufferAttribute(P,I[t+2]);let u=Math.random(),v=Math.random();if(u+v>1){u=1-u;v=1-v}spl.push(A.clone().addScaledVector(e1.subVectors(Bv,A),u).addScaledVector(e2.subVectors(C,A),v))}}log('samples',spl.length,'area',area.toFixed(2))}
+const band=(y0,y1,f=()=>true)=>spl.filter(p=>p.y>=y0&&p.y<y1&&f(p));
+const cen=a=>{const c=V(0,0,0);a.forEach(p=>c.add(p));return a.length?c.divideScalar(a.length):null};
+const maxX=a=>Math.max(...a.map(p=>p.x)),minZ=a=>Math.min(...a.map(p=>p.z)),maxZ=a=>Math.max(...a.map(p=>p.z));
+// ---------- Soldado: esqueleto ----------
+const rig=SU.clone(sol.scene);const meshes=[];rig.traverse(o=>{if(o.isSkinnedMesh)meshes.push(o)});meshes.forEach(m=>m.parent.remove(m));
+const B=n=>rig.getObjectByName('mixamorig'+n);
+// TPose del clip para descanso consistente
+const tpose=sol.animations.find(a=>a.name==='TPose');const mx=new THREE.AnimationMixer(rig);mx.clipAction(tpose).play();mx.update(0);mx.stopAllAction();
+rig.updateMatrixWorld(true);
+const wp=o=>o.getWorldPosition(V());
+let solTop=wp(B('HeadTop_End')).y;const toeL=wp(B('LeftToeBase')),legL=wp(B('LeftUpLeg'));log('soldier top',solTop.toFixed(3),'leftUpLeg x',legL.x.toFixed(3),'toe z',toeL.z.toFixed(3));
+const ch=rig.getObjectByName('Character');
+if(legL.x<0){rig.rotation.y=Math.PI;rig.updateMatrixWorld(true)}
+const k0=HT*0.985/solTop;ch.scale.multiplyScalar(k0);rig.updateMatrixWorld(true);
+const S=(n)=>wp(B(n));
+// ---------- puntos de referencia del cuerpo de Mateo ----------
+const L={};
+// cadera / entrepierna: altura más alta donde hay hueco en x≈0 entre las piernas
+let crotch=0;const prof=[];for(let y=1.1;y>0.3;y-=0.01){const bd=band(y,y+0.02,p=>Math.abs(p.x)<0.03);prof.push(y.toFixed(2)+':'+bd.length);if(bd.length===0&&!crotch){crotch=y+0.02}}log('prof',prof.join(' '));
+log('crotch',crotch.toFixed(3));
+const midZ=(y,w=.02,xr=.1)=>{const b=band(y-w,y+w,p=>Math.abs(p.x)<xr);return b.length?(minZ(b)+maxZ(b))/2:0};
+// Hombros: altura del soldado; ancho de Mateo
+const shY=S('LeftArm').y;const shB=band(shY-.03,shY+.03);const shX=maxX(shB)-0.07;
+L.LeftArm=V(shX,shY,midZ(shY,.03,.3));L.RightArm=V(-shX,shY,L.LeftArm.z);
+// Brazos: largos del soldado, centro según la superficie exterior de Mateo
+const upLen=S('LeftArm').distanceTo(S('LeftForeArm')),foLen=S('LeftForeArm').distanceTo(S('LeftHand'));log('upLen',upLen.toFixed(3),'foLen',foLen.toFixed(3));
+const outerAt=(y,s,w=.025,dx=.07)=>{const b=band(y-w,y+w,p=>p.x*s>0.12);const mx=Math.max(...b.map(p=>p.x*s));const c=cen(b.filter(p=>p.x*s>mx-dx));return V(c.x,y,c.z)};
+const crotchS=S('LeftUpLeg').y;
+for(const s of [1,-1]){const nm=s>0?'Left':'Right';const sh=L[nm+'Arm'];
+  const ext=[];let bottom=null;for(let y=sh.y-0.25;y>0.4;y-=0.01){const bd=band(y-.006,y+.006,p=>p.x*s>0.12);const mx=bd.length?Math.max(...bd.map(p=>p.x*s)):0;ext.push(y.toFixed(2)+':'+mx.toFixed(2));if(mx<0.285&&bottom===null&&y<sh.y-0.45)bottom=y}
+  log(nm,'ext',ext.join(' '));
+  const wy=bottom+0.17;const wr=outerAt(wy,s);const el=outerAt(sh.y-(sh.y-wy)*0.53,s);const tip=outerAt(bottom+0.04,s,.02,.06);
+  L[nm+'ForeArm']=el;L[nm+'Hand']=wr;L[nm+'HandTip']=tip;log(nm,'elbow',el.toArray().map(v=>v.toFixed(3)),'wrist',wr.toArray().map(v=>v.toFixed(3)),'tip',tip.toArray().map(v=>v.toFixed(3)))}
+const hipW=0.2;crotch=crotchS;
+// Piernas
+for(const s of [1,-1]){const nm=s>0?'Left':'Right';const leg=p=>p.x*s>0.01&&Math.abs(p.x)<0.24;
+  const ky=S('LeftLeg').y;L[nm+'Leg']=cen(band(ky-.02,ky+.02,leg));L[nm+'Leg'].z+=0.01;
+  const an=cen(band(.07,.10,leg));L[nm+'Foot']=V(an.x,.085,an.z-.02);
+  const ft=band(0,.05,leg);const fz=maxZ(ft);L[nm+'ToeBase']=V(cen(ft).x,.03,fz-.06);L[nm+'Toe_End']=V(cen(ft).x,.03,fz);
+  const uy=crotch+.02;L[nm+'UpLeg']=V(s*Math.max(.08,Math.abs(L[nm+'Leg'].x)),uy,midZ(uy,.03,.2))}
+const hipY=S('Hips').y;L.Hips=V(0,hipY,midZ(hipY,.03,.2));
+// Columna y cabeza: alturas del soldado escaladas, centradas en Mateo
+for(const n of ['Spine','Spine1','Spine2','Neck','Head']){const y=S(n).y;L[n]=V(0,y,midZ(y,.02,n.startsWith('Spine')?.15:.06))}
+const top=geo.boundingBox.max.y;L.HeadTop_End=V(0,top,L.Head.z);
+for(const s of ['Left','Right']){const a=L[s+'Arm'];L[s+'Shoulder']=V(a.x*0.35,a.y+.0,a.z)}
+for(const n in L)log('L',n,L[n].toArray().map(v=>v.toFixed(3)).join(','));
+// ---------- ajustar huesos ----------
+const aimChild={LeftArm:'LeftForeArm',LeftForeArm:'LeftHand',RightArm:'RightForeArm',RightForeArm:'RightHand',LeftUpLeg:'LeftLeg',LeftLeg:'LeftFoot',RightUpLeg:'RightLeg',RightLeg:'RightFoot',LeftFoot:'LeftToeBase',RightFoot:'RightToeBase',Hips:'Spine',Spine2:'Neck',Neck:'Head'};
+const order=[];B('Hips').traverse(o=>{if(o.isBone)order.push(o)});
+const q=new THREE.Quaternion(),pq=new THREE.Quaternion();
+for(const b of order){const n=b.name.replace('mixamorig','');
+  if(L[n]){b.parent.updateMatrixWorld(true);b.position.copy(b.parent.worldToLocal(L[n].clone()))}
+  b.updateMatrixWorld(true);
+  const c=aimChild[n];if(c&&L[c]){const child=B(c);child.updateMatrixWorld(true);const cur=wp(child).sub(wp(b)).normalize(),want=L[c].clone().sub(wp(b)).normalize();
+    const d=new THREE.Quaternion().setFromUnitVectors(cur,want);b.getWorldQuaternion(q);b.parent.getWorldQuaternion(pq);b.quaternion.copy(pq.invert().multiply(d.multiply(q)));b.updateMatrixWorld(true)}}
+// hand tip: alinear mano hacia la punta
+{for(const s of ['Left','Right']){const b=B(s+'Hand');const mid=B(s+'HandMiddle1');if(!mid)continue;b.updateMatrixWorld(true);const cur=wp(mid).sub(wp(b)).normalize(),want=L[s+'HandTip'].clone().sub(wp(b)).normalize();const d=new THREE.Quaternion().setFromUnitVectors(cur,want);b.getWorldQuaternion(q);b.parent.getWorldQuaternion(pq);b.quaternion.copy(pq.invert().multiply(d.multiply(q)));b.updateMatrixWorld(true)}}
+rig.updateMatrixWorld(true);
+// ---------- pesos ----------
+const segs=[ // hueso, hasta, radio
+ ['Hips','Spine',.15],['Spine','Spine1',.15],['Spine1','Spine2',.16],['Spine2','Neck',.16],['Neck','Head',.045],['Head','HeadTop_End',.14],
+ ['LeftShoulder','LeftArm',.08],['LeftArm','LeftForeArm',.06],['LeftForeArm','LeftHand',.05],['LeftHand','LeftHandTip',.045],
+ ['RightShoulder','RightArm',.08],['RightArm','RightForeArm',.06],['RightForeArm','RightHand',.05],['RightHand','RightHandTip',.045],
+ ['LeftUpLeg','LeftLeg',.09],['LeftLeg','LeftFoot',.065],['LeftFoot','LeftToeBase',.055],['LeftToeBase','LeftToe_End',.045],
+ ['RightUpLeg','RightLeg',.09],['RightLeg','RightFoot',.065],['RightFoot','RightToeBase',.055],['RightToeBase','RightToe_End',.045]];
+const bones=[];const bIndex={};rig.traverse(o=>{if(o.isBone){bIndex[o.name]=bones.length;bones.push(o)}});
+const SEG=segs.map(([a,b,r])=>({a:wp(B(a)),b:(L[b]&&!B(b))||b.endsWith('Tip')?L[b].clone():wp(B(b)),r,bi:bIndex['mixamorig'+a],name:a}));
+const tmp=V(),ab=V();
+function segDist(p,s){ab.subVectors(s.b,s.a);const t=Math.max(0,Math.min(1,tmp.subVectors(p,s.a).dot(ab)/ab.lengthSq()));return tmp.copy(s.a).addScaledVector(ab,t).distanceTo(p)}
+const isArm=n=>/Arm|Hand|Shoulder/.test(n),isLeg=n=>/Leg|Foot|Toe/.test(n);
+// pesos por posición única
+const key=p=>Math.round(p.x*2e4)+','+Math.round(p.y*2e4)+','+Math.round(p.z*2e4);const uid=new Int32Array(N);const uniq=[];const km=new Map();
+for(let i=0;i<N;i++){const k=key(pts[i]);let u=km.get(k);if(u===undefined){u=uniq.length;km.set(k,u);uniq.push(i)}uid[i]=u}
+const U=uniq.length;const NS=SEG.length;let W=new Float32Array(U*NS);
+for(let u=0;u<U;u++){const p=pts[uniq[u]];const sc2=new Float32Array(NS);let mn=1e9;
+  for(let s=0;s<NS;s++){const g=SEG[s];let d=segDist(p,g)/g.r;
+    const side=g.name.startsWith('Left')?1:g.name.startsWith('Right')?-1:0;
+    if(side&&p.x*side<-0.015)d+=50; // lado contrario
+    if(isLeg(g.name)&&p.y>hipY+.04)d+=50; if(isArm(g.name)&&g.name.includes('Arm')===false&&false)d+=0;
+    if(/UpLeg/.test(g.name)===false&&isLeg(g.name)&&p.y>crotch)d+=50;
+    if(isArm(g.name)&&!/Shoulder/.test(g.name)&&Math.abs(p.x)<shX*0.55&&p.y>crotch)d+=3; // centro del torso no es brazo
+    sc2[s]=d;if(d<mn)mn=d}
+  let tot=0;for(let s=0;s<NS;s++){const w=Math.exp(-9*(sc2[s]-mn));W[u*NS+s]=w>.01?w:0;tot+=W[u*NS+s]}for(let s=0;s<NS;s++)W[u*NS+s]/=tot}
+// grupos por zona
+const grpOf=n=>/^Left(Arm|ForeArm|Hand)/.test(n)?1:/^Right(Arm|ForeArm|Hand)/.test(n)?2:/^Left(UpLeg|Leg|Foot|Toe)/.test(n)?3:/^Right(UpLeg|Leg|Foot|Toe)/.test(n)?4:0;
+const SG=SEG.map(g=>grpOf(g.name));
+const allow=[new Set(['Hips','Spine','Spine1','Spine2','Neck','Head','LeftShoulder','RightShoulder','LeftArm','RightArm','LeftUpLeg','RightUpLeg']),
+ new Set(['LeftArm','LeftForeArm','LeftHand','LeftShoulder','Spine2']),new Set(['RightArm','RightForeArm','RightHand','RightShoulder','Spine2']),
+ new Set(['LeftUpLeg','LeftLeg','LeftFoot','LeftToeBase','Hips']),new Set(['RightUpLeg','RightLeg','RightFoot','RightToeBase','Hips'])];
+const AM=allow.map(a=>SEG.map(g=>a.has(g.name)?1:0));
+const IDX=geo.index.array;const nb=Array.from({length:U},()=>new Set());for(let t=0;t<IDX.length;t+=3){const a=uid[IDX[t]],b=uid[IDX[t+1]],c=uid[IDX[t+2]];nb[a].add(b).add(c);nb[b].add(a).add(c);nb[c].add(a).add(b)}
+let G=new Uint8Array(U);for(let u=0;u<U;u++){let best=0,bs=-1;for(let s=0;s<NS;s++)if(W[u*NS+s]>bs){bs=W[u*NS+s];best=s}G[u]=SG[best]}
+for(let it=0;it<4;it++){const G2=new Uint8Array(U);for(let u=0;u<U;u++){const c=[0,0,0,0,0];c[G[u]]+=1.5;for(const m of nb[u])c[G[m]]++;let b=G[u];for(let k=0;k<5;k++)if(c[k]>c[b])b=k;G2[u]=b}G=G2}
+{const hs=SEG.map((g,i)=>[g,i]).filter(([g])=>/Hand$|ForeArm$/.test(g.name));let forced=0;
+ for(let u=0;u<U;u++){const p=pts[uniq[u]];for(const [g] of hs){if(segDist(p,g)<(g.name.endsWith('Hand')?0.055:0.05)){const ng=grpOf(g.name);if(G[u]!==ng){G[u]=ng;forced++}break}}}log('forced',forced)}
+const mask=()=>{for(let u=0;u<U;u++){const am=AM[G[u]];let t=0;for(let s=0;s<NS;s++){W[u*NS+s]*=am[s];t+=W[u*NS+s]}if(t<1e-6){let bs=1e9,bi=0;const p=pts[uniq[u]];for(let s=0;s<NS;s++)if(am[s]){const d=segDist(p,SEG[s])/SEG[s].r;if(d<bs){bs=d;bi=s}}W[u*NS+bi]=1;t=1}for(let s=0;s<NS;s++)W[u*NS+s]/=t}};
+mask();
+for(let it=0;it<3;it++){const W2=new Float32Array(W.length);for(let u=0;u<U;u++){const n=[...nb[u]];for(let s=0;s<NS;s++){let v=W[u*NS+s]*2;for(const m of n)v+=W[m*NS+s];W2[u*NS+s]=v/(n.length+2)}}W=W2;mask()}
+window.GRP=G;
+// cortar caras que unen brazo con muslo/torso por debajo de la axila
+{const I=geo.index.array;const keep=[];let cut=0;const yCut=L.LeftArm.y-0.17;
+ for(let t=0;t<I.length;t+=3){const g=[G[uid[I[t]]],G[uid[I[t+1]]],G[uid[I[t+2]]]];const arm=g.some(x=>x===1||x===2),oth=g.some(x=>x!==1&&x!==2),mixArms=g.includes(1)&&g.includes(2);
+   const cy=(P.getY(I[t])+P.getY(I[t+1])+P.getY(I[t+2]))/3;
+   if((arm&&oth&&cy<yCut)||mixArms){cut++;continue}keep.push(I[t],I[t+1],I[t+2])}
+ geo.setIndex(keep);log('cut tris',cut)}
+// top 4
+const si=new Uint16Array(N*4),sw=new Float32Array(N*4);
+for(let i=0;i<N;i++){const u=uid[i];const arr=[];for(let s=0;s<NS;s++)arr.push([W[u*NS+s],SEG[s].bi]);arr.sort((a,b)=>b[0]-a[0]);let t=0;for(let k=0;k<4;k++)t+=arr[k][0];for(let k=0;k<4;k++){si[i*4+k]=arr[k][1];sw[i*4+k]=arr[k][0]/t}}
+geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(si,4));geo.setAttribute('skinWeight',new THREE.Float32BufferAttribute(sw,4));
+src.material.side=THREE.DoubleSide;const sm=new THREE.SkinnedMesh(geo,src.material);sm.name='Mateo';
+const root=new THREE.Group();root.name='MateoRoot';root.add(rig);root.add(sm);rig.updateMatrixWorld(true);
+const skel=new THREE.Skeleton(bones);sm.bind(skel,new THREE.Matrix4());
+// clips sin traslaciones (proporciones propias)
+const clips=sol.animations.filter(a=>a.name!=='TPose').map(a=>{const c=a.clone();c.tracks=c.tracks.filter(t=>!t.name.endsWith('.position'));return c});
+window.CLIPS=clips;window.ROOT=root;
+const ex=new GLTFExporter();const buf=await ex.parseAsync(root,{binary:true,animations:clips,maxTextureSize:2048});
+const bytes=new Uint8Array(buf);let s='';for(let i=0;i<bytes.length;i+=0x8000)s+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));
+window.OUT=btoa(s);log('exported',bytes.length);window.READY=true;
+</script></body></html>
