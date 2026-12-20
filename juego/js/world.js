@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rnd, R, pick, canvasTex, noise, std, addBox, addBoxDyn, removeBox, colliders, regTree, unregTree, TREES } from './util.js';
+import * as TX from './tex.js';
 
 export const GRID = 120, ROAD = 18, HALF = 360, WALK = 4;
 export const checkpoints = []; // retenes de policía (ahí puede haber una escopeta)
@@ -14,12 +15,6 @@ export let scene;
 const isSuburb = (cx, cz) => cz >= 180 || cx <= -300;
 
 // ---------------------------------------------------------------- texturas
-const asphalt = canvasTex(512, 512, (g, w, h) => {
-  g.fillStyle = '#4a4a4c'; g.fillRect(0, 0, w, h);
-  noise(g, w, h, 60000, ['#3d3d40', '#58585b', '#454547', '#606062', '#333336'], .9, 2);
-  for (let i = 0; i < 8; i++) { g.strokeStyle = 'rgba(18,18,18,.5)'; g.lineWidth = R(1, 2.5); g.beginPath(); let x = rnd() * w, y = rnd() * h; g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += R(-40, 40); y += R(-40, 40); g.lineTo(x, y); } g.stroke(); }
-  for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(12,12,12,.22)'; g.beginPath(); g.ellipse(rnd() * w, rnd() * h, R(20, 70), R(10, 30), R(0, 3), 0, 7); g.fill(); }
-});
 const concrete = canvasTex(512, 512, (g, w, h) => {
   g.fillStyle = '#a19c92'; g.fillRect(0, 0, w, h); noise(g, w, h, 30000, ['#948f85', '#b0aba0', '#86817a', '#bcb7ab'], .7, 3);
   g.strokeStyle = 'rgba(50,50,50,.4)'; g.lineWidth = 3; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 128, 0); g.lineTo(i * 128, h); g.moveTo(0, i * 128); g.lineTo(w, i * 128); g.stroke(); }
@@ -90,7 +85,8 @@ function facade(type, k) {
     apt: { wall: ['#d9cfbc', '#c2c7c2'][k], cols: 5, rows: 6, inset: .2, balc: true },
     brick: { wall: '#8a4a32', cols: 4, rows: 6, inset: .22, brick: true },
   }[type];
-  return canvasTex(512, 512, (g, w, h) => {
+  // solo consume los números al azar de antes (para que el mundo y las partidas guardadas no cambien); la textura nueva sale de tex.js
+  return ((g, w, h) => {
     g.fillStyle = P.wall; g.fillRect(0, 0, w, h);
     if (P.brick) { for (let y = 0; y < h; y += 8) for (let x = -(y % 16) * 1.5; x < w; x += 24) { g.fillStyle = pick(['#8a4a32', '#7a3e2a', '#94523a', '#6e3826']); g.fillRect(x, y, 23, 7); } }
     else noise(g, w, h, 12000, ['rgba(0,0,0,.5)', 'rgba(255,255,255,.35)'], .2, 2);
@@ -110,7 +106,12 @@ function facade(type, k) {
   });
 }
 const FAC = {};
-const facMat = (type, k) => FAC[type + k] || (FAC[type + k] = new THREE.MeshStandardMaterial({ map: facade(type, k), roughness: type === 'glass' ? .1 : .85, metalness: type === 'glass' ? .7 : 0, envMapIntensity: type === 'glass' ? 1.1 : .7 }));
+const FAKE = new Proxy({}, { get: (t, k) => k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => {}, set: () => true });
+// lleva la cuenta: muros sucios con relieve y vidrios que reflejan (el brillo lo da el mapa de rugosidad)
+const facMat = (type, k) => { if (FAC[type + k]) return FAC[type + k]; facade(type, k)(FAKE, 512, 512); const t = TX.facadeTex(type, k);
+  return (FAC[type + k] = new THREE.MeshStandardMaterial({ ...t, roughness: 1, metalness: type === 'glass' ? .55 : .05, envMapIntensity: type === 'glass' ? 1.2 : 1, normalScale: new THREE.Vector2(.9, .9) })); };
+const WALLT = TX.wallTex(), ROADT = TX.asphaltTex(), WALKT = TX.sidewalkTex(), ROOFT = TX.roofTex();
+const wallMat = (extra = {}) => new THREE.MeshStandardMaterial({ ...WALLT, roughness: 1, color: 0xffffff, ...extra });
 
 // ---------------------------------------------------------------- lotes de geometría fusionada
 const batches = new Map();
@@ -364,7 +365,7 @@ function buildHouses() {
 const shops = [];
 function buildShops() {
   const P = new Parts(); const H = 4.2, T = .25;
-  const extM = new THREE.MeshStandardMaterial({ map: concrete, roughness: .9, vertexColors: true }), inM = new THREE.MeshStandardMaterial({ map: wallpaper, color: 0xf4f2ec, roughness: .9 });
+  const extM = wallMat({ vertexColors: true }), inM = new THREE.MeshStandardMaterial({ map: wallpaper, color: 0xf4f2ec, roughness: .9 });
   const floorM = new THREE.MeshStandardMaterial({ map: tileFloor.clone(), roughness: .4 }); floorM.map.repeat.set(8, 6);
   const ceilM = std(0xf2f0ea, .9), roofM = std(0x4e4b46, .95), shelfM = std(0xdedede, .4, .5), trimM = std(0x3a3c3e, .5, .5), frameM = std(0x2a2c2e, .4, .7);
   const prodM = new THREE.MeshStandardMaterial({ map: productTex, roughness: .5 }), canM = new THREE.MeshStandardMaterial({ map: productTex, roughness: .35, metalness: .4 });
@@ -421,7 +422,7 @@ function buildShops() {
 const offices = [];
 function buildOffices() {
   const P = new Parts(); const H = 4.6, T = .3;
-  const extM = new THREE.MeshStandardMaterial({ color: 0xffffff, map: concrete, roughness: .5, vertexColors: true }), inM = std(0xe9e6df, .9);
+  const extM = wallMat({ vertexColors: true }), inM = std(0xe9e6df, .9);
   const trimM = std(0x2c2e30, .5, .4), frameM = std(0x1e2022, .35, .8), floorM = new THREE.MeshStandardMaterial({ map: tileFloor.clone(), color: 0xd8d4cc, roughness: .25 }); floorM.map.repeat.set(10, 10);
   const ceilM = std(0xf0eee8, .9), deskM = std(0xb8a890, .6), metalM = std(0x8a8e92, .4, .6), blackM = std(0x151618, .3, .3), chairM = std(0x26282a, .7), paperM = std(0xf2f0ea, .9);
   const plantM = std(0x3a6a30, .8), potM = std(0x6a4a3a, .8), elevM = std(0xa8acb0, .25, .9), lampM = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: .7 });
@@ -478,7 +479,7 @@ function buildOffices() {
 }
 
 // ---------------------------------------------------------------- edificios del centro
-const roofMat = std(0x4e4b46, .95), awn = std(0x2a2a2a, .6);
+const roofMat = new THREE.MeshStandardMaterial({ ...ROOFT, roughness: 1 }), awn = std(0x2a2a2a, .6);
 function building(x, z, w, d, h, type, k, enterable, ry = 0) {
   const m = facMat(type, k % 2); const uw = type === 'glass' ? 16 : 14, uh = type === 'glass' ? 22 : 20;
   const base = enterable ? 4.6 : F1; blocks.push({ x, z, w, d, h, t: enterable ? 'o' : 'b' });
@@ -512,7 +513,7 @@ function building(x, z, w, d, h, type, k, enterable, ry = 0) {
 // La estructura (muros, losas, techo) se arma al inicio; los muebles e interiores solo cuando estás cerca.
 export const BLD = [];
 const F1 = 4.6, F2 = 8.0, SL = 7.4, SW = 1.6, WT = .3; // piso 1, techo del piso 1, largo y ancho de la escalera, grosor de muro
-function lrng(seed) { let s = (Math.abs(seed | 0) % 2147483646) + 1; const f = () => (s = s * 16807 % 2147483647) / 2147483647; f.R = (a, b) => a + f() * (b - a); f.pick = a => a[Math.floor(f() * a.length)]; return f; }
+function lrng(seed) { let s = (Math.abs(seed | 0) % 2147483646) + 1; const f = () => (s = s * 16807 % 2147483647) / 2147483647; f.R = (a, b) => a + f() * (b - a); f.pick = a => a[Math.floor(f() * a.length)]; f.i = n => Math.floor(f() * n); return f; }
 // rectángulo local -> caja del mundo (ry múltiplo de 90°)
 function rectW(B, lx0, lx1, lz0, lz1) { const [ax, az] = toWorld(B.x, B.z, B.ry, lx0, lz0), [bx, bz] = toWorld(B.x, B.z, B.ry, lx1, lz1); return [Math.min(ax, bx), Math.max(ax, bx), Math.min(az, bz), Math.max(az, bz)]; }
 function boxL(B, lx0, lx1, lz0, lz1, h, b) { const [x0, x1, z0, z1] = rectW(B, lx0, lx1, lz0, lz1); const i = addBox(x0, x1, z0, z1, h); if (b !== undefined) colliders[i].b = b; return i; }
@@ -527,7 +528,7 @@ let hollowM = null;
 function hollowMats() {
   if (hollowM) return hollowM;
   hollowM = {
-    ext: new THREE.MeshStandardMaterial({ color: 0xffffff, map: concrete, roughness: .6, vertexColors: true }), int: std(0xd8d2c6, .92),
+    ext: wallMat({ vertexColors: true }), int: std(0xd8d2c6, .92),
     trim: std(0x2c2e30, .5, .4), frame: std(0x1e2022, .35, .8), floor: new THREE.MeshStandardMaterial({ map: tileFloor, color: 0xcfc8bc, roughness: .35 }),
     wood: new THREE.MeshStandardMaterial({ map: woodFloor, roughness: .7 }), ceil: std(0xece8e0, .92), hidden: new THREE.MeshBasicMaterial({ visible: false }),
     stair: std(0x8e8a84, .85), rail: std(0x3a3c3e, .4, .6), rubble: std(0x6e6a64, .95), shed: std(0x5a5650, .9), door: std(0x3a3632, .6, .3),
@@ -700,8 +701,8 @@ function buildRoads() {
   }
   roads.forEach(g => { const p = g.attributes.position, uv = g.attributes.uv; for (let k = 0; k < p.count; k++) uv.setXY(k, p.getX(k) / 12, p.getZ(k) / 12); });
   walks.forEach(g => { const p = g.attributes.position, uv = g.attributes.uv; for (let k = 0; k < p.count; k++) uv.setXY(k, (p.getX(k) + p.getY(k)) / 3, (p.getZ(k) + p.getY(k)) / 3); });
-  const r = new THREE.Mesh(mergeGeometries(roads), new THREE.MeshStandardMaterial({ map: asphalt, roughness: .92, envMapIntensity: .5 })); r.receiveShadow = true; scene.add(r);
-  const w = new THREE.Mesh(mergeGeometries(walks), new THREE.MeshStandardMaterial({ map: concrete, roughness: .9 })); w.receiveShadow = true; scene.add(w);
+  const r = new THREE.Mesh(mergeGeometries(roads), new THREE.MeshStandardMaterial({ ...ROADT, roughness: 1, envMapIntensity: .6 })); r.receiveShadow = true; scene.add(r);
+  const w = new THREE.Mesh(mergeGeometries(walks), new THREE.MeshStandardMaterial({ ...WALKT, roughness: 1 })); w.receiveShadow = true; scene.add(w);
   const l = new THREE.Mesh(mergeGeometries(lines), std(0xe9e3cc, .6)); scene.add(l);
 }
 
@@ -1084,11 +1085,70 @@ export function buildWorld(sc) {
   // grafiti en el muro de la zona segura
   wallDecal(SAFE.x - 14, 1.8, SAFE.z - SAFE.r - .5, Math.PI, 4, 2.4, 9); wallDecal(SAFE.x + 16, 1.6, SAFE.z - SAFE.r - .5, Math.PI, 3, 2, 8);
   buildTrees(); buildCars(); buildLamps(); buildClutter(); buildProps();
-  buildAging();
+  buildDetails(); buildAging();
   // todas las calcomanías (sangre, grafiti, balazos) en una sola malla
   // botín de los edificios huecos: al final, para no mover el orden de los objetos de partidas guardadas
   for (const B of BLD) itemSpots.push(...B.loot);
   if (decals.length) { const dm = new THREE.Mesh(mergeGeometries(decals, false), decalMat); dm.receiveShadow = true; dm.renderOrder = 1; scene.add(dm); decals.length = 0; }
+}
+
+// ---------------------------------------------------------------- detalles que hacen creíble la ciudad
+// sombras suaves de contacto, aires acondicionados, bajantes, tinacos, antenas, letreros y cables de luz
+function buildDetails() {
+  const r = lrng(9090);
+  // sombras de contacto (todo en dos mallas: degradado lineal y redondo)
+  const lin = [], rnd2 = [];
+  const strip = (x0, z0, x1, z1, nx, nz, wd) => { const len = Math.hypot(x1 - x0, z1 - z0), g = new THREE.PlaneGeometry(len, wd).rotateX(-Math.PI / 2); g.rotateY(Math.atan2(-nz, nx) + Math.PI / 2); g.translate((x0 + x1) / 2 + nx * wd / 2, .05, (z0 + z1) / 2 + nz * wd / 2);
+    const uv = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < uv.count; i++) { const dx = p.getX(i) - (x0 + x1) / 2, dz = p.getZ(i) - (z0 + z1) / 2; uv.setXY(i, uv.getX(i), Math.max(0, Math.min(1, (dx * nx + dz * nz) / wd))); } lin.push(g); };
+  for (const b of blocks) { const hw = b.w / 2, hd = b.d / 2, wd = b.t === 'h' ? 1 : 1.6;
+    strip(b.x - hw, b.z + hd, b.x + hw, b.z + hd, 0, 1, wd); strip(b.x - hw, b.z - hd, b.x + hw, b.z - hd, 0, -1, wd); strip(b.x + hw, b.z - hd, b.x + hw, b.z + hd, 1, 0, wd); strip(b.x - hw, b.z - hd, b.x - hw, b.z + hd, -1, 0, wd); }
+  const blob = (x, z, w, d, ry, y = .06) => rnd2.push(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).rotateY(ry).translate(x, y, z));
+  for (const [x, z, ry, burnt, flip, kind] of cars) blob(x, z, kind === 'amb' ? 3.3 : 2.9, kind === 'amb' ? 7.6 : 5.8, ry + Math.PI / 2);
+  for (const [x, z, s] of trees) blob(x, z, 5 * s, 5 * s, 0, .055);
+  const shM = t => new THREE.MeshBasicMaterial({ map: t, color: 0x000000, transparent: true, opacity: .55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  const mL = new THREE.Mesh(mergeGeometries(lin, false), shM(TX.shadeTex(false))); mL.renderOrder = 1; scene.add(mL);
+  const mR = new THREE.Mesh(mergeGeometries(rnd2, false), shM(TX.shadeTex(true))); mR.renderOrder = 1; mR.material.opacity = .7; scene.add(mR);
+  // piezas instanciadas
+  const P = new Parts(); const acM = new THREE.MeshStandardMaterial({ map: TX.acTex(), roughness: .7, metalness: .2 });
+  const pipeM = std(0x5a5c5e, .5, .6), tankM = std(0x151515, .7), metalM = std(0x6a6c6e, .55, .7), ventM = std(0x8a8c88, .6, .5), rustM = std(0x6a4632, .9, .3);
+  const gAC = new THREE.BoxGeometry(.85, .6, .5).translate(0, .3, .25), gBr = mk([[.05, .05, .55, -.35, -.02, .27], [.05, .05, .55, .35, -.02, .27]]);
+  const gPipe = new THREE.CylinderGeometry(.07, .07, 1, 6).translate(0, .5, 0);
+  const gTank = mergeGeometries([new THREE.CylinderGeometry(.75, .7, 1.7, 14).translate(0, 1.05, 0), new THREE.CylinderGeometry(.35, .35, .2, 10).translate(0, 2, 0), new THREE.TorusGeometry(.74, .04, 4, 14).rotateX(Math.PI / 2).translate(0, .7, 0), new THREE.TorusGeometry(.74, .04, 4, 14).rotateX(Math.PI / 2).translate(0, 1.4, 0)].map(g => g.toNonIndexed()), false);
+  const gBase = mk([[1.8, .2, 1.8, 0, .1, 0]]), gVent = mk([[.9, .7, .9, 0, .35, 0], [1, .08, 1, 0, .72, 0]]), gRoofAC = mk([[1.4, 1, 1.1, 0, .5, 0]]);
+  const gMast = mergeGeometries([new THREE.CylinderGeometry(.04, .05, 4, 5).translate(0, 2, 0), new THREE.CylinderGeometry(.02, .02, 1.4, 4).rotateZ(Math.PI / 2).translate(0, 3.2, 0), new THREE.CylinderGeometry(.02, .02, 1, 4).rotateZ(Math.PI / 2).translate(0, 3.7, 0)].map(g => g.toNonIndexed()), false);
+  const facadeBits = (x, z, w, d, h, type, base) => {
+    for (const [nx, nz, len] of [[0, 1, w], [0, -1, w], [1, 0, d], [-1, 0, d]]) {
+      const ry = Math.atan2(nx, nz), fx = x + nx * w / 2, fz = z + nz * d / 2, ux = nz, uz = -nx; // ux,uz: a lo largo de la cara
+      if (type !== 'glass') { const n = r.i(4) + (h > 20 ? 1 : 0); for (let i = 0; i < n; i++) { const u = r.R(-len / 2 + 1.5, len / 2 - 1.5), fl = r.i(Math.max(1, Math.min(7, Math.floor((h - base - 3) / 3.4)))), y = base + .4 + fl * 3.4; const px = fx + ux * u, pz = fz + uz * u; P.add('ac', gAC, acM, placeM(px, y, pz, ry, 0, 0, 0)); P.add('acb', gBr, metalM, placeM(px, y, pz, ry, 0, 0, 0)); } }
+      if (r() < .6) { const u = (r() < .5 ? -1 : 1) * (len / 2 - .3); P.add('pipe', gPipe, pipeM, placeM(fx + ux * u + nx * .12, 0, fz + uz * u + nz * .12, 0, 0, 0, 0, 0, 0, 0, [1, h, 1])); }
+    }
+  };
+  // edificios huecos: fachada, azotea (con colisión: se puede caminar ahí) y letrero sobre la puerta
+  const signs = TX.signAtlas(), sg = [];
+  for (const B of BLD) {
+    facadeBits(B.x, B.z, B.w, B.d, B.h, B.type, F1);
+    const top = B.h + .8, t = B.top, loot = B.loot.filter(l => l.y > F2);
+    const free = (wx, wz, rad) => !(wx > t.x0 - rad && wx < t.x1 + rad && wz > t.z0 - rad && wz < t.z1 + rad) && Math.hypot(wx - B.roofDoor.x, wz - B.roofDoor.z) > rad + 2 && !loot.some(l => Math.hypot(l.x - wx, l.z - wz) < rad + 1);
+    const put = (key, geo, mat, rad, hh, extra) => { for (let tr = 0; tr < 8; tr++) { const lx = r.R(-B.W / 2 + 2, B.W / 2 - 2), lz = r.R(-B.D / 2 + 4, B.D / 2 - 2), [wx, wz] = toWorld(B.x, B.z, B.ry, lx, lz); if (!free(wx, wz, rad)) continue; P.add(key, geo, mat, placeM(wx, top, wz, r() * 6, 0, 0, 0)); extra?.(wx, wz); const i = addBox(wx - rad, wx + rad, wz - rad, wz + rad, top + hh); colliders[i].b = top; return [wx, wz]; } return null; };
+    const nt = r() < .75 ? 1 + r.i(3) : 0; for (let i = 0; i < nt; i++) put('tank', gTank, tankM, .8, 2.1, (wx, wz) => P.add('tbase', gBase, rustM, placeM(wx, top, wz, 0, 0, 0, 0)));
+    for (let i = 0; i < 1 + r.i(3); i++) put(r() < .5 ? 'vent' : 'rac', r() < .5 ? gVent : gRoofAC, r() < .5 ? ventM : acM, .7, 1);
+    if (r() < .35) { const [wx, wz] = toWorld(B.x, B.z, B.ry, B.W / 2 - 1, -B.D / 2 + 1); P.add('mast', gMast, metalM, placeM(wx, top, wz, r() * 6, 0, 0, 0)); }
+    // letrero despintado sobre la puerta
+    const cell = r.i(TX.SIGNS.length), cu = (cell % signs.cols) / signs.cols, cv = 1 - (Math.floor(cell / signs.cols) + 1) / signs.rows;
+    const g = new THREE.PlaneGeometry(4.2, .95); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, cu + uv.getX(i) / signs.cols, cv + uv.getY(i) / signs.rows);
+    g.translate(0, 3.72, B.D / 2 + .05).applyMatrix4(frameM4(B.x, B.z, B.ry, 0, 0, 0)); sg.push(g);
+  }
+  for (const o of offices) facadeBits(o.x, o.z, o.w, o.d, o.h, 'office', 4.6);
+  for (const o of offices) { const top = o.h + .8; for (let i = 0; i < 2 + r.i(3); i++) { const wx = o.x + r.R(-o.w / 2 + 2, o.w / 2 - 2), wz = o.z + r.R(-o.d / 2 + 2, o.d / 2 - 2); P.add(r() < .5 ? 'tank' : 'rac', r() < .5 ? gTank : gRoofAC, r() < .5 ? tankM : acM, placeM(wx, top, wz, r() * 6, 0, 0, 0)); } }
+  P.build(k => k === 'tank' || k === 'rac' || k === 'mast');
+  const sm = new THREE.Mesh(mergeGeometries(sg, false), new THREE.MeshStandardMaterial({ map: signs.tex, roughness: .8, metalness: .1, polygonOffset: true, polygonOffsetFactor: -2 })); scene.add(sm);
+  // cables de luz entre postes (cuelgan un poco)
+  const pts = [], byLine = new Map();
+  for (const [x, z, ry] of lamps) { const k = ry === 0 ? 'x' + x.toFixed(1) : 'z' + z.toFixed(1); if (!byLine.has(k)) byLine.set(k, []); byLine.get(k).push([x, z]); }
+  for (const [k, l] of byLine) { l.sort((a, b) => k[0] === 'x' ? a[1] - b[1] : a[0] - b[0]);
+    for (let i = 0; i + 1 < l.length; i++) { const [ax, az] = l[i], [bx, bz] = l[i + 1]; if (Math.hypot(bx - ax, bz - az) > 40) continue;
+      for (const [off, y0] of [[0, 7.3], [0, 6.9]]) { const n = 10; for (let s = 0; s < n; s++) { const t0 = s / n, t1 = (s + 1) / n, sag = t => 4 * t * (1 - t) * .8; pts.push(ax + (bx - ax) * t0, y0 - sag(t0), az + (bz - az) * t0, ax + (bx - ax) * t1, y0 - sag(t1), az + (bz - az) * t1); } } } }
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); scene.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x161616 })));
 }
 
 // ---------------------------------------------------------------- el mundo envejece: pasto, enredaderas, óxido y musgo con los días

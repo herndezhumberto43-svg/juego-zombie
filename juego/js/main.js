@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { cloudTex } from './tex.js';
 import { R, clamp, damp, collide, buildGrid, rayBoxes, rayHit, setSeed, groundAt } from './util.js';
 import { buildWorld, updateWorld, interiors, itemSpots, SAFE, PARK, roadPoint, HALF, GRID, ROAD, blocks, fires, decalGeo, decalMat, addFire, SZ, updateSafeZone, checkpoints, rampAt, buildingUsable, setBuildingHooks, updateBuildings, setWorldAge } from './world.js';
 import * as T from './terrain.js';
@@ -32,6 +33,9 @@ function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h
 addEventListener('resize', resize);
 
 const sky = new Sky(); sky.scale.setScalar(2000); scene.add(sky);
+// nubes: cúpula transparente que gira despacio; su color sigue la hora del día
+const clouds = new THREE.Mesh(new THREE.SphereGeometry(1400, 40, 12, 0, Math.PI * 2, 0, Math.PI * .5), new THREE.MeshBasicMaterial({ map: cloudTex(), transparent: true, depthWrite: false, fog: false, side: THREE.BackSide }));
+clouds.material.map.repeat.set(3, 1); clouds.renderOrder = -1; scene.add(clouds);
 const su = sky.material.uniforms; su.turbidity.value = 9; su.rayleigh.value = 1.4; su.mieCoefficient.value = .008; su.mieDirectionalG.value = .85;
 const sun = new THREE.DirectionalLight(0xfff0dc, 2.6); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -38; sc.right = 38; sc.top = 38; sc.bottom = -38; sc.near = 1; sc.far = 220; sun.shadow.bias = -.0004; sun.shadow.normalBias = .03;
@@ -1050,8 +1054,10 @@ function frame() {
   hemi.intensity = .12 + .45 * dayK; scene.environmentIntensity = .2 + .8 * dayK;
   const fogC = new THREE.Color(0x1a2230).lerp(FOG, dayK); scene.fog.color.copy(fogC); scene.background.copy(fogC);
   sky.visible = dayK > .05; renderer.toneMappingExposure = .9 + .2 * dayK;
+  { const dusk = clamp(1 - Math.abs(sunDir.y - .2) * 4, 0, 1) * dayK, cm = clouds.material; clouds.position.copy(camera.position); clouds.rotation.y += dt * .0015;
+    cm.color.setRGB(.1 + .9 * dayK, .1 + .85 * dayK - .25 * dusk, .12 + .85 * dayK - .45 * dusk); cm.opacity = .25 + .75 * dayK; }
   // lluvia: más oscuro, niebla gris, relámpagos
-  if (W.rain > .01) { const r = W.rain; sun.intensity *= 1 - .7 * r; hemi.intensity = hemi.intensity * (1 - .25 * r) + W.bolt * 2.2; scene.environmentIntensity *= 1 - .4 * r; renderer.toneMappingExposure -= .12 * r; scene.fog.color.lerp(new THREE.Color(0x6a7076).multiplyScalar(.35 + .65 * dayK), .6 * r); scene.background.copy(scene.fog.color); sky.visible = sky.visible && r < .5; }
+  if (W.rain > .01) { const r = W.rain; sun.intensity *= 1 - .7 * r; hemi.intensity = hemi.intensity * (1 - .25 * r) + W.bolt * 2.2; scene.environmentIntensity *= 1 - .4 * r; renderer.toneMappingExposure -= .12 * r; scene.fog.color.lerp(new THREE.Color(0x6a7076).multiplyScalar(.35 + .65 * dayK), .6 * r); scene.background.copy(scene.fog.color); sky.visible = sky.visible && r < .5; clouds.material.color.multiplyScalar(1 - .45 * r); clouds.material.opacity = Math.min(1, clouds.material.opacity + .5 * r); }
   // linterna de noche
   const night = dayK < .45 || (W.rain > .6 && dayK < .7);
   flash.intensity = damp(flash.intensity, night && alive ? 60 : 0, 4, dt);
