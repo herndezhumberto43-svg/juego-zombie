@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rnd, R, pick, canvasTex, noise, std, addBox, addBoxDyn, removeBox, colliders, regTree, unregTree, TREES } from './util.js';
 import * as TX from './tex.js';
 import * as V from './vehicles.js';
+import * as SR from './search.js';
 
 export const GRID = 120, ROAD = 18, HALF = 360, WALK = 4;
 export const checkpoints = []; // retenes de policía (ahí puede haber una escopeta)
@@ -179,6 +180,9 @@ function furnitureGeos() {
   G.pbox = new THREE.BoxGeometry(.18, .26, .07).translate(0, .13, 0);
   G.fridgeU = mk([[1.5, 2.1, .8, 0, 1.05, 0]]);
   G.fridgeGlass = new THREE.PlaneGeometry(1.34, 1.8).translate(0, 1.1, .41);
+  G.medcab = mk([[.12, .55, .45, 0, 0, 0]]); G.medX = mk([[.01, .26, .07, .065, 0, 0], [.01, .07, .26, .065, 0, 0]]);
+  G.toolbox = mk([[.52, .22, .24, 0, .11, 0], [.36, .03, .03, 0, .29, 0], [.03, .07, .03, -.17, .25, 0], [.03, .07, .03, .17, .25, 0]]);
+  G.dumpster = mk([[1.9, 1.25, 1.1, 0, .72, 0], [2.0, .08, 1.2, 0, 1.38, 0], [.08, .1, 1.1, -.85, .05, 0], [.08, .1, 1.1, .85, .05, 0]]);
   G.shopCounter = mk([[3, 1, .8, 0, .5, 0], [.4, .25, .35, -.8, 1.12, 0]]);
 }
 
@@ -355,6 +359,12 @@ function buildHouses() {
       interiors.push({ kind: 'house', x0: lx - (c ? 6 : 7), x1: lx + (c ? 6 : 7), z0: lz - (c ? 7 : 6), z1: lz + (c ? 7 : 6), cx: lx, cz: lz, h: H, door: (() => { const [ox, oz] = toWorld(x, z, ry, 0, 8.4), [ix, iz] = toWorld(x, z, ry, 0, 5.4); return { out: { x: ox, z: oz }, in: { x: ix, z: iz } }; })() });
       const spots = [[2.4, .95, -6.5, 'can'], [4.0, .95, -6.5, 'water'], [3.9, .78, 4.0, pick(['can', 'water'])], [-2.35, .52, -6.5, 'med'], [-4.0, .46, 3.0, pick(['can', 'ammo'])]];
       spots.forEach(([sx, sy, sz, k]) => { if (rnd() < .45) { const [wx, wz] = toWorld(x, z, ry, sx, sz); itemSpots.push({ x: wx, y: sy, z: wz, kind: k }); } });
+      // muebles que se pueden revisar
+      A('medcab', G.medcab, white, .14, 1.5, -3.4); A('medX', G.medX, std(0xc02020, .6), .14, 1.5, -3.4);
+      const tb = rnd() < .4; if (tb) A('toolbox', G.toolbox, std(0xb02a1e, .45, .5), 5.1, 0, 5.9, R(-.4, .4));
+      for (const [k, sx, sz, r] of [['fridge', 5.3, -5.9, 1.3], ['kitchen', 2.6, -5.9, 1.4], ['night', -2.35, -6, 1.2], ['wardrobe', -.5, -3.8, 1.3], ['tv', -2.9, 3.2, 1.3], ['shelf', 5.0, 1.4, 1.3], ['medcab', .7, -3.4, 1.2], ...(tb ? [['toolbox', 5.1, 5.4, 1.2]] : [])]) {
+        const [wx, wz] = toWorld(x, z, ry, sx, sz); SR.addSpot(k, wx, 0, wz, r);
+      }
     }
   });
   flushPL(m => m !== glassMat);
@@ -403,6 +413,12 @@ function buildShops() {
     boxWorld(x, z, ry, -4.5, -6.35, 7.8, .8, 2.1);
     A('shopCounter', G.shopCounter, counterM, 6.8, 0, 4.4); boxWorld(x, z, ry, 6.8, 4.4, 3, .8, 1);
     if (rnd() < .6) { const [wx, wz] = toWorld(x, z, ry, 6.2, 4.4); itemSpots.push({ x: wx, y: 1.03, z: wz, kind: pick(['ammo', 'med']) }); }
+    { // estantes, refrigeradores y caja: lo que hay depende de la tienda
+      const sk = ['shopShelf', 'pharmacy', 'shopShelf', 'hardware', 'shopShelf'][si % signs.length];
+      const sp = (k, lx, lz, r) => { const [wx, wz] = toWorld(x, z, ry, lx, lz); SR.addSpot(k, wx, 0, wz, r); };
+      for (const sz of [-3.6, -.6, 2.4]) for (const lx of [-4.5, 1.5]) sp(sk, lx, sz + 1.05, 1.6);
+      sp('shopFridge', -6.8, -5.5, 1.5); sp('shopFridge', -2.2, -5.5, 1.5); sp('register', 6.8, 3.5, 1.4);
+    }
     wallBoxes(x, z, ry, 0, -7 + T / 2, 0, 20, T, H, []); wallBoxes(x, z, ry, -10 + T / 2, 0, -Math.PI / 2, 14, T, H, []); wallBoxes(x, z, ry, 10 - T / 2, 0, Math.PI / 2, 14, T, H, []);
     wallBoxes(x, z, ry, 0, 7 - T / 2, 0, 20, T, H, [{ c: 0, w: 2 }]);
     // marcas
@@ -460,9 +476,12 @@ function buildOffices() {
       if (rnd() < .25) P.add('ochair', gChair, chairM, placeM(x, 0, z, ry, lx + R(-1, 1), .25, lz + R(.8, 1.4), R(0, 6), Math.PI / 2));
       else A('ochair', gChair, chairM, lx + R(-.2, .2), 0, lz + .75, R(-.6, .6) + Math.PI);
       if (rnd() < .3) { const [wx, wz] = toWorld(x, z, ry, lx + R(-.5, .5), lz); itemSpots.push({ x: wx, y: .78, z: wz, kind: pick(['water', 'can', 'med', 'ammo']) }); }
+      { const [wx, wz] = toWorld(x, z, ry, lx, lz + .8); SR.addSpot('desk', wx, 0, wz, 1.1); if (rnd() < .4) { const [cx2, cz2] = toWorld(x, z, ry, lx + .4, lz + .8); SR.addSpot('computer', cx2, 0, cz2, 1.1); } }
     }
     for (let lz = -d / 2 + 1.2; lz < d / 2 - 7; lz += .62) { A('cab', gCab, metalM, -w / 2 + T + .35, 0, lz); }
     boxWorld(x, z, ry, -w / 2 + T + .35, -d / 2 + 1 + (d - 8) / 2, .62, d - 8, 1.4);
+    for (let lz = -d / 2 + 2; lz < d / 2 - 7.5; lz += 3.5) { const [wx, wz] = toWorld(x, z, ry, -w / 2 + T + 1.1, lz); SR.addSpot('filing', wx, 0, wz, 1.3); }
+    { const [wx, wz] = toWorld(x, z, ry, 0, d / 2 - 5.1); SR.addSpot('desk', wx, 0, wz, 1.4); }
     A('cooler', gCooler, std(0xdfe8ee, .3), w / 2 - .8, 0, -d / 2 + 1.2);
     for (let i = 0; i < 40; i++) A('nc:paper', gPaper, paperM, R(-w / 2 + 1, w / 2 - 1), .03 + i * .0004, R(-d / 2 + 1, d / 2 - 1), R(0, 6));
     for (let lx = -w / 2 + 3; lx < w / 2 - 2; lx += 4) for (let lz = -d / 2 + 3; lz < d / 2 - 2; lz += 4) A('nc:tube', new THREE.BoxGeometry(1.4, .05, .25), lampM, lx, H - .06, lz);
@@ -652,35 +671,36 @@ function loadBuilding(B) {
   const tint = (m, c) => { const k = 'c' + c; return M[k] || (M[k] = std(c, .9)); };
   const cells = [];
   for (let cx = -W / 2 + 2.6; cx < W / 2 - 2; cx += 4.6) for (let cz = pz0 + 1.6; cz < D / 2 - 1.6; cz += 4.4) if (Math.abs(cx) > 1.6) cells.push([cx, cz]);
+  const spots = []; const sp = (k, lx, lz, y, rad = 1.7) => { const [wx, wz] = toWorld(x, z, ry, lx, lz); const o = SR.addSpot(k, wx, y, wz, rad); if (o) spots.push(o); };
   for (const [cx, cz] of cells) {
     const v = r(), y = F1, side = cx < 0 ? 1 : -1;
     if (office) {
-      if (v < .7) { A(M.woodF, G.table, cx, y, cz); col(cx, cz, 1.6, .9, y, .8); A(M.black, G.tv, cx, y + .52, cz - .2, Math.PI / 2, [.5, .5, .5]); if (r() < .7) A(M.black, G.chair, cx + r.R(-.4, .4), y, cz + .7, Math.PI + r.R(-.5, .5)); else A(M.black, G.chair, cx + r.R(-.6, .6), y, cz + 1.1, r() * 6); }
-      else if (v < .85) { A(M.metal, G.shelf, cx, y, cz, 0); col(cx, cz, .35, 1.2, y, 1.9); }
-      else { A(M.box, new THREE.BoxGeometry(.6, .45, .5), cx, y + .22, cz, r()); A(M.box, new THREE.BoxGeometry(.5, .4, .45), cx + .3, y + .65, cz + .1, r()); col(cx, cz, .8, .7, y, .9); }
+      if (v < .7) { sp('desk', cx, cz + .7, y); if (r() < .5) sp('computer', cx, cz - .7, y); A(M.woodF, G.table, cx, y, cz); col(cx, cz, 1.6, .9, y, .8); A(M.black, G.tv, cx, y + .52, cz - .2, Math.PI / 2, [.5, .5, .5]); if (r() < .7) A(M.black, G.chair, cx + r.R(-.4, .4), y, cz + .7, Math.PI + r.R(-.5, .5)); else A(M.black, G.chair, cx + r.R(-.6, .6), y, cz + 1.1, r() * 6); }
+      else if (v < .85) { sp('shelf', cx, cz, y); A(M.metal, G.shelf, cx, y, cz, 0); col(cx, cz, .35, 1.2, y, 1.9); }
+      else { sp('boxes', cx, cz, y); A(M.box, new THREE.BoxGeometry(.6, .45, .5), cx, y + .22, cz, r()); A(M.box, new THREE.BoxGeometry(.5, .4, .45), cx + .3, y + .65, cz + .1, r()); col(cx, cz, .8, .7, y, .9); }
     } else {
       if (v < .3) { const c = r.pick([0x6a5a4a, 0x3a4a5a, 0x7a3a32, 0x4a5a3a]); A(tint(M, c), G.sofa, cx, y, cz, side > 0 ? 0 : Math.PI); col(cx, cz, .9, 2.1, y, .9); A(M.woodD, G.coffee, cx + side * 1.4, y, cz); }
-      else if (v < .55) { A(M.woodD, G.bedframe, cx, y, cz, 0); A(M.white, G.mattress, cx, y, cz, 0); A(tint(M, r.pick([0x3a5a8a, 0x8a3a3a, 0xd8c8a8, 0x4a6a4a])), G.blanket, cx, y, cz, 0); col(cx, cz, 1.7, 2.15, y, .6); A(M.woodF, G.night, cx + 1.2, y, cz - .8); }
-      else if (v < .75) { A(M.woodF, G.table, cx, y, cz); col(cx, cz, 1.6, .9, y, .8); for (const s of [-1, 1]) A(M.woodF, G.chair, cx + s * .5, y, cz + s * .75, s > 0 ? Math.PI : 0); }
-      else if (v < .88) { A(M.woodD, G.wardrobe, cx, y, cz, side > 0 ? 0 : Math.PI); col(cx, cz, .6, 1.4, y, 2); }
-      else { A(M.white, G.fridge, cx, y, cz, r() < .3 ? .4 : 0); col(cx, cz, .75, .7, y, 1.85); }
+      else if (v < .55) { sp('night', cx + 1.2, cz - .8, y, 1.4); A(M.woodD, G.bedframe, cx, y, cz, 0); A(M.white, G.mattress, cx, y, cz, 0); A(tint(M, r.pick([0x3a5a8a, 0x8a3a3a, 0xd8c8a8, 0x4a6a4a])), G.blanket, cx, y, cz, 0); col(cx, cz, 1.7, 2.15, y, .6); A(M.woodF, G.night, cx + 1.2, y, cz - .8); }
+      else if (v < .75) { if (r() < .4) sp('kitchen', cx, cz, y); A(M.woodF, G.table, cx, y, cz); col(cx, cz, 1.6, .9, y, .8); for (const s of [-1, 1]) A(M.woodF, G.chair, cx + s * .5, y, cz + s * .75, s > 0 ? Math.PI : 0); }
+      else if (v < .88) { sp('wardrobe', cx, cz, y); A(M.woodD, G.wardrobe, cx, y, cz, side > 0 ? 0 : Math.PI); col(cx, cz, .6, 1.4, y, 2); }
+      else { sp('fridge', cx, cz, y); A(M.white, G.fridge, cx, y, cz, r() < .3 ? .4 : 0); col(cx, cz, .75, .7, y, 1.85); }
     }
   }
   for (let i = 0; i < 18; i++) A(M.paper, new THREE.PlaneGeometry(.21, .3).rotateX(-Math.PI / 2), r.R(-W / 2 + 1, W / 2 - 1), F1 + .035 + i * .0004, r.R(pz0, D / 2 - 1), r() * 6);
   // planta baja: vestíbulo (mostrador, sillones, plantas, cajas) dejando libre el pasillo central
-  A(M.woodF, G.shopCounter, W / 2 - 3.2, 0, D / 2 - 4.6, Math.PI); col(W / 2 - 3.2, D / 2 - 4.6, 3, .8, 0, 1.1);
+  sp('counter', W / 2 - 3.2, D / 2 - 5.3, 0, 1.5); A(M.woodF, G.shopCounter, W / 2 - 3.2, 0, D / 2 - 4.6, Math.PI); col(W / 2 - 3.2, D / 2 - 4.6, 3, .8, 0, 1.1);
   A(tint(M, 0x3a3e44), G.sofa, -W / 2 + 1, 0, D / 2 - 3.4, 0); col(-W / 2 + 1, D / 2 - 3.4, .9, 2.1, 0, .9);
   for (const [px, pz] of [[-W / 2 + .8, D / 2 - .9], [W / 2 - .8, D / 2 - .9]]) { A(M.pot, new THREE.CylinderGeometry(.25, .2, .45, 8).translate(0, .22, 0), px, 0, pz); A(M.plant, new THREE.IcosahedronGeometry(.45, 0).translate(0, .85, 0), px, 0, pz); }
   for (let i = 0; i < 4; i++) { const px = r.R(2, W / 2 - 1.5) * (r() < .5 ? -1 : 1), pz = r.R(-D / 2 + 3.5, D / 2 - 6); if (r() < .5) { A(M.box, new THREE.BoxGeometry(.6, .45, .5), px, .22, pz, r() * 6); col(px, pz, .7, .7, 0, .45); } else A(M.black, G.chair, px, 0, pz, r() * 6); }
   if (B.type === 'apt') for (let i = 0; i < 6; i++) A(M.metal, new THREE.BoxGeometry(.3, .25, .08), -W / 2 + WT + .05, 1.3 + Math.floor(i / 3) * .3, D / 2 - 6 + (i % 3) * .32, Math.PI / 2);
   for (let i = 0; i < 14; i++) A(M.paper, new THREE.PlaneGeometry(.21, .3).rotateX(-Math.PI / 2), r.R(-W / 2 + 1, W / 2 - 1), .04 + i * .0004, r.R(-D / 2 + 3, D / 2 - 1), r() * 6);
   for (const [m, gs] of L) { const mesh = new THREE.Mesh(mergeGeometries(gs, false), m); mesh.receiveShadow = true; mesh.castShadow = false; if (m.transparent) mesh.renderOrder = 2; grp.add(mesh); gs.forEach(g => g.dispose()); }
-  scene.add(grp); B.loaded = { grp, ids };
+  scene.add(grp); B.loaded = { grp, ids, spots };
   // infectados que se quedaron encerrados en la planta baja
   if (!B.spawned) { B.spawned = true; if (r() < .45) { const k = r() < .6 ? 1 : 2; for (let i = 0; i < k; i++) { const [wx, wz] = toWorld(x, z, ry, r.R(-W / 2 + 2, W / 2 - 2), r.R(-D / 2 + 4, D / 2 - 3)); BH.spawn?.(wx, wz); } } }
 }
 function unloadBuilding(B) {
-  const L = B.loaded; if (!L) return; scene.remove(L.grp); L.grp.traverse(o => { if (o.geometry) o.geometry.dispose(); }); for (const i of L.ids) removeBox(i); B.loaded = null;
+  const L = B.loaded; if (!L) return; scene.remove(L.grp); L.grp.traverse(o => { if (o.geometry) o.geometry.dispose(); }); for (const i of L.ids) removeBox(i); for (const o of L.spots || []) SR.removeSpot(o); B.loaded = null;
 }
 // carga los 3 edificios más cercanos (a menos de 45 m) y descarga los demás
 export function updateBuildings(p) {
@@ -739,6 +759,8 @@ const PARK_T = [['sedan', 30], ['hatch', 22], ['suv', 14], ['pickup', 13], ['van
 // cerca (menos de 70 m): carro detallado con sombra; lejos: versión sencilla sin sombra; muy lejos (más de 320 m) no se dibuja
 const CARLOD = { groups: [], x: 1e9, z: 1e9 };
 function buildCars() {
+  // cada carro se puede revisar por la cajuela (patrullas, ambulancias y militares traen otras cosas)
+  for (const c of cars) { const k = c.burnt ? 'wreck' : c.t === 'police' ? 'police' : c.t === 'amb' ? 'amb' : c.t === 'army' ? 'army' : 'trunk'; const [wx, wz] = toWorld(c.x, c.z, c.ry, -(V.vsize(c.t).L / 2 + .45), 0); SR.addSpot(k, wx, c.y || 0, wz, 1.4); }
   const by = new Map(); for (const c of cars) { if (!by.has(c.t)) by.set(c.t, []); by.get(c.t).push(c); }
   const m = new THREE.Matrix4(), dm = new THREE.Matrix4(), col = new THREE.Color();
   for (const [t, list] of by) {
@@ -814,7 +836,9 @@ function buildProps() {
   };
   const M = { suitcase: std(0xffffff, .6), bin: std(0xffffff, .7, .3), cone: std(0xe8641a, .6), saw: std(0xe8e4dc, .7), sawTop: new THREE.MeshStandardMaterial({ map: stripeT, roughness: .6 }), cart: std(0x9aa0a6, .35, .9),
     mattress: std(0xd8d0c0, .95), tire: std(0x161616, .9), glass: new THREE.MeshStandardMaterial({ color: 0xc8dce6, roughness: .05, metalness: .6, envMapIntensity: 2 }), can: std(0xffffff, .35, .8), leaf: std(0xffffff, .9), bike: std(0x2a5a9a, .4, .6), bodybag: std(0x0c0d0e, .3, .2), clothes: std(0xffffff, .95), barrel: std(0x6a3a22, .7, .5), rubble: std(0x8a8680, .95), paper: std(0xeeeae0, .95) };
+  const SPK = { suitcase: 'suitcase', bodybag: 'body', pile: 'pile', box: 'boxes', dumpster: 'dumpster' };
   for (const [type, x, z, ry, v] of props) {
+    if (SPK[type] || (type === 'bin' && !v) || (type === 'barrel' && !v)) SR.addSpot(SPK[type] || type, x, 0, z, type === 'pile' || type === 'dumpster' ? 2 : 1.3);
     const at = (lx = 0, ly = 0, lz = 0, lry = 0, lrx = 0, lrz = 0, sc) => placeM(x, ly, z, ry, lx, 0, lz, lry, lrx, lrz, sc);
     switch (type) {
       case 'suitcase': P.add('suit', geo.suitcase, M.suitcase, at(), pick([0x2a2a2a, 0x6a1a1a, 0x1a3a6a, 0x5a4a3a])); break;
@@ -835,6 +859,7 @@ function buildProps() {
       case 'glass': for (let i = 0; i < 22; i++) { const a = R(0, 6.28), d = Math.pow(rnd(), .6) * 2.2; P.add('nc:glass', geo.glass, M.glass, at(Math.cos(a) * d, 0, Math.sin(a) * d, R(0, 6), 0, 0, [R(.5, 1.6), 1, R(.5, 1.6)])); } break;
       case 'can': for (let i = 0; i < 1 + (rnd() * 4 | 0); i++) P.add('nc:can', geo.can, M.can, at(R(-1.2, 1.2), 0, R(-1.2, 1.2), R(0, 6)), pick([0xc02020, 0xd0d0d0, 0x2050b0, 0x30a040, 0xd8a020])); break;
       case 'leaves': for (let i = 0; i < 26; i++) P.add('nc:leaf', geo.leaf, M.leaf, at(R(-2, 2), 0, R(-2, 2), R(0, 6)), pick([0x7a5a2a, 0x8a6a30, 0x5a4a22, 0x9a7a3a])); break;
+      case 'dumpster': P.add('dump', G.dumpster, M.dump || (M.dump = std(0xffffff, .55, .4)), placeM(x, 0, z, Math.round(ry / (Math.PI / 2)) * Math.PI / 2, 0, 0, 0, 0), pick([0x2a4a32, 0x2a3a5a, 0x5a3a22, 0x3a3c3e])); boxWorld(x, z, Math.round(ry / (Math.PI / 2)) * Math.PI / 2, 0, 0, 2, 1.2, 1.4); if (rnd() < .6) for (let i = 0; i < 2; i++) bags.push([x + R(-1.4, 1.4), z + R(-1.4, 1.4)]); break;
       case 'pile': // montón de basura: bolsas, cajas, papeles y latas
         for (let i = 0; i < 4 + (rnd() * 3 | 0); i++) bags.push([x + R(-1.1, 1.1), z + R(-1.1, 1.1)]);
         for (let i = 0; i < 2; i++) P.add('box', geo.box, card, at(R(-1, 1), 0, R(-1, 1), R(0, 6), 0, 0, [R(.7, 1.3), R(.6, 1.2), R(.7, 1.3)]));
@@ -1032,7 +1057,7 @@ export function buildWorld(sc) {
       building(x, z, w, d, h, type, k++, open, iz ? (iz > 0 ? 0 : Math.PI) : ix ? (ix > 0 ? Math.PI / 2 : -Math.PI / 2) : 0);
     }
     // escombros en los callejones entre edificios
-    for (let i = 0; i < 3; i++) props.push([pick(['rubble', 'box', 'paper', 'bin', 'barrel']), cx + pick([-15.5, 15.5]), cz + R(-40, 40), R(0, 6), rnd() < .35]);
+    for (let i = 0; i < 3; i++) props.push([pick(['rubble', 'box', 'paper', 'bin', 'barrel', 'dumpster', 'dumpster']), cx + pick([-15.5, 15.5]), cz + R(-40, 40), R(0, 6), rnd() < .35]);
   }
   flush();
   buildSafeZone(); buildPark();

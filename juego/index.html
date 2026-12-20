@@ -111,6 +111,13 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 .skills .sk i::after{content:"";display:block;height:100%;width:var(--p);background:#ffb066;border-radius:3px}
 .skills .sk small{font-size:11px;color:#a89f8e;line-height:1.3}
 @media (max-height:520px){.skills{gap:6px 18px}.skills .sk small{display:none}}
+.bag{width:min(560px,100%);display:grid;gap:8px;text-align:left}
+.bag h2{font-size:12px;letter-spacing:.12em;color:#a89f8e;font-weight:700;margin:0}
+.bag ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.bag li{display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.08);font-size:13px;color:#ece5d6;font-variant-numeric:tabular-nums}
+.bag li b{color:#ffb066;font-weight:700}
+.bag li.zero{opacity:.4}
+.bag p{font-size:12px;color:#a89f8e;margin:0;line-height:1.4}
 .weak{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 35%,rgba(10,8,6,.55) 70%,rgba(5,4,3,.92) 100%)}
 .bloodov{position:fixed;inset:0;pointer-events:none;opacity:0;background-size:100% 100%;background-repeat:no-repeat}
 .zone{position:absolute;left:50%;top:calc(104px + env(safe-area-inset-top,0px));transform:translateX(-50%);font-size:11px;letter-spacing:.2em;font-weight:800;color:#a7e38a;text-shadow:0 1px 4px #000;opacity:0;transition:opacity .4s;pointer-events:none}
@@ -383,6 +390,7 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 </div>
 <div class="screen hide" id="sPause">
   <h1>Pausa</h1>
+  <div class="bag" id="bag" aria-label="Mochila"></div>
   <div class="skills" id="skills" aria-label="Habilidades"></div>
   <div class="row"><button class="bigbtn" id="bResume">CONTINUAR</button><button class="bigbtn sec" id="bPauseSet">AJUSTES</button><button class="bigbtn sec" id="bQuit">GUARDAR Y SALIR</button></div>
   <p class="note" id="pauseNote"></p>

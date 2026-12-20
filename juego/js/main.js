@@ -13,6 +13,7 @@ import * as ACCT from './account.js';
 import * as UIX from './ui.js';
 import * as SKL from './skills.js';
 import * as VER from './version.js';
+import * as SR from './search.js';
 
 const $ = id => document.getElementById(id);
 const isTouch = matchMedia('(pointer: coarse)').matches;
@@ -84,7 +85,7 @@ initZombies(scene, gSoldier, gMich, gRpm);
 
 // ---------------------------------------------------------------- jugador
 const player = { pos: new THREE.Vector3(SAFE.x + 3, 0, SAFE.z + 8), heading: Math.PI, vel: new THREE.Vector3(), running: false, crouch: false, prone: false, stance: 0, vy: 0, ground: 0,
-  hp: 100, food: 100, water: 100, energy: 100, inv: { can: 1, water: 1, med: 0 }, kills: 0, alive: true,
+  hp: 100, food: 100, water: 100, energy: 100, inv: { can: 1, water: 1, med: 0 }, mat: SR.freshMat(), kills: 0, alive: true,
   weapon: 'pistol', owned: { pistol: true, machete: true, rifle: false, shotgun: false }, mags: { pistol: 12, rifle: 24, shotgun: 6 }, ammo: { pistol: 36, rifle: 0, shells: 0 }, sk: SKL.fresh(), seenMul: 1 };
 const lv = k => SKL.level(player.sk[k]);
 function xp(k, n) { SKL.addXP(player.sk, k, n, (key, l) => { A.pickup(); toast(`${SKL.SK[key].name} subió a nivel ${l}. ${SKL.SK[key].up}.`, 4); }); }
@@ -494,6 +495,8 @@ let nearest = null, work = null; // work: acción con tiempo (talar, retirar esc
 function findUsable() {
   let best = null, bd = 2.0;
   for (const it of items) { if (it.taken) continue; const d = Math.hypot(it.x - player.pos.x, it.z - player.pos.z); if (d < bd && Math.abs(it.y - player.pos.y - 1) < 1.3) { bd = d; best = { type: 'item', it, label: 'Recoger ' + ITEM[it.kind].name }; } }
+  if (!best) for (const z of zombies) { if (z.alive || z.searched || z.dead < .6) continue; const d = Math.hypot(z.obj.position.x - player.pos.x, z.obj.position.z - player.pos.z); if (d < 1.7 && d < bd + .5) { const k = z.mil || z.kind === 'soldier' ? 'soldier' : 'body'; best = { type: 'search', z, kind: k, x: z.obj.position.x, z0: z.obj.position.z, label: SR.KIND[k].label }; break; } }
+  if (!best) { const s = SR.nearSpot(player.pos); if (s) best = { type: 'search', spot: s, kind: s.kind, x: s.x, z0: s.z, label: SR.KIND[s.kind].label }; }
   if (!best) { const c = buildingUsable(player.pos); if (c) best = { type: 'colony', c, label: c.label }; }
   if (!best) { const c = C.usable(player.pos); if (c) best = { type: 'colony', c, label: c.label }; }
   if (!best) for (const w of T.wells) if (Math.hypot(w.x - player.pos.x, w.z - player.pos.z) < 2.2) best = { type: 'drink', label: 'Sacar agua del pozo y beber' };
@@ -514,6 +517,9 @@ function use() {
     else if (it.kind === 'meat') { player.inv.can++; toast('Recogiste carne (cuenta como comida)'); }
     else { player.inv[it.kind]++; toast('Recogiste ' + ITEM[it.kind].name); }
     updateHUD();
+  } else if (nearest.type === 'search') {
+    if (work) return; const n = nearest, d = SR.KIND[n.kind]; if (player.stance) setStance(0);
+    work = { kind: d.low ? 'tend' : 'search', dur: d.dur, t: 0, label: d.label, x: n.x, z: n.z0, snd: 0, done: () => finishSearch(n) };
   } else if (nearest.type === 'drink') {
     if (player.water > 97) return toast('No tienes sed');
     player.water = Math.min(100, player.water + 35); A.drink(); toast('Bebiste agua  +35 sed'); updateHUD();
@@ -523,6 +529,26 @@ function use() {
     else if (c.info) toast(c.info, 3);
     else if (c.work && !work) { if (player.stance) setStance(0); work = { ...c.work, dur: c.work.dur * (c.work.kind === 'chop' || c.work.kind === 'build' || c.work.kind === 'dig' ? SKL.fx.work(lv('fue')) : 1), t: 0, label: c.label, x: c.work.tree ? c.work.tree.x : null, z: c.work.tree ? c.work.tree.z : null, snd: 0 }; }
   }
+}
+
+// revisar un lugar: lo que sale va al inventario o a la mochila
+const itemName = (k, n) => k === 'can' ? (n > 1 ? `${n} latas` : 'una lata') : k === 'water' ? (n > 1 ? `${n} botellas de agua` : 'agua') : k === 'med' ? (n > 1 ? `${n} botiquines` : 'un botiquín') : k === 'ammo' ? 'munición' : k;
+function finishSearch(n) {
+  if (n.spot) SR.searched.add(n.spot.key); if (n.z) n.z.searched = true;
+  const found = SR.roll(n.kind), shown = {};
+  for (const [k, v] of Object.entries(found)) {
+    if (k === 'ammo') { const guns = ORDER.filter(g => player.owned[g] && !WPN[g].melee), g = guns[Math.floor(Math.random() * guns.length)] || 'pistol', w = WPN[g]; const b = Math.round(g === 'shotgun' ? R(3, 7) : g === 'pistol' ? R(6, 14) : R(10, 24)) * v; player.ammo[w.ammo] += b; shown[`${b} ${w.ammoName}`] = 0; }
+    else if (player.inv[k] !== undefined) { player.inv[k] += v; shown[k] = v; }
+    else if (SR.MAT[k]) { player.mat[k] += v; shown[k] = v; }
+  }
+  const txt = SR.describe(shown, (k, v) => v === 0 ? k : itemName(k, v));
+  if (txt) { A.pickup(); toast('Encontraste: ' + txt, 3.4); } else toast('No había nada útil.', 2.2);
+  updateHUD();
+}
+function paintBag() {
+  const inv = [['can', 'Latas'], ['water', 'Agua'], ['med', 'Botiquines']].map(([k, n]) => `<li class="${player.inv[k] ? '' : 'zero'}">${n} <b>${player.inv[k]}</b></li>`).join('');
+  const mats = Object.entries(SR.MAT).map(([k, m]) => `<li class="${player.mat[k] ? '' : 'zero'}">${m.name[0].toUpperCase() + m.name.slice(1)} <b>${player.mat[k]}</b></li>`).join('');
+  $('bag').innerHTML = `<h2>MOCHILA</h2><ul>${inv}${mats}</ul><p>Revisa cajones, roperos, refrigeradores, escritorios, cajuelas, cuerpos y basura: mantén USAR unos segundos. El cobre sale de cables, motores y aparatos (sirve para la radio).</p>`;
 }
 
 // ---------------------------------------------------------------- daño al jugador
@@ -546,8 +572,8 @@ let started = false, paused = false, loaded = { save: null, backup: null, guest:
 const NCITY = itemSpots.length; // objetos de la ciudad (siempre en el mismo orden): se guarda cuáles ya tomaste
 function saveBody() {
   const P = player;
-  return { gameMin: Math.round(gameMin * 10) / 10, p: { x: +P.pos.x.toFixed(2), y: +P.pos.y.toFixed(2), z: +P.pos.z.toFixed(2), hp: Math.round(P.hp), food: Math.round(P.food), water: Math.round(P.water), energy: Math.round(P.energy), mag: P.mag, reserve: P.reserve, inv: { ...P.inv }, kills: P.kills, weapon: P.weapon, owned: { ...P.owned }, mags: { ...P.mags }, ammo: { ...P.ammo }, sk: { ...P.sk } },
-    col: C.serialize(), taken: items.slice(0, NCITY).map((it, i) => it.taken ? i : -1).filter(i => i >= 0) };
+  return { gameMin: Math.round(gameMin * 10) / 10, p: { x: +P.pos.x.toFixed(2), y: +P.pos.y.toFixed(2), z: +P.pos.z.toFixed(2), hp: Math.round(P.hp), food: Math.round(P.food), water: Math.round(P.water), energy: Math.round(P.energy), mag: P.mag, reserve: P.reserve, inv: { ...P.inv }, mat: { ...P.mat }, kills: P.kills, weapon: P.weapon, owned: { ...P.owned }, mags: { ...P.mags }, ammo: { ...P.ammo }, sk: { ...P.sk } },
+    col: C.serialize(), taken: items.slice(0, NCITY).map((it, i) => it.taken ? i : -1).filter(i => i >= 0), srch: SR.serialize() };
 }
 async function writeSave(force = false) {
   if (!started || !player.alive) return false;
@@ -565,13 +591,14 @@ function startGame(msg) {
   if (document.documentElement.requestFullscreen && isTouch) document.documentElement.requestFullscreen().catch(() => {});
   setTimeout(() => writeSave(true), 4000);
 }
-function newGame() { C.newGame(); startGame('Esta plaza puede ser tu refugio. Despéjala: elimina a los zombies y retira los escombros.'); }
+function newGame() { C.newGame(); player.mat = SR.freshMat(); SR.load([]); startGame('Esta plaza puede ser tu refugio. Despéjala: elimina a los zombies y retira los escombros.'); }
 function continueGame(sv) {
   const d = sv.body; gameMin = d.gameMin; Object.assign(player, { hp: d.p.hp, food: d.p.food, water: d.p.water, energy: d.p.energy, inv: d.p.inv, kills: d.p.kills, sk: SKL.clean(d.p.sk) });
   if (d.p.owned) { Object.assign(player.owned, d.p.owned); Object.assign(player.mags, d.p.mags); Object.assign(player.ammo, d.p.ammo); player.weapon = player.owned[d.p.weapon] ? d.p.weapon : 'pistol'; }
   else { player.owned.rifle = true; player.weapon = 'rifle'; player.mags.rifle = d.p.mag; player.ammo.rifle = d.p.reserve; } // partida de antes de las armas nuevas
   muzzleTip = gunMesh[player.weapon].userData.tip;
   player.pos.set(d.p.x, Math.max(T.walkHeight(d.p.x, d.p.z), d.p.y || 0), d.p.z); player.vy = 0; T.updateTerrain(player.pos, 0, 0, true); updateBuildings(player.pos);
+  player.mat = SR.cleanMat(d.p.mat); SR.load(d.srch);
   for (const i of d.taken) { const it = items[i]; if (it && i < NCITY && !it.taken) { it.taken = true; scene.remove(it.mesh); } }
   try { C.load(d.col); } catch (e) { console.warn('colonia', e); C.newGame(); }
   updateHUD(); startGame(`Día ${Math.floor(gameMin / 1440) + 1}. Continúas donde te quedaste.`);
@@ -587,7 +614,7 @@ const curFacts = () => UIX.factsOf(started ? saveBody() : loaded.save?.body);
 function paintSkills() {
   $('skills').innerHTML = Object.entries(SKL.SK).map(([k, d]) => { const l = lv(k); return `<div class="sk"><div><b>${d.name}</b><span>${l >= SKL.MAXL ? 'NIVEL MÁX.' : 'NIVEL ' + l}</span></div><i style="--p:${(SKL.progress(player.sk[k]) * 100).toFixed(0)}%"></i><small>${d.how}</small></div>`; }).join('');
 }
-function setPause(p) { if (mapOpen && !p) return; if (UIX.talkOpen()) return; paused = p; if (p) paintSkills(); $('sPause').classList.toggle('hide', !p); A.suspend(p); if (p) { writeSave(true); $('pauseNote').textContent = UIX.syncText(); } }
+function setPause(p) { if (mapOpen && !p) return; if (UIX.talkOpen()) return; paused = p; if (p) { paintSkills(); paintBag(); } $('sPause').classList.toggle('hide', !p); A.suspend(p); if (p) { writeSave(true); $('pauseNote').textContent = UIX.syncText(); } }
 UIX.initUI({
   prefs: () => PREFS, quality: () => quality, inGame: () => started && player.alive,
   setPrefs: p => { PREFS = p; ACCT.savePrefs(p); applyPrefs(); try { localStorage.setItem('ultimo-refugio:texq', String(p.quality)); } catch (e) { } },
@@ -1041,7 +1068,7 @@ function frame() {
     // sonidos del trabajo
     if (work.kind === 'chop') { const ph = (work.t * .75) % 1, ph0 = ((work.t - dt) * .75) % 1; if (ph0 < .96 && ph >= .96) A.chop(); }
     if (work.kind === 'build' && Math.floor(work.t * 9 / Math.PI / 2 + .25) !== Math.floor((work.t - dt) * 9 / Math.PI / 2 + .25)) A.hammer();
-    if (work.kind === 'dig' && Math.floor(work.t / 1.1) !== Math.floor((work.t - dt) / 1.1)) A.scrape();
+    if ((work.kind === 'dig' || work.kind === 'tend' || work.kind === 'search') && Math.floor(work.t / 1.1) !== Math.floor((work.t - dt) / 1.1)) A.scrape();
     pr.textContent = work.label.replace(/ \(.*\)$/, '') + '…  ' + Math.round(k * 100) + '%'; pr.style.setProperty('--p', (k * 100).toFixed(1) + '%'); pr.classList.add('show', 'work');
     if (k >= 1) { const w = work; work = null; w.done(); if (w.kind === 'chop') xp('fue', 12); else if (w.kind === 'build' || w.kind === 'dig') xp('fue', 5); updateHUD(); }
   } else if (nearest) { pr.textContent = (isTouch ? 'USAR · ' : 'E · ') + nearest.label; pr.classList.add('show'); pr.classList.remove('work'); } else pr.classList.remove('show', 'work');
@@ -1098,6 +1125,11 @@ function devGo(x, z, tx, tz, msg) {
 function devNear(c, d = 9, msg) { // aparece a unos metros de un carro, mirándolo
   if (!c) { toast('No encontré ese lugar en este mapa.', 3); return; } const a = Math.random() * 6.28; devGo(c.x + Math.cos(a) * d, c.z + Math.sin(a) * d, c.x, c.z, msg);
 }
+function devSpot(kinds, msg) { // te lleva al lugar más cercano que se puede revisar (de esos tipos)
+  const l = SR.allSpots().filter(s => kinds.includes(s.kind) && !SR.searched.has(s.key) && Math.hypot(s.x - SAFE.x, s.z - SAFE.z) > 40).sort((a, b) => Math.hypot(a.x - player.pos.x, a.z - player.pos.z) - Math.hypot(b.x - player.pos.x, b.z - player.pos.z));
+  if (!l.length) { toast('No encontré ese lugar cerca.', 3); return; } const s = l[0]; devGo(s.x, s.z, s.x + .01, s.z + 1, msg);
+  if (s.y > 1) { player.pos.y = s.y + .05; player.vy = 0; }
+}
 function devActions() {
   const far = c => Math.hypot(c.x - SAFE.x, c.z - SAFE.z) > 90, day = () => Math.floor(gameMin / 1440) * 1440;
   const crash = cars.find(c => c.flip && far(c)), pole = cars.find(c => c.pitch > 0 && far(c)), bar = cars.find(c => (c.t === 'bus' || c.t === 'army') && far(c) && !cars.some(o => o.t === 'police' && Math.hypot(o.x - c.x, o.z - c.z) < 12));
@@ -1115,6 +1147,18 @@ function devActions() {
       ['Carretera del campo', () => devGo(520, 9, 640, 0, 'Carretera al este: carros abandonados y choques en las orillas.')],
       ['Orilla de la ciudad (lomas y pasto)', () => devGo(430, 150, 560, 240, 'Saliendo de la ciudad: lomas, árboles sueltos y pasto alto.')],
       ['Camión de la zona segura', () => devGo(SAFE.x - 24, SAFE.z + 2, SAFE.x - 34, SAFE.z + 8, 'El camión militar con el modelo nuevo.')],
+    ]],
+    ['REVISAR COSAS (VERSIÓN 1.5)', [
+      ['Casa: refri, cajones, buró, ropero, tele', () => devSpot(['fridge'], 'Estás junto al refri. Mantén USAR para revisar; prueba también cajones, buró, ropero, tele y botiquín.')],
+      ['Ferretería (cobre, alambre, tornillos)', () => devSpot(['hardware'], 'Ferretería: revisa los estantes.')],
+      ['Farmacia', () => devSpot(['pharmacy'], 'Farmacia: revisa los estantes.')],
+      ['Oficina: escritorios y computadoras', () => devSpot(['computer'], 'Oficina: desarma computadoras (cobre y piezas electrónicas).')],
+      ['Contenedor de basura', () => devSpot(['dumpster'], 'Contenedor de basura en un callejón.')],
+      ['Cajuela de un carro', () => devSpot(['trunk'], 'Párate atrás del carro y mantén USAR.')],
+      ['Patrulla', () => devSpot(['police'], 'Patrulla: suele traer munición.')],
+      ['Cuerpo para revisar', () => { const a = yaw; const x = player.pos.x + Math.sin(a) * 1.4, z = player.pos.z + Math.cos(a) * 1.4; const c = spawnCorpse(x, z); if (c) corpses.push(c); toast('Un cuerpo enfrente: mantén USAR para revisarlo.', 3); }],
+      ['Base militar: radios del puesto de mando', () => devGo(T.BASE.x + 32, T.BASE.z + 76, T.BASE.x + 45, T.BASE.z + 76, 'Entra por la puerta y desarma los radios (mucho cobre).')],
+      ['Ver mi mochila', () => setTimeout(() => setPause(true), 50)],
     ]],
     ['OTROS LUGARES', [
       ['Zona segura', () => devGo(SAFE.x, SAFE.z + 30, SAFE.x, SAFE.z)],
@@ -1135,6 +1179,6 @@ function devActions() {
     ]],
   ].map(([t, l]) => [t, l.map(([n, f]) => [n, unpause(f)])]);
 }
-window.GAME = { devActions, setAge: d => { devAge = d; setWorldAge(d); }, W, setRain, ZMOD, T, RA, WPN, switchWeapon, giveWeapon, swing, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys, PB, C, SZ, setGameMin: m => gameMin = m, getWork: () => work, writeSave, ACCT, UIX, saveBody, loaded: () => loaded, prefs: () => PREFS };
+window.GAME = { devActions, setAge: d => { devAge = d; setWorldAge(d); }, W, setRain, ZMOD, T, RA, WPN, switchWeapon, giveWeapon, swing, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys, PB, C, SZ, setGameMin: m => gameMin = m, getWork: () => work, use, nearest: () => nearest, SR, writeSave, ACCT, UIX, saveBody, loaded: () => loaded, prefs: () => PREFS };
 window.READY = true;
 frame();

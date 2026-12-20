@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as SU from 'three/addons/utils/SkeletonUtils.js';
 import { canvasTex, addBoxDyn, removeBox, TREES, treeKey, regTree, unregTree } from './util.js';
 import * as V from './vehicles.js';
+import * as SR from './search.js';
 
 export const WORLD = 3000, CITY = 400, CH = 160;
 
@@ -177,7 +178,7 @@ const plank = col => canvasTex(128, 128, (g, w, h) => { g.fillStyle = col; g.fil
 const M = {
   red: new THREE.MeshLambertMaterial({ map: plank('#8a2a1e') }), white: new THREE.MeshLambertMaterial({ map: plank('#ded7c4') }), wood: new THREE.MeshLambertMaterial({ map: plank('#7a6044') }),
   roof: new THREE.MeshLambertMaterial({ color: 0x4e4c48 }), metal: new THREE.MeshStandardMaterial({ color: 0xb9bcbf, roughness: .45, metalness: .75 }), olive: new THREE.MeshLambertMaterial({ color: 0x5d6448 }),
-  olive2: new THREE.MeshLambertMaterial({ color: 0x4a503a }), sand: new THREE.MeshLambertMaterial({ color: 0xa8976e }), conc: new THREE.MeshLambertMaterial({ color: 0x9a9890 }), dark: new THREE.MeshLambertMaterial({ color: 0x1c1d1e }),
+  redbox: new THREE.MeshLambertMaterial({ color: 0xa82a1e }), olive2: new THREE.MeshLambertMaterial({ color: 0x4a503a }), sand: new THREE.MeshLambertMaterial({ color: 0xa8976e }), conc: new THREE.MeshLambertMaterial({ color: 0x9a9890 }), dark: new THREE.MeshLambertMaterial({ color: 0x1c1d1e }),
   glass: new THREE.MeshStandardMaterial({ color: 0x5a7380, roughness: .1, metalness: .6 }), hay: new THREE.MeshLambertMaterial({ color: 0xc4a050 }), green: new THREE.MeshLambertMaterial({ color: 0x2c6a2a }),
   yellow: new THREE.MeshLambertMaterial({ color: 0xd8b21c }), plane: new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: .4, metalness: .3 }), blue: new THREE.MeshLambertMaterial({ color: 0x1d4f8a }),
   burnt: new THREE.MeshLambertMaterial({ color: 0x241f1c }), canvas: new THREE.MeshLambertMaterial({ color: 0x6a6e4e, side: THREE.DoubleSide }), fence: new THREE.MeshLambertMaterial({ color: 0x8a7254 }),
@@ -208,6 +209,8 @@ const TG = {};
   TG.bush = noisy(new THREE.IcosahedronGeometry(1, 1), .4, 50).scale(1, .7, 1).translate(0, .4, 0);
   TG.rock = noisy(new THREE.IcosahedronGeometry(1, 0), .45, 60);
   TG.far = mergeGeometries([new THREE.ConeGeometry(4.5, 13, 5, 1).translate(0, 8.5, 0), new THREE.CylinderGeometry(.3, .4, 3, 4).translate(0, 1.5, 0)].map(g => g.index ? g.toNonIndexed() : g));
+  TG.toolbox = mergeGeometries([new THREE.BoxGeometry(.52, .22, .24).translate(0, .11, 0), new THREE.BoxGeometry(.36, .03, .03).translate(0, .29, 0), new THREE.BoxGeometry(.03, .07, .03).translate(-.17, .25, 0), new THREE.BoxGeometry(.03, .07, .03).translate(.17, .25, 0)]);
+  TG.dumpster = mergeGeometries([new THREE.BoxGeometry(1.9, 1.25, 1.1).translate(0, .72, 0), new THREE.BoxGeometry(2, .08, 1.2).translate(0, 1.38, 0)]);
   TG.weed = mergeGeometries([0, 1.05, 2.1].map(a => new THREE.PlaneGeometry(1.3, 1).translate(0, .5, 0).rotateY(a)));
   TG.crop = mergeGeometries([new THREE.PlaneGeometry(1, 1).translate(0, .5, 0), new THREE.PlaneGeometry(1, 1).translate(0, .5, 0).rotateY(Math.PI / 2)]);
   TG.post = new THREE.BoxGeometry(.14, 1.3, .14).translate(0, .65, 0); TG.rail = new THREE.BoxGeometry(1, .1, .06);
@@ -322,7 +325,7 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Eule
 const mtx = (x, y, z, ry, sx, sy = sx, sz = sx, rx = 0, rz = 0) => new THREE.Matrix4().compose(_v.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _s.set(sx, sy, sz));
 
 function buildChunk(cx, cz) {
-  const x0 = cx * CH, z0 = cz * CH; const ch = { cx, cz, grp: new THREE.Group(), boxes: [], geos: [], animals: [], trees: [], rooms: [] };
+  const x0 = cx * CH, z0 = cz * CH; const ch = { cx, cz, grp: new THREE.Group(), boxes: [], geos: [], animals: [], trees: [], rooms: [], spots: [] };
   rr = mulberry((cx * 73856093) ^ (cz * 19349663) ^ 12345);
   const box = (ax0, ax1, az0, az1, top, base) => { const id = addBoxDyn(ax0, ax1, az0, az1, top, base); ch.boxes.push(id); return id; };
   // terreno
@@ -416,6 +419,7 @@ function buildChunk(cx, cz) {
 }
 function disposeChunk(ch) {
   for (const r of ch.rooms) hooks.unroom?.(r);
+  for (const o of ch.spots) SR.removeSpot(o);
   for (const t of ch.trees) unregTree(t);
   scene.remove(ch.grp); ch.boxes.forEach(removeBox); ch.geos.forEach(g => g.dispose());
   ch.grp.traverse(o => { if (o.isInstancedMesh) o.dispose(); });
@@ -468,6 +472,8 @@ function loot(pi, list) { if (poiDone.has(pi)) return; poiDone.add(pi); for (con
 const RURAL_T = [['pickup', 30], ['sedan', 18], ['hatch', 12], ['suv', 15], ['van', 8], ['truck', 8], ['taxi', 3], ['police', 2], ['bus', 2], ['amb', 2]];
 function rtype() { let t = 0; for (const [, w] of RURAL_T) t += w; let k = rr() * t; for (const [v, w] of RURAL_T) if ((k -= w) <= 0) return v; return 'sedan'; }
 const _cm = new THREE.Matrix4(), _cp = new THREE.Vector3(), _cq = new THREE.Quaternion(), _cs = new THREE.Vector3();
+// lugar que se puede revisar (cajones, cajas, cajuelas…), se quita al descargar el cuadro
+function spot(ch, k, x, z, y = null, r = 1.5) { const o = SR.addSpot(k, x, y ?? heightAt(x, z), z, r); if (o) ch.spots.push(o); }
 function car(ch, x, z, ry, burnt, o = {}) {
   const t = o.t || rtype(), a = ry - Math.PI / 2, h = o.y ?? heightAt(x, z), sz = V.vsize(t);
   // sigue la pendiente: nariz y costados
@@ -480,6 +486,7 @@ function car(ch, x, z, ry, burnt, o = {}) {
   g.position.copy(_cp); g.quaternion.copy(_cq); ch.grp.add(g);
   const b = V.vehicleBox(t, x, z, a, o.flip || 0); ch.boxes.push(addBoxDyn(b.x0, b.x1, b.z0, b.z1, h + b.h, h - 1));
   if (burnt && !o.flip && rr() < .5) hooks.fire?.(x, z, h + .9, .8);
+  const back = sz.L / 2 + .45; spot(ch, burnt ? 'wreck' : t === 'police' ? 'police' : t === 'amb' ? 'amb' : t === 'army' ? 'army' : 'trunk', x - back * Math.cos(a), z + back * Math.sin(a), null, 1.4);
 }
 // auto que se salió de la carretera y quedó volteado en la ladera
 function wreck(ch, x, z, ry) {
@@ -518,8 +525,11 @@ function buildPOI(ch, pi) {
       const [px2, pz2] = P(16, 9.5); add(ch, new THREE.BoxGeometry(10, .25, 3), M.wood, px2, hy + .4, pz2, ry); add(ch, new THREE.BoxGeometry(10.4, .15, 3.4), M.roof, px2, hy + 3.1, pz2, ry);
       for (const k of [-4.6, 4.6]) { const [qx, qz] = P(16 + k, 10.8); add(ch, new THREE.BoxGeometry(.18, 2.8, .18), M.wood, qx, hy + 1.7, qz, ry); }
       const [l1x, l1z] = P(14, 9.2), [l2x, l2z] = P(18.5, 10), [l3x, l3z] = P(16, 8.8);
-      loot(pi, [['can', l1x, l1z, hy + .55], ['water', l2x, l2z, hy + .55], [rr() < .5 ? 'med' : 'can', l3x, l3z, hy + .55]]); }
+      loot(pi, [['can', l1x, l1z, hy + .55], ['water', l2x, l2z, hy + .55], [rr() < .5 ? 'med' : 'can', l3x, l3z, hy + .55]]);
+      { const [qx, qz] = P(13, 9.6); add(ch, new THREE.BoxGeometry(1.2, .7, .6).translate(0, .35, 0), M.wood, qx, hy + .52, qz, ry); spot(ch, 'boxes', qx, qz, hy + .52, 1.4); const [mx, mz] = P(19, 9.6); add(ch, TG.toolbox.clone(), M.redbox, mx, hy + .52, mz, ry); spot(ch, 'toolbox', mx, mz, hy + .52, 1.3); } }
     [bx, bz] = P(4, 14); tractor(ch, bx, bz, ry + R(-.5, .5));
+    { const [tx, tz] = P(-10.2, 6); const ty = heightAt(tx, tz); add(ch, TG.toolbox.clone(), M.redbox, tx, ty, tz, ry + R(-.4, .4)); spot(ch, 'toolbox', tx, tz, ty, 1.3);
+      const [fx2, fz2] = P(-10.4, 2); spot(ch, 'barrel', fx2, fz2, null, 1.3); add(ch, new THREE.CylinderGeometry(.3, .3, .9, 12).translate(0, .45, 0), M.olive, fx2, heightAt(fx2, fz2), fz2); }
     for (let i = 0; i < 6; i++) { const [hx, hz] = P(-30 + R(-6, 6), -16 + R(-8, 8)); const hh = heightAt(hx, hz); const m = add(ch, new THREE.CylinderGeometry(.75, .75, 1.3, 14), M.hay, hx, hh + .75, hz); m.rotation.set(Math.PI / 2, R(0, 6), 0, 'YXZ'); ch.boxes.push(addBoxDyn(hx - .7, hx + .7, hz - .7, hz + .7, hh + 1.45, hh - 1)); }
     // pozo: agua para beber
     [bx, bz] = P(6, -2); { const wy = heightAt(bx, bz); add(ch, new THREE.CylinderGeometry(.9, .9, .9, 14, 1, true), M.conc, bx, wy + .45, bz); add(ch, new THREE.BoxGeometry(2.1, .12, .3), M.wood, bx, wy + 2.1, bz, ry); for (const k of [-.95, .95]) { const [qx, qz] = rot(bx, bz, ry, k, 0); add(ch, new THREE.BoxGeometry(.12, 1.8, .12), M.wood, qx, wy + 1.2, qz, ry); }
@@ -532,7 +542,8 @@ function buildPOI(ch, pi) {
   if (pi.type === 'gas') {
     const y = h0; add(ch, new THREE.BoxGeometry(16, .5, 10), M.white, x, y + 5.2, z); for (const [a, b] of [[-6, -3.5], [6, -3.5], [-6, 3.5], [6, 3.5]]) { add(ch, new THREE.BoxGeometry(.35, 5, .35), M.conc, x + a, y + 2.5, z + b); }
     add(ch, new THREE.BoxGeometry(16.2, .8, 10.2), new THREE.MeshLambertMaterial({ color: 0xb03028 }), x, y + 5.7, z, 0, false);
-    for (const a of [-3, 3]) solid(ch, .9, 1.7, .6, M.conc, x + a, z, 0, y);
+    for (const a of [-3, 3]) { solid(ch, .9, 1.7, .6, M.conc, x + a, z, 0, y); spot(ch, 'pump', x + a, z + 1, y, 1.3); }
+    spot(ch, 'counter', x - 2, z - 8.4, y, 1.6); spot(ch, 'dumpster', x + 8, z - 8, y, 2); add(ch, TG.dumpster.clone(), M.olive, x + 8, y, z - 8.9); ch.boxes.push(addBoxDyn(x + 7, x + 9, z - 9.5, z - 8.3, y + 1.4, y - 1));
     solid(ch, 14, 4.2, 9, M.sign, x, z - 14, 0, y); add(ch, new THREE.BoxGeometry(6, 2.2, .1), M.glass, x - 2, y + 1.6, z - 9.45, 0, false);
     add(ch, new THREE.BoxGeometry(.4, 8, .4), M.conc, x + 10, y + 4, z + 6); add(ch, new THREE.BoxGeometry(3, 2, .3), new THREE.MeshLambertMaterial({ color: 0xb03028 }), x + 10, y + 8, z + 6);
     car(ch, x - 3, z + 1.5, R(0, 6), false); loot(pi, [['water', x + 2, z - 8.6], ['can', x - 4, z - 8.8], ['can', x + 5, z - 8.5]]); return;
@@ -543,18 +554,19 @@ function buildPOI(ch, pi) {
     const [px2, pz2] = rot(x, z, ry, 0, 4.4); add(ch, new THREE.BoxGeometry(7, .2, 2.4), M.wood, px2, h0 + .3, pz2, ry);
     const [lx, lz] = rot(x, z, ry, -2, 4.3), [l2x, l2z] = rot(x, z, ry, 1.6, 4.5);
     loot(pi, [['can', lx, lz, h0 + .42], [rr() < .5 ? 'ammo' : 'water', l2x, l2z, h0 + .42]]);
+    { const [bx2, bz2] = rot(x, z, ry, 2.8, 4.2); add(ch, TG.toolbox.clone(), M.redbox, bx2, h0 + .4, bz2, ry + .3); spot(ch, 'toolbox', bx2, bz2, h0 + .4, 1.3); const [cx3, cz3] = rot(x, z, ry, -2.6, 4.6); add(ch, new THREE.BoxGeometry(.9, .55, .55).translate(0, .27, 0), M.wood, cx3, h0 + .4, cz3, ry); spot(ch, 'boxes', cx3, cz3, h0 + .4, 1.3); }
     if (pi.name.includes('lago')) { const [mx, mz] = rot(x, z, ry, 0, 60); const a = Math.atan2(LAKE.x - x, LAKE.z - z); for (let i = 0; i < 9; i++) add(ch, new THREE.BoxGeometry(2.4, .15, 2), M.wood, x + Math.sin(a) * (30 + i * 2), WATER_Y + .35, z + Math.cos(a) * (30 + i * 2), a); void mx; void mz; }
     hooks.fire?.(x + 4, z + 2, h0 + .1, .5); return;
   }
   if (pi.type === 'camp') {
-    for (let i = 0; i < 4; i++) { const tx = x + R(-14, 14), tz = z + R(-12, 12), ty = heightAt(tx, tz); const t = add(ch, new THREE.ConeGeometry(1.8, 1.9, 4), M.canvas, tx, ty + .95, tz, R(0, 6)); t.scale.z = 1.4; }
+    for (let i = 0; i < 4; i++) { const tx = x + R(-14, 14), tz = z + R(-12, 12), ty = heightAt(tx, tz); const t = add(ch, new THREE.ConeGeometry(1.8, 1.9, 4), M.canvas, tx, ty + .95, tz, R(0, 6)); t.scale.z = 1.4; spot(ch, 'suitcase', tx, tz, ty, 2.4); }
     car(ch, x + 12, z + 10, 1.2, false); loot(pi, [['can', x + 1, z + 1], ['water', x - 2, z + 3], ['med', x + 3, z - 2]]); hooks.fire?.(x, z, h0 + .05, .6);
     hooks.corpse?.(x - 5, z + 6); return;
   }
   if (pi.type === 'tower') {
     for (const [a, b] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) add(ch, new THREE.BoxGeometry(.3, 12, .3), M.wood, x + a, h0 + 6, z + b);
     add(ch, new THREE.BoxGeometry(4.4, .3, 4.4), M.wood, x, h0 + 12, z); add(ch, new THREE.ConeGeometry(3.6, 2, 4, 1).rotateY(Math.PI / 4), M.roof, x, h0 + 15.5, z);
-    ch.boxes.push(addBoxDyn(x - 1.9, x + 1.9, z - 1.9, z + 1.9, h0 + 12, h0 - 1)); loot(pi, [['ammo', x + 2.6, z], ['water', x - 2.6, z + .5]]); return;
+    ch.boxes.push(addBoxDyn(x - 1.9, x + 1.9, z - 1.9, z + 1.9, h0 + 12, h0 - 1)); loot(pi, [['ammo', x + 2.6, z], ['water', x - 2.6, z + .5]]); spot(ch, 'crate', x, z + 2.6, null, 1.4); add(ch, new THREE.BoxGeometry(1.1, .6, .7).translate(0, .3, 0), M.olive, x, heightAt(x, z + 2.9), z + 2.9); return;
   }
   if (pi.type === 'base') {
     const y = h0, W = BASE.w, D = BASE.d;
@@ -572,17 +584,20 @@ function buildPOI(ch, pi) {
       hollow(ch, bx, bz, 34, 12, 4.2, y, M.olive, [{ s: 's', c: 0, w: 2 }, { s: 'n', c: 12, w: 1.6 }], { kind: 'barracks', roof: M.olive2, lampStep: 5.5, light: 18 });
       for (let k = -14; k <= 14; k += 4) { if (Math.abs(k) < 2) continue; for (const side of [-1, 1]) { const lz = bz + side * 4.4; add(ch, new THREE.BoxGeometry(1.1, .12, 2.1), M.bunk, bx + k, y + .45, lz); add(ch, new THREE.BoxGeometry(1.1, .12, 2.1), M.bunk, bx + k, y + 1.65, lz); add(ch, new THREE.BoxGeometry(1, .14, 1.9), M.sheet, bx + k, y + .58, lz); add(ch, new THREE.BoxGeometry(1, .14, 1.9), M.sheet, bx + k, y + 1.78, lz); for (const [ex, ez] of [[-.5, -1], [.5, -1], [-.5, 1], [.5, 1]]) add(ch, new THREE.BoxGeometry(.06, 2, .06), M.metal, bx + k + ex, y + 1, lz + ez, 0, false); ch.boxes.push(addBoxDyn(bx + k - .55, bx + k + .55, lz - 1.05, lz + 1.05, y + 1.9, y - 1)); } }
       for (let k = -15.5; k <= -12.5; k += .65) add(ch, new THREE.BoxGeometry(.6, 1.9, .5), M.metal, bx + k, y + .95, bz - 5.6);
+      spot(ch, 'locker', bx - 14, bz - 4.6, y, 1.8); spot(ch, 'body', bx + R(-8, 8), bz, y, 1.4);
       ch.boxes.push(addBoxDyn(bx - 15.9, bx - 12.1, bz - 5.85, bz - 5.35, y + 1.9, y - 1));
       bloodFloor(ch, bx + R(-10, 10), bz + R(-1.5, 1.5), y, R(.8, 1.4));
     }
     // bodega grande: camión, cajas de municiones, armero (portón al norte)
     hollow(ch, x + 90, z + 50, 40, 30, 10, y, M.olive2, [{ s: 'n', c: 0, w: 12 }, { s: 's', c: -14, w: 1.6 }], { kind: 'big', roof: M.olive, lampStep: 8, light: 34 });
     crates(ch, x + 74, z + 40, y, 9); crates(ch, x + 74, z + 58, y, 6); crates(ch, x + 102, z + 60, y, 12);
+    spot(ch, 'crate', x + 75.2, z + 43, y, 2); spot(ch, 'crate', x + 75.2, z + 61, y, 2); spot(ch, 'crate', x + 103.2, z + 58.4, y, 2); spot(ch, 'toolbox', x + 96, z + 62, y, 1.6); add(ch, TG.toolbox.clone(), M.redbox, x + 96, y, z + 62.6);
     for (let k = 0; k < 6; k++) add(ch, new THREE.BoxGeometry(.12, 1.6, .08), M.dark, x + 106.5 - k * .5, y + 1.1, z + 64.6, 0, false);
     add(ch, new THREE.BoxGeometry(3.4, 2.2, .4), M.wood, x + 105.3, y + 1.3, z + 64.9); ch.boxes.push(addBoxDyn(x + 103.5, x + 107.2, z + 64.4, z + 65.2, y + 2.4, y - 1));
     bloodFloor(ch, x + 88, z + 44, y, 1.6); bloodFloor(ch, x + 95, z + 52, y, 1);
     // puesto de mando: mesas con radios y mapas
     hollow(ch, x + 45, z + 76, 16, 10, 3.6, y, M.olive, [{ s: 'w', c: 0, w: 1.6 }], { kind: 'office', roof: M.olive2, lampStep: 4, light: 16 });
+    for (const [tx, tz] of [[x + 41, z + 74], [x + 49, z + 74], [x + 45, z + 79]]) spot(ch, 'radio', tx, tz + (tz > z + 76 ? -1.2 : 1.2), y, 1.6);
     for (const [tx, tz] of [[x + 41, z + 74], [x + 49, z + 74], [x + 45, z + 79]]) { add(ch, new THREE.BoxGeometry(3, .1, 1.4), M.wood, tx, y + .85, tz); add(ch, new THREE.BoxGeometry(.6, .4, .4), M.dark, tx + .6, y + 1.1, tz); ch.boxes.push(addBoxDyn(tx - 1.5, tx + 1.5, tz - .7, tz + .7, y + .9, y - 1)); }
     bloodFloor(ch, x + 47, z + 77, y, 1.2);
     for (const [a, b] of [[-W / 2 + 6, -D / 2 + 6], [W / 2 - 6, D / 2 - 6], [-W / 2 + 6, D / 2 - 6]]) { for (const [p2, q2] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) add(ch, new THREE.BoxGeometry(.3, 9, .3), M.metal, x + a + p2, y + 4.5, z + b + q2); add(ch, new THREE.BoxGeometry(4, 2.4, 4), M.olive2, x + a, y + 10, z + b); ch.boxes.push(addBoxDyn(x + a - 1.8, x + a + 1.8, z + b - 1.8, z + b + 1.8, y + 11, y - 1)); }
@@ -610,7 +625,8 @@ function buildPOI(ch, pi) {
       for (let k = -48; k <= 48; k += 8) for (const r2 of [-4, -1]) { if (Math.abs(k) < 6) continue; add(ch, new THREE.BoxGeometry(5, .45, .55), M.seat, tx + k, y + .45, tz + r2); add(ch, new THREE.BoxGeometry(5, .6, .1), M.seat, tx + k, y + .9, tz + r2 + .27); ch.boxes.push(addBoxDyn(tx + k - 2.5, tx + k + 2.5, tz + r2 - .3, tz + r2 + .35, y + .7, y - 1)); }
       const board = canvasTex(256, 96, (g, w, h) => { g.fillStyle = '#101214'; g.fillRect(0, 0, w, h); g.font = 'bold 13px monospace'; const rows = [['SALIDAS', ''], ['MÉXICO', 'CANCELADO'], ['BOGOTÁ', 'CANCELADO'], ['MADRID', 'CANCELADO'], ['LIMA', 'CERRADO']]; rows.forEach(([a, b], i) => { g.fillStyle = i ? '#ffd040' : '#ffffff'; g.fillText(a, 10, 18 + i * 17); g.fillStyle = '#ff5040'; g.fillText(b, 150, 18 + i * 17); }); });
       add(ch, new THREE.PlaneGeometry(6, 2.25), new THREE.MeshBasicMaterial({ map: board }), tx, y + 5, tz + 13.7, Math.PI, false);
-      for (let i = 0; i < 14; i++) { const bx = tx + R(-55, 55), bz = tz + R(-11, 11); add(ch, new THREE.BoxGeometry(.5, .25, .72), pick([M.bag, M.blue, M.red, M.seat]), bx, y + .13, bz, R(0, 6), false); }
+      for (let i = 0; i < 14; i++) { const bx = tx + R(-55, 55), bz = tz + R(-11, 11); add(ch, new THREE.BoxGeometry(.5, .25, .72), pick([M.bag, M.blue, M.red, M.seat]), bx, y + .13, bz, R(0, 6), false); if (i < 7) spot(ch, 'suitcase', bx, bz, y, 1.2); }
+      for (let k = -40; k <= 40; k += 20) spot(ch, 'counter', tx + k, tz + 9.3, y, 1.6);
       for (let i = 0; i < 5; i++) bloodFloor(ch, tx + R(-50, 50), tz + R(-10, 10), y, R(.8, 1.6));
       for (const [sx, sz] of [[tx - 30, tz], [tx + 10, tz + 3], [tx + 40, tz - 2], [tx - 5, tz - 6]]) hooks.spawn?.(sx, sz, false);
     }
@@ -619,7 +635,8 @@ function buildPOI(ch, pi) {
       // hangar: abierto por los dos lados; avioneta, cajas y herramientas
       const r = { kind: 'big', x0: AIR.x - 240, x1: AIR.x - 200, z0: AIR.z + 97, z1: AIR.z + 123, cx: AIR.x - 220, cz: AIR.z + 110, h: y + 12, y, light: 30, dist: 40, door: { out: { x: AIR.x - 244, z: AIR.z + 110 }, in: { x: AIR.x - 236, z: AIR.z + 110 } } }; ch.rooms.push(r); hooks.room?.(r);
       const pl = new THREE.Group(); const fu = new THREE.Mesh(new THREE.CapsuleGeometry(.7, 6, 4, 10).rotateZ(Math.PI / 2), M.plane); fu.position.y = 1.4; const wi = new THREE.Mesh(new THREE.BoxGeometry(1.4, .12, 10), M.plane); wi.position.set(.6, 2, 0); const ta = new THREE.Mesh(new THREE.BoxGeometry(.8, 1.4, .1), M.red); ta.position.set(-3.4, 2.2, 0); const st = new THREE.Mesh(new THREE.BoxGeometry(.7, .08, 3), M.plane); st.position.set(-3.4, 1.5, 0); pl.add(fu, wi, ta, st); pl.position.set(AIR.x - 218, y, AIR.z + 110); pl.traverse(o => { if (o.isMesh) { o.castShadow = true; ch.geos.push(o.geometry); } }); ch.grp.add(pl); ch.boxes.push(addBoxDyn(AIR.x - 222.5, AIR.x - 213.5, AIR.z + 109.3, AIR.z + 110.7, y + 2.2, y - 1));
-      crates(ch, AIR.x - 236, AIR.z + 100, y, 6, M.wood); crates(ch, AIR.x - 207, AIR.z + 118, y, 4, M.wood); bloodFloor(ch, AIR.x - 226, AIR.z + 106, y, 1.3);
+      crates(ch, AIR.x - 236, AIR.z + 100, y, 6, M.wood); crates(ch, AIR.x - 207, AIR.z + 118, y, 4, M.wood);
+      spot(ch, 'toolbox', AIR.x - 233, AIR.z + 103.5, y, 1.8); spot(ch, 'boxes', AIR.x - 206, AIR.z + 121, y, 1.8); spot(ch, 'barrel', AIR.x - 212, AIR.z + 100, y, 1.6); add(ch, new THREE.CylinderGeometry(.3, .3, .9, 12).translate(0, .45, 0), M.olive, AIR.x - 212, y, AIR.z + 99.4); bloodFloor(ch, AIR.x - 226, AIR.z + 106, y, 1.3);
     }
     jet(ch, AIR.x + 210, AIR.z + 70, Math.PI / 2, false, y); jet(ch, AIR.x - 150, AIR.z - 6, 2.6, true, y);
     for (let i = 0; i < 3; i++) car(ch, AIR.x + R(-60, 120), AIR.z + R(90, 105), R(0, 6), rr() < .3);
@@ -643,6 +660,7 @@ function tractor(ch, x, z, ry) {
   const y = heightAt(x, z); const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, 2.8), M.green); b.position.y = 1.3; const cab = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.4, 1.3), M.glass); cab.position.set(0, 2.5, -.6); g.add(b, cab);
   for (const [wx, wz, r] of [[-.9, -.8, .85], [.9, -.8, .85], [-.8, 1.1, .5], [.8, 1.1, .5]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(r, r, .45, 14).rotateZ(Math.PI / 2), M.dark); w.position.set(wx, r, wz); g.add(w); }
   g.position.set(x, y, z); g.rotation.y = ry; g.traverse(o => { if (o.isMesh) { o.castShadow = true; ch.geos.push(o.geometry); } }); ch.grp.add(g); ch.boxes.push(addBoxDyn(x - 1.6, x + 1.6, z - 1.6, z + 1.6, y + 3, y - 1));
+  spot(ch, 'tractor', x, z, y, 2.4);
 }
 function fence(ch, x, z, w, d, ry) {
   const posts = [], rails = [];
