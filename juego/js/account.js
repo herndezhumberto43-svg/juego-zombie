@@ -136,7 +136,7 @@ export function validRec(rec) {
   const p = b.p, inv = p.inv || {};
   return { rev: rec.rev, at: num(rec.at, 0, 1e14, 0), body: {
     gameMin: num(b.gameMin, 0, 1e7, 480),
-    p: { x: num(p.x, -3000, 3000, 0), z: num(p.z, -3000, 3000, 0), hp: num(p.hp, 1, 100, 100), food: num(p.food, 0, 100, 80), water: num(p.water, 0, 100, 80), energy: num(p.energy, 0, 100, 100),
+    p: { x: num(p.x, -3000, 3000, 0), y: num(p.y, -50, 400, 0), z: num(p.z, -3000, 3000, 0), hp: num(p.hp, 1, 100, 100), food: num(p.food, 0, 100, 80), water: num(p.water, 0, 100, 80), energy: num(p.energy, 0, 100, 100),
       mag: num(p.mag, 0, 24, 24) | 0, reserve: num(p.reserve, 0, 9999, 48) | 0, kills: num(p.kills, 0, 1e7, 0) | 0,
       inv: { can: num(inv.can, 0, 999, 0) | 0, water: num(inv.water, 0, 999, 0) | 0, med: num(inv.med, 0, 999, 0) | 0 },
       ...weapons(p), sk: cleanSk(p.sk) },

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import * as SU from 'three/addons/utils/SkeletonUtils.js';
-import { R, rnd, pick, collide, pointBlocked } from './util.js';
-import { SAFE } from './world.js';
+import { R, rnd, pick, collide, pointBlocked, groundAt } from './util.js';
+import { SAFE, rampAt } from './world.js';
 import { walkHeight, WORLD, inWater } from './terrain.js';
 import * as A from './audio.js';
 
@@ -13,7 +13,32 @@ export const ZMOD = { agit: 0, still: 0 };
 export const HOOKS = { fence: null };
 let NAV = [];
 export function setNav(list) { NAV = list; }
-const roomAt = (x, z) => { for (const r of NAV) if (r.door && x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) return r; return null; };
+// cuarto (y piso) en el que está un punto: los pisos de arriba no tienen puerta, se llega por la escalera
+const roomAt = (x, z, y = 0) => { for (const r of NAV) if ((r.door || r.below) && x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1 && y >= (r.y0 ?? -50) - .6 && y < r.h) return r; return null; };
+// entrar o salir de un cuarto: primero a la puerta, luego al otro lado
+function doorWp(z, zin, pin, dt) {
+  const zp = z.obj.position;
+  if (zin && (!z.nav || z.nav.r !== zin)) z.nav = { r: zin, out: true, t: 0 };
+  else if (!zin && pin && (!z.nav || z.nav.r !== pin)) z.nav = { r: pin, out: false, t: 0 };
+  const n = z.nav; if (!n || !n.r.door) { z.nav = null; return null; }
+  const dr = n.r.door; n.t += dt;
+  const a = n.out ? dr.in : dr.out, b = n.out ? dr.out : dr.in;
+  if (!n.pass && Math.hypot(zp.x - a.x, zp.z - a.z) < 1.1) { n.pass = true; n.t = 0; }
+  const w = n.pass ? b : a;
+  if (n.pass && (Math.hypot(zp.x - b.x, zp.z - b.z) < .8 || n.t > 4)) z.nav = null;
+  if (n && n.t > 12) z.nav = null;
+  return w;
+}
+// subir o bajar la escalera de un edificio: al pie (o arriba) y luego al otro extremo
+function stairWp(z, up, down, dt) {
+  const zp = z.obj.position, s = up.stair;
+  if (!z.st || z.st.r !== up || z.st.down !== down) z.st = { r: up, down, pass: false, t: 0 };
+  const a = down ? s.b : s.a, b = down ? s.a : s.b; z.st.t += dt;
+  if (!z.st.pass && Math.hypot(zp.x - a.x, zp.z - a.z) < 1.0) z.st.pass = true;
+  const w = z.st.pass ? b : a;
+  if (z.st.t > 25) z.st = null;
+  return w;
+}
 let screamCD = 0;
 // casco para los zombies de la base militar
 const helmetGeo = (() => { const g = new THREE.SphereGeometry(.15, 14, 8, 0, Math.PI * 2, 0, Math.PI * .52); const b = new THREE.CylinderGeometry(.168, .17, .018, 16).translate(0, -.005, 0); return [g, b]; })();
@@ -197,6 +222,7 @@ export function validSpawn(x, z) { return Math.abs(x) < WORLD - 20 && Math.abs(z
 const _q = new THREE.Quaternion(), _ax = new THREE.Vector3();
 export function updateZombies(dt, player, t, onHitPlayer) {
   const pp = player.pos; const pSafe = SAFE.fenced && inSafe(pp.x, pp.z, -1); screamCD -= dt;
+  const pinG = roomAt(pp.x, pp.z, pp.y); // dónde estás tú (cuarto y piso)
   for (let i = zombies.length - 1; i >= 0; i--) {
     const z = zombies[i]; const zp = z.obj.position;
     const dx = pp.x - zp.x, dz = pp.z - zp.z, d = Math.hypot(dx, dz);
@@ -214,7 +240,8 @@ export function updateZombies(dt, player, t, onHitPlayer) {
     // ---- decisión
     const still = ZMOD.still > .5 && z.state !== 'chase';
     const seeR = z.alertR * (player.running ? 1.6 : player.prone ? .35 : player.crouch ? .6 : 1) * (1 + .45 * ZMOD.agit) * (still ? .45 : 1) * (player.seenMul || 1);
-    const ps = pSafe && !z.inside; // los que se convierten dentro del refugio sí te atacan ahí
+    const dy = pp.y - zp.y;
+    const ps = (pSafe && !z.inside) || (dy > 2.5 && !pinG); // en el refugio o en una azotea no te alcanzan
     if (z.state !== 'chase' && !ps && d < seeR) {
       // te vio: grita y avisa a los que están cerca
       z.state = 'chase'; z.lastSeen = 0;
@@ -225,17 +252,13 @@ export function updateZombies(dt, player, t, onHitPlayer) {
     let target = null, want = 0, tx = pp.x, tz = pp.z;
     if (z.state === 'chase') {
       // entrar (o salir) de donde estás: primero a la puerta, luego adentro
-      const pin = roomAt(pp.x, pp.z), zin = roomAt(zp.x, zp.z);
-      if (pin !== zin) {
-        if (zin && (!z.nav || z.nav.r !== zin)) z.nav = { r: zin, out: true, t: 0 };
-        else if (!zin && pin && (!z.nav || z.nav.r !== pin)) z.nav = { r: pin, out: false, t: 0 };
-        const n = z.nav, dr = n.r.door; n.t += dt;
-        const a = n.out ? dr.in : dr.out, b = n.out ? dr.out : dr.in;
-        if (!n.pass && Math.hypot(zp.x - a.x, zp.z - a.z) < 1.1) { n.pass = true; n.t = 0; }
-        const w = n.pass ? b : a; tx = w.x; tz = w.z;
-        if (n.pass && (Math.hypot(zp.x - b.x, zp.z - b.z) < .8 || n.t > 4)) z.nav = null;
-        if (n.t > 12) z.nav = null;
-      } else z.nav = null;
+      const zin = roomAt(zp.x, zp.z, zp.y); let w = null;
+      if (pinG !== zin) {
+        if (zin && zin.below) w = stairWp(z, zin, true, dt);                         // está arriba: baja primero
+        else if (pinG && pinG.below && zin === pinG.below) w = stairWp(z, pinG, false, dt); // tú arriba, él abajo: sube
+        else w = doorWp(z, zin, pinG && pinG.below ? pinG.below : pinG, dt);           // entrar o salir por la puerta
+      } else { z.nav = null; z.st = null; }
+      if (w) { tx = w.x; tz = w.z; }
       target = Math.atan2(tx - zp.x, tz - zp.z); want = z.runner ? (z.mil ? 4.4 : 4.1) : z.walkSpeed * (z.mil ? 1.55 : 1.25);
     } else if (z.raid) { target = Math.atan2(z.raid.x - zp.x, z.raid.z - zp.z); want = z.walkSpeed * 1.1; }
     else if (ZMOD.agit > .5 && d < 90) { // alterados por la lluvia: rondan hacia donde estás, más de prisa
@@ -244,13 +267,13 @@ export function updateZombies(dt, player, t, onHitPlayer) {
     }
     else { z.wanderT -= dt; if (z.wanderT < 0) { z.wanderT = R(3, 8); z.heading += R(-1.5, 1.5); z.idle = rnd() < .3; } target = z.heading; want = z.idle || still ? 0 : z.walkSpeed * .55; }
     // ---- ataque
-    if (z.state === 'chase' && d < 1.25) {
+    if (z.state === 'chase' && d < 1.25 && Math.abs(dy) < 1.5) {
       want = 0; z.atkT -= dt;
       if (z.atkT <= 0 && z.atkPhase < 0) { z.atkPhase = 0; A.zombieAttack(zp); }
     }
     if (z.atkPhase >= 0) {
       z.atkPhase += dt;
-      if (z.atkPhase > .45 && !z.atkDone) { z.atkDone = true; if (d < 1.6 && !ps) onHitPlayer(z.mil ? 17 : z.kind === 'soldier' ? 12 : z.runner ? 8 : 10, z); else if (z.fenceAtk) A.fenceHit(zp); }
+      if (z.atkPhase > .45 && !z.atkDone) { z.atkDone = true; if (d < 1.6 && Math.abs(dy) < 1.5 && !ps) onHitPlayer(z.mil ? 17 : z.kind === 'soldier' ? 12 : z.runner ? 8 : 10, z); else if (z.fenceAtk) A.fenceHit(zp); }
       if (z.atkPhase > 1.0) { z.atkPhase = -1; z.atkDone = false; z.atkT = z.mil ? R(.25, .5) : R(.4, .8); }
     }
     if (z.flinch > 0) { z.flinch -= dt; want *= .2; }
@@ -264,9 +287,9 @@ export function updateZombies(dt, player, t, onHitPlayer) {
     // separación entre zombies
     for (const o of zombies) { if (o === z || !o.alive) continue; const sx = zp.x - o.obj.position.x, sz = zp.z - o.obj.position.z, s2 = sx * sx + sz * sz; if (s2 < .64 && s2 > 1e-6) { const s = Math.sqrt(s2), push = (.8 - s) * .5; zp.x += sx / s * push; zp.z += sz / s * push; } }
     // no se meten al jugador ni a la zona segura
-    if (d < .7) { zp.x = pp.x - dx / d * .7; zp.z = pp.z - dz / d * .7; }
+    if (d < .7 && Math.abs(dy) < 1.5) { zp.x = pp.x - dx / d * .7; zp.z = pp.z - dz / d * .7; }
     collide(zp, .32);
-    zp.y = walkHeight(zp.x, zp.z);
+    zp.y = Math.max(walkHeight(zp.x, zp.z), groundAt(zp.x, zp.z, zp.y + .3), rampAt(zp.x, zp.z, zp.y));
     if (SAFE.fenced && inSafe(zp.x, zp.z, 2)) { const ex = zp.x - SAFE.x, ez = zp.z - SAFE.z; if (Math.abs(ex) > Math.abs(ez)) zp.x = SAFE.x + Math.sign(ex) * (SAFE.r + 2); else zp.z = SAFE.z + Math.sign(ez) * (SAFE.r + 2); if (!z.raid) z.heading += Math.PI; }
     // horda: al llegar a la cerca la golpea hasta romperla
     z.fenceAtk = false;

@@ -213,6 +213,7 @@ function wall(F, len, H, T, holes, ext, int, col, trim, frameMat, uw = 3, uh = 3
     pl(trim, quad(F, T, hh, h.c - h.w / 2, cy, 0, Math.PI / 2, 0)); pl(trim, quad(F, T, hh, h.c + h.w / 2, cy, 0, -Math.PI / 2, 0));
     if (h.glass) {
       if (!h.broken) pl(glassMat, quad(F, h.w, hh, h.c, cy, 0, 0, 0));
+      if (h.noFrame) continue;
       const fw = .06; pl(frameMat, bar(F, h.w, fw, fw, h.c, h.y1 - fw / 2, 0)); if (h.y0 > 0) pl(frameMat, bar(F, h.w, fw, fw, h.c, h.y0 + fw / 2, 0));
       const n = h.mull || 1; for (let i = 1; i <= n; i++) pl(frameMat, bar(F, fw, hh, fw, h.c - h.w / 2 + h.w * i / (n + 1), cy, 0));
       if (!h.mull) pl(frameMat, bar(F, h.w, fw, fw, h.c, cy, 0));
@@ -477,26 +478,214 @@ function buildOffices() {
 }
 
 // ---------------------------------------------------------------- edificios del centro
-const roofMat = std(0x4e4b46, .95), shopFront = std(0x1a2026, .08, .7, { envMapIntensity: 1.2 }), awn = std(0x2a2a2a, .6);
-function building(x, z, w, d, h, type, k, enterable) {
+const roofMat = std(0x4e4b46, .95), awn = std(0x2a2a2a, .6);
+function building(x, z, w, d, h, type, k, enterable, ry = 0) {
   const m = facMat(type, k % 2); const uw = type === 'glass' ? 16 : 14, uh = type === 'glass' ? 22 : 20;
-  const base = enterable ? 4.6 : 0; blocks.push({ x, z, w, d, h, t: enterable ? 'o' : 'b' });
-  const g = boxUV(w, h - base, d, uw, uh).translate(x, base + (h - base) / 2, z); push(m, g);
+  const base = enterable ? 4.6 : F1; blocks.push({ x, z, w, d, h, t: enterable ? 'o' : 'b' });
+  const g = boxUV(w, h - base, d, uw, uh).translate(x, base + (h - base) / 2, z);
+  if (!enterable) g.setIndex(Array.from(g.index.array).filter((_, i) => i < 18 || i >= 24)); // sin cara de abajo: por dentro se ve el techo propio
+  push(m, g);
   push(roofMat, new THREE.BoxGeometry(w + .6, .8, d + .6).translate(x, h + .4, z));
-  push(roofMat, new THREE.BoxGeometry(w * .3, R(2, 4), d * .25).translate(x + R(-w * .2, w * .2), h + 1.6, z + R(-d * .2, d * .2)));
+  const tbh = R(2, 4), tbx = x + R(-w * .2, w * .2), tbz = z + R(-d * .2, d * .2);
+  push(roofMat, new THREE.BoxGeometry(w * .3, tbh, d * .25).translate(tbx, h + 1.6, tbz));
   if (enterable) { push(awn, new THREE.BoxGeometry(w + .8, .4, d + .8).translate(x, 4.8, z)); offices.push({ x, z, w, d, h }); return; }
-  push(shopFront, new THREE.BoxGeometry(w + .3, 4.2, d + .3).translate(x, 2.1, z)); push(awn, new THREE.BoxGeometry(w + 1.2, .35, d + 1.2).translate(x, 4.4, z));
-  addBox(x - w / 2 - .15, x + w / 2 + .15, z - d / 2 - .15, z + d / 2 + .15, h);
-  // grafiti, sangre y balazos en la planta baja
+  push(awn, new THREE.BoxGeometry(w + 1.2, .35, d + 1.2).translate(x, 4.4, z));
+  const sw = Math.abs(Math.round(Math.sin(ry))) === 1;
+  BLD.push({ id: BLD.length, x, z, w, d, h, type, ry, W: sw ? d : w, D: sw ? w : d, top: { x0: tbx - w * .15, x1: tbx + w * .15, z0: tbz - d * .125, z1: tbz + d * .125, h: h + 1.6 + tbh / 2 }, loaded: null, spawned: false });
+  // grafiti, sangre y balazos en la planta baja (mismo orden de números al azar que antes: el mundo no cambia)
   const n = Math.floor(R(1, 4));
+  const dx = Math.round(Math.sin(ry)), dz = Math.round(Math.cos(ry)); // hacia dónde mira la puerta
   for (let i = 0; i < n; i++) {
     const f = Math.floor(rnd() * 4), cell = randomWallMark(), sz = cell >= 4 && cell !== 7 ? R(2.2, 3.2) : R(1.4, 2.4);
-    const y = R(1.2, 3.1), off = .19;
-    if (f === 0) wallDecal(x + R(-w / 3, w / 3), y, z + d / 2 + off, 0, sz, sz * .7, cell);
-    else if (f === 1) wallDecal(x + R(-w / 3, w / 3), y, z - d / 2 - off, Math.PI, sz, sz * .7, cell);
-    else if (f === 2) wallDecal(x + w / 2 + off, y, z + R(-d / 3, d / 3), Math.PI / 2, sz, sz * .7, cell);
-    else wallDecal(x - w / 2 - off, y, z + R(-d / 3, d / 3), -Math.PI / 2, sz, sz * .7, cell);
+    const y = R(1.2, 3.1), off = .04, u = rnd() * 2 - 1;
+    const nx = [0, 0, 1, -1][f], nz = [1, -1, 0, 0][f];
+    let t = u * (f < 2 ? w : d) / 3; if (nx === dx && nz === dz && Math.abs(t) < 3) t = t < 0 ? -3 : 3; // no tapar la puerta
+    if (f === 0) wallDecal(x + t, y, z + d / 2 + off, 0, sz, sz * .7, cell);
+    else if (f === 1) wallDecal(x + t, y, z - d / 2 - off, Math.PI, sz, sz * .7, cell);
+    else if (f === 2) wallDecal(x + w / 2 + off, y, z + t, Math.PI / 2, sz, sz * .7, cell);
+    else wallDecal(x - w / 2 - off, y, z + t, -Math.PI / 2, sz, sz * .7, cell);
   }
+}
+
+// ---------------------------------------------------------------- edificios huecos: planta baja, escalera, primer piso y azotea
+// Cada edificio del centro se puede recorrer: puerta, vestíbulo, escalera al primer piso y escalera de servicio a la azotea.
+// La estructura (muros, losas, techo) se arma al inicio; los muebles e interiores solo cuando estás cerca.
+export const BLD = [];
+const F1 = 4.6, F2 = 8.0, SL = 7.4, SW = 1.6, WT = .3; // piso 1, techo del piso 1, largo y ancho de la escalera, grosor de muro
+function lrng(seed) { let s = (Math.abs(seed | 0) % 2147483646) + 1; const f = () => (s = s * 16807 % 2147483647) / 2147483647; f.R = (a, b) => a + f() * (b - a); f.pick = a => a[Math.floor(f() * a.length)]; return f; }
+// rectángulo local -> caja del mundo (ry múltiplo de 90°)
+function rectW(B, lx0, lx1, lz0, lz1) { const [ax, az] = toWorld(B.x, B.z, B.ry, lx0, lz0), [bx, bz] = toWorld(B.x, B.z, B.ry, lx1, lz1); return [Math.min(ax, bx), Math.max(ax, bx), Math.min(az, bz), Math.max(az, bz)]; }
+function boxL(B, lx0, lx1, lz0, lz1, h, b) { const [x0, x1, z0, z1] = rectW(B, lx0, lx1, lz0, lz1); const i = addBox(x0, x1, z0, z1, h); if (b !== undefined) colliders[i].b = b; return i; }
+function boxLDyn(B, lx0, lx1, lz0, lz1, h, b) { const [x0, x1, z0, z1] = rectW(B, lx0, lx1, lz0, lz1); return addBoxDyn(x0, x1, z0, z1, h, b); }
+const toLocal = (B, wx, wz) => { const c = Math.cos(B.ry), s = Math.sin(B.ry), dx = wx - B.x, dz = wz - B.z; return [dx * c - dz * s, dx * s + dz * c]; };
+// medidas de la escalera en coordenadas locales (puerta hacia +z, escalera pegada al muro de atrás)
+const stairOf = B => { const sx0 = -B.W / 2 + WT + 1.0, bz0 = -B.D / 2 + WT; return { sx0, bz0, lxL: sx0 + SL + 1.4 }; };
+const holeRects = B => { const { sx0, bz0 } = stairOf(B), W = B.W, D = B.D, zf = bz0 + SW + .15; // losa del piso 1 con hueco sobre la escalera
+  return [[-W / 2, W / 2, zf, D / 2], [-W / 2, sx0, -D / 2, zf], [sx0 + SL, W / 2, -D / 2, zf]]; };
+const BCOL = { apt: 0xcfc4b0, brick: 0xa86a50, office: 0xb8b4ac, glass: 0x8a9098 };
+let hollowM = null;
+function hollowMats() {
+  if (hollowM) return hollowM;
+  hollowM = {
+    ext: new THREE.MeshStandardMaterial({ color: 0xffffff, map: concrete, roughness: .6, vertexColors: true }), int: std(0xd8d2c6, .92),
+    trim: std(0x2c2e30, .5, .4), frame: std(0x1e2022, .35, .8), floor: new THREE.MeshStandardMaterial({ map: tileFloor, color: 0xcfc8bc, roughness: .35 }),
+    wood: new THREE.MeshStandardMaterial({ map: woodFloor, roughness: .7 }), ceil: std(0xece8e0, .92), hidden: new THREE.MeshBasicMaterial({ visible: false }),
+    stair: std(0x8e8a84, .85), rail: std(0x3a3c3e, .4, .6), rubble: std(0x6e6a64, .95), shed: std(0x5a5650, .9), door: std(0x3a3632, .6, .3),
+    fabric: std(0xffffff, .95), woodF: std(0x8a6040, .7), woodD: std(0x4a3222, .6), white: std(0xf0eee8, .5), black: std(0x151618, .3, .3),
+    metal: std(0x8a8e92, .4, .6), plant: std(0x3a6a30, .8), pot: std(0x6a4a3a, .8), paper: std(0xf2f0ea, .9), box: std(0x9a7a50, .9),
+  };
+  return hollowM;
+}
+// estructura fija de todos los edificios huecos
+function buildHollow() {
+  const M = hollowMats(); const roofEdge = [];
+  for (const B of BLD) {
+    const { x, z, ry, W, D, h } = B; const r = lrng(B.id * 7919 + 13); const { sx0, bz0, lxL } = stairOf(B); const col = BCOL[B.type] || 0xb8b4ac;
+    const wins = (len, door) => { const out = door ? [{ c: 0, w: 2.4, y0: 0, y1: 3 }] : []; for (let c = -len / 2 + 2.6; c < len / 2 - 2.2; c += 4.4) if (!door || Math.abs(c) > 3.2) out.push({ c, w: 3, y0: .8, y1: 3.6, glass: true, broken: r() < .35, noFrame: true }); return out; };
+    wall(frameM4(x, z, ry, 0, D / 2 - WT / 2, 0), W, F1, WT, wins(W, true), M.ext, M.int, col, M.trim, M.frame, 4, 4);
+    wall(frameM4(x, z, ry, 0, -D / 2 + WT / 2, Math.PI), W, F1, WT, [], M.ext, M.int, col, M.trim, M.frame, 4, 4);
+    wall(frameM4(x, z, ry, -W / 2 + WT / 2, 0, -Math.PI / 2), D, F1, WT, wins(D, false), M.ext, M.int, col, M.trim, M.frame, 4, 4);
+    wall(frameM4(x, z, ry, W / 2 - WT / 2, 0, Math.PI / 2), D, F1, WT, wins(D, false), M.ext, M.int, col, M.trim, M.frame, 4, 4);
+    const F0 = frameM4(x, z, ry, 0, 0, 0);
+    pl(M.floor, quad(F0, W, D, 0, .025, 0, 0, -Math.PI / 2, 2.4, 2.4));
+    for (const [a, b, c, d] of holeRects(B)) { pl(M.ceil, quad(F0, b - a, d - c, (a + b) / 2, F1 - .02, (c + d) / 2, 0, Math.PI / 2)); boxL(B, a, b, c, d, F1, F1 - .3); }
+    // muros (toda la altura) con el hueco de la puerta
+    boxL(B, -W / 2, -1.2, D / 2 - WT, D / 2, h); boxL(B, 1.2, W / 2, D / 2 - WT, D / 2, h); boxL(B, -1.2, 1.2, D / 2 - WT, D / 2, h, 3);
+    boxL(B, -W / 2, W / 2, -D / 2, -D / 2 + WT, h); boxL(B, -W / 2, -W / 2 + WT, -D / 2, D / 2, h); boxL(B, W / 2 - WT, W / 2, -D / 2, D / 2, h);
+    // escalera: muro lateral abajo y barandal arriba (no te caes por el hueco)
+    boxL(B, sx0 + 1, sx0 + SL, bz0 + SW, bz0 + SW + .15, F1);
+    boxL(B, sx0, sx0 + SL - .6, bz0 + SW, bz0 + SW + .15, F1 + 1.1, F1); boxL(B, sx0 - .15, sx0, bz0, bz0 + SW + .15, F1 + 1.1, F1);
+    // azotea: losa caminable, pretil y caseta de la escalera
+    const top = h + .8, hw = W / 2 + .3, hd = D / 2 + .3;
+    boxL(B, -hw, hw, -hd, hd, top, h);
+    for (const [a, b, c, d] of [[-hw, hw, hd - .3, hd], [-hw, hw, -hd, -hd + .3], [-hw, -hw + .3, -hd, hd], [hw - .3, hw, -hd, hd]]) { boxL(B, a, b, c, d, top + 1.05, top); roofEdge.push([B, a, b, c, d, top]); }
+    const shx0 = lxL - 1.3, shx1 = lxL + 1.3, shz0 = -D / 2 + .3, shz1 = -D / 2 + 2.9;
+    boxL(B, shx0, shx1, shz0, shz1, top + 2.5, top);
+    push(M.shed, new THREE.BoxGeometry(shx1 - shx0, 2.5, shz1 - shz0).translate((shx0 + shx1) / 2, top + 1.25, (shz0 + shz1) / 2).applyMatrix4(F0));
+    push(M.door, new THREE.BoxGeometry(.06, 2.1, 1.1).translate(shx1 + .03, top + 1.05, (shz0 + shz1) / 2).applyMatrix4(F0));
+    const t = B.top; const ti = addBox(t.x0, t.x1, t.z0, t.z1, t.h); colliders[ti].b = top;
+    // lo que la escalera, la escotilla y los zombies necesitan saber
+    const [ax, az] = toWorld(x, z, ry, sx0 - .5, bz0 + SW / 2), [bx, bz] = toWorld(x, z, ry, sx0 + SL + .7, bz0 + SW / 2);
+    const [lx1, lz1] = toWorld(x, z, ry, lxL, bz0 + 1.1), [rx1, rz1] = toWorld(x, z, ry, shx1 + 1.1, (shz0 + shz1) / 2);
+    B.ladder = { x: lx1, z: lz1 }; B.roofDoor = { x: rx1, z: rz1, y: top };
+    const [x0, x1, z0, z1] = rectW(B, -W / 2 + WT, W / 2 - WT, -D / 2 + WT, D / 2 - WT);
+    const [ox, oz] = toWorld(x, z, ry, 0, D / 2 + 1.5), [ix, iz] = toWorld(x, z, ry, 0, D / 2 - 2.3);
+    const ground = { kind: 'bld', bld: B, x0, x1, z0, z1, cx: x, cz: z, h: F1, y0: 0, dist: 24, light: 13, door: { out: { x: ox, z: oz }, in: { x: ix, z: iz } } };
+    const up = { kind: 'bld', bld: B, x0, x1, z0, z1, cx: x, cz: z, h: F2, y0: F1, dist: 24, light: 13, below: ground, stair: { a: { x: ax, z: az }, b: { x: bx, z: bz } } };
+    B.rooms = [ground, up]; interiors.push(ground, up);
+    // botín (en el piso, en lugares que los muebles dejan libres): planta baja, primer piso y azotea
+    const at = (lx, lz, y, k) => { const [wx, wz] = toWorld(x, z, ry, lx, lz); B.loot.push({ x: wx, y, z: wz, kind: k }); };
+    B.loot = [];
+    if (r() < .55) at(r.R(-1.2, 1.2), r.R(-D / 2 + 5, D / 2 - 3), .03, r.pick(['can', 'water', 'med', 'ammo']));
+    const nl = r() < .5 ? 1 : 2; for (let i = 0; i < nl; i++) at(r.R(sx0 + SL + 2.6, W / 2 - 1.2), bz0 + SW + r.R(.5, 1.1), F1 + .03, r.pick(['can', 'can', 'water', 'water', 'med', 'ammo']));
+    if (r() < .35) { const lx = r.R(-W / 2 + 2, -W / 2 + 6), lz = r.R(-1, D / 2 - 2), [wx, wz] = toWorld(x, z, ry, lx, lz), t = B.top; if (wx < t.x0 - .6 || wx > t.x1 + .6 || wz < t.z0 - .6 || wz > t.z1 + .6) at(lx, lz, top + .03, r.pick(['ammo', 'water', 'can', 'med'])); }
+  }
+  // pretiles (una sola malla)
+  const M2 = hollowMats();
+  for (const [B, a, b, c, d, top] of roofEdge) push(M2.shed, new THREE.BoxGeometry(b - a, 1.05, d - c).translate((a + b) / 2, top + .525, (c + d) / 2).applyMatrix4(frameM4(B.x, B.z, B.ry, 0, 0, 0)));
+  flush(); flushPL(m => m !== glassMat && m !== M2.floor && m !== M2.ceil);
+}
+// altura de la escalera bajo (x, z) si estás sobre ella; -1e9 si no
+export function rampAt(x, z, y) {
+  for (const B of BLD) {
+    if (Math.abs(x - B.x) > 16 || Math.abs(z - B.z) > 16) continue;
+    const [lx, lz] = toLocal(B, x, z); const { sx0, bz0 } = stairOf(B);
+    if (lx < sx0 || lx > sx0 + SL || lz < bz0 || lz > bz0 + SW) continue;
+    const hr = Math.min(1, (lx - sx0) / (SL - .6)) * F1;
+    if (hr <= y + .55 && hr >= y - 1.2) return hr;
+  }
+  return -1e9;
+}
+// edificio que contiene el punto (para el botín y la escotilla)
+export function buildingAt(x, z) { for (const B of BLD) if (Math.abs(x - B.x) < B.w / 2 && Math.abs(z - B.z) < B.d / 2) return B; return null; }
+// escotilla de la azotea (usar): sube o baja
+export function buildingUsable(p) {
+  const B = buildingAt(p.x, p.z); if (!B || !B.ladder) return null;
+  if (Math.abs(p.y - F1) < .6 && Math.hypot(p.x - B.ladder.x, p.z - B.ladder.z) < 1.5) return { label: 'Subir a la azotea', work: { kind: 'climb', dur: 2.2, done: () => BH.teleport?.(B.roofDoor.x, B.roofDoor.y, B.roofDoor.z, 'Estás en la azotea. Desde aquí ves lejos y los infectados no te alcanzan.') } };
+  if (Math.abs(p.y - B.roofDoor.y) < .6 && Math.hypot(p.x - B.roofDoor.x, p.z - B.roofDoor.z) < 1.6) return { label: 'Bajar por la escotilla', work: { kind: 'climb', dur: 1.6, done: () => BH.teleport?.(B.ladder.x, F1, B.ladder.z, 'Bajaste al primer piso') } };
+  return null;
+}
+const BH = {}; export function setBuildingHooks(h) { Object.assign(BH, h); }
+// ---- interiores que se cargan al acercarte
+function lazyAdd(L, mat, geo, m4) { const g = geo.clone().applyMatrix4(m4); if (!L.has(mat)) L.set(mat, []); L.get(mat).push(g); }
+function loadBuilding(B) {
+  const M = hollowMats(); const { x, z, ry, W, D } = B; const r = lrng(B.id * 104729 + 7); const { sx0, bz0, lxL } = stairOf(B);
+  const L = new Map(), ids = [], grp = new THREE.Group();
+  const Fm = (lx, ly, lz, lry = 0, s) => placeM(x, ly, z, ry, lx, 0, lz, lry, 0, 0, s).clone();
+  const A = (mat, geo, lx, ly, lz, lry = 0, s) => lazyAdd(L, mat, geo, Fm(lx, ly, lz, lry, s));
+  const col = (lx, lz, w, d, y0, hh, lry = 0) => { const sw = Math.abs(Math.round(Math.sin(lry))) === 1; const ew = sw ? d : w, ed = sw ? w : d; ids.push(boxLDyn(B, lx - ew / 2, lx + ew / 2, lz - ed / 2, lz + ed / 2, y0 + hh, y0)); };
+  const F0 = frameM4(x, z, ry, 0, 0, 0);
+  // escalera (escalones) y descanso
+  const n = 24, run = (SL - .6) / n, rise = F1 / n;
+  for (let i = 0; i < n; i++) A(M.stair, new THREE.BoxGeometry(run + .01, rise * (i + 1), SW), sx0 + run * (i + .5), rise * (i + 1) / 2, bz0 + SW / 2);
+  A(M.stair, new THREE.BoxGeometry(.6, F1, SW), sx0 + SL - .3, F1 / 2, bz0 + SW / 2);
+  A(M.int, new THREE.BoxGeometry(SL - 1, F1, .15), sx0 + 1 + (SL - 1) / 2, F1 / 2, bz0 + SW + .075);
+  for (let i = 0; i <= 8; i++) A(M.rail, new THREE.BoxGeometry(.05, 1.05, .05), sx0 + i * (SL - .6) / 8, F1 + .52, bz0 + SW + .07);
+  A(M.rail, new THREE.BoxGeometry(SL - .6, .06, .07), sx0 + (SL - .6) / 2, F1 + 1.05, bz0 + SW + .07);
+  A(M.rail, new THREE.BoxGeometry(.07, .06, SW), sx0 - .07, F1 + 1.05, bz0 + SW / 2);
+  // primer piso: piso, techo y muros con ventanas (por fuera ya está la fachada)
+  for (const [a, b, c, d] of holeRects(B)) lazyAdd(L, M.wood, quad(F0, b - a, d - c, (a + b) / 2, F1 + .02, (c + d) / 2, 0, -Math.PI / 2, 2, 2), new THREE.Matrix4());
+  lazyAdd(L, M.ceil, quad(F0, W, D, 0, F2 - .02, 0, 0, Math.PI / 2), new THREE.Matrix4());
+  const up = new THREE.Matrix4().makeTranslation(0, F1, 0);
+  const wins = len => { const o = []; for (let c = -len / 2 + 2.2; c < len / 2 - 1.8; c += 3.2) o.push({ c, w: 1.6, y0: .9, y1: 2.5, glass: true, broken: r() < .4, noFrame: true }); return o; };
+  const ins = .05;
+  wall(up.clone().multiply(frameM4(x, z, ry, 0, D / 2 - WT / 2 - ins, 0)), W - .2, F2 - F1, WT, wins(W), M.hidden, M.int, 0, M.trim, M.frame);
+  wall(up.clone().multiply(frameM4(x, z, ry, 0, -D / 2 + WT / 2 + ins, Math.PI)), W - .2, F2 - F1, WT, [], M.hidden, M.int, 0, M.trim, M.frame);
+  wall(up.clone().multiply(frameM4(x, z, ry, -W / 2 + WT / 2 + ins, 0, -Math.PI / 2)), D - .2, F2 - F1, WT, wins(D), M.hidden, M.int, 0, M.trim, M.frame);
+  wall(up.clone().multiply(frameM4(x, z, ry, W / 2 - WT / 2 - ins, 0, Math.PI / 2)), D - .2, F2 - F1, WT, wins(D), M.hidden, M.int, 0, M.trim, M.frame);
+  for (const [m, gs] of PL) { for (const g of gs) { if (!L.has(m)) L.set(m, []); L.get(m).push(g); } } PL.clear();
+  // escalera de servicio a la azotea y escotilla
+  for (const s of [-.28, .28]) A(M.rail, new THREE.BoxGeometry(.05, F2 - F1, .05), lxL + s, F1 + (F2 - F1) / 2, bz0 + .2);
+  for (let y = .3; y < F2 - F1; y += .32) A(M.rail, new THREE.BoxGeometry(.56, .04, .04), lxL, F1 + y, bz0 + .2);
+  A(M.black, new THREE.BoxGeometry(1, .02, 1), lxL, F2 - .03, bz0 + .5);
+  // escombros: el resto de la escalera se vino abajo
+  const rub = mergeGeometries(Array.from({ length: 9 }, () => new THREE.IcosahedronGeometry(r.R(.35, .8), 0).translate(r.R(-1.4, 1.4), r.R(0, .5), r.R(-.6, .6))), false);
+  const rbx = Math.min(W / 2 - 2, lxL + 3.2); A(M.rubble, rub, rbx, F1, bz0 + .9, r() * 6); col(rbx, bz0 + .9, 3, 1.6, F1, 1.1);
+  // tabique con puerta que divide el piso en dos
+  const pz0 = bz0 + SW + 1.3, pz1 = D / 2 - WT, pl1 = (pz1 - pz0 - 1.2) / 2;
+  A(M.int, new THREE.BoxGeometry(.12, F2 - F1, pl1), 0, F1 + (F2 - F1) / 2, pz0 + pl1 / 2); col(0, pz0 + pl1 / 2, .14, pl1, F1, F2 - F1);
+  A(M.int, new THREE.BoxGeometry(.12, F2 - F1, pl1), 0, F1 + (F2 - F1) / 2, pz1 - pl1 / 2); col(0, pz1 - pl1 / 2, .14, pl1, F1, F2 - F1);
+  // muebles del primer piso: departamentos u oficina, en celdas que no estorban el pasillo
+  const office = B.type === 'office' || B.type === 'glass';
+  const tint = (m, c) => { const k = 'c' + c; return M[k] || (M[k] = std(c, .9)); };
+  const cells = [];
+  for (let cx = -W / 2 + 2.6; cx < W / 2 - 2; cx += 4.6) for (let cz = pz0 + 1.6; cz < D / 2 - 1.6; cz += 4.4) if (Math.abs(cx) > 1.6) cells.push([cx, cz]);
+  for (const [cx, cz] of cells) {
+    const v = r(), y = F1, side = cx < 0 ? 1 : -1;
+    if (office) {
+      if (v < .7) { A(M.woodF, G.table, cx, y, cz); col(cx, cz, 1.6, .9, y, .8); A(M.black, G.tv, cx, y + .52, cz - .2, Math.PI / 2, [.5, .5, .5]); if (r() < .7) A(M.black, G.chair, cx + r.R(-.4, .4), y, cz + .7, Math.PI + r.R(-.5, .5)); else A(M.black, G.chair, cx + r.R(-.6, .6), y, cz + 1.1, r() * 6); }
+      else if (v < .85) { A(M.metal, G.shelf, cx, y, cz, 0); col(cx, cz, .35, 1.2, y, 1.9); }
+      else { A(M.box, new THREE.BoxGeometry(.6, .45, .5), cx, y + .22, cz, r()); A(M.box, new THREE.BoxGeometry(.5, .4, .45), cx + .3, y + .65, cz + .1, r()); col(cx, cz, .8, .7, y, .9); }
+    } else {
+      if (v < .3) { const c = r.pick([0x6a5a4a, 0x3a4a5a, 0x7a3a32, 0x4a5a3a]); A(tint(M, c), G.sofa, cx, y, cz, side > 0 ? 0 : Math.PI); col(cx, cz, .9, 2.1, y, .9); A(M.woodD, G.coffee, cx + side * 1.4, y, cz); }
+      else if (v < .55) { A(M.woodD, G.bedframe, cx, y, cz, 0); A(M.white, G.mattress, cx, y, cz, 0); A(tint(M, r.pick([0x3a5a8a, 0x8a3a3a, 0xd8c8a8, 0x4a6a4a])), G.blanket, cx, y, cz, 0); col(cx, cz, 1.7, 2.15, y, .6); A(M.woodF, G.night, cx + 1.2, y, cz - .8); }
+      else if (v < .75) { A(M.woodF, G.table, cx, y, cz); col(cx, cz, 1.6, .9, y, .8); for (const s of [-1, 1]) A(M.woodF, G.chair, cx + s * .5, y, cz + s * .75, s > 0 ? Math.PI : 0); }
+      else if (v < .88) { A(M.woodD, G.wardrobe, cx, y, cz, side > 0 ? 0 : Math.PI); col(cx, cz, .6, 1.4, y, 2); }
+      else { A(M.white, G.fridge, cx, y, cz, r() < .3 ? .4 : 0); col(cx, cz, .75, .7, y, 1.85); }
+    }
+  }
+  for (let i = 0; i < 18; i++) A(M.paper, new THREE.PlaneGeometry(.21, .3).rotateX(-Math.PI / 2), r.R(-W / 2 + 1, W / 2 - 1), F1 + .035 + i * .0004, r.R(pz0, D / 2 - 1), r() * 6);
+  // planta baja: vestíbulo (mostrador, sillones, plantas, cajas) dejando libre el pasillo central
+  A(M.woodF, G.shopCounter, W / 2 - 3.2, 0, D / 2 - 4.6, Math.PI); col(W / 2 - 3.2, D / 2 - 4.6, 3, .8, 0, 1.1);
+  A(tint(M, 0x3a3e44), G.sofa, -W / 2 + 1, 0, D / 2 - 3.4, 0); col(-W / 2 + 1, D / 2 - 3.4, .9, 2.1, 0, .9);
+  for (const [px, pz] of [[-W / 2 + .8, D / 2 - .9], [W / 2 - .8, D / 2 - .9]]) { A(M.pot, new THREE.CylinderGeometry(.25, .2, .45, 8).translate(0, .22, 0), px, 0, pz); A(M.plant, new THREE.IcosahedronGeometry(.45, 0).translate(0, .85, 0), px, 0, pz); }
+  for (let i = 0; i < 4; i++) { const px = r.R(2, W / 2 - 1.5) * (r() < .5 ? -1 : 1), pz = r.R(-D / 2 + 3.5, D / 2 - 6); if (r() < .5) { A(M.box, new THREE.BoxGeometry(.6, .45, .5), px, .22, pz, r() * 6); col(px, pz, .7, .7, 0, .45); } else A(M.black, G.chair, px, 0, pz, r() * 6); }
+  if (B.type === 'apt') for (let i = 0; i < 6; i++) A(M.metal, new THREE.BoxGeometry(.3, .25, .08), -W / 2 + WT + .05, 1.3 + Math.floor(i / 3) * .3, D / 2 - 6 + (i % 3) * .32, Math.PI / 2);
+  for (let i = 0; i < 14; i++) A(M.paper, new THREE.PlaneGeometry(.21, .3).rotateX(-Math.PI / 2), r.R(-W / 2 + 1, W / 2 - 1), .04 + i * .0004, r.R(-D / 2 + 3, D / 2 - 1), r() * 6);
+  for (const [m, gs] of L) { const mesh = new THREE.Mesh(mergeGeometries(gs, false), m); mesh.receiveShadow = true; mesh.castShadow = false; if (m.transparent) mesh.renderOrder = 2; grp.add(mesh); gs.forEach(g => g.dispose()); }
+  scene.add(grp); B.loaded = { grp, ids };
+  // infectados que se quedaron encerrados en la planta baja
+  if (!B.spawned) { B.spawned = true; if (r() < .45) { const k = r() < .6 ? 1 : 2; for (let i = 0; i < k; i++) { const [wx, wz] = toWorld(x, z, ry, r.R(-W / 2 + 2, W / 2 - 2), r.R(-D / 2 + 4, D / 2 - 3)); BH.spawn?.(wx, wz); } } }
+}
+function unloadBuilding(B) {
+  const L = B.loaded; if (!L) return; scene.remove(L.grp); L.grp.traverse(o => { if (o.geometry) o.geometry.dispose(); }); for (const i of L.ids) removeBox(i); B.loaded = null;
+}
+// carga los 3 edificios más cercanos (a menos de 45 m) y descarga los demás
+export function updateBuildings(p) {
+  const near = [];
+  for (const B of BLD) { const dx = Math.max(0, Math.abs(p.x - B.x) - B.w / 2), dz = Math.max(0, Math.abs(p.z - B.z) - B.d / 2), d = Math.hypot(dx, dz); if (d < 45 || B.loaded) near.push([d, B]); }
+  near.sort((a, b) => a[0] - b[0]);
+  near.forEach(([d, B], i) => { const want = i < 3 && d < 45; if (want && !B.loaded) loadBuilding(B); else if (!want && B.loaded && (d > 60 || i >= 4)) unloadBuilding(B); });
 }
 
 // ---------------------------------------------------------------- calles
@@ -563,6 +752,7 @@ function buildCars() {
   });
   Bar.count = Math.max(1, bi); if (!bi) Bar.visible = false;
   [B, Gl, Wh, Li, Bar].forEach(im => { im.castShadow = true; im.receiveShadow = true; scene.add(im); });
+  AGE.car = B.material;
   // ambulancias (furgoneta blanca con franja)
   const vanG = mk([[5.2, 1.9, 2.1, 0, 1.35, 0], [1.4, 1.2, 2.06, 2.9, .95, 0], [1.5, .25, 2.12, -.3, 1.45, 0]]);
   const V = new THREE.InstancedMesh(vanG, std(0xffffff, .5, .2), Math.max(1, vans.length)); const VW = new THREE.InstancedMesh(g.wheels, std(0x141414, .9), Math.max(1, vans.length));
@@ -570,6 +760,7 @@ function buildCars() {
   vans.forEach(([x, z, ry, burnt, flip], i) => { place(x, z, ry, false, false); V.setMatrixAt(i, m); VW.setMatrixAt(i, m); stripe.setMatrixAt(i, m); const ca = Math.abs(Math.cos(ry)), sa = Math.abs(Math.sin(ry)); addBox(x - 3.5 * ca - 1.1 * sa, x + 3.5 * ca + 1.1 * sa, z - 3.5 * sa - 1.1 * ca, z + 3.5 * sa + 1.1 * ca, 2.4); });
   if (!vans.length) { V.visible = VW.visible = stripe.visible = false; }
   [V, VW, stripe].forEach(im => { im.castShadow = true; im.receiveShadow = true; scene.add(im); });
+  AGE.van = V.material;
 }
 function buildLamps() {
   const pole = mergeGeometries([new THREE.CylinderGeometry(.09, .13, 8, 8).translate(0, 4, 0), new THREE.CylinderGeometry(.05, .05, 2.4, 6).rotateZ(Math.PI / 2).translate(-1.1, 7.9, 0), new THREE.BoxGeometry(.8, .16, .36).translate(-2.3, 7.85, 0)]);
@@ -815,14 +1006,14 @@ export function buildWorld(sc) {
       const open = iz === -1 && ix === openIx;
       const w = open ? R(22, 26) : R(20, 27), d = open ? R(22, 26) : R(20, 27), h = R(12, 24) + tall * tall * R(20, 90);
       const type = h > 60 ? pick(['glass', 'glass', 'office']) : pick(['office', 'apt', 'brick', 'office', 'apt']);
-      building(x, z, w, d, h, type, k++, open);
+      building(x, z, w, d, h, type, k++, open, iz ? (iz > 0 ? 0 : Math.PI) : ix ? (ix > 0 ? Math.PI / 2 : -Math.PI / 2) : 0);
     }
     // escombros en los callejones entre edificios
     for (let i = 0; i < 3; i++) props.push([pick(['rubble', 'box', 'paper', 'bin', 'barrel']), cx + pick([-15.5, 15.5]), cz + R(-40, 40), R(0, 6), rnd() < .35]);
   }
   flush();
   buildSafeZone(); buildPark();
-  buildHouses(); buildShops(); buildOffices();
+  buildHouses(); buildShops(); buildOffices(); buildHollow();
   // embotellamientos: filas de autos defensa con defensa (la gente intentó huir de la ciudad)
   const jamCars = [];
   const freeAt = (px, pz, m = 4.6) => !jamCars.some(([x, z]) => Math.abs(x - px) < m && Math.abs(z - pz) < m);
@@ -893,8 +1084,75 @@ export function buildWorld(sc) {
   // grafiti en el muro de la zona segura
   wallDecal(SAFE.x - 14, 1.8, SAFE.z - SAFE.r - .5, Math.PI, 4, 2.4, 9); wallDecal(SAFE.x + 16, 1.6, SAFE.z - SAFE.r - .5, Math.PI, 3, 2, 8);
   buildTrees(); buildCars(); buildLamps(); buildClutter(); buildProps();
+  buildAging();
   // todas las calcomanías (sangre, grafiti, balazos) en una sola malla
+  // botín de los edificios huecos: al final, para no mover el orden de los objetos de partidas guardadas
+  for (const B of BLD) itemSpots.push(...B.loot);
   if (decals.length) { const dm = new THREE.Mesh(mergeGeometries(decals, false), decalMat); dm.receiveShadow = true; dm.renderOrder = 1; scene.add(dm); decals.length = 0; }
+}
+
+// ---------------------------------------------------------------- el mundo envejece: pasto, enredaderas, óxido y musgo con los días
+// Todo se prepara al inicio (posiciones fijas) y solo cambia cuánto se ve cuando pasa un día.
+const AGE = { day: -1, grass: null, gData: [], vines: null, vData: [], trees: null, tData: [], moss: null, mData: [], car: null, van: null };
+function buildAging() {
+  const r = lrng(424242);
+  const grassT = canvasTex(128, 128, (g, w, h) => { g.clearRect(0, 0, w, h); for (let i = 0; i < 70; i++) { const x = r.R(8, w - 8), hh = r.R(h * .35, h * .98), lean = r.R(-18, 18); g.strokeStyle = r.pick(['#4f6e2e', '#5f7f36', '#3e5a24', '#7a8a3e', '#6a7a38']); g.lineWidth = r.R(1.5, 3.5); g.beginPath(); g.moveTo(x, h); g.quadraticCurveTo(x + lean * .3, h - hh * .6, x + lean, h - hh); g.stroke(); } });
+  const vineT = canvasTex(128, 256, (g, w, h) => { g.clearRect(0, 0, w, h); for (let k = 0; k < 4; k++) { let x = r.R(20, w - 20), y = h; g.strokeStyle = '#3a4a22'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); while (y > 10) { x += r.R(-9, 9); y -= r.R(8, 16); g.lineTo(x, y); } g.stroke(); } for (let i = 0; i < 520; i++) { const y = h * Math.pow(r(), .7); g.fillStyle = r.pick(['#3d5a26', '#4e6e2e', '#2f4a1e', '#5a7a34']); g.beginPath(); g.ellipse(r.R(6, w - 6), h - y, r.R(3, 7), r.R(2, 5), r.R(0, 3), 0, 7); g.fill(); } });
+  const gM = new THREE.MeshStandardMaterial({ map: grassT, alphaTest: .45, side: THREE.DoubleSide, roughness: .95 });
+  const vM = new THREE.MeshStandardMaterial({ map: vineT, alphaTest: .4, roughness: .95, polygonOffset: true, polygonOffsetFactor: -2 });
+  const tuft = mergeGeometries([0, 1, 2].map(i => new THREE.PlaneGeometry(.8, .55).translate(0, .275, 0).rotateY(i * Math.PI / 3)), false);
+  // pasto: grietas de banquetas y calles, más tarde alrededor de los carros
+  const G0 = AGE.gData, nearSafe = (x, z) => Math.abs(x - SAFE.x) < SAFE.r + 6 && Math.abs(z - SAFE.z) < SAFE.r + 6;
+  for (let i = -HALF; i <= HALF; i += GRID) for (let t = -HALF + 2; t < HALF - 2; t += r.R(1.6, 4.2)) {
+    for (const horiz of [true, false]) {
+      const side = r() < .5 ? -1 : 1, o = r() < .7 ? side * (ROAD / 2 + r.R(.15, WALK - .2)) : r.R(-ROAD / 2 + .6, ROAD / 2 - .6);
+      const x = horiz ? t : i + o, z = horiz ? i + o : t; if (nearSafe(x, z)) continue;
+      const th = r(), n = 1 + Math.floor(r() * 3); for (let k = 0; k < n; k++) G0.push([x + r.R(-.5, .5), z + r.R(-.5, .5), Math.min(1, th + k * r.R(.02, .12)), r.R(.6, 1.15), r() * 6]);
+      if (r() < .45) AGE.mData.push([x + r.R(-1, 1), z + r.R(-1, 1), r(), r.R(1.2, 3.2), r() * 6]);
+    }
+  }
+  for (const [x, z, ry, burnt, flip] of cars) for (let k = 0; k < 7; k++) { const a = r() * 6.28, d = r.R(1.2, 2.8); G0.push([x + Math.cos(a) * d * 1.4, z + Math.sin(a) * d, r.R(.45, 1), r.R(.9, 1.35), r() * 6]); }
+  AGE.mData.sort((a, b) => a[2] - b[2]);
+  const mossT = canvasTex(128, 128, (g, w, h) => { g.clearRect(0, 0, w, h); for (let i = 0; i < 60; i++) { const x = r.R(20, w - 20), y = r.R(20, h - 20), rr = r.R(6, 22); const gr = g.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, r.pick(['rgba(70,96,40,.95)', 'rgba(88,110,48,.9)', 'rgba(60,80,36,.9)'])); gr.addColorStop(1, 'rgba(70,96,40,0)'); g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); } });
+  AGE.moss = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: mossT, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3 }), Math.max(1, AGE.mData.length)); AGE.moss.count = 0; AGE.moss.frustumCulled = false; AGE.moss.renderOrder = 1; scene.add(AGE.moss);
+  G0.sort((a, b) => a[2] - b[2]);
+  AGE.grass = new THREE.InstancedMesh(tuft, gM, G0.length); AGE.grass.count = 0; AGE.grass.frustumCulled = false; scene.add(AGE.grass);
+  // enredaderas en las paredes de los edificios huecos
+  for (const B of BLD) {
+    const door = B.rooms[0].door.out; const faces = [[0, 1, B.w, B.d], [0, -1, B.w, B.d], [1, 0, B.d, B.w], [-1, 0, B.d, B.w]];
+    for (const [nx, nz, len, dep] of faces) for (let k = 0; k < 5; k++) {
+      const u = r.R(-len / 2 + 1.5, len / 2 - 1.5), x = B.x + (nx ? nx * (dep / 2 + .07) : u), z = B.z + (nz ? nz * (dep / 2 + .07) : u);
+      if (Math.hypot(x - door.x, z - door.z) < 3.2) continue;
+      const hh = r.R(3, Math.min(11, B.h - 1)); AGE.vData.push([x, z, r.R(.28, 1), Math.atan2(nx, nz), r.R(1.6, 3.2), hh]);
+    }
+  }
+  AGE.vData.sort((a, b) => a[2] - b[2]);
+  AGE.vines = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).translate(0, .5, 0), vM, Math.max(1, AGE.vData.length)); AGE.vines.count = 0; AGE.vines.frustumCulled = false; scene.add(AGE.vines);
+  // arbolitos que rompen el asfalto (después de varios meses)
+  const tg = mergeGeometries([new THREE.CylinderGeometry(.04, .07, 1.2, 5).translate(0, .6, 0).toNonIndexed(), new THREE.IcosahedronGeometry(.55, 0).translate(0, 1.45, 0)], false);
+  const tc = new Float32Array(tg.attributes.position.count * 3); for (let i = 0; i < tg.attributes.position.count; i++) { const leaf = tg.attributes.position.getY(i) > 1.05; tc.set(leaf ? [.32, .45, .2] : [.36, .27, .18], i * 3); } tg.setAttribute('color', new THREE.BufferAttribute(tc, 3));
+  for (let n = 0; n < 260; n++) { const p = { x: 0, z: 0 }; const i = -HALF + Math.floor(r() * 7) * GRID, t = r.R(-HALF + 5, HALF - 5), o = r.R(-ROAD / 2 - WALK + .5, ROAD / 2 + WALK - .5); if (r() < .5) { p.x = t; p.z = i + o; } else { p.x = i + o; p.z = t; } if (nearSafe(p.x, p.z)) continue; AGE.tData.push([p.x, p.z, r.R(.55, 1), r.R(.8, 1.6), r() * 6]); }
+  AGE.tData.sort((a, b) => a[2] - b[2]);
+  AGE.trees = new THREE.InstancedMesh(tg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 }), AGE.tData.length); AGE.trees.count = 0; AGE.trees.castShadow = true; AGE.trees.frustumCulled = false; scene.add(AGE.trees);
+}
+const _am = new THREE.Matrix4(), _aq = new THREE.Quaternion(), _av = new THREE.Vector3(), _as = new THREE.Vector3(), _ae = new THREE.Euler(), WHITE = new THREE.Color(0xffffff);
+// día de juego -> cómo se ve la ciudad (se llama cuando cambia el día)
+export function setWorldAge(day) {
+  day = Math.max(0, Math.floor(day)); if (day === AGE.day || !AGE.grass) return; AGE.day = day;
+  const g = Math.min(1, Math.max(0, (day - 5) / 360));           // vegetación
+  const rust = Math.min(1, Math.max(0, (day - 30) / 300));       // óxido de los carros
+  const show = (im, data, lim, fill) => { let k = 0; for (const d of data) { if (d[2] > lim) break; fill(d, lim - d[2]); im.setMatrixAt(k++, _am); } im.count = k; im.instanceMatrix.needsUpdate = true; };
+  show(AGE.grass, AGE.gData, g, ([x, z, th, s, ry], since) => { const grow = s * (.3 + Math.min(.85, since * 4 + g * .45)); _am.compose(_av.set(x, .02, z), _aq.setFromEuler(_ae.set(0, ry, 0)), _as.set(grow, grow * (1 + g * .6), grow)); });
+  show(AGE.moss, AGE.mData, g * 1.1, ([x, z, th, s, ry], since) => { const k = s * Math.min(1, .4 + since * 4); _am.compose(_av.set(x, .05 + th * .004, z), _aq.setFromEuler(_ae.set(0, ry, 0)), _as.set(k, 1, k)); });
+  show(AGE.vines, AGE.vData, g, ([x, z, th, ry, w, h], since) => { const k = Math.min(1, since * 4 + .25); _am.compose(_av.set(x, 0, z), _aq.setFromEuler(_ae.set(0, ry, 0)), _as.set(w, h * k, 1)); });
+  show(AGE.trees, AGE.tData, g, ([x, z, th, s, ry], since) => { const k = s * Math.min(1.6, .3 + since * 3); _am.compose(_av.set(x, 0, z), _aq.setFromEuler(_ae.set(0, ry, 0)), _as.set(k, k, k)); });
+  if (AGE.car) { AGE.car.color.lerpColors(WHITE, new THREE.Color(0x8a5434), rust * .85); AGE.car.roughness = .38 + rust * .55; AGE.car.metalness = .6 - rust * .4; AGE.car.clearcoat = .8 * (1 - rust); }
+  if (AGE.van) AGE.van.color.lerpColors(WHITE, new THREE.Color(0xa88c6a), rust * .55);
+  // fachadas y planta baja más sucias y con musgo; vidrios opacos de polvo
+  const moss = new THREE.Color(0xa9b096);
+  for (const m of Object.values(FAC)) m.color.lerpColors(WHITE, moss, g * .6);
+  if (hollowM) hollowM.ext.color.lerpColors(WHITE, moss, g * .45);
+  glassMat.opacity = .2 + g * .3; glassMat.color.lerpColors(new THREE.Color(0xa8bcc6), new THREE.Color(0x8a8a6a), g * .7);
 }
 
 // punto aleatorio en una calle (para zombies)

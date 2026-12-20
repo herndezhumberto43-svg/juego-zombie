@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { R, clamp, damp, collide, buildGrid, rayBoxes, rayHit, setSeed, groundAt } from './util.js';
-import { buildWorld, updateWorld, interiors, itemSpots, SAFE, PARK, roadPoint, HALF, GRID, ROAD, blocks, fires, decalGeo, decalMat, addFire, SZ, updateSafeZone, checkpoints } from './world.js';
+import { buildWorld, updateWorld, interiors, itemSpots, SAFE, PARK, roadPoint, HALF, GRID, ROAD, blocks, fires, decalGeo, decalMat, addFire, SZ, updateSafeZone, checkpoints, rampAt, buildingUsable, setBuildingHooks, updateBuildings, setWorldAge } from './world.js';
 import * as T from './terrain.js';
 import { initZombies, spawnZombie, spawnCorpse, updateZombies, rayZombies, damage, noise, zombies, validSpawn, ZMOD, setNav } from './zombies.js';
 import * as A from './audio.js';
@@ -153,6 +153,8 @@ function makeItem(s) {
   return { ...s, mesh: m, taken: false };
 }
 const items = itemSpots.map(s => ({ ...makeItem(s), city: true }));
+// solo se dibujan los objetos cercanos (cientos de latas y botiquines por la ciudad)
+function cullItems() { const p = player.pos; for (const it of items) if (!it.taken) it.mesh.visible = (!it.city || cityShown) && Math.abs(it.x - p.x) < 80 && Math.abs(it.z - p.z) < 80; }
 // escopetas en algunos retenes de policía (si ya tienes una, te dan cartuchos)
 checkpoints.slice(0, 4).forEach(c => items.push(makeItem({ kind: 'shotgun', x: c.x + 1.2, y: .02, z: c.z - 1 })));
 
@@ -177,6 +179,11 @@ T.initTerrain(scene, { quality: q0, models: gAnimals, hooks: {
   // infectados que esperan dentro de un edificio: aparecen cuando te acercas
   spawn: (x, z, mil) => { if (!dormant.some(d => Math.abs(d.x - x) < 1 && Math.abs(d.z - z) < 1)) dormant.push({ x, z, mil }); },
 } });
+// edificios del centro: infectados encerrados y la escotilla de la azotea
+setBuildingHooks({
+  spawn: (x, z) => { if (!dormant.some(d => Math.abs(d.x - x) < 1 && Math.abs(d.z - z) < 1)) dormant.push({ x, z }); },
+  teleport: (x, y, z, msg) => { player.pos.set(x, y, z); player.vy = 0; player.vel.set(0, 0, 0); A.step(false, true); if (msg) toast(msg, 3.5); },
+});
 T.buildCitySilhouette(blocks);
 const worldMap = T.worldMapCanvas(isTouch ? 320 : 400);
 T.updateTerrain(new THREE.Vector3(SAFE.x, 0, SAFE.z), 0, 0, true);
@@ -483,6 +490,7 @@ let nearest = null, work = null; // work: acción con tiempo (talar, retirar esc
 function findUsable() {
   let best = null, bd = 2.0;
   for (const it of items) { if (it.taken) continue; const d = Math.hypot(it.x - player.pos.x, it.z - player.pos.z); if (d < bd && Math.abs(it.y - player.pos.y - 1) < 1.3) { bd = d; best = { type: 'item', it, label: 'Recoger ' + ITEM[it.kind].name }; } }
+  if (!best) { const c = buildingUsable(player.pos); if (c) best = { type: 'colony', c, label: c.label }; }
   if (!best) { const c = C.usable(player.pos); if (c) best = { type: 'colony', c, label: c.label }; }
   if (!best) for (const w of T.wells) if (Math.hypot(w.x - player.pos.x, w.z - player.pos.z) < 2.2) best = { type: 'drink', label: 'Sacar agua del pozo y beber' };
   if (!best && T.inWater(player.pos.x, player.pos.z)) best = { type: 'drink', label: 'Beber agua' };
@@ -519,7 +527,7 @@ function hitPlayer(amount, src) {
   if (!player.alive) return;
   if (PREFS.vib && isTouch) navigator.vibrate?.(amount > 12 ? 70 : 40);
   player.hp -= amount; dmgFlash = 1; A.hurt(); recoil += .03; bloodOv = Math.min(1, bloodOv + .55); groundSplat.add(new THREE.Vector3(player.pos.x + R(-.5, .5), player.pos.y + .05, player.pos.z + R(-.5, .5)), UPV, R(.4, .7));
-  if (player.hp <= 0) die(src === 'raider' ? 'Te mataron unos saqueadores.' : 'Te alcanzaron los infectados.');
+  if (player.hp <= 0) die(src === 'raider' ? 'Te mataron unos saqueadores.' : src === 'fall' ? 'Caíste desde muy alto.' : 'Te alcanzaron los infectados.');
 }
 function die(why) {
   player.alive = false; player.hp = 0; updateHUD();
@@ -533,7 +541,7 @@ let started = false, paused = false, loaded = { save: null, backup: null, guest:
 const NCITY = itemSpots.length; // objetos de la ciudad (siempre en el mismo orden): se guarda cuáles ya tomaste
 function saveBody() {
   const P = player;
-  return { gameMin: Math.round(gameMin * 10) / 10, p: { x: +P.pos.x.toFixed(2), z: +P.pos.z.toFixed(2), hp: Math.round(P.hp), food: Math.round(P.food), water: Math.round(P.water), energy: Math.round(P.energy), mag: P.mag, reserve: P.reserve, inv: { ...P.inv }, kills: P.kills, weapon: P.weapon, owned: { ...P.owned }, mags: { ...P.mags }, ammo: { ...P.ammo }, sk: { ...P.sk } },
+  return { gameMin: Math.round(gameMin * 10) / 10, p: { x: +P.pos.x.toFixed(2), y: +P.pos.y.toFixed(2), z: +P.pos.z.toFixed(2), hp: Math.round(P.hp), food: Math.round(P.food), water: Math.round(P.water), energy: Math.round(P.energy), mag: P.mag, reserve: P.reserve, inv: { ...P.inv }, kills: P.kills, weapon: P.weapon, owned: { ...P.owned }, mags: { ...P.mags }, ammo: { ...P.ammo }, sk: { ...P.sk } },
     col: C.serialize(), taken: items.slice(0, NCITY).map((it, i) => it.taken ? i : -1).filter(i => i >= 0) };
 }
 async function writeSave(force = false) {
@@ -558,7 +566,7 @@ function continueGame(sv) {
   if (d.p.owned) { Object.assign(player.owned, d.p.owned); Object.assign(player.mags, d.p.mags); Object.assign(player.ammo, d.p.ammo); player.weapon = player.owned[d.p.weapon] ? d.p.weapon : 'pistol'; }
   else { player.owned.rifle = true; player.weapon = 'rifle'; player.mags.rifle = d.p.mag; player.ammo.rifle = d.p.reserve; } // partida de antes de las armas nuevas
   muzzleTip = gunMesh[player.weapon].userData.tip;
-  player.pos.set(d.p.x, T.walkHeight(d.p.x, d.p.z), d.p.z); T.updateTerrain(player.pos, 0, 0, true);
+  player.pos.set(d.p.x, Math.max(T.walkHeight(d.p.x, d.p.z), d.p.y || 0), d.p.z); player.vy = 0; T.updateTerrain(player.pos, 0, 0, true); updateBuildings(player.pos);
   for (const i of d.taken) { const it = items[i]; if (it && i < NCITY && !it.taken) { it.taken = true; scene.remove(it.mesh); } }
   try { C.load(d.col); } catch (e) { console.warn('colonia', e); C.newGame(); }
   updateHUD(); startGame(`Día ${Math.floor(gameMin / 1440) + 1}. Continúas donde te quedaste.`);
@@ -736,7 +744,7 @@ const clock = new THREE.Clock();
 const stanceK = [0, 0, 0]; let crawlPh = 0; const cl0 = () => new THREE.Vector3(Math.cos(player.heading), 0, -Math.sin(player.heading));
 let weakK = 0; const warned = { food: 0, water: 0 };
 function needWarn(k, a, b, c) { const v = player[k], lvl = v <= 0 ? 3 : v < 12 ? 2 : v < 30 ? 1 : 0; if (lvl > warned[k]) { toast([, a, b, c][lvl], 3.5); } warned[k] = lvl; }
-let saveT = 45, gameMin = 8 * 60, t = 0, stepT = 0, spawnT = 0, hudT = 0, mmT = 0, indoorNow = null, prevIndoor = null;
+let bldT = 0, saveT = 45, gameMin = 8 * 60, t = 0, stepT = 0, spawnT = 0, hudT = 0, mmT = 0, indoorNow = null, prevIndoor = null;
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(); let camDist = 3.2;
 const tmpV = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
 // inicial: zombies alrededor de la ciudad
@@ -799,9 +807,9 @@ function frame() {
   collide(player.pos, .38);
   const WL = T.WORLD - 15; if (Math.abs(player.pos.x) > WL || Math.abs(player.pos.z) > WL) { player.pos.x = clamp(player.pos.x, -WL, WL); player.pos.z = clamp(player.pos.z, -WL, WL); if (!player._edgeMsg) { toast('No puedes ir más lejos: aquí termina el mapa', 2.5); player._edgeMsg = true; } } else player._edgeMsg = false;
   // salto y gravedad; terreno, puente y cosas bajas (bancas, cajas, barreras)
-  player.ground = Math.max(groundAt(player.pos.x, player.pos.z, player.pos.y), T.walkHeight(player.pos.x, player.pos.z));
+  player.ground = Math.max(groundAt(player.pos.x, player.pos.z, player.pos.y), T.walkHeight(player.pos.x, player.pos.z), rampAt(player.pos.x, player.pos.z, player.pos.y));
   if (player.vy === 0 && player.pos.y > player.ground && player.pos.y - player.ground < .45) player.pos.y = player.ground; // bajando una pendiente
-  if (player.vy !== 0 || player.pos.y > player.ground) { player.vy -= 12 * dt; player.pos.y += player.vy * dt; if (player.pos.y <= player.ground) { if (player.vy < -3) A.step(true, !!indoorNow); player.pos.y = player.ground; player.vy = 0; } }
+  if (player.vy !== 0 || player.pos.y > player.ground) { player.vy -= 12 * dt; player.pos.y += player.vy * dt; if (player.pos.y <= player.ground) { if (player.vy < -3) A.step(true, !!indoorNow); if (player.vy < -11.5) hitPlayer(Math.round((-player.vy - 10.5) * 7), 'fall'); player.pos.y = player.ground; player.vy = 0; } }
   else player.pos.y = player.ground;
   const airborne = player.pos.y > player.ground + .05;
   const hs = Math.hypot(player.vel.x, player.vel.z);
@@ -923,7 +931,7 @@ function frame() {
 
   // ---- cámara (sobre el hombro) con choque contra paredes
   indoorNow = null;
-  for (const r of interiors) if (player.pos.x > r.x0 && player.pos.x < r.x1 && player.pos.z > r.z0 && player.pos.z < r.z1) { indoorNow = r; break; }
+  for (const r of interiors) if (player.pos.x > r.x0 && player.pos.x < r.x1 && player.pos.z > r.z0 && player.pos.z < r.z1 && player.pos.y >= (r.y0 ?? -50) - .5 && player.pos.y < r.h) { indoorNow = r; break; }
   const tight = indoorNow && indoorNow.kind !== 'big';
   const wantDist = tight ? (aimBlend > .5 ? 1.3 : 1.9) : (aimBlend > .5 ? 1.7 : 3.3);
   camDist = damp(camDist, wantDist, 6, dt);
@@ -937,7 +945,7 @@ function frame() {
   if (lp > .01) { const hitP = rayBoxes(headPivot, toPivot.clone().normalize(), lp + .2); if (hitP < lp + .2) pivot.copy(headPivot).addScaledVector(toPivot.normalize(), Math.max(0, hitP - .22)); }
   const hitD = rayBoxes(pivot, back, want + .3); if (hitD < want + .3) want = Math.max(.35, hitD - .3);
   camPos.copy(pivot).addScaledVector(back, want);
-  if (indoorNow) camPos.y = Math.min(camPos.y, indoorNow.h - .3);
+  if (indoorNow) camPos.y = clamp(camPos.y, (indoorNow.y0 || 0) + .35, indoorNow.h - .3);
   camPos.y = Math.max(camPos.y, .35, T.heightAt(camPos.x, camPos.z) + .45, T.WATER_Y + .3);
   camera.position.copy(camPos);
   camLook.copy(pivot).addScaledVector(back, -10); camera.lookAt(camLook);
@@ -1057,20 +1065,21 @@ function frame() {
   const outK = clamp((Math.max(Math.abs(player.pos.x), Math.abs(player.pos.z)) - 380) / 260, 0, 1);
   scene.fog.density = .0075 - .0042 * outK + .009 * W.rain;
   updateRain(dt, camera.position, indoorNow);
-  const showCity = !T.cityHidden(player.pos); if (showCity !== cityShown) { cityShown = showCity; for (const o of cityObjs) o.visible = showCity; for (const it of items) if (it.city && !it.taken) it.mesh.visible = showCity; }
+  const showCity = !T.cityHidden(player.pos); if (showCity !== cityShown) { cityShown = showCity; for (const o of cityObjs) o.visible = showCity; cullItems(); }
   const zn = T.zoneName(player.pos.x, player.pos.z); if (zn !== zoneNow) zoneNow = zn;
   A.setFire(Math.max(C.state.fire ? clamp(1 - Math.hypot(player.pos.x - SAFE.x, player.pos.z - SAFE.z) / 18, 0, 1) : 0, clamp(1 - nearFire / 16, 0, 1)));
 
   // ---- HUD
   toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show');
-  hudT -= dt; if (hudT <= 0) { hudT = .5; updateHUD(); drawObjective(); saveT -= .5; if (saveT <= 0 && alive && !zombies.some(z => z.alive && z.state === 'chase' && z.obj.position.distanceTo(player.pos) < 20)) { saveT = 45; writeSave(); } const day = Math.floor(gameMin / 1440) + 1; const hh = Math.floor(hr), mi = Math.floor(gameMin % 60); $('clock').innerHTML = `<b>DÍA ${day}</b>${String(hh).padStart(2, '0')}:${String(mi).padStart(2, '0')}${$('clock').dataset.w ? `<span class="weather">${$('clock').dataset.w}</span>` : ''}`; }
+  hudT -= dt; if (hudT <= 0) { hudT = .5; setWorldAge(gameMin / 1440); updateHUD(); drawObjective(); saveT -= .5; if (saveT <= 0 && alive && !zombies.some(z => z.alive && z.state === 'chase' && z.obj.position.distanceTo(player.pos) < 20)) { saveT = 45; writeSave(); } const day = Math.floor(gameMin / 1440) + 1; const hh = Math.floor(hr), mi = Math.floor(gameMin % 60); $('clock').innerHTML = `<b>DÍA ${day}</b>${String(hh).padStart(2, '0')}:${String(mi).padStart(2, '0')}${$('clock').dataset.w ? `<span class="weather">${$('clock').dataset.w}</span>` : ''}`; }
   mmT -= dt; if (mmT <= 0) { mmT = .1; drawMinimap(); }
+  bldT -= dt; if (bldT <= 0) { bldT = .3; updateBuildings(player.pos); cullItems(); }
 
   if (window.__cam) { camera.position.copy(window.__cam.p); camera.lookAt(window.__cam.l); sky.position.copy(camera.position); } // cámara libre (solo pruebas y fotos)
   renderer.render(scene, camera);
   window.STATS = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, z: zombies.length };
 }
 resize();
-window.GAME = { W, setRain, ZMOD, T, RA, WPN, switchWeapon, giveWeapon, swing, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys, PB, C, SZ, setGameMin: m => gameMin = m, getWork: () => work, writeSave, ACCT, UIX, saveBody, loaded: () => loaded, prefs: () => PREFS };
+window.GAME = { setAge: d => setWorldAge(d), W, setRain, ZMOD, T, RA, WPN, switchWeapon, giveWeapon, swing, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys, PB, C, SZ, setGameMin: m => gameMin = m, getWork: () => work, writeSave, ACCT, UIX, saveBody, loaded: () => loaded, prefs: () => PREFS };
 window.READY = true;
 frame();
