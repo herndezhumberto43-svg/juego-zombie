@@ -798,7 +798,7 @@ const clock = new THREE.Clock();
 const stanceK = [0, 0, 0]; let crawlPh = 0; const cl0 = () => new THREE.Vector3(Math.cos(player.heading), 0, -Math.sin(player.heading));
 let weakK = 0; const warned = { food: 0, water: 0 };
 function needWarn(k, a, b, c) { const v = player[k], lvl = v <= 0 ? 3 : v < 12 ? 2 : v < 30 ? 1 : 0; if (lvl > warned[k]) { toast([, a, b, c][lvl], 3.5); } warned[k] = lvl; }
-let bldT = 0, saveT = 45, gameMin = 8 * 60, t = 0, stepT = 0, spawnT = 0, hudT = 0, mmT = 0, indoorNow = null, prevIndoor = null;
+let ambT = 0, bldT = 0, saveT = 45, gameMin = 8 * 60, t = 0, stepT = 0, spawnT = 0, hudT = 0, mmT = 0, indoorNow = null, prevIndoor = null;
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(); let camDist = 3.2;
 const tmpV = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
 // inicial: zombies alrededor de la ciudad
@@ -1123,6 +1123,13 @@ function frame() {
   updateRain(dt, camera.position, indoorNow);
   const showCity = !T.cityHidden(player.pos); if (showCity !== cityShown) { cityShown = showCity; for (const o of cityObjs) o.visible = showCity; cullItems(); }
   const zn = T.zoneName(player.pos.x, player.pos.z); if (zn !== zoneNow) zoneNow = zn;
+  // ---- sonido ambiente: pájaros de día, grillos y búhos de noche, ciudad muerta, ranas cerca del agua
+  if ((ambT -= dt) <= 0) {
+    ambT = 1.5; const hr = (gameMin / 60) % 24, px = player.pos.x, pz = player.pos.z;
+    const day = clamp(Math.min(hr - 5.5, 19.5 - hr) / 1.2, 0, 1), cheb = Math.max(Math.abs(px), Math.abs(pz));
+    let water = 0; for (const [dx, dz] of [[0, 0], [25, 0], [-25, 0], [0, 25], [0, -25]]) if (T.inWater(px + dx, pz + dz)) water += .2;
+    A.setAmbience({ day, night: 1 - day, rain: W.rain, indoor: !!indoorNow, rural: clamp((cheb - 380) / 250, 0, 1), forest: 0, water });
+  }
   A.setFire(Math.max(C.state.fire ? clamp(1 - Math.hypot(player.pos.x - SAFE.x, player.pos.z - SAFE.z) / 18, 0, 1) : 0, clamp(1 - nearFire / 16, 0, 1)));
 
   // ---- HUD

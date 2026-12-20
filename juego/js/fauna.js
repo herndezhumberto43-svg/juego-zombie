@@ -137,12 +137,15 @@ export function makeAnimal(kind, x, z, opt = {}) {
 export function removeAnimal(a) { CTX.scene.remove(a.obj); a.rig.mesh.geometry.dispose(); a.rig.mesh.skeleton.dispose?.(); }
 
 const _pp = new THREE.Vector3();
+const CALL = { cow: ['moo', .025], chicken: ['cluck', .12], pig: ['oink', .05], crow: ['caw', .04], deer: ['deer', .006], dog: ['bark', .012] };
 export function updateFauna(a, dt) {
   const S = a.S, p = a.obj.position, pl = CTX.player(); _pp.copy(pl.pos);
   const dx = p.x - _pp.x, dz = p.z - _pp.z, d = Math.hypot(dx, dz);
   if (!a.alive) { animate(a, dt, d); return; }
   if (d > 220) return;
   a.t -= dt; a.bite -= dt; let want = 0, target = a.heading;
+  // sonidos de vez en cuando (las vacas mugen, las gallinas cacarean...)
+  if (d < 70 && Math.random() < dt * (CALL[a.kind]?.[1] || 0)) CTX.sound?.(CALL[a.kind][0], p);
   const see = S.see * (pl.crouch ? .55 : 1);
   // perros: algunas jaurías cazan al jugador
   if (S.dog && a.pack?.hungry && pl.alive && a.state !== 'flee') {

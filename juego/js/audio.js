@@ -149,14 +149,66 @@ function startAmbient() {
   const fn = noiseSrc(); const fh = ctx.createBiquadFilter(); fh.type = 'bandpass'; fh.frequency.value = 2400; fh.Q.value = .6;
   fireGain = ctx.createGain(); fireGain.gain.value = 0; fn.connect(fh).connect(fireGain).connect(amb); fn.start();
   setInterval(() => { if (fireGain && fireGain.gain.value > .02 && enabled) click(rand(1500, 4000), fireGain.gain.value * 2.2, .02, amb); }, 90);
+  // grillos: un tono agudo que se prende y apaga a ritmo (de noche, en el campo)
+  const co = ctx.createOscillator(); co.type = 'sine'; co.frequency.value = 4400;
+  const cg = ctx.createGain(); cg.gain.value = 0; const pulse = ctx.createOscillator(); pulse.type = 'square'; pulse.frequency.value = 18;
+  const pg = ctx.createGain(); pg.gain.value = .5; const pd = ctx.createConstantSource ? ctx.createConstantSource() : null;
+  const chirp = ctx.createGain(); chirp.gain.value = 0; pulse.connect(pg).connect(chirp.gain); if (pd) { pd.offset.value = .5; pd.connect(chirp.gain); pd.start(); }
+  co.connect(chirp).connect(cg).connect(amb); co.start(); pulse.start(); cricketGain = cg;
+  // el canto de los grillos va en ráfagas
+  setInterval(() => { if (!cricketGain) return; const t = ctx.currentTime; const v = AMB.crickets * .05; cricketGain.gain.cancelScheduledValues(t); cricketGain.gain.setTargetAtTime(v, t, .05); cricketGain.gain.setTargetAtTime(v * .15, t + rand(.4, .9), .08); }, 1300);
   const distant = () => {
-    if (enabled) {
-      const k = Math.random();
-      if (k < .5) siren(); else crow();
-    }
-    setTimeout(distant, rand(22000, 45000));
+    if (enabled) ambientEvent();
+    setTimeout(distant, rand(5000, 11000));
   };
-  setTimeout(distant, 6000);
+  setTimeout(distant, 4000);
+}
+// estado del ambiente que manda el juego: hora, lluvia, adentro, qué tan lejos de la ciudad, bosque
+const AMB = { day: 1, night: 0, rain: 0, indoor: false, rural: 0, forest: 0, crickets: 0, water: 0 };
+let cricketGain = null;
+export function setAmbience(o) {
+  Object.assign(AMB, o);
+  const quiet = (AMB.indoor ? .25 : 1) * (1 - Math.min(1, AMB.rain) * .8);
+  AMB.crickets = AMB.night * (.35 + .65 * AMB.rural) * quiet;
+  if (windGain && ctx) windGain.gain.setTargetAtTime((AMB.indoor ? .06 : .14 + .1 * AMB.rural + .12 * Math.min(1, AMB.rain)), ctx.currentTime, .8);
+}
+function ambientEvent() {
+  const out = AMB.indoor ? .35 : 1, rain = Math.min(1, AMB.rain);
+  const k = Math.random(), rural = AMB.rural, city = 1 - rural;
+  if (AMB.day > .5 && rain < .5) {
+    // de día: pájaros (más en el campo y el bosque)
+    if (k < (.35 + .45 * rural + .2 * AMB.forest) * out) { birdSong(rural > .5 ? 1 : .6); return; }
+    if (k < .82 && city > .3 && Math.random() < .5) { cityNoise(); return; }
+  } else if (AMB.night > .5) {
+    if (rural > .4 && k < .22) { owl(); return; }
+    if (AMB.water > .3 && k < .5) { frogs(); return; }
+  }
+  if (k < .9) { if (Math.random() < .35 + .4 * rural) farDog(); else if (city > .4 && Math.random() < .4) siren(); else crow(); }
+  else if (city > .3) cityNoise();
+}
+// sonidos a lo lejos, sin dirección fija
+function far() { const g = ctx.createGain(); g.gain.value = AMB.indoor ? .4 : 1; const pn = ctx.createStereoPanner ? ctx.createStereoPanner() : null; if (pn) { pn.pan.value = rand(-.9, .9); g.connect(pn).connect(amb); } else g.connect(amb); g.connect(verb); return g; }
+function chirpAt(dest, t, f0, f1, dur, vol, type = 'sine') {
+  const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  const g = ctx.createGain(); env(g, t, Math.min(.015, dur * .3), vol, dur); o.connect(g).connect(dest); o.start(t); o.stop(t + dur + .05);
+}
+function birdSong(v) {
+  const dest = far(), t0 = ctx.currentTime, kind = Math.floor(rand(0, 4)), base = rand(2400, 4200);
+  if (kind === 0) for (let i = 0; i < 4 + rand(0, 5); i++) chirpAt(dest, t0 + i * .11, base, base * 1.4, .07, .05 * v);
+  else if (kind === 1) { chirpAt(dest, t0, base * 1.2, base * .8, .35, .05 * v); chirpAt(dest, t0 + .45, base * 1.1, base * .7, .3, .04 * v); }
+  else if (kind === 2) for (let i = 0; i < 3; i++) { chirpAt(dest, t0 + i * .5, base, base * 1.6, .12, .045 * v); chirpAt(dest, t0 + i * .5 + .14, base * 1.6, base * .9, .15, .04 * v); }
+  else { const f = rand(1400, 1900); chirpAt(dest, t0, f, f * .9, .5, .045 * v, 'triangle'); chirpAt(dest, t0 + .6, f * 1.1, f, .45, .04 * v, 'triangle'); }
+  if (Math.random() < .5) setTimeout(() => enabled && birdSong(v * .7), rand(900, 2200));
+}
+function owl() { const dest = far(), t = ctx.currentTime, f = rand(330, 390); chirpAt(dest, t, f, f * .92, .35, .06); chirpAt(dest, t + .55, f, f * .9, .22, .05); chirpAt(dest, t + .85, f * 1.02, f * .88, .6, .06); }
+function frogs() { const dest = far(); const t = ctx.currentTime; for (let i = 0; i < 6 + rand(0, 6); i++) chirpAt(dest, t + i * rand(.2, .4), rand(500, 700), rand(300, 400), .12, .05, 'square'); }
+function farDog() { const dest = far(), t = ctx.currentTime, n = 2 + Math.floor(rand(0, 4)), f = rand(420, 600); for (let i = 0; i < n; i++) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t + i * .32); o.frequency.exponentialRampToValueAtTime(f * .6, t + i * .32 + .14); const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 800; bp.Q.value = 1.4; const g = ctx.createGain(); env(g, t + i * .32, .01, .035, .14); o.connect(bp).connect(g).connect(dest); o.start(t + i * .32); o.stop(t + i * .32 + .2); } }
+// ciudad muerta: metal que cruje, una alarma de carro lejana o un vidrio
+function cityNoise() {
+  const dest = far(), t = ctx.currentTime, k = Math.random();
+  if (k < .45) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(rand(90, 140), t); o.frequency.linearRampToValueAtTime(rand(60, 90), t + 1.4); const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 600; bp.Q.value = 6; const g = ctx.createGain(); env(g, t, .3, .03, 1.2); o.connect(bp).connect(g).connect(dest); o.start(t); o.stop(t + 1.6); }
+  else if (k < .75) { for (let i = 0; i < 8; i++) { chirpAt(dest, t + i * .5, 1100, 1100, .22, .018, 'square'); chirpAt(dest, t + i * .5 + .25, 800, 800, .22, .018, 'square'); } }
+  else { const n = noiseSrc(); const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3000; const g = ctx.createGain(); env(g, t, .005, .03, .4); n.connect(hp).connect(g).connect(dest); n.start(t); n.stop(t + .5); }
 }
 function siren() {
   const t = ctx.currentTime, d = 6; const o = ctx.createOscillator(); o.type = 'triangle';
@@ -171,7 +223,7 @@ function crow() {
   }
 }
 export function setFire(v) { if (fireGain) fireGain.gain.setTargetAtTime(v * .25, ctx.currentTime, .3); }
-export function setIndoor(v) { if (windGain) windGain.gain.setTargetAtTime(v ? .06 : .22, ctx.currentTime, .5); }
+export function setIndoor(v) { setAmbience({ indoor: !!v }); }
 
 // grito lejano de infectado: largo, desgarrado, con eco de calle
 export function scream(p) {
