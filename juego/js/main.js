@@ -85,7 +85,7 @@ initZombies(scene, gSoldier, gMich, gRpm);
 
 // ---------------------------------------------------------------- jugador
 const player = { pos: new THREE.Vector3(SAFE.x + 3, 0, SAFE.z + 8), heading: Math.PI, vel: new THREE.Vector3(), running: false, crouch: false, prone: false, stance: 0, vy: 0, ground: 0,
-  hp: 100, food: 100, water: 100, energy: 100, inv: { can: 1, water: 1, med: 0 }, mat: SR.freshMat(), kills: 0, alive: true,
+  hp: 100, food: 100, water: 100, energy: 100, inv: { can: 1, water: 1, med: 0, meat: 0, cooked: 0 }, mat: SR.freshMat(), kills: 0, alive: true,
   weapon: 'pistol', owned: { pistol: true, machete: true, rifle: false, shotgun: false }, mags: { pistol: 12, rifle: 24, shotgun: 6 }, ammo: { pistol: 36, rifle: 0, shells: 0 }, sk: SKL.fresh(), seenMul: 1 };
 const lv = k => SKL.level(player.sk[k]);
 function xp(k, n) { SKL.addXP(player.sk, k, n, (key, l) => { A.pickup(); toast(`${SKL.SK[key].name} subió a nivel ${l}. ${SKL.SK[key].up}.`, 4); }); }
@@ -175,7 +175,11 @@ const smallScreen = Math.min(innerWidth, innerHeight) < 500;
 const q0 = isTouch ? (smallScreen ? 0 : 1) : 2; applyQuality(q0);
 // ---------------------------------------------------------------- mundo grande (se carga por partes)
 const dormant = [];
+const onStreet = (x, z) => { if (Math.abs(x) > HALF + ROAD / 2 || Math.abs(z) > HALF + ROAD / 2) return false; const m = v => { const r = ((v + HALF) % GRID + GRID) % GRID; return Math.min(r, GRID - r) < ROAD / 2 - 1.5; }; return m(x) || m(z); };
+let started = false, paused = false, loaded = { save: null, backup: null, guest: null };
 T.initTerrain(scene, { quality: q0, models: gAnimals, hooks: {
+  player: () => ({ pos: player.pos, crouch: player.stance > 0, alive: player.alive && started }), onStreet,
+  bite: (d) => { if (started && !paused) hitPlayer(d, 'dog'); }, sound: (k, p) => A.animal(k, p),
   item: (kind, x, y, z) => items.push(makeItem({ kind, x, y, z })),
   fire: (x, z, y, s) => addFire(x, z, y, s),
   corpse: (x, z) => { if (window.__started && Math.hypot(x - player.pos.x, z - player.pos.z) < 130 && validSpawn(x, z)) spawnCorpse(x, z); },
@@ -260,13 +264,14 @@ function drawObjective() {
 function toast(msg, s = 2.4) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); toastT = s; }
 function updateHUD() {
   for (const [k, row, bar] of statEls) { const v = clamp(player[k], 0, 100); bar.style.width = v + '%'; row.classList.toggle('low', v < 25); }
-  document.querySelectorAll('[data-slot]').forEach(el => { const n = player.inv[el.dataset.slot]; el.querySelector('em').textContent = n; el.classList.toggle('empty', !n); });
+  document.querySelectorAll('[data-slot]').forEach(el => { const n = player.inv[el.dataset.slot] + (el.dataset.slot === 'can' ? player.inv.cooked || 0 : 0); el.querySelector('em').textContent = n; el.classList.toggle('empty', !n); });
   { const w = WPN[player.weapon], n = ORDER.filter(k => player.owned[k]).length; $('ammo').innerHTML = (w.melee ? `<b class="mel">∞</b>` : `${player.mag}<small> / ${player.reserve}</small>`) + `<em>${reloading > 0 ? 'RECARGANDO…' : w.name}${n > 1 ? ' <i>⇄</i>' : ''}</em>`; }
   $('kills').textContent = 'ELIMINADOS ' + player.kills;
 }
 function useItem(k) {
   if (!player.alive || paused) return;
-  if (!player.inv[k]) { toast('No tienes ' + ITEM[k].name); return; }
+  if (!player.inv[k] && !(k === 'can' && player.inv.cooked > 0)) { toast(k === 'can' ? 'No tienes comida' : 'No tienes ' + ITEM[k].name); return; }
+  if (k === 'can' && player.inv.cooked > 0) { if (player.food > 95) return toast('No tienes hambre'); player.food = Math.min(100, player.food + 50); A.eat(); player.inv.cooked--; toast('Comiste carne asada  +50 hambre'); updateHUD(); return; }
   if (k === 'can') { if (player.food > 95) return toast('No tienes hambre'); player.food = Math.min(100, player.food + 40); A.eat(); toast('Comiste una lata  +40 hambre'); }
   if (k === 'water') { if (player.water > 95) return toast('No tienes sed'); player.water = Math.min(100, player.water + 45); A.drink(); toast('Bebiste agua  +45 sed'); }
   if (k === 'med') { if (player.hp > 95) return toast('Estás sano'); player.hp = Math.min(100, player.hp + 50); A.bandage(); toast('Te vendaste  +50 salud'); }
@@ -433,7 +438,7 @@ function ray(w, trace) {
   if (ah && ah.t > skip) {
     end = ah.p; puff(ah.p, 0x7a0a06, 7, .2, 1.8, 6); A.splat(ah.p); hitmT = .25; $('hitm').classList.add('show');
     groundSplat.add(new THREE.Vector3(ah.p.x + _d.x, T.heightAt(ah.p.x + _d.x, ah.p.z + _d.z) + .05, ah.p.z + _d.z), UPV, R(.5, .9));
-    if (T.hurtAnimal(ah.a, dmg())) toast(ah.a.name === 'Horse' ? 'Cazaste un caballo: recoge la carne' : 'Cazaste un zorro: recoge la carne', 2.6);
+    if (T.hurtAnimal(ah.a, dmg())) toast(`Cazaste ${ah.a.proc ? 'un ' + ah.a.label : ah.a.name === 'Horse' ? 'un caballo' : 'un zorro'}${ah.a.proc && !ah.a.S.meat ? '' : ': acércate y destázalo con USAR'}`, 3);
   } else if (hit.z && hit.t > skip) {
     end = hit.p; const killed = damage(hit.z, dmg(), hit.head, _d); if (shotHit !== 'head') shotHit = hit.head ? 'head' : true;
     puff(hit.p, 0x7a0a06, hit.head ? 12 : 7, .2, 1.8, 6); puff(hit.p.clone().addScaledVector(_d, .3), 0x5a0604, 4, .12, 2.6, 9); hitmT = .25; $('hitm').classList.add('show'); A.splat(hit.p);
@@ -496,6 +501,8 @@ function findUsable() {
   let best = null, bd = 2.0;
   for (const it of items) { if (it.taken) continue; const d = Math.hypot(it.x - player.pos.x, it.z - player.pos.z); if (d < bd && Math.abs(it.y - player.pos.y - 1) < 1.3) { bd = d; best = { type: 'item', it, label: 'Recoger ' + ITEM[it.kind].name }; } }
   if (!best) for (const z of zombies) { if (z.alive || z.searched || z.dead < .6) continue; const d = Math.hypot(z.obj.position.x - player.pos.x, z.obj.position.z - player.pos.z); if (d < 1.7 && d < bd + .5) { const k = z.mil || z.kind === 'soldier' ? 'soldier' : 'body'; best = { type: 'search', z, kind: k, x: z.obj.position.x, z0: z.obj.position.z, label: SR.KIND[k].label }; break; } }
+  if (!best) for (const a of T.animals) { if (a.alive || a.butchered || a.dead < .4) continue; const pa = a.obj.position, d = Math.hypot(pa.x - player.pos.x, pa.z - player.pos.z); const meat = a.proc ? a.S.meat : a.name === 'Horse' ? 6 : 1; if (d < 1.4 + a.r && (meat || a.S?.hide)) { best = { type: 'butcher', a, label: `Destazar ${a.proc ? (['vaca', 'gallina'].includes(a.label) ? 'la ' : 'el ') + a.label : a.name === 'Horse' ? 'el caballo' : 'el zorro'}` }; break; } }
+  if (!best && player.inv.meat > 0) { const f = nearFire(); if (f) best = { type: 'cook', label: `Asar carne (${player.inv.meat} cruda)` }; }
   if (!best) { const s = SR.nearSpot(player.pos); if (s) best = { type: 'search', spot: s, kind: s.kind, x: s.x, z0: s.z, label: SR.KIND[s.kind].label }; }
   if (!best) { const c = buildingUsable(player.pos); if (c) best = { type: 'colony', c, label: c.label }; }
   if (!best) { const c = C.usable(player.pos); if (c) best = { type: 'colony', c, label: c.label }; }
@@ -517,6 +524,15 @@ function use() {
     else if (it.kind === 'meat') { player.inv.can++; toast('Recogiste carne (cuenta como comida)'); }
     else { player.inv[it.kind]++; toast('Recogiste ' + ITEM[it.kind].name); }
     updateHUD();
+  } else if (nearest.type === 'butcher') {
+    if (work) return; const a = nearest.a; if (player.stance) setStance(0);
+    work = { kind: 'tend', dur: a.proc ? Math.min(5, 2 + a.S.meat * .4) : 4, t: 0, label: nearest.label, x: a.obj.position.x, z: a.obj.position.z, snd: 0, done: () => {
+      a.butchered = true; const meat = a.proc ? a.S.meat : a.name === 'Horse' ? 6 : 1, hide = a.proc ? a.S.hide : 1;
+      player.inv.meat += meat; player.mat.piel += hide; a.obj.visible = false; groundSplat.add(new THREE.Vector3(a.obj.position.x, a.obj.position.y + .05, a.obj.position.z), UPV, R(.8, 1.3));
+      A.splat?.(a.obj.position); toast(`Obtuviste ${meat} ${meat === 1 ? 'pieza' : 'piezas'} de carne cruda${hide ? ` y ${hide} ${hide === 1 ? 'piel' : 'pieles'}` : ''}. Ásala en una fogata antes de comerla.`, 4); } };
+  } else if (nearest.type === 'cook') {
+    if (work) return; if (player.stance) setStance(0); const f = nearFire();
+    work = { kind: 'fire', dur: 4, t: 0, label: 'Asando carne', x: f.x, z: f.z, snd: 0, done: () => { const n = Math.min(4, player.inv.meat); player.inv.meat -= n; player.inv.cooked += n; A.fireStart?.(); toast(`Asaste ${n} ${n === 1 ? 'pieza' : 'piezas'} de carne. Se come con el botón de comida.`, 3.5); } };
   } else if (nearest.type === 'search') {
     if (work) return; const n = nearest, d = SR.KIND[n.kind]; if (player.stance) setStance(0);
     work = { kind: d.low ? 'tend' : 'search', dur: d.dur, t: 0, label: d.label, x: n.x, z: n.z0, snd: 0, done: () => finishSearch(n) };
@@ -531,6 +547,12 @@ function use() {
   }
 }
 
+// fogata cercana para asar: la de la zona segura, fogatas del campo y tambos encendidos
+function nearFire() {
+  if (C.state.fire && SZ.fireSpot && Math.hypot(SZ.fireSpot.x - player.pos.x, SZ.fireSpot.z - player.pos.z) < 3) return SZ.fireSpot;
+  for (const f of fires) if (Math.hypot(f.x - player.pos.x, f.z - player.pos.z) < 2.6 + f.s && Math.abs(f.y - player.pos.y) < 2) return f;
+  return null;
+}
 // revisar un lugar: lo que sale va al inventario o a la mochila
 const itemName = (k, n) => k === 'can' ? (n > 1 ? `${n} latas` : 'una lata') : k === 'water' ? (n > 1 ? `${n} botellas de agua` : 'agua') : k === 'med' ? (n > 1 ? `${n} botiquines` : 'un botiquín') : k === 'ammo' ? 'munición' : k;
 function finishSearch(n) {
@@ -546,7 +568,7 @@ function finishSearch(n) {
   updateHUD();
 }
 function paintBag() {
-  const inv = [['can', 'Latas'], ['water', 'Agua'], ['med', 'Botiquines']].map(([k, n]) => `<li class="${player.inv[k] ? '' : 'zero'}">${n} <b>${player.inv[k]}</b></li>`).join('');
+  const inv = [['can', 'Latas'], ['water', 'Agua'], ['med', 'Botiquines'], ['meat', 'Carne cruda'], ['cooked', 'Carne asada']].map(([k, n]) => `<li class="${player.inv[k] ? '' : 'zero'}">${n} <b>${player.inv[k]}</b></li>`).join('');
   const mats = Object.entries(SR.MAT).map(([k, m]) => `<li class="${player.mat[k] ? '' : 'zero'}">${m.name[0].toUpperCase() + m.name.slice(1)} <b>${player.mat[k]}</b></li>`).join('');
   $('bag').innerHTML = `<h2>MOCHILA</h2><ul>${inv}${mats}</ul><p>Revisa cajones, roperos, refrigeradores, escritorios, cajuelas, cuerpos y basura: mantén USAR unos segundos. El cobre sale de cables, motores y aparatos (sirve para la radio).</p>`;
 }
@@ -557,7 +579,7 @@ function hitPlayer(amount, src) {
   if (!player.alive) return;
   if (PREFS.vib && isTouch) navigator.vibrate?.(amount > 12 ? 70 : 40);
   player.hp -= amount; dmgFlash = 1; A.hurt(); recoil += .03; bloodOv = Math.min(1, bloodOv + .55); groundSplat.add(new THREE.Vector3(player.pos.x + R(-.5, .5), player.pos.y + .05, player.pos.z + R(-.5, .5)), UPV, R(.4, .7));
-  if (player.hp <= 0) die(src === 'raider' ? 'Te mataron unos saqueadores.' : src === 'fall' ? 'Caíste desde muy alto.' : 'Te alcanzaron los infectados.');
+  if (player.hp <= 0) die(src === 'raider' ? 'Te mataron unos saqueadores.' : src === 'fall' ? 'Caíste desde muy alto.' : src === 'dog' ? 'Te despedazó una jauría de perros.' : 'Te alcanzaron los infectados.');
 }
 function die(why) {
   player.alive = false; player.hp = 0; updateHUD();
@@ -568,7 +590,6 @@ function die(why) {
 
 // ---------------------------------------------------------------- pantallas, cuenta y guardado
 let devAge = null; // menú de pruebas: ver el mundo en otro día
-let started = false, paused = false, loaded = { save: null, backup: null, guest: null };
 const NCITY = itemSpots.length; // objetos de la ciudad (siempre en el mismo orden): se guarda cuáles ya tomaste
 function saveBody() {
   const P = player;
@@ -598,7 +619,7 @@ function continueGame(sv) {
   else { player.owned.rifle = true; player.weapon = 'rifle'; player.mags.rifle = d.p.mag; player.ammo.rifle = d.p.reserve; } // partida de antes de las armas nuevas
   muzzleTip = gunMesh[player.weapon].userData.tip;
   player.pos.set(d.p.x, Math.max(T.walkHeight(d.p.x, d.p.z), d.p.y || 0), d.p.z); player.vy = 0; T.updateTerrain(player.pos, 0, 0, true); updateBuildings(player.pos);
-  player.mat = SR.cleanMat(d.p.mat); SR.load(d.srch);
+  player.mat = SR.cleanMat(d.p.mat); SR.load(d.srch); player.inv = { meat: 0, cooked: 0, ...player.inv };
   for (const i of d.taken) { const it = items[i]; if (it && i < NCITY && !it.taken) { it.taken = true; scene.remove(it.mesh); } }
   try { C.load(d.col); } catch (e) { console.warn('colonia', e); C.newGame(); }
   updateHUD(); startGame(`Día ${Math.floor(gameMin / 1440) + 1}. Continúas donde te quedaste.`);
@@ -1130,6 +1151,12 @@ function devSpot(kinds, msg) { // te lleva al lugar más cercano que se puede re
   if (!l.length) { toast('No encontré ese lugar cerca.', 3); return; } const s = l[0]; devGo(s.x, s.z, s.x + .01, s.z + 1, msg);
   if (s.y > 1) { player.pos.y = s.y + .05; player.vy = 0; }
 }
+function devAnimal(kind, msg) { // busca ese animal en el campo cargado, o te lleva a donde suele haber
+  const near = () => T.animals.filter(a => a.proc && a.kind === kind && a.alive).sort((a, b) => a.obj.position.distanceTo(player.pos) - b.obj.position.distanceTo(player.pos))[0];
+  let a = near(); if (!a || a.obj.position.distanceTo(player.pos) > 300) { const spots = { deer: [-1900, -600], dog: [900, 600], rabbit: [-700, 600], crow: [300, 1300] }; const [x, z] = spots[kind]; devGo(x, z, x + 10, z, ''); a = near(); if (!a || a.obj.position.distanceTo(player.pos) > 150) { T.devHerd(kind, x + 25, z); a = near(); } }
+  if (!a) { toast('No encontré ese animal cerca: camina un poco por el campo.', 3); return; }
+  const p = a.obj.position, ang = Math.random() * 6.28, d = kind === 'deer' ? 30 : kind === 'dog' ? 26 : 12; devGo(p.x + Math.cos(ang) * d, p.z + Math.sin(ang) * d, p.x, p.z, msg);
+}
 function devActions() {
   const far = c => Math.hypot(c.x - SAFE.x, c.z - SAFE.z) > 90, day = () => Math.floor(gameMin / 1440) * 1440;
   const crash = cars.find(c => c.flip && far(c)), pole = cars.find(c => c.pitch > 0 && far(c)), bar = cars.find(c => (c.t === 'bus' || c.t === 'army') && far(c) && !cars.some(o => o.t === 'police' && Math.hypot(o.x - c.x, o.z - c.z) < 12));
@@ -1159,6 +1186,15 @@ function devActions() {
       ['Cuerpo para revisar', () => { const a = yaw; const x = player.pos.x + Math.sin(a) * 1.4, z = player.pos.z + Math.cos(a) * 1.4; const c = spawnCorpse(x, z); if (c) corpses.push(c); toast('Un cuerpo enfrente: mantén USAR para revisarlo.', 3); }],
       ['Base militar: radios del puesto de mando', () => devGo(T.BASE.x + 32, T.BASE.z + 76, T.BASE.x + 45, T.BASE.z + 76, 'Entra por la puerta y desarma los radios (mucho cobre).')],
       ['Ver mi mochila', () => setTimeout(() => setPause(true), 50)],
+    ]],
+    ['CAMPO Y ANIMALES (VERSIÓN 1.6)', [
+      ['Rancho (vacas, gallinas, cerdos, casa)', () => { const q = T.RANCHES[0]; if (!q) return toast('Sin ranchos', 2); devGo(q.x + Math.sin(q.ry) * 45, q.z + Math.cos(q.ry) * 45, q.x, q.z, 'Rancho: entra a la casa, revisa todo, visita el corral y el gallinero. Llegaste por el camino de terracería.'); }],
+      ['Venados en el bosque', () => devAnimal('deer', 'Venados: agáchate y acércate despacio. Si los asustas, huyen.')],
+      ['Jauría de perros', () => devAnimal('dog', 'Jauría: algunas te atacan. Dispárales o aléjate.')],
+      ['Conejos', () => devAnimal('rabbit', 'Conejos en el pastizal.')],
+      ['Cuervos en un sembradío', () => devAnimal('crow', 'Cuervos: si te acercas, salen volando.')],
+      ['Gasolinera en la carretera', () => devGo(1800, 28, 1800, -14, 'Gasolinera junto a la carretera: bombas (gasolina), mostrador y contenedor.')],
+      ['Darme carne cruda y una fogata', () => { player.inv.meat += 3; const x = player.pos.x + Math.sin(yaw) * 2.2, z = player.pos.z + Math.cos(yaw) * 2.2; addFire(x, z, T.walkHeight(x, z), .7); toast('+3 carnes crudas y una fogata enfrente: acércate y usa "Asar carne".', 4); }],
     ]],
     ['OTROS LUGARES', [
       ['Zona segura', () => devGo(SAFE.x, SAFE.z + 30, SAFE.x, SAFE.z)],

@@ -7,6 +7,7 @@ import * as SU from 'three/addons/utils/SkeletonUtils.js';
 import { canvasTex, addBoxDyn, removeBox, TREES, treeKey, regTree, unregTree } from './util.js';
 import * as V from './vehicles.js';
 import * as SR from './search.js';
+import * as F from './fauna.js';
 
 export const WORLD = 3000, CITY = 400, CH = 160;
 
@@ -46,6 +47,23 @@ export const ROADS = [
   { w: 6, dirt: true, pts: [[60, 2000], [-600, 2120], [-1050, 2550]] },
   { w: 6, dirt: true, pts: [[-400, -1000], [-150, -1500], [250, -1900]] },
 ];
+// ranchos por todo el campo, cada uno con su camino de terracería hasta la carretera
+export const RANCHES = [];
+{
+  const r = mulberry(9090), main = ROADS.filter(q => !q.dirt);
+  const nearMain = (x, z) => { let best = null; for (const q of main) for (let i = 0; i < q.pts.length - 1; i++) { const [ax, az] = q.pts[i], [bx, bz] = q.pts[i + 1]; const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz; const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)); const px = ax + dx * t, pz = az + dz * t, d = Math.hypot(x - px, z - pz); if (!best || d < best.d) best = { d, x: px, z: pz }; } return best; };
+  for (let k = 0; k < 600 && RANCHES.length < 9; k++) {
+    const x = (r() - .5) * 5200, z = -1000 + r() * 3700;
+    if (Math.max(Math.abs(x), Math.abs(z)) < 800) continue; if (Math.abs(x - riverX(z)) < 200) continue; if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 200) continue;
+    if (Math.abs(x - BASE.x) < BASE.w && Math.abs(z - BASE.z) < BASE.d + 100) continue; if (Math.abs(x - AIR.x) < AIR.len / 2 + 150 && z > AIR.z - 150 && z < AIR.z + 300) continue;
+    if (z > 760 && x > -1400 && x < 1050) continue; // ahí ya están las granjas
+    const n = nearMain(x, z); if (!n || n.d < 90 || n.d > 650) continue;
+    if (RANCHES.some(q => Math.hypot(q.x - x, q.z - z) < 650)) continue;
+    const ry = Math.atan2(n.x - x, n.z - z); RANCHES.push({ x, z, ry, name: 'Rancho' });
+    // el camino sale de la entrada del rancho
+    ROADS.push({ w: 5, dirt: true, pts: [[x + Math.sin(ry) * 40, z + Math.cos(ry) * 40], [n.x + (x - n.x) / n.d * 8, n.z + (z - n.z) / n.d * 8]] });
+  }
+}
 const SEGS = []; // segmentos con caja para buscarlos rápido
 for (const r of ROADS) for (let i = 0; i < r.pts.length - 1; i++) {
   const [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1]; const m = r.w / 2 + 14;
@@ -232,6 +250,8 @@ function makePOIs() {
   POIS.push({ type: 'air', x: AIR.x, z: AIR.z + 60, name: 'Aeropuerto' });
   POIS.push({ type: 'gas', x: 34, z: 640, name: 'Gasolinera' });
   POIS.push({ type: 'gas', x: -1100, z: 46, name: 'Gasolinera' });
+  POIS.push({ type: 'gas', x: 1800, z: -14, name: 'Gasolinera' }); POIS.push({ type: 'gas', x: -1600, z: 92, name: 'Gasolinera' }); POIS.push({ type: 'gas', x: 34, z: 1700, name: 'Gasolinera' });
+  for (const q of RANCHES) POIS.push({ type: 'ranch', x: q.x, z: q.z, ry: q.ry, name: 'Rancho' });
   POIS.push({ type: 'cabin', x: -1335, z: -1330, ry: .8, name: 'Cabaña del lago' });
   POIS.push({ type: 'cabin', x: -2250, z: 360, ry: 2.2, name: 'Cabaña de cazadores' });
   POIS.push({ type: 'camp', x: -1640, z: -40, name: 'Campamento abandonado' });
@@ -244,8 +264,10 @@ function makePOIs() {
     if (POIS.some(p => Math.hypot(p.x - x, p.z - z) < 330)) continue;
     POIS.push({ type: 'farm', x, z, ry: Math.floor(r() * 4) * Math.PI / 2, name: 'Granja', seed: k }); n++;
   }
-  for (const p of POIS) CLEAR.push({ x: p.x, z: p.z, r: p.type === 'farm' ? 70 : p.type === 'cabin' ? 38 : p.type === 'base' || p.type === 'air' ? 10 : 30 });
+  for (const p of POIS) CLEAR.push({ x: p.x, z: p.z, r: p.type === 'farm' || p.type === 'ranch' ? 70 : p.type === 'cabin' ? 38 : p.type === 'base' || p.type === 'air' ? 10 : 30 });
   CLEAR.push({ x: (-1335 + LAKE.x) / 2, z: (-1330 + LAKE.z) / 2, r: 70 });
+  // milpas junto a cada rancho (atrás de la casa)
+  for (const q of RANCHES) { const bx = q.x - Math.sin(q.ry) * 85, bz = q.z - Math.cos(q.ry) * 85; POIS.push({ type: 'field', x: bx, z: bz, w: 70, d: 50, kind: 0 }); CLEAR.push({ x: bx, z: bz, r: 40 }); }
   // campos de cultivo
   for (let k = 0; k < 900; k++) {
     const x = -1350 + r() * 2350, z = 850 + r() * 2050, w = 60 + r() * 70, d = 40 + r() * 50;
@@ -333,7 +355,9 @@ function buildChunk(cx, cz) {
   for (let i = 0; i < p.count; i++) { const x = p.getX(i) + x0 + CH / 2, z = p.getZ(i) + z0 + CH / 2; const h = heightAt(x, z); p.setY(i, h); groundColor(x, z, h, _c); col[i * 3] = _c.r; col[i * 3 + 1] = _c.g; col[i * 3 + 2] = _c.b; uv.setXY(i, x / 9, z / 9); }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
   const tm = new THREE.Mesh(g, terrainMat); tm.position.set(x0 + CH / 2, 0, z0 + CH / 2); tm.receiveShadow = true; ch.grp.add(tm); ch.geos.push(g);
-  if (inCity(x0 + CH / 2, z0 + CH / 2, -CH / 2)) { scene.add(ch.grp); return ch; } // dentro de la ciudad solo el suelo
+  if (inCity(x0 + CH / 2, z0 + CH / 2, -CH / 2)) { // dentro de la ciudad solo el suelo (y a veces perros callejeros)
+    if (rr() < .22) { for (let k = 0; k < 12; k++) { const x = x0 + rr() * CH, z = z0 + rr() * CH; if (hooks.onStreet?.(x, z)) { herd(ch, 'dog', 2 + Math.floor(rr() * 3), x, z, 40, { pack: true, hungry: rr() < .4, city: true }); break; } } }
+    scene.add(ch.grp); return ch; }
   // árboles, arbustos y rocas
   const dens = [.45, .75, 1][quality]; const pine = [], oak = [], pc = [], oc = [], bush = [], rock = [];
   const nT = Math.round(230 * dens);
@@ -420,10 +444,11 @@ function buildChunk(cx, cz) {
 function disposeChunk(ch) {
   for (const r of ch.rooms) hooks.unroom?.(r);
   for (const o of ch.spots) SR.removeSpot(o);
+  for (const w of ch.wells || []) { const i = wells.indexOf(w); if (i >= 0) wells.splice(i, 1); }
   for (const t of ch.trees) unregTree(t);
   scene.remove(ch.grp); ch.boxes.forEach(removeBox); ch.geos.forEach(g => g.dispose());
   ch.grp.traverse(o => { if (o.isInstancedMesh) o.dispose(); });
-  for (const a of ch.animals) { const i = animals.indexOf(a); if (i >= 0) animals.splice(i, 1); scene.remove(a.obj); }
+  for (const a of ch.animals) { const i = animals.indexOf(a); if (i >= 0) animals.splice(i, 1); if (a.proc) F.removeAnimal(a); else scene.remove(a.obj); }
 }
 
 // ---------------------------------------------------------------- construcción de lugares
@@ -528,6 +553,7 @@ function buildPOI(ch, pi) {
       loot(pi, [['can', l1x, l1z, hy + .55], ['water', l2x, l2z, hy + .55], [rr() < .5 ? 'med' : 'can', l3x, l3z, hy + .55]]);
       { const [qx, qz] = P(13, 9.6); add(ch, new THREE.BoxGeometry(1.2, .7, .6).translate(0, .35, 0), M.wood, qx, hy + .52, qz, ry); spot(ch, 'boxes', qx, qz, hy + .52, 1.4); const [mx, mz] = P(19, 9.6); add(ch, TG.toolbox.clone(), M.redbox, mx, hy + .52, mz, ry); spot(ch, 'toolbox', mx, mz, hy + .52, 1.3); } }
     [bx, bz] = P(4, 14); tractor(ch, bx, bz, ry + R(-.5, .5));
+    { const [ex, ez] = P(8, 10); herd(ch, 'chicken', 5 + Math.floor(rr() * 5), ex, ez, 8); const [px, pz] = P(30, -6); fence(ch, px, pz, 10, 8, ry); herd(ch, 'pig', 2 + Math.floor(rr() * 2), px, pz, 3.2, { corral: true }); }
     { const [tx, tz] = P(-10.2, 6); const ty = heightAt(tx, tz); add(ch, TG.toolbox.clone(), M.redbox, tx, ty, tz, ry + R(-.4, .4)); spot(ch, 'toolbox', tx, tz, ty, 1.3);
       const [fx2, fz2] = P(-10.4, 2); spot(ch, 'barrel', fx2, fz2, null, 1.3); add(ch, new THREE.CylinderGeometry(.3, .3, .9, 12).translate(0, .45, 0), M.olive, fx2, heightAt(fx2, fz2), fz2); }
     for (let i = 0; i < 6; i++) { const [hx, hz] = P(-30 + R(-6, 6), -16 + R(-8, 8)); const hh = heightAt(hx, hz); const m = add(ch, new THREE.CylinderGeometry(.75, .75, 1.3, 14), M.hay, hx, hh + .75, hz); m.rotation.set(Math.PI / 2, R(0, 6), 0, 'YXZ'); ch.boxes.push(addBoxDyn(hx - .7, hx + .7, hz - .7, hz + .7, hh + 1.45, hh - 1)); }
@@ -539,6 +565,7 @@ function buildPOI(ch, pi) {
     if (models.Horse) { const n = 2 + Math.floor(rr() * 3); for (let i = 0; i < n; i++) { const [ax, az] = rot(cx2, cz2, ry, R(-18, 18), R(-12, 12)); spawnAnimal(ch, 'Horse', ax, az, { home: [cx2, cz2, 20], corral: true }); } }
     return;
   }
+  if (pi.type === 'ranch') { buildRanch(ch, pi); return; }
   if (pi.type === 'gas') {
     const y = h0; add(ch, new THREE.BoxGeometry(16, .5, 10), M.white, x, y + 5.2, z); for (const [a, b] of [[-6, -3.5], [6, -3.5], [-6, 3.5], [6, 3.5]]) { add(ch, new THREE.BoxGeometry(.35, 5, .35), M.conc, x + a, y + 2.5, z + b); }
     add(ch, new THREE.BoxGeometry(16.2, .8, 10.2), new THREE.MeshLambertMaterial({ color: 0xb03028 }), x, y + 5.7, z, 0, false);
@@ -645,6 +672,43 @@ function buildPOI(ch, pi) {
     return;
   }
 }
+// rancho: casa (se puede entrar y revisar), corral con vacas, gallinero, chiquero, pozo, tinaco y camioneta
+function buildRanch(ch, pi) {
+  const rs = Math.round(pi.ry / (Math.PI / 2)) * Math.PI / 2, q4 = ((Math.round(pi.ry / (Math.PI / 2)) % 4) + 4) % 4, { x, z } = pi;
+  const P = (lx, lz) => rot(x, z, rs, lx, lz), H = (lx, lz) => { const [a, b] = P(lx, lz); return heightAt(a, b); };
+  // casa: el frente mira al camino
+  const [hx, hz] = P(0, 8), sw = q4 % 2 ? 9 : 13, sd = q4 % 2 ? 13 : 9;
+  let hy = -1e9; for (const [a, b] of [[-6.5, 3.5], [6.5, 3.5], [-6.5, 12.5], [6.5, 12.5]]) hy = Math.max(hy, H(a, b)); hy += .25;
+  add(ch, new THREE.BoxGeometry(sw + .6, 3, sd + .6), M.conc, hx, hy - 1.5, hz, 0, true); ch.boxes.push(addBoxDyn(hx - sw / 2 - .3, hx + sw / 2 + .3, hz - sd / 2 - .3, hz + sd / 2 + .3, hy, hy - 3));
+  const side = ['s', 'e', 'n', 'w'][q4];
+  hollow(ch, hx, hz, sw, sd, 3.2, hy, M.white, [{ s: side, c: 0, w: 1.4 }], { kind: 'house', roof: M.roof, lampStep: 5, light: 14 });
+  const I = (lx, lz) => P(lx, 8 + lz); // dentro de la casa (coordenadas locales)
+  const furn = [['kitchen', 4.5, -3.3, [2.6, .9, .6], M.wood], ['fridge', 1.8, -3.6, [.75, 1.8, .7], M.metal], ['wardrobe', -5.6, -2.5, [.6, 2, 1.4], M.wood], ['night', -3.4, -3.8, [.45, .5, .4], M.wood]];
+  for (const [k, lx, lz, [w, h, d], m] of furn) { const [fx, fz] = I(lx, lz); add(ch, new THREE.BoxGeometry(w, h, d), m, fx, hy + h / 2, fz, rs); const [sx, sz] = I(lx, lz + (lz < 0 ? .9 : -.9)); spot(ch, k, sx, sz, hy, 1.3); }
+  { const [bx, bz] = I(-4.6, -2.6); add(ch, new THREE.BoxGeometry(1.6, .5, 2.1), M.sheet, bx, hy + .25, bz, rs); }
+  { const [tx, tz] = I(2.5, 1.2); add(ch, new THREE.BoxGeometry(1.6, .08, .9), M.wood, tx, hy + .78, tz, rs); add(ch, new THREE.BoxGeometry(1.4, .74, .7), M.dark, tx, hy + .37, tz, rs); spot(ch, 'shelf', tx, tz + 1, hy, 1.2); }
+  { const [mx, mz] = I(.2, -4.3); spot(ch, 'medcab', mx, mz, hy, 1.2); add(ch, new THREE.BoxGeometry(.45, .55, .12), M.white, mx, hy + 1.5, mz, rs); }
+  hooks.spawn?.(hx, hz, false);
+  // corral con vacas
+  const [cx, cz] = P(-30, -12); fence(ch, cx, cz, 36, 28, rs);
+  herd(ch, 'cow', 3 + Math.floor(rr() * 4), cx, cz, 11, { corral: true });
+  { const [ax, az] = P(-30, -2); add(ch, new THREE.BoxGeometry(3, .5, .8), M.wood, ax, H(-30, -2) + .25, az, rs); } // bebedero
+  for (let i = 0; i < 4; i++) { const [bx, bz] = P(-44 + i * 2.2, -30); const m = add(ch, new THREE.CylinderGeometry(.7, .7, 1.2, 12), M.hay, bx, H(-44 + i * 2.2, -30) + .7, bz); m.rotation.z = Math.PI / 2; }
+  // gallinero y gallinas sueltas
+  { const [gx, gz] = P(22, -6); solid(ch, 4, 2.2, 3, M.wood, gx, gz, rs); add(ch, gable(4, 3, 1), M.roof, gx, H(22, -6) + 2.2, gz, rs); const [ex, ez] = P(22, -10); herd(ch, 'chicken', 6 + Math.floor(rr() * 5), ex, ez, 9); }
+  // chiquero
+  { const [px, pz] = P(22, -24); fence(ch, px, pz, 10, 8, rs); herd(ch, 'pig', 2 + Math.floor(rr() * 2), px, pz, 3.2, { corral: true }); }
+  // pozo y tinaco
+  { const [wx, wz] = P(9, -2), wy = H(9, -2); add(ch, new THREE.CylinderGeometry(.9, .9, .9, 14, 1, true), M.conc, wx, wy + .45, wz); ch.boxes.push(addBoxDyn(wx - .9, wx + .9, wz - .9, wz + .9, wy + .9, wy - 1)); wells.push({ x: wx, z: wz, y: wy }); ch.wells = (ch.wells || []).concat(wells.at(-1)); }
+  { const [tx, tz] = P(-9, 2), ty = H(-9, 2); for (const [a, b] of [[-.8, -.8], [.8, -.8], [-.8, .8], [.8, .8]]) add(ch, new THREE.BoxGeometry(.15, 4, .15), M.metal, tx + a, ty + 2, tz + b); add(ch, new THREE.CylinderGeometry(1.1, 1.1, 1.6, 14), M.dark, tx, ty + 4.8, tz); }
+  // camioneta, caja de herramientas, tambo
+  { const [vx, vz] = P(10, 18); car(ch, vx, vz, rs + Math.PI / 2 + R(-.3, .3), false, { t: 'pickup' }); }
+  { const [tx, tz] = P(14, 6), ty = H(14, 6); add(ch, TG.toolbox.clone(), M.redbox, tx, ty, tz, rs + .4); spot(ch, 'toolbox', tx, tz, ty, 1.3); }
+  { const [bx, bz] = P(15.5, 4), by = H(15.5, 4); add(ch, new THREE.CylinderGeometry(.3, .3, .9, 12).translate(0, .45, 0), M.olive, bx, by, bz); spot(ch, 'barrel', bx, bz, by, 1.3); }
+  // entrada: portón de madera
+  for (const s2 of [-1, 1]) { const [gx, gz] = P(s2 * 4, 40); add(ch, new THREE.BoxGeometry(.3, 3.4, .3), M.wood, gx, H(s2 * 4, 40) + 1.7, gz); }
+  { const [gx, gz] = P(0, 40); add(ch, new THREE.BoxGeometry(8.4, .35, .3), M.wood, gx, H(0, 40) + 3.3, gz, rs); }
+}
 function jet(ch, x, z, ry, crashed, y) {
   const mat = crashed ? M.burnt : M.plane; const g = new THREE.Group();
   const f = new THREE.Mesh(new THREE.CapsuleGeometry(2, 30, 6, 12).rotateX(Math.PI / 2), mat); f.position.y = 3; g.add(f);
@@ -688,10 +752,18 @@ function spawnAnimal(ch, name, x, z, opt = {}) {
   if (name === 'Fox') { acts.Survey?.play(); acts.Walk?.play(); acts.Run?.play(); setW(a, 1, 0, 0); } else { const c = Object.values(acts)[0]; c?.play(); c && (c.time = R(0, c.getClip().duration)); }
   mixer.update(R(0, 2)); animals.push(a); ch?.animals.push(a); return a;
 }
+// animal hecho con código (fauna.js) en un cuadro
+function beast(ch, kind, x, z, opt) { if (inWater(x, z)) return null; const a = F.makeAnimal(kind, x, z, opt); if (opt?.city) a.city = true; animals.push(a); ch?.animals.push(a); return a; }
+function herd(ch, kind, n, x, z, rad, opt = {}) { const pack = opt.pack ? { hungry: opt.hungry } : null; const j = opt.city ? 2 : rad * .5; for (let i = 0; i < n; i++) { const px = x + R(-j, j), pz = z + R(-j, j); beast(ch, kind, px, pz, { home: [x, z, rad], corral: opt.corral, pack, city: opt.city }); } }
 function setW(a, s, w, r) { a.acts.Survey?.setEffectiveWeight(s); a.acts.Walk?.setEffectiveWeight(w); a.acts.Run?.setEffectiveWeight(r); }
 function spawnAnimalsFor(ch, x0, z0) {
   const cx = x0 + CH / 2, cz = z0 + CH / 2; if (inCity(cx, cz, 200)) return;
   const fd = forestDensity(cx, cz);
+  // venados en el bosque y los claros, conejos en los pastizales, jaurías de perros y cuervos en los sembradíos
+  if (fd > .25 && rr() < .32 && !inCity(cx, cz, 260)) herd(ch, 'deer', 2 + Math.floor(rr() * 3), x0 + rr() * CH, z0 + rr() * CH, 70);
+  if (fd < .75 && rr() < .45) herd(ch, 'rabbit', 1 + Math.floor(rr() * 3), x0 + rr() * CH, z0 + rr() * CH, 40);
+  if (rr() < .075) herd(ch, 'dog', 3 + Math.floor(rr() * 3), x0 + rr() * CH, z0 + rr() * CH, 90, { pack: true, hungry: rr() < .55 });
+  if ((isFarm(cx, cz) && rr() < .5) || rr() < .08) { const x = x0 + rr() * CH, z = z0 + rr() * CH; for (let i = 0; i < 4 + Math.floor(rr() * 4); i++) beast(ch, 'crow', x + R(-6, 6), z + R(-6, 6), { home: [x, z, 25] }); }
   if (models.Fox && fd > .5 && rr() < .55) for (let i = 0; i < 1 + Math.floor(rr() * 2); i++) { const x = x0 + rr() * CH, z = z0 + rr() * CH; if (!inWater(x, z)) spawnAnimal(ch, 'Fox', x, z, { home: [x, z, 60] }); }
   if (models.Horse && fd < .3 && !isFarm(cx, cz) && rr() < .12 && !inCity(cx, cz, 400)) for (let i = 0; i < 3; i++) { const x = cx + R(-20, 20), z = cz + R(-20, 20); if (!inWater(x, z)) spawnAnimal(ch, 'Horse', x, z, { home: [cx, cz, 70] }); }
 }
@@ -712,16 +784,23 @@ export function rayAnimals(o, d, maxD) {
 }
 export function hurtAnimal(a, dmg) {
   a.hp -= dmg; a.state = 'flee'; a.t = 6;
-  if (a.hp <= 0 && a.alive) { a.alive = false; a.dead = 0; hooks.item?.('meat', a.obj.position.x + .8, a.obj.position.y + .02, a.obj.position.z + .3); return true; }
+  if (a.proc && a.S.dog && a.hp > a.S.hp * .4) { a.state = 'chase'; if (a.pack) a.pack.hungry = true; } // un perro herido se te echa encima
+  if (a.proc && a.S.fly) { a.state = 'fly'; a.air = Math.max(a.air, .5); }
+  if (a.hp <= 0 && a.alive) { a.alive = false; a.dead = 0; a.air = 0; a.obj.position.y = heightAt(a.obj.position.x, a.obj.position.z); return true; }
   return false;
 }
-export function scare(p, r) { for (const a of animals) if (a.alive && a.obj.position.distanceTo(p) < r) { a.state = 'flee'; a.t = R(5, 9); } }
+export function scare(p, r) { for (const a of animals) if (a.alive && a.obj.position.distanceTo(p) < r) { if (a.proc && a.S.dog && a.state === 'chase') continue; if (a.proc && a.S.fly) { a.state = 'fly'; a.flyA = R(0, 6); a.t = 0; continue; } a.state = 'flee'; a.t = R(5, 9); } }
+export { animals };
+// menú de pruebas: aparece un grupo de animales ahí
+export function devHerd(kind, x, z) { herd(null, kind, kind === 'crow' ? 6 : kind === 'dog' ? 4 : 3, x, z, 20, kind === 'dog' ? { pack: true, hungry: true } : {}); }
 
 // ---------------------------------------------------------------- inicio y actualización
 export function initTerrain(sc, opt) {
   scene = sc; hooks = opt.hooks || {}; quality = opt.quality ?? 1;
   rr = mulberry(31337);
   for (const [n, h] of [['Horse', 1.75], ['Fox', .6], ['Stork', .5], ['Parrot', .32], ['Flamingo', .5]]) if (opt.models?.[n]) models[n] = prepModel(n, opt.models[n], h);
+  F.initFauna({ scene, heightAt, inWater, player: () => hooks.player?.() || { pos: new THREE.Vector3(0, 0, 1e6), crouch: false, alive: false },
+    blocked: (x, z, a) => a.city ? !hooks.onStreet?.(x, z) : inCity(x, z, 0), bite: (d, a) => hooks.bite?.(d, a), sound: (k, p) => hooks.sound?.(k, p) });
   makePOIs(); fieldList = POIS.filter(p => p.type === 'field');
   buildFar(); buildBirds();
 }
@@ -756,6 +835,7 @@ export function cityHidden(pos) { return !inCity(pos.x, pos.z, 520); }
 const PLAYER = { crouch: false };
 export function setPlayerStealth(c) { PLAYER.crouch = c; }
 function updateAnimal(a, pp, dt) {
+  if (a.proc) { F.updateFauna(a, dt); return; }
   const p = a.obj.position; const dx = p.x - pp.x, dz = p.z - pp.z, d = Math.hypot(dx, dz);
   if (!a.alive) { a.dead += dt; const k = Math.min(1, a.dead / .6); a.model.rotation.z = k * Math.PI / 2 * .95; a.model.position.y = k * a.hgt * .4; return; }
   if (d > 260) return;

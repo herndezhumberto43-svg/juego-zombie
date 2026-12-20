@@ -293,3 +293,24 @@ export function thunder(near) {
 }
 // golpes contra la cerca de la zona segura
 export function fenceHit(p) { if (!ctx || !enabled) return; const t = ctx.currentTime, out = panner(p); const o = ctx.createOscillator(); o.type = 'square'; o.frequency.setValueAtTime(rand(90, 140), t); o.frequency.exponentialRampToValueAtTime(50, t + .12); const g = ctx.createGain(); env(g, t, .003, .5, .14); const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 700; o.connect(f).connect(g).connect(out); o.start(t); o.stop(t + .2); click(rand(1200, 2000), .3, .05); }
+
+// ---- animales (sintetizados): ladrido, gruñido, mordida, graznido, mugido, cacareo, gruñido de cerdo
+function tone(p, type, f0, f1, dur, vol, fc, q = 2, delay = 0, trem = 0) {
+  const t = ctx.currentTime + delay, out = panner(p); const o = ctx.createOscillator(); o.type = type;
+  o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+  const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = fc; f.Q.value = q;
+  const g = ctx.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(.03, dur * .2)); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  if (trem) { const l = ctx.createOscillator(); l.frequency.value = trem; const lg = ctx.createGain(); lg.gain.value = vol * .6; l.connect(lg).connect(g.gain); l.start(t); l.stop(t + dur + .05); }
+  o.connect(f).connect(g).connect(out); o.start(t); o.stop(t + dur + .05);
+}
+export function animal(kind, p) {
+  if (!ctx || !enabled || !p) return;
+  if (kind === 'bark') { const n = 1 + Math.floor(rand(0, 3)), f = rand(380, 620); for (let i = 0; i < n; i++) { tone(p, 'sawtooth', f, f * .6, .13, .7, f * 1.6, 1.5, i * rand(.18, .26)); } }
+  else if (kind === 'growl') tone(p, 'sawtooth', rand(85, 110), rand(70, 90), rand(.9, 1.4), .55, 380, 1.2, 0, rand(22, 30));
+  else if (kind === 'bite') { tone(p, 'square', 900, 300, .06, .5, 1200, 2); click(2200, .5, .04); }
+  else if (kind === 'caw') { const n = 2 + Math.floor(rand(0, 2)); for (let i = 0; i < n; i++) tone(p, 'sawtooth', rand(700, 900), rand(450, 600), .22, .45, 1300, 3, i * .32, 40); }
+  else if (kind === 'moo') tone(p, 'sawtooth', rand(140, 170), rand(95, 115), rand(1.2, 1.8), .6, 500, 1.4);
+  else if (kind === 'cluck') { const n = 2 + Math.floor(rand(0, 4)); for (let i = 0; i < n; i++) tone(p, 'triangle', rand(650, 900), rand(500, 600), .07, .35, 900, 2, i * rand(.1, .18)); }
+  else if (kind === 'oink') tone(p, 'sawtooth', rand(220, 280), rand(160, 200), .25, .45, 700, 2, 0, 35);
+  else if (kind === 'deer') tone(p, 'sawtooth', rand(500, 650), rand(300, 400), .35, .3, 900, 3);
+}

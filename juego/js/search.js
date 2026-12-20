@@ -14,6 +14,7 @@ export const MAT = {
   gasolina: { name: 'litros de gasolina', one: 'litro de gasolina', icon: '⛽' },
   herram: { name: 'herramientas', one: 'herramienta', icon: '🔧' },
   tela: { name: 'tela', one: 'tela', icon: '🧵' },
+  piel: { name: 'pieles', one: 'piel', icon: '🟫' },
 };
 export const freshMat = () => Object.fromEntries(Object.keys(MAT).map(k => [k, 0]));
 export function cleanMat(o) { const m = freshMat(); if (o && typeof o === 'object') for (const k in m) { const v = +o[k]; m[k] = Number.isFinite(v) ? Math.max(0, Math.min(9999, v | 0)) : 0; } return m; }
