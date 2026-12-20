@@ -766,8 +766,8 @@ export function updateCarLOD(px, pz, force) {
   if (!force && Math.abs(px - CARLOD.x) < 6 && Math.abs(pz - CARLOD.z) < 6) return; CARLOD.x = px; CARLOD.z = pz;
   for (const G of CARLOD.groups) {
     let n = 0, f = 0;
-    G.list.forEach((c, i) => { const d = Math.max(Math.abs(c.x - px), Math.abs(c.z - pz)); if (d > 320) return;
-      if (d < 70) { G.P.setMatrixAt(n, G.mats[i]); G.M.setMatrixAt(n, G.mats[i]); G.P.setColorAt(n, _cc.set(G.pc[i])); G.M.setColorAt(n++, _cc.set(G.mc[i])); }
+    G.list.forEach((c, i) => { const d = Math.max(Math.abs(c.x - px), Math.abs(c.z - pz)); if (d > 250) return;
+      if (d < 55) { G.P.setMatrixAt(n, G.mats[i]); G.M.setMatrixAt(n, G.mats[i]); G.P.setColorAt(n, _cc.set(G.pc[i])); G.M.setColorAt(n++, _cc.set(G.mc[i])); }
       else { G.Pf.setMatrixAt(f, G.mats[i]); G.Mf.setMatrixAt(f, G.mats[i]); G.Pf.setColorAt(f, _cc.set(G.pc[i])); G.Mf.setColorAt(f++, _cc.set(G.mc[i])); } });
     G.P.count = G.M.count = n; G.Pf.count = G.Mf.count = f;
     for (const im of [G.P, G.M, G.Pf, G.Mf]) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
@@ -974,11 +974,8 @@ function buildSafeZone() {
   const garG = grpOf(P4, 'garden'); garG.visible = false; SZ.garden = { x: x + 26, z: z + 21 };
   SZ.setGarden = on => { garG.visible = on; };
   // ---- camión militar abandonado (siempre ahí)
-  const P5 = new Parts();
-  const truck = mergeGeometries([new THREE.BoxGeometry(2.4, 1.2, 7).translate(0, 1.3, 0), new THREE.BoxGeometry(2.4, 1.4, 2).translate(0, 2.4, 2.4), new THREE.BoxGeometry(2.5, 1.8, 4.6).translate(0, 2.8, -1.1)]);
-  P5.add('truck', truck, std(0x4a5236, .85), placeM(x - 34, 0, z + 8, 0, 0, 0, 0)); addBox(x - 35.3, x - 32.7, z + 4.4, z + 11.6, 3.5);
-  P5.add('truckW', mergeGeometries([[-1, 2.2], [1, 2.2], [-1, -2], [1, -2]].map(([wx, wz]) => new THREE.CylinderGeometry(.55, .55, .4, 12).rotateZ(Math.PI / 2).translate(wx * 1.25, .55, wz))), std(0x151515, .9), placeM(x - 34, 0, z + 8, 0, 0, 0, 0));
-  grpOf(P5); SZ.truck = { x: x - 31.5, z: z + 8 };
+  addCar({ x: x - 34, z: z + 8, t: 'army', ry: Math.PI / 2, col: 0x4a5236, door: 1, doorAng: .9 });
+  SZ.truck = { x: x - 31.5, z: z + 8 };
   // árboles de la plaza (se pueden talar para leña)
   for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; trees.push([x + Math.cos(a) * 36, z + Math.sin(a) * 36, R(.9, 1.15)]); }
   // provisiones tiradas al inicio

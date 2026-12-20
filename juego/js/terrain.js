@@ -74,8 +74,9 @@ function coreH(x, z) { // forma grande del terreno (sin detalle)
   return base + mount;
 }
 function rawH(x, z) {
-  let h = coreH(x, z) + fbm(x / 160, z / 160, 3) * 3.2 * (z > 800 ? .35 : 1);
-  const city = sstep(CITY + 20, CITY + 260, Math.max(Math.abs(x), Math.abs(z)));
+  // lomas medianas y bordos pequeños en todo el campo (más suaves en las granjas)
+  let h = coreH(x, z) + (fbm(x / 160, z / 160, 3) * 4.2 + fbm(x / 55 + 3, z / 55, 2) * 1.2) * (z > 800 ? .35 : 1);
+  const city = sstep(CITY + 15, CITY + 130, Math.max(Math.abs(x), Math.abs(z)));
   h = h * city - .02 * (1 - city);
   for (const f of FLATS) if (!f.h) f.h = coreH((f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2) * .6 + 1;
   for (const f of FLATS) { const dx = Math.max(f.x0 - x, 0, x - f.x1), dz = Math.max(f.z0 - z, 0, z - f.z1); const k = 1 - sstep(0, 60, Math.hypot(dx, dz)); if (k > 0) h = h + (f.h - h) * k; }
@@ -89,7 +90,7 @@ function carve(x, z, h) {
 }
 const bridgeB = (x, z) => DECK * (1 - sstep(62, 112, Math.abs(x - riverX(z))));
 // nivel de la carretera en su punto central
-function roadLevel(px, pz) { const c = sstep(CITY + 20, CITY + 260, Math.max(Math.abs(px), Math.abs(pz))); const h = carve(px, pz, flatAt(px, pz, coreH(px, pz) * c - .02 * (1 - c))); return Math.max(h, bridgeB(px, pz)); }
+function roadLevel(px, pz) { const c = sstep(CITY + 15, CITY + 130, Math.max(Math.abs(px), Math.abs(pz))); const h = carve(px, pz, flatAt(px, pz, coreH(px, pz) * c - .02 * (1 - c))); return Math.max(h, bridgeB(px, pz)); }
 function flatAt(x, z, h) { for (const f of FLATS) { const dx = Math.max(f.x0 - x, 0, x - f.x1), dz = Math.max(f.z0 - z, 0, z - f.z1); const k = 1 - sstep(0, 60, Math.hypot(dx, dz)); if (k > 0) h = h + (f.h - h) * k; } return h; }
 export function heightAt(x, z) {
   let h = carve(x, z, rawH(x, z));
@@ -111,7 +112,7 @@ export function inWater(x, z) { return walkHeight(x, z) < WATER_Y - .1; }
 export function inCity(x, z, m = 0) { return Math.abs(x) < CITY + m && Math.abs(z) < CITY + m; }
 const isFarm = (x, z) => z > 760 && x > -1400 && x < 1050 && !inCity(x, z, 120);
 function forestDensity(x, z) {
-  if (inCity(x, z, 220)) return 0;
+  if (inCity(x, z, 30)) return 0;
   if (isFarm(x, z)) return .04;
   if (Math.abs(x - riverX(z)) < 64) return 0;
   if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 25) return 0;
@@ -120,7 +121,8 @@ function forestDensity(x, z) {
   const r = roadNear(x, z); if (r.s && r.d < r.s.r.w / 2 + 5) return 0;
   for (const p of CLEAR) if (Math.abs(x - p.x) < p.r && Math.abs(z - p.z) < p.r) return 0;
   let d = fbm(x / 520, z / 520, 3) * .8 + .28; d += .5 * sstep(-650, -1100, x) + .3 * sstep(-900, -1300, z) + .15 * sstep(1250, 1500, x) * sstep(100, 350, z);
-  return d;
+  // junto a la ciudad el bosque empieza ralo: árboles sueltos que se van juntando
+  return d * (.35 + .65 * sstep(CITY + 40, CITY + 260, Math.max(Math.abs(x), Math.abs(z))));
 }
 export function zoneName(x, z) {
   if (inCity(x, z, 30)) return null;
@@ -190,6 +192,8 @@ const M = {
 const bloodTex = canvasTex(128, 128, (g, w, h) => { g.clearRect(0, 0, w, h); for (let i = 0; i < 16; i++) { g.fillStyle = `rgba(${70 + Math.random() * 40 | 0},4,2,${.55 + Math.random() * .4})`; g.beginPath(); g.ellipse(64 + (Math.random() - .5) * 60, 64 + (Math.random() - .5) * 60, 4 + Math.random() * 22, 3 + Math.random() * 14, Math.random() * 3, 0, 7); g.fill(); } });
 M.blood.map = bloodTex; M.blood.color.set(0xffffff);
 const crop = (cols, tall) => canvasTex(128, 128, (g, w, h) => { g.clearRect(0, 0, w, h); for (let i = 0; i < (tall ? 18 : 60); i++) { const x = R(6, w - 6), hh = R(h * .5, h * .98), b = R(-14, 14); g.strokeStyle = pick(cols); g.lineWidth = tall ? R(3, 5) : R(1.5, 3); g.beginPath(); g.moveTo(x, h); g.quadraticCurveTo(x + b * .3, h - hh * .5, x + b, h - hh); g.stroke(); if (tall) { g.fillStyle = pick(cols); g.beginPath(); g.ellipse(x + b * .6, h - hh * .62, 6, 2.5, b / 20, 0, 7); g.fill(); } } });
+// pasto alto silvestre (manojos de hierba y espigas secas, se tiñe por instancia)
+const weedMat = new THREE.MeshLambertMaterial({ map: crop(['#d8e0b0', '#c8d098', '#e8e4c0', '#b8c088'], true), alphaTest: .45, side: THREE.DoubleSide });
 const cropMats = [new THREE.MeshLambertMaterial({ map: crop(['#7a8a3a', '#8a9a40', '#6a7a32', '#a09848'], true), alphaTest: .45, side: THREE.DoubleSide }), new THREE.MeshLambertMaterial({ map: crop(['#c8a850', '#b89840', '#d8bc68', '#a88a38'], false), alphaTest: .45, side: THREE.DoubleSide })];
 
 // ---------------------------------------------------------------- geometrías
@@ -204,6 +208,7 @@ const TG = {};
   TG.bush = noisy(new THREE.IcosahedronGeometry(1, 1), .4, 50).scale(1, .7, 1).translate(0, .4, 0);
   TG.rock = noisy(new THREE.IcosahedronGeometry(1, 0), .45, 60);
   TG.far = mergeGeometries([new THREE.ConeGeometry(4.5, 13, 5, 1).translate(0, 8.5, 0), new THREE.CylinderGeometry(.3, .4, 3, 4).translate(0, 1.5, 0)].map(g => g.index ? g.toNonIndexed() : g));
+  TG.weed = mergeGeometries([0, 1.05, 2.1].map(a => new THREE.PlaneGeometry(1.3, 1).translate(0, .5, 0).rotateY(a)));
   TG.crop = mergeGeometries([new THREE.PlaneGeometry(1, 1).translate(0, .5, 0), new THREE.PlaneGeometry(1, 1).translate(0, .5, 0).rotateY(Math.PI / 2)]);
   TG.post = new THREE.BoxGeometry(.14, 1.3, .14).translate(0, .65, 0); TG.rail = new THREE.BoxGeometry(1, .1, .06);
 }
@@ -254,6 +259,9 @@ const _c = new THREE.Color(), _c2 = new THREE.Color();
 function groundColor(x, z, h, out) {
   const n = fbm(x / 45, z / 45, 2) * .05, dry = sstep(.05, .45, fbm(x / 160 + 9, z / 160, 2));
   out.setRGB(.36 + n, .45 + n, .22 + n * .5); out.lerp(_c2.setRGB(.56, .52, .32), dry * .55);
+  // parches de pasto más verde y manchas de tierra para que el suelo no se vea parejo
+  const pa = fbm(x / 24 + 5, z / 24, 2); out.lerp(_c2.setRGB(.17, .3, .09), sstep(-.15, .25, pa) * .75);
+  const dirt = fbm(x / 11 - 7, z / 11, 2); out.lerp(_c2.setRGB(.42, .32, .19), sstep(.15, .4, dirt) * .7);
   const fd = forestDensity(x, z); if (fd > .5) out.lerp(_c2.setRGB(.25, .28, .16), Math.min(.85, (fd - .5) * 1.8));
   const fk = farmK(x, z); if (fk > 0) out.lerp(_c2.setRGB(.5, .5, .28), .35 * fk);
   for (const p of fieldsNear(x, z)) { const stripe = Math.sin((p.w > p.d ? z : x) * 2.6) * .5 + .5; const col = p.kind === 2 ? _c2.setRGB(.36 + stripe * .07, .27 + stripe * .05, .17) : p.kind === 1 ? _c2.setRGB(.62 + stripe * .06, .53, .27) : _c2.setRGB(.3, .4 + stripe * .05, .17); out.copy(col); break; }
@@ -349,6 +357,17 @@ function buildChunk(cx, cz) {
     t.hide = () => { for (const im of ims) if (im) { im.setMatrixAt(t.i, _zero); im.instanceMatrix.needsUpdate = true; } const j = ch.boxes.indexOf(t.box); if (j >= 0) ch.boxes.splice(j, 1); removeBox(t.box); unregTree(t); TREES.chopped.add(t.key); };
     regTree(t);
   }
+  // pasto alto: manojos sueltos y parches más densos (en todo el campo, no en caminos, agua ni roca)
+  const weed = [], wc = [], nW = [70, 170, 300][quality];
+  for (let i = 0, tries = 0; weed.length < nW && tries < nW * 3; tries++) {
+    let x = x0 + rr() * CH, z = z0 + rr() * CH; if (i % 4 && weed.length) { const b = weed[weed.length - 1]; x = b[0] + R(-3, 3); z = b[1] + R(-3, 3); } i++;
+    if (inCity(x, z, 14)) continue; const h = heightAt(x, z); if (h < -.15 || h > 80) continue;
+    const r2 = roadNear(x, z); if (r2.s && r2.d < r2.s.r.w / 2 + 1.5) continue; if (fieldsNear(x, z).length) continue;
+    const s = R(.7, 1.5), dry = sstep(.0, .5, fbm(x / 160 + 9, z / 160, 2)) * .6 + rr() * .4;
+    weed.push([x, z]); const m4 = mtx(x, h - .05, z, R(0, 6), s * R(.8, 1.2), s * R(.55, 1.05), s * R(.8, 1.2)); weed[weed.length - 1].m = m4;
+    wc.push(new THREE.Color().setRGB(.48 + dry * .36, .6 + dry * .18, .26 + dry * .1));
+  }
+  inst(TG.weed, weedMat, weed.map(w => w.m), false, ch.grp, wc);
   inst(TG.bush, leafMat, bush.map(([x, z, s = R(.6, 1.3)]) => mtx(x, heightAt(x, z) - .1, z, R(0, 6), s, s * R(.7, 1), s)), false, ch.grp, bush.map(() => new THREE.Color().setHSL(R(.2, .28), .4, R(.32, .42))));
   inst(TG.rock, rockMat, rock, true, ch.grp);
   // carreteras

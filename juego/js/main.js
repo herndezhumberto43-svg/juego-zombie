@@ -166,8 +166,8 @@ checkpoints.slice(0, 4).forEach(c => items.push(makeItem({ kind: 'shotgun', x: c
 let quality = 1, maxZ = 18;
 function applyQuality(q) {
   quality = q; const dpr = devicePixelRatio || 1;
-  renderer.setPixelRatio(Math.min(dpr, [0.8, 1.15, 1.6][q]));
-  sun.shadow.mapSize.set(...[[1024, 1024], [2048, 2048], [2048, 2048]][q]); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+  renderer.setPixelRatio(Math.min(dpr, [0.75, 1, 1.5][q]));
+  sun.shadow.mapSize.set(...[[1024, 1024], [1536, 1536], [2048, 2048]][q]); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
   maxZ = [12, 18, 26][q]; resize(); T.setTerrainQuality?.(q);
 }
 const smallScreen = Math.min(innerWidth, innerHeight) < 500;
@@ -1113,6 +1113,8 @@ function devActions() {
       ['Carro subido a la banqueta', () => devNear(side, 8)],
       ['Retén con camión militar', () => cp ? devGo(cp.x + 12, cp.z + 12, cp.x, cp.z, 'Retén abandonado.') : toast('Sin retén', 2)],
       ['Carretera del campo', () => devGo(520, 9, 640, 0, 'Carretera al este: carros abandonados y choques en las orillas.')],
+      ['Orilla de la ciudad (lomas y pasto)', () => devGo(430, 150, 560, 240, 'Saliendo de la ciudad: lomas, árboles sueltos y pasto alto.')],
+      ['Camión de la zona segura', () => devGo(SAFE.x - 24, SAFE.z + 2, SAFE.x - 34, SAFE.z + 8, 'El camión militar con el modelo nuevo.')],
     ]],
     ['OTROS LUGARES', [
       ['Zona segura', () => devGo(SAFE.x, SAFE.z + 30, SAFE.x, SAFE.z)],
