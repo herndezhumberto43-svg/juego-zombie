@@ -15,23 +15,58 @@ export const WOOD_MAX = 15, FIRE_COST = 3, FENCE_COST = 5, LOG_FUEL = 240;
 // ---------------------------------------------------------------- quiénes llegan y cuándo
 // mismo cuerpo base, distinta ropa; los niños son el mismo modelo a escala
 const ROSTER = [
-  { id: 'raul', name: 'Raúl', role: 'exmilitar', job: 'guard', kind: 'soldier', day: 6,
+  { id: 'raul', name: 'Raúl', role: 'exmilitar', job: 'guard', kind: 'soldier', day: 3,
     radio: 'Aquí Raúl, exmilitar. Estoy atrincherado {w}. Se me acaba la munición…', join: 'Raúl: "Gracias. Yo vigilo la entrada; tú no bajes la guardia."' },
-  { id: 'ana', name: 'Ana', role: 'médica', job: 'medic', kind: 'mich', outfit: { top: 0xd8dde0, accent: 0x3a8a9a, bottom: 0x3a5a8a }, day: 9,
+  { id: 'ana', name: 'Ana', role: 'médica', job: 'medic', kind: 'mich', outfit: { top: 0xd8dde0, accent: 0x3a8a9a, bottom: 0x3a5a8a }, day: 5,
     radio: '¿Alguien me escucha? Soy Ana, soy médica. Estoy {w}, rodeada…', join: 'Ana: "Si te muerden o te hieren, ven conmigo. Tengo vendas."' },
-  { id: 'lucia', name: 'Lucía', role: 'niña, 8 años', job: 'child', kind: 'mich', child: true, outfit: { top: 0xb04a72, accent: 0xf0c040, bottom: 0x6a4a8a }, day: 13,
+  { id: 'lucia', name: 'Lucía', role: 'niña, 8 años', job: 'child', kind: 'mich', child: true, outfit: { top: 0xb04a72, accent: 0xf0c040, bottom: 0x6a4a8a }, day: 8,
     radio: '(voz de niña, llorando) …¿hola? Me llamo Lucía… estoy escondida {w}. Tengo miedo…', join: 'Lucía: "¿Aquí no entran los monstruos? …Me quedo cerca de la fogata."' },
-  { id: 'tomas', name: 'Tomás', role: 'carpintero', job: 'wood', kind: 'rpm', outfit: { Wolf3D_Outfit_Top: 0x8a2a22, Wolf3D_Outfit_Bottom: 0x34445e, Wolf3D_Headwear: 0x4a3a2a }, day: 16,
+  { id: 'tomas', name: 'Tomás', role: 'carpintero', job: 'wood', kind: 'rpm', outfit: { Wolf3D_Outfit_Top: 0x8a2a22, Wolf3D_Outfit_Bottom: 0x34445e, Wolf3D_Headwear: 0x4a3a2a }, day: 10,
     radio: 'Soy Tomás, carpintero. Estoy {w}. Si me sacan de aquí les corto toda la leña que quieran.', join: 'Tomás: "Dame un hacha y no les faltará leña."' },
-  { id: 'elena', name: 'Elena', role: 'agricultora', job: 'cook', kind: 'mich', outfit: { top: 0x5e6e3a, accent: 0xc89a40, bottom: 0x6a4e34 }, day: 20,
+  { id: 'elena', name: 'Elena', role: 'agricultora', job: 'cook', kind: 'mich', outfit: { top: 0x5e6e3a, accent: 0xc89a40, bottom: 0x6a4e34 }, day: 13,
     radio: 'Me llamo Elena. Tenía una granja… ahora estoy sola {w}. Sé cultivar y cocinar.', join: 'Elena: "Con unas semillas armo un huerto. Comida no nos va a faltar."' },
-  { id: 'diego', name: 'Diego', role: 'niño, 6 años', job: 'child', kind: 'rpm', child: true, scale: .56, outfit: { Wolf3D_Outfit_Top: 0x2a6ab0, Wolf3D_Outfit_Bottom: 0x4a4a52, Wolf3D_Outfit_Footwear: 0xd0d0d0, Wolf3D_Headwear: 0x2a1c12 }, day: 25,
+  { id: 'diego', name: 'Diego', role: 'niño, 6 años', job: 'child', kind: 'rpm', child: true, scale: .56, outfit: { Wolf3D_Outfit_Top: 0x2a6ab0, Wolf3D_Outfit_Bottom: 0x4a4a52, Wolf3D_Outfit_Footwear: 0xd0d0d0, Wolf3D_Headwear: 0x2a1c12 }, day: 16,
     radio: '(se oye a un niño) …mi mamá no regresó… estoy {w}…', join: 'Diego: "¿Puedo dormir con Lucía? …¿tienen algo de comer?"' },
-  { id: 'marcos', name: 'Marcos', role: 'mecánico', job: 'wood', kind: 'rpm', outfit: { Wolf3D_Outfit_Top: 0x50585e, Wolf3D_Outfit_Bottom: 0x2a2e36, Wolf3D_Headwear: 0x8a6a20 }, skin: 0xc08a6a, day: 29,
+  { id: 'marcos', name: 'Marcos', role: 'mecánico', job: 'wood', kind: 'rpm', outfit: { Wolf3D_Outfit_Top: 0x50585e, Wolf3D_Outfit_Bottom: 0x2a2e36, Wolf3D_Headwear: 0x8a6a20 }, skin: 0xc08a6a, day: 19,
     radio: 'Habla Marcos, mecánico. Estoy {w}. Si alguien tiene un refugio, sé arreglar lo que sea.', join: 'Marcos: "Ese camión del ejército… a lo mejor lo hago andar algún día."' },
-  { id: 'sofia', name: 'Sofía', role: 'exbombera', job: 'guard', kind: 'mich', outfit: { top: 0x3a3e44, accent: 0xe0a020, bottom: 0x2a3a5a }, day: 34,
+  { id: 'sofia', name: 'Sofía', role: 'exbombera', job: 'guard', kind: 'mich', outfit: { top: 0x3a3e44, accent: 0xe0a020, bottom: 0x2a3a5a }, day: 23,
     radio: 'Aquí Sofía, era bombera. Estoy {w}. Puedo ayudar a defender un refugio.', join: 'Sofía: "Me turno con Raúl en la guardia."' },
 ];
+// quiénes eran antes: edad, oficio e historia (se cuenta por partes al hablar)
+const BIO = {
+  raul: { age: 47, perk: 'Trae más munición cuando sale a buscar', story: [
+    'Raúl: "Veinte años en el ejército. Me retiré hace dos… pensé que ya había visto lo peor."',
+    'Raúl: "Cuando empezó, mi unidad intentó contener el brote en la base. Duramos tres días."',
+    'Raúl: "Mi hermano vivía en el norte de la ciudad. Algún día iré a buscarlo. Hoy no."'] },
+  ana: { age: 34, perk: 'Los heridos se recuperan el doble de rápido', story: [
+    'Ana: "Trabajaba en urgencias del hospital central. Turnos de treinta horas."',
+    'Ana: "Los primeros mordidos llegaron con fiebre. Nadie sabía qué era. Yo les tomé la temperatura…"',
+    'Ana: "Me encerré en la farmacia dos semanas. Por eso sé qué medicinas sirven y cuáles no."'] },
+  lucia: { age: 8, perk: 'Levanta el ánimo de los demás', story: [
+    'Lucía: "Me gusta dibujar. Dibujé la fogata y a todos. Tú eres el de la mochila."',
+    'Lucía: "Mi papá me dijo que me escondiera en el clóset y no saliera. Esperé mucho."',
+    'Lucía: "Ya no lloro de noche. Bueno… a veces. Ana dice que está bien llorar."'] },
+  tomas: { age: 52, perk: 'Repara la cerca él solo con la leña de la pila', story: [
+    'Tomás: "Tenía un taller de muebles. Mesas, sillas, cunas… treinta años de oficio."',
+    'Tomás: "Atranqué mi taller con mis propias puertas. Aguantó un mes."',
+    'Tomás: "Mi esposa se fue antes de todo esto, por una enfermedad. Hoy casi me alegro de que no lo viera."'] },
+  elena: { age: 41, perk: 'Cocina para todos y a veces deja latas en la mesa', story: [
+    'Elena: "Teníamos maíz, frijol y unas gallinas al sur del río. Vida tranquila."',
+    'Elena: "Los infectados llegaron siguiendo la carretera. Escapé en la camioneta y se acabó la gasolina."',
+    'Elena: "Guardé semillas en los bolsillos. Mientras haya tierra, hay comida."'] },
+  diego: { age: 6, perk: 'Levanta el ánimo de los demás', story: [
+    'Diego: "Tengo seis. Bueno, casi siete. ¿Aquí hay pastel en los cumpleaños?"',
+    'Diego: "Mi mamá fue por agua y me dijo que contara hasta mil. Conté muchas veces."',
+    'Diego: "Cuando sea grande voy a ser como Raúl. O como tú."'] },
+  marcos: { age: 38, perk: 'Refuerza la cerca: los zombies la dañan menos', story: [
+    'Marcos: "Taller mecánico en la avenida. Arreglaba de todo: autos, motos, bombas de agua."',
+    'Marcos: "Vi el embotellamiento desde la azotea. La gente dejaba los autos con el motor prendido."',
+    'Marcos: "Si consigo piezas, ese camión del ejército vuelve a andar. Y entonces podemos irnos lejos."'] },
+  sofia: { age: 36, perk: 'Cuida la fogata: la leña rinde más', story: [
+    'Sofía: "Bombera doce años. Sé apagar incendios… y prender los que hagan falta."',
+    'Sofía: "Mi estación quedó junto al aeropuerto. Ayudamos a evacuar hasta que ya no hubo a quién."',
+    'Sofía: "Perdí a mi equipo en una noche. No pienso perder a este."'] },
+};
 const TALK = {
   raul: ['Raúl: "Toma 30 balas. No las desperdicies."', 'Raúl: "No me queda más por ahora. Sal a buscar."'],
   ana: ['Ana: "Quédate quieto… listo, te curé las heridas."', 'Ana: "Ya te revisé. Vuelve más tarde."'],
@@ -44,7 +79,7 @@ const TALK = {
 
 // ---------------------------------------------------------------- estado de la partida
 const C = { stage: 0, wood: 0, pile: 0, fuel: 0, fire: false, lit: false, fence: [false, false, false, false], next: 0, lastRescue: -1e9, pending: null, arrivalAt: null, talkNext: {},
-  fhp: [100, 100, 100, 100], hordeAt: null, hordeOn: false, hordeEnd: 0, stash: { can: 0, water: 0, ammo: 0, med: 0 } };
+  fhp: [100, 100, 100, 100], hordeAt: null, hordeOn: false, hordeEnd: 0, stash: { can: 0, water: 0, ammo: 0, med: 0 }, eventAt: null, turn: null, lost: [], cookAt: 0 };
 const S = []; // sobrevivientes en el mundo
 export const state = C, survivors = S;
 
@@ -273,7 +308,7 @@ function talk(s) {
   const id = s.def.id, L = TALK[id] || ['…'], m = api.minutes();
   if (id === 'raul' || id === 'ana' || id === 'elena') {
     if ((C.talkNext[id] || 0) > m) return api.toast(L[1], 3);
-    C.talkNext[id] = m + (id === 'elena' ? 360 : 120);
+    const sv0 = S.find(o => o.def.id === id); C.talkNext[id] = m + (id === 'elena' ? 360 : 120) * (sv0 && moodOf(sv0) < 30 ? 2 : sv0 && moodOf(sv0) >= 75 ? .75 : 1);
     if (id === 'raul') { api.player.reserve += 30; A.reloadSound(); }
     if (id === 'ana') { api.player.hp = 100; A.bandage(); }
     if (id === 'elena') { api.player.inv.can++; A.pickup(); }
@@ -295,17 +330,22 @@ const CHAT = {
   sofia: ['Sofía: "Vi gente armada en las afueras. No todos los vivos son amigos."', 'Sofía: "Todo tranquilo en la cerca. Por ahora."'],
 };
 function talkMenu(s) {
-  const id = s.def.id, m = api.minutes(), kid = !!s.def.child, hurt = (s.hurtUntil || 0) > m;
+  const id = s.def.id, m = api.minutes(), kid = !!s.def.child, hurt = (s.hurtUntil || 0) > m, bio = BIO[id], mood = moodOf(s);
   const opts = []; const L = TALK[id] || ['…'];
-  let line = hurt ? `${s.def.name}: "Me lastimé allá afuera… necesito descansar unas horas."` : (CHAT[id] || L)[Math.floor(rnd() * (CHAT[id] || L).length)].replace('{p}', C.pile);
+  let line = hurt ? `${s.def.name}: "Me lastimé allá afuera… necesito descansar unas horas."` : mood < 30 ? `${s.def.name}: "${kid ? 'Tengo miedo… ¿y si vienen otra vez?' : 'No sé cuánto más vamos a aguantar así.'}"` : (CHAT[id] || L)[Math.floor(rnd() * (CHAT[id] || L).length)].replace('{p}', C.pile);
   const sv = SERVICE[id];
   if (sv) { const wait = (C.talkNext[id] || 0) > m; opts.push({ label: sv.label, sub: hurt ? 'Está herido' : wait ? `Vuelve en ${hrsLeft(C.talkNext[id])}` : null, disabled: hurt || wait, act: () => { talk(s); return L[0]; } }); }
   if (!kid) {
-    const out = S.filter(o => o.state === 'away').length;
-    opts.push({ label: 'Mandar a buscar recursos', sub: hurt ? 'Está herido' : out >= 2 ? 'Ya hay dos afuera' : 'Regresa en 6 a 10 horas · puede volver herido', disabled: hurt || out >= 2, close: true, act: () => sendOut(s) });
+    const out = S.filter(o => o.state === 'away').length, sad = mood < 25;
+    opts.push({ label: 'Mandar a buscar recursos', sub: hurt ? 'Está herido' : sad ? 'No tiene ánimo para salir' : out >= 2 ? 'Ya hay dos afuera' : 'Regresa en 6 a 10 horas · puede volver herido', disabled: hurt || sad || out >= 2, close: true, act: () => sendOut(s) });
   }
+  const cans = api.player.inv.can | 0;
+  opts.push({ label: 'Darle una lata de comida', sub: cans ? `Te ${cans === 1 ? 'queda 1' : `quedan ${cans}`} · le levanta el ánimo` : 'No tienes latas', disabled: !cans, act: () => { api.player.inv.can--; addMood(s, kid ? 20 : 15); A.eat(); return `${s.def.name}: "${kid ? '¡Gracias! …¿Me puedo comer todo?' : 'Gracias. Hacía días que no comía bien.'}"`; } });
+  if (bio) { const st = s.story | 0, done = st >= bio.story.length; opts.push({ label: done ? 'Su historia' : st ? 'Seguir escuchando su historia' : 'Conocer su historia', sub: done ? 'Ya te lo contó todo' : `${st + 1} de ${bio.story.length}`, disabled: done, act: () => { s.story = st + 1; addMood(s, 3); return bio.story[st]; } }); }
+  if (bio) opts.push({ label: '¿En qué nos ayudas?', act: () => `${s.def.name}: ${bio.perk.charAt(0).toLowerCase() + bio.perk.slice(1)}.` });
   opts.push({ label: '¿Cómo va todo?', act: () => statusLine(s) });
-  return { name: s.def.name, role: s.def.role + (hurt ? ' · herido' : ''), line, opts };
+  const role = s.def.role + (bio && !kid ? ` · ${bio.age} años` : '') + ` · ánimo: ${moodWord(mood)}` + (hurt ? ' · herido' : '');
+  return { name: s.def.name, role, line, opts };
 }
 function statusLine(s) {
   const weak = C.fence.map((on, i) => on && C.fhp[i] < 60 ? SZ.fence[i].name : null).filter(Boolean);
@@ -325,18 +365,96 @@ function sendOut(s) {
 function comeBack(s) {
   const m = api.minutes(); const g = s.away; s.state = 'home'; s.away = null; s.hidden = false; s.obj.visible = true; s.task = null;
   s.obj.position.set(g.gx, T.walkHeight(g.gx, g.gz), g.gz);
-  const st = C.stash, got = { can: Math.floor(R(0, 3.99)), water: Math.floor(R(0, 2.99)), med: rnd() < .35 ? 1 : 0, ammo: Math.round(R(6, 36)) };
+  const id = s.def.id, k = moodOf(s) >= 75 ? 1.3 : moodOf(s) < 35 ? .7 : 1;
+  const st = C.stash, got = { can: Math.floor(R(0, 3.99) * k) + (id === 'elena' ? 2 : 0), water: Math.floor(R(0, 2.99) * k), med: rnd() < (id === 'ana' ? .7 : .35) ? 1 : 0, ammo: Math.round(R(6, 36) * k * (id === 'raul' || id === 'sofia' ? 1.6 : 1)) };
   st.can += got.can; st.water += got.water; st.med += got.med; st.ammo += got.ammo; const wood = Math.floor(R(0, 3.99)); C.pile += wood; SZ.setWood(C.pile);
-  const hurt = rnd() < .15; if (hurt) s.hurtUntil = m + (S.some(o => o.def.id === 'ana' && o.state === 'home') ? 360 : 720);
+  const bitten = !C.turn && rnd() < .12, hurt = !bitten && rnd() < .15; if (hurt) { s.hurtUntil = m + (anaHome() ? 360 : 720); addMood(s, -10); }
   const list = [got.can && `${got.can} latas`, got.water && `${got.water} agua`, got.med && '1 botiquín', `${got.ammo} balas`, wood && `${wood} de leña`].filter(Boolean).join(', ');
   A.radio(); api.toast(`📻 ${s.def.name} volvió a la zona segura${hurt ? ' herido' : ''} con: ${list}. Está en la mesa de provisiones.`, 5.5);
+  addMood(s, 4);
+  if (bitten) setTimeout(() => evBitten(s), 6500);
+}
+const anaHome = () => S.some(o => o.def.id === 'ana' && o.state === 'home');
+
+// ---------------------------------------------------------------- ánimo
+const moodOf = s => s.mood ?? 70;
+function addMood(s, n) { s.mood = clamp(moodOf(s) + n, 0, 100); }
+function moodAll(n, kids = 0) { for (const o of home()) addMood(o, n + (o.def.child ? kids : 0)); }
+const moodWord = v => v >= 75 ? 'animado' : v >= 45 ? 'tranquilo' : v >= 25 ? 'desanimado' : 'muy mal';
+// cada hora del juego: el ánimo se mueve según cómo está el refugio, y cada oficio aporta lo suyo
+function hourly(m) {
+  const H = home(), kids = H.some(o => o.def.child);
+  for (const o of H) {
+    let d = C.fire ? .5 : -1.5; if (C.hordeOn) d -= 1; if (kids && !o.def.child) d += .3; if ((o.hurtUntil || 0) > m) d -= .4;
+    if (moodOf(o) > 80 && d > 0) d *= .3; addMood(o, d);
+  }
+  const has = id => H.some(o => o.def.id === id && !o.isolated && (o.hurtUntil || 0) <= m);
+  // Tomás repara la cerca con la leña de la pila
+  if (has('tomas') && C.pile > 0) { let wi = -1; C.fhp.forEach((v, i) => { if (C.fence[i] && v < 90 && (wi < 0 || v < C.fhp[wi])) wi = i; }); if (wi >= 0) { C.fhp[wi] = Math.min(100, C.fhp[wi] + 20); C.pile--; SZ.setWood(C.pile); } }
+  // Elena cocina dos veces al día y a veces deja una lata en la mesa
+  if (has('elena') && m >= (C.cookAt || 0)) { C.cookAt = m + 720; moodAll(2); if (rnd() < .5) C.stash.can++; }
+}
+
+// ---------------------------------------------------------------- decisiones difíciles
+function planEvent(m) { C.eventAt = m + R(1.1, 2) * DAY; }
+let deciding = false;
+async function decide(o) { deciding = true; try { return await api.decide(o); } finally { deciding = false; } }
+function maybeEvent(m, ctx) {
+  if (C.eventAt === null || C.eventAt === undefined) { planEvent(m); return; }
+  if (m < C.eventAt || C.stage < 2 || C.hordeOn || deciding || !api.decide) return;
+  if (ctx.hour < 9 || ctx.hour > 18) return;
+  const pp = ctx.player.pos; if (Math.hypot(pp.x - SAFE.x, pp.z - SAFE.z) > SAFE.r + 20 || !ctx.player.alive) return;
+  const H = home(); if (!H.length || (api.busy && api.busy())) return;
+  planEvent(m);
+  const pool = C.turn ? [] : ['stranger'];
+  if (H.length >= 2 && C.stash.can === 0) pool.push('food', 'food');
+  const ev = pool[Math.floor(rnd() * pool.length)];
+  if (ev === 'stranger') evStranger(m); else if (ev === 'food') evFood();
+}
+async function evStranger(m) {
+  A.radio();
+  const ok = await decide({ title: 'Un desconocido en la cerca', body: 'Un hombre herido golpea la cerca: "¡Por favor, déjenme entrar! Me vienen siguiendo." Tiene el brazo envuelto en un trapo con sangre. Dice que se cortó con un vidrio… pero podría ser una mordida.', facts: ['Si entra y está infectado, se convertirá dentro del refugio.', 'Si no le abres, tu grupo lo verá irse solo.'], yes: 'DEJARLO ENTRAR', no: 'NO ABRIR' });
+  if (ok) {
+    if (rnd() < .7) { C.stash.can += 2; C.stash.ammo += 12; moodAll(6); api.toast('Decía la verdad: era un corte. Antes de seguir su camino dejó 2 latas y 12 balas en la mesa. El grupo está orgulloso de ti.', 6); }
+    else { C.turn = { kind: 'stranger', at: api.minutes() + R(90, 200) }; api.toast('El desconocido entra, da las gracias y se sienta junto a la fogata. No deja de sudar…', 5); }
+  } else { moodAll(-5, -6); const kid = home().find(o => o.def.child); api.toast(kid ? `${kid.def.name}: "¿Por qué no lo dejaste entrar? …Se veía asustado."` : 'El desconocido se aleja cojeando. Nadie habla en un buen rato.', 5); }
+}
+async function evFood() {
+  const ok = await decide({ title: 'Se acaba la comida', body: 'Las provisiones del refugio están casi vacías. Esta noche no alcanza para que todos coman bien.', facts: ['Tú comes menos: pasas mucha hambre, pero el grupo come completo.', 'Racionar: todos comen menos y el ánimo baja.'], yes: 'YO COMO MENOS', no: 'RACIONAR A TODOS' });
+  if (ok) { api.player.food = Math.max(0, api.player.food - 35); moodAll(8); api.toast('Le diste tu parte al grupo. Tienes más hambre, pero te lo agradecen.', 5); }
+  else { moodAll(-7, -3); api.toast('Todos comen un poco menos. Hay caras largas alrededor de la fogata.', 5); }
+}
+async function evBitten(s) {
+  if (s.state !== 'home' || C.turn) return;
+  const ok = await decide({ title: `${s.def.name} volvió con una herida`, body: `${s.def.name} trae una herida en la pierna. "Fue un alambre de púas, lo juro." Nadie más lo vio pasar.`, facts: ['Aislar: pasa la noche solo en su tienda, lejos del grupo.', 'Confiar: se queda con todos, como siempre.'], yes: 'AISLAR', no: 'CONFIAR' });
+  const m = api.minutes(); s.hurtUntil = m + (anaHome() ? 420 : 600);
+  C.turn = { kind: 'bite', id: s.def.id, iso: ok, inf: rnd() < .3, at: m + R(240, 420) };
+  if (ok) { s.isolated = true; addMood(s, -8); api.toast(`${s.def.name} se encierra en su tienda sin decir nada.`, 4); }
+  else { addMood(s, 6); api.toast(`${s.def.name}: "Gracias por confiar en mí."`, 4); }
+}
+function loseSurvivor(s) {
+  for (const q of SZ.seats) if (q.used === s) q.used = null;
+  scene.remove(s.obj); s.tool?.parent?.remove(s.tool); S.splice(S.indexOf(s), 1); C.lost.push(s.def.id);
+}
+function resolveTurn(m) {
+  const t = C.turn; if (!t || m < t.at) return; C.turn = null;
+  if (t.kind === 'stranger') {
+    const x = SZ.fireSpot.x + R(-3, 3), z = SZ.fireSpot.z + R(-3, 3); { const zz = spawnZombie(x, z); if (zz) zz.inside = true; } noise(new THREE.Vector3(x, 1, z), 30); moodAll(-12);
+    A.radio(); api.toast('¡El desconocido se convirtió junto a la fogata! Estaba infectado.', 5.5); return;
+  }
+  const s = S.find(o => o.def.id === t.id); if (!s) return; s.isolated = false;
+  if (!t.inf) { s.hurtUntil = 0; addMood(s, t.iso ? -4 : 8); if (t.iso) moodAll(2); api.toast(`${s.def.name} amaneció bien: solo era un rasguño.${t.iso ? ' Te lo reprocha un poco, pero entiende.' : ''}`, 5); return; }
+  const p = s.obj.position.clone(); loseSurvivor(s); { const zz = spawnZombie(p.x, p.z); if (zz) zz.inside = true; } noise(new THREE.Vector3(p.x, 1, p.z), 30);
+  if (!t.iso) { const o = home().filter(x => !x.def.child)[0]; if (o) { o.hurtUntil = m + 600; addMood(o, -10); } }
+  moodAll(t.iso ? -15 : -25, -5);
+  A.radio(); api.toast(t.iso ? `${s.def.name} estaba infectado y se convirtió en su tienda. Aislarlo salvó al grupo, pero duele.` : `¡${s.def.name} se convirtió en medio del refugio! Estaba infectado.`, 6);
 }
 
 // ---------------------------------------------------------------- hordas nocturnas contra la zona segura
 function sideOf(x, z) { const ex = x - SAFE.x, ez = z - SAFE.z; let bi = 0, bd = -1e9; SZ.fence.forEach((f, i) => { const d = ex * f.out.x + ez * f.out.z; if (d > bd) { bd = d; bi = i; } }); return bi; }
 function fenceHit(zp, dt) {
   const i = sideOf(zp.x, zp.z); if (!C.fence[i]) return false;
-  const before = C.fhp[i]; C.fhp[i] -= dt * .5; // cada zombie: ~3 min para romper un lado solo
+  const before = C.fhp[i]; C.fhp[i] -= dt * .5 * (home().some(o => o.def.id === 'marcos') ? .7 : 1); // cada zombie: ~3 min para romper un lado solo
   if (before >= 50 && C.fhp[i] < 50) api.toast(`¡La cerca del lado ${SZ.fence[i].name} está cediendo!`, 3);
   if (C.fhp[i] <= 0) { C.fhp[i] = 0; C.fence[i] = false; if (C.stage > 2) C.stage = 2; syncWorld(); A.fenceHit?.(zp); api.toast(`¡Rompieron la cerca del lado ${SZ.fence[i].name}! Detenlos y vuelve a levantarla (${FENCE_COST} de leña).`, 5); return false; }
   return true;
@@ -385,7 +503,7 @@ function guardShoot(s, dt) {
   if (!best) return false;
   s.aimAt = best; const zp = best.obj.position;
   if (s.shootCD <= 0) {
-    s.shootCD = R(1.1, 2.2);
+    s.shootCD = R(1.1, 2.2) * (moodOf(s) < 30 ? 1.5 : 1);
     const o = new THREE.Vector3(p.x, p.y + 1.5, p.z), dir = new THREE.Vector3(zp.x - p.x, zp.y + 1.3 - o.y, zp.z - p.z); const L = dir.length(); dir.divideScalar(L);
     if (rayBoxes(o, dir, L) < L - .5) { s.shootCD = .5; return true; }
     A.npcShot(o); noise(o, 50);
@@ -503,6 +621,8 @@ function updateSurvivor(s, dt, ctx) {
     const g = s.away;
     if (g.out) { if (moveTo(s, g.gx + (g.gx - SAFE.x) * .4, g.gz + (g.gz - SAFE.z) * .4, walkV * 1.3, dt, .8) || (g.walkT = (g.walkT || 0) + dt) > 40) { g.out = false; s.hidden = true; s.obj.visible = false; } }
     else if (ctx.minutes >= g.until) comeBack(s);
+  } else if (s.state === 'home' && s.isolated) {
+    s.sp = 0; if (!s.hidden) { s.hidden = true; s.obj.visible = false; } s.task = null;
   } else if (s.state === 'home') {
     if (s.def.job === 'guard' && !s.hidden && guardShoot(s, dt)) { s.sp = 0; const z = s.aimAt; if (z) { faceTo(s, z.obj.position.x, z.obj.position.z, dt * 3); mode = 'aim'; } }
     else {
@@ -556,12 +676,14 @@ export function updateColony(dt, ctx) {
   const m = ctx.minutes;
   updateFalling(dt);
   // fogata: consume leña
-  if (C.fire) { C.fuel -= dt; if (C.fuel <= 0) { C.fuel = 0; C.fire = false; syncWorld(); api.toast('La fogata se apagó. La zona ya no es segura hasta que la vuelvas a encender.', 5); } }
+  if (C.fire) { C.fuel -= (ctx.gm ?? dt) * (home().some(o => o.def.id === 'sofia') ? .75 : 1); if (C.fuel <= 0) { C.fuel = 0; C.fire = false; syncWorld(); api.toast('La fogata se apagó. La zona ya no es segura hasta que la vuelvas a encender.', 5); } }
   if (C.stage === 0 && Math.floor(m) % 2 === 0) checkStage();
   // llegada del siguiente sobreviviente (por radio)
   if (!C.pending && C.arrivalAt !== null && m >= C.arrivalAt && C.next < ROSTER.length) startPending();
   updateHorde(dt, m, ctx.player.pos);
-  for (const s of S) updateSurvivor(s, dt, ctx);
+  const h = Math.floor(m / 60); if (C.lastHr !== h) { if (C.lastHr !== undefined) hourly(m); C.lastHr = h; }
+  resolveTurn(m); maybeEvent(m, ctx);
+  for (const s of [...S]) updateSurvivor(s, dt, ctx);
   // no se atraviesan con el jugador
   const pp = ctx.player.pos;
   for (const s of S) { if (s.hidden) continue; const dx = pp.x - s.obj.position.x, dz = pp.z - s.obj.position.z, d = Math.hypot(dx, dz); if (d < .7 && d > 0) { pp.x = s.obj.position.x + dx / d * .7; pp.z = s.obj.position.z + dz / d * .7; } }
@@ -569,12 +691,13 @@ export function updateColony(dt, ctx) {
 
 // ---------------------------------------------------------------- guardar / cargar
 export function serialize() {
-  return { C: { stage: C.stage, wood: C.wood, pile: C.pile, fuel: C.fuel, fire: C.fire, lit: C.lit, fence: C.fence, next: C.next, lastRescue: C.lastRescue, arrivalAt: C.arrivalAt, talkNext: C.talkNext, fhp: C.fhp.map(v => Math.round(v)), hordeAt: C.hordeAt, stash: C.stash },
+  return { C: { stage: C.stage, wood: C.wood, pile: C.pile, fuel: C.fuel, fire: C.fire, lit: C.lit, fence: C.fence, next: C.next, lastRescue: C.lastRescue, arrivalAt: C.arrivalAt, talkNext: C.talkNext, fhp: C.fhp.map(v => Math.round(v)), hordeAt: C.hordeAt, stash: C.stash, eventAt: C.eventAt, turn: C.turn, lost: C.lost, cookAt: C.cookAt },
     debris: SZ.debris.map(d => d.removed), tents: SZ.tents.map(t => t.on), chopped: [...TREES.chopped],
-    S: S.map(s => ({ id: s.def.id, state: s.state, x: +s.obj.position.x.toFixed(1), z: +s.obj.position.z.toFixed(1), tent: s.tent, away: s.away ? Math.round(s.away.until) : 0, hurt: Math.round(s.hurtUntil || 0) })) };
+    S: S.map(s => ({ id: s.def.id, state: s.state, x: +s.obj.position.x.toFixed(1), z: +s.obj.position.z.toFixed(1), tent: s.tent, away: s.away ? Math.round(s.away.until) : 0, hurt: Math.round(s.hurtUntil || 0), mood: Math.round(moodOf(s)), story: s.story | 0, iso: !!s.isolated })) };
 }
 export function load(d, findTreeByKey) {
-  Object.assign(C, d.C); C.pending = null; C.hordeOn = false;
+  Object.assign(C, d.C); C.pending = null; C.hordeOn = false; C.lost = Array.isArray(C.lost) ? C.lost.filter(x => typeof x === 'string') : [];
+  if (C.turn && (typeof C.turn !== 'object' || typeof C.turn.at !== 'number')) C.turn = null; if (typeof C.eventAt !== 'number') C.eventAt = null; C.cookAt = +C.cookAt || 0; C.lastHr = undefined;
   if (!Array.isArray(C.fhp) || C.fhp.length !== 4) C.fhp = [100, 100, 100, 100]; C.fhp = C.fhp.map(v => clamp(+v || 0, 0, 100));
   const st = C.stash || {}; C.stash = { can: clamp(st.can | 0, 0, 99), water: clamp(st.water | 0, 0, 99), ammo: clamp(st.ammo | 0, 0, 999), med: clamp(st.med | 0, 0, 99) };
   d.debris.forEach((r, i) => r && SZ.removeDebris(i, true));
@@ -584,7 +707,7 @@ export function load(d, findTreeByKey) {
   for (const l of TREES.cells.values()) for (const t of [...l]) if (TREES.chopped.has(t.key) && !t.down) { t.down = true; t.hide(); addStump(t.x, t.y - .05, t.z, t.s); }
   for (const o of d.S) {
     const def = ROSTER.find(r => r.id === o.id); if (!def) continue;
-    const s = makeSurvivor(def, o.x, o.z); s.state = o.state; s.tent = o.tent; s.hurtUntil = +o.hurt || 0;
+    const s = makeSurvivor(def, o.x, o.z); s.state = o.state; s.tent = o.tent; s.hurtUntil = +o.hurt || 0; s.mood = clamp(Number.isFinite(+o.mood) && o.mood !== null ? +o.mood : 70, 0, 100); s.story = clamp(o.story | 0, 0, 9); s.isolated = !!o.iso;
     if (o.state === 'away') { const f = SZ.fence[0]; s.away = { until: +o.away || 0, gx: f.gate.x, gz: f.gate.z, out: false }; s.hidden = true; s.obj.visible = false; continue; }
     if (o.state !== 'home') { C.pending = s; s.spawnedZ = o.state === 'follow'; if (o.state === 'follow') { const pp = api.player.pos; s.obj.position.set(pp.x + 2, T.walkHeight(pp.x + 2, pp.z + 2), pp.z + 2); } }
   }

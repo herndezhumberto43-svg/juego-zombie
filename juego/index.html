@@ -102,6 +102,16 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 .hitm:before,.hitm:after{content:"";position:absolute;left:12px;top:-2px;width:2px;height:30px;background:#ff5a4a;transform:rotate(45deg)}
 .hitm:after{transform:rotate(-45deg)}
 .dmg{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(160,10,0,.75));opacity:0;transition:opacity .5s ease-out}
+.skills{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 22px;width:min(560px,100%);text-align:left}
+.skills .sk{display:grid;gap:5px}
+.skills .sk div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13px;color:#ece5d6}
+.skills .sk b{font-weight:700}
+.skills .sk span{font-size:12px;color:#ffb066;font-variant-numeric:tabular-nums}
+.skills .sk i{display:block;height:5px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+.skills .sk i::after{content:"";display:block;height:100%;width:var(--p);background:#ffb066;border-radius:3px}
+.skills .sk small{font-size:11px;color:#a89f8e;line-height:1.3}
+@media (max-height:520px){.skills{gap:6px 18px}.skills .sk small{display:none}}
+.weak{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 35%,rgba(10,8,6,.55) 70%,rgba(5,4,3,.92) 100%)}
 .bloodov{position:fixed;inset:0;pointer-events:none;opacity:0;background-size:100% 100%;background-repeat:no-repeat}
 .zone{position:absolute;left:50%;top:calc(104px + env(safe-area-inset-top,0px));transform:translateX(-50%);font-size:11px;letter-spacing:.2em;font-weight:800;color:#a7e38a;text-shadow:0 1px 4px #000;opacity:0;transition:opacity .4s;pointer-events:none}
 .zone.show{opacity:1}
@@ -237,14 +247,14 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 .line.danger{color:#ff8a7a;border-color:rgba(255,120,100,.3)}
 .line.quiet{background:none;border-color:transparent;padding-left:0;font-size:13px;min-height:44px}
 .line small{display:block;font-weight:500;font-size:12px;color:#a89f8e;margin-top:2px}
-.dlg{width:min(420px,100%);border-radius:22px;padding:22px;display:flex;flex-direction:column;gap:10px;text-align:left;background:rgba(20,22,25,.95);transform:scale(1);transition:transform 200ms cubic-bezier(.23,1,.32,1)}
+.dlg{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;width:min(420px,100%);border-radius:22px;padding:22px;display:flex;flex-direction:column;gap:10px;text-align:left;background:rgba(20,22,25,.95);transform:scale(1);transition:transform 200ms cubic-bezier(.23,1,.32,1)}
 .dlgov.hide .dlg{transform:scale(.96);transition-duration:150ms}
 .dlg>b{font-size:18px;line-height:1.3}
 .dlg p{font-size:14px;line-height:1.5;color:#d6cfc0}
 .dlg .ic{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:rgba(217,72,58,.18);color:#ff8a7a}
 .dlg .ic svg{width:24px;height:24px}
 .dlg .facts{display:flex;gap:8px;flex-wrap:wrap}
-.dlg .facts span{font-size:12px;font-weight:700;padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.08);color:#ece6da}
+.dlg .facts span{font-size:12px;font-weight:700;line-height:1.35;padding:6px 10px;border-radius:12px;background:rgba(255,255,255,.08);color:#ece6da}
 .dlg .row{justify-content:flex-end;margin-top:6px}
 .dlg .bigbtn{padding:12px 22px;font-size:14px;letter-spacing:.06em}
 .talk{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:22;width:min(520px,calc(100vw - 28px));transition:opacity 180ms ease-out,transform 220ms cubic-bezier(.23,1,.32,1)}
@@ -294,6 +304,7 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
   <div class="btn z b2 b-prone glass" data-b="prone"><svg viewBox="0 0 24 24"><circle cx="5" cy="14" r="1.6"/><path d="M8 15h9l4 1M9 15l3-3h4"/><path d="M3 19h18"/></svg>ACOSTAR</div>
 </div>
 <div class="bloodov" id="bloodov"></div>
+<div class="weak" id="weak"></div>
 <div class="dmg" id="dmg"></div>
 <div class="mapov hide" id="bigmap">
   <div class="maphead">
@@ -366,6 +377,7 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 </div>
 <div class="screen hide" id="sPause">
   <h1>Pausa</h1>
+  <div class="skills" id="skills" aria-label="Habilidades"></div>
   <div class="row"><button class="bigbtn" id="bResume">CONTINUAR</button><button class="bigbtn sec" id="bPauseSet">AJUSTES</button><button class="bigbtn sec" id="bQuit">GUARDAR Y SALIR</button></div>
   <p class="note" id="pauseNote"></p>
 </div>

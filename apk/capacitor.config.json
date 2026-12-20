@@ -1,7 +1,12 @@
 {
   "appId": "io.github.ultimorefugio",
   "appName": "Último Refugio",
-  "webDir": "www",
+  "webDir": "web",
+  "appendUserAgent": "UltimoRefugioApp/2",
+  "backgroundColor": "#0b0c0e",
   "android": { "allowMixedContent": false, "backgroundColor": "#0b0c0e" },
-  "server": { "androidScheme": "https", "hostname": "localhost" }
+  "server": {
+    "url": "https://herndezhumberto43-svg.github.io/juego-zombie/juego/",
+    "errorPath": "offline.html"
+  }
 }

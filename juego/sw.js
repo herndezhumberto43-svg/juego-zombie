@@ -1,0 +1,55 @@
+// Service worker de Último Refugio: guarda el juego en el teléfono para jugar sin internet
+// y deja que las actualizaciones lleguen solas.
+// - Código (html, js, json): primero intenta la versión nueva de internet; si no hay conexión, usa la guardada.
+// - Modelos, texturas y librerías (assets/, lib/, icons/): usa la copia guardada (son pesados y casi no cambian).
+//   Si alguno cambia, cámbiale el nombre al archivo para que se descargue de nuevo.
+const CACHE = 'ultimo-refugio-1';
+const CORE = [
+  './', 'index.html', 'manifest.webmanifest',
+  'js/main.js', 'js/account.js', 'js/audio.js', 'js/colony.js', 'js/firebase-config.js', 'js/raiders.js', 'js/skills.js',
+  'js/terrain.js', 'js/ui.js', 'js/util.js', 'js/version.js', 'js/world.js', 'js/zombies.js',
+  'lib/three.module.min.js', 'lib/firebase.js', 'lib/addons/loaders/GLTFLoader.js', 'lib/addons/loaders/RGBELoader.js',
+  'lib/addons/objects/Sky.js', 'lib/addons/utils/BufferGeometryUtils.js', 'lib/addons/utils/SkeletonUtils.js',
+  'assets/mateo.glb', 'assets/Soldier.glb', 'assets/Michelle.glb', 'assets/rpm.glb', 'assets/Horse.glb', 'assets/Fox.glb',
+  'assets/Stork.glb', 'assets/Parrot.glb', 'assets/Flamingo.glb', 'assets/grass.jpg', 'assets/urban.hdr', 'assets/urban.png',
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/favicon-64.png',
+];
+
+self.addEventListener('install', e => {
+  e.waitUntil((async () => {
+    const c = await caches.open(CACHE);
+    // uno por uno: si alguno falla, los demás se guardan igual
+    await Promise.all(CORE.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => {})));
+    self.skipWaiting();
+  })());
+});
+self.addEventListener('activate', e => {
+  e.waitUntil((async () => {
+    for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
+    await self.clients.claim();
+  })());
+});
+
+const heavy = p => /\/(assets|lib|icons)\//.test(p);
+function timeout(ms) { return new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms)); }
+
+self.addEventListener('fetch', e => {
+  const req = e.request; if (req.method !== 'GET') return;
+  const url = new URL(req.url); if (url.origin !== location.origin) return; // Firebase y demás: directo
+  if (url.search.includes('b64')) return;
+  e.respondWith((async () => {
+    const c = await caches.open(CACHE);
+    if (heavy(url.pathname)) {
+      const hit = await c.match(req, { ignoreSearch: true }); if (hit) return hit;
+      const r = await fetch(req); if (r.ok) c.put(req, r.clone()); return r;
+    }
+    try {
+      const r = await Promise.race([fetch(req, { cache: 'no-cache' }), timeout(6000)]);
+      if (r.ok) c.put(req, r.clone());
+      return r;
+    } catch (err) {
+      const hit = await c.match(req, { ignoreSearch: true }) || (req.mode === 'navigate' ? await c.match('index.html') : null);
+      if (hit) return hit; throw err;
+    }
+  })());
+});

@@ -213,14 +213,15 @@ export function updateZombies(dt, player, t, onHitPlayer) {
     if (d > (z.raid ? 260 : 130)) { removeZombie(z); continue; }
     // ---- decisión
     const still = ZMOD.still > .5 && z.state !== 'chase';
-    const seeR = z.alertR * (player.running ? 1.6 : player.prone ? .35 : player.crouch ? .6 : 1) * (1 + .45 * ZMOD.agit) * (still ? .45 : 1);
-    if (z.state !== 'chase' && !pSafe && d < seeR) {
+    const seeR = z.alertR * (player.running ? 1.6 : player.prone ? .35 : player.crouch ? .6 : 1) * (1 + .45 * ZMOD.agit) * (still ? .45 : 1) * (player.seenMul || 1);
+    const ps = pSafe && !z.inside; // los que se convierten dentro del refugio sí te atacan ahí
+    if (z.state !== 'chase' && !ps && d < seeR) {
       // te vio: grita y avisa a los que están cerca
       z.state = 'chase'; z.lastSeen = 0;
       if (screamCD <= 0) { screamCD = .7; A.zombieScream(zp); } else if (rnd() < .5) A.groan(zp);
       for (const o of zombies) if (o !== z && o.alive && o.state !== 'chase' && o.obj.position.distanceToSquared(zp) < 196) { o.state = 'chase'; o.lastSeen = 0; }
     }
-    if (z.state === 'chase' && (d > 70 + 40 * ZMOD.agit || pSafe)) z.state = 'wander';
+    if (z.state === 'chase' && (d > 70 + 40 * ZMOD.agit || ps)) z.state = 'wander';
     let target = null, want = 0, tx = pp.x, tz = pp.z;
     if (z.state === 'chase') {
       // entrar (o salir) de donde estás: primero a la puerta, luego adentro
@@ -249,7 +250,7 @@ export function updateZombies(dt, player, t, onHitPlayer) {
     }
     if (z.atkPhase >= 0) {
       z.atkPhase += dt;
-      if (z.atkPhase > .45 && !z.atkDone) { z.atkDone = true; if (d < 1.6 && !pSafe) onHitPlayer(z.mil ? 17 : z.kind === 'soldier' ? 12 : z.runner ? 8 : 10, z); else if (z.fenceAtk) A.fenceHit(zp); }
+      if (z.atkPhase > .45 && !z.atkDone) { z.atkDone = true; if (d < 1.6 && !ps) onHitPlayer(z.mil ? 17 : z.kind === 'soldier' ? 12 : z.runner ? 8 : 10, z); else if (z.fenceAtk) A.fenceHit(zp); }
       if (z.atkPhase > 1.0) { z.atkPhase = -1; z.atkDone = false; z.atkT = z.mil ? R(.25, .5) : R(.4, .8); }
     }
     if (z.flinch > 0) { z.flinch -= dt; want *= .2; }

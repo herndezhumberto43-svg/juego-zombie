@@ -128,6 +128,7 @@ function weapons(p) {
     ammo: { pistol: num(a.pistol, 0, 9999, 0) | 0, rifle: num(a.rifle, 0, 9999, 0) | 0, shells: num(a.shells, 0, 9999, 0) | 0 } };
 }
 // revisa que el guardado esté completo y con valores razonables (nunca se ejecuta nada de él)
+const cleanSk = o => { const r = {}; for (const k of ['res', 'fue', 'pun', 'sig']) { const v = +(o && o[k]); r[k] = Number.isFinite(v) ? Math.min(Math.max(v, 0), 3300) : 0; } return r; };
 export function validRec(rec) {
   if (!rec || typeof rec !== 'object' || rec.game !== GAME || rec.v !== 2 || typeof rec.rev !== 'number') return null;
   if (rec.sum !== checksum(rec)) return null;
@@ -138,7 +139,7 @@ export function validRec(rec) {
     p: { x: num(p.x, -3000, 3000, 0), z: num(p.z, -3000, 3000, 0), hp: num(p.hp, 1, 100, 100), food: num(p.food, 0, 100, 80), water: num(p.water, 0, 100, 80), energy: num(p.energy, 0, 100, 100),
       mag: num(p.mag, 0, 24, 24) | 0, reserve: num(p.reserve, 0, 9999, 48) | 0, kills: num(p.kills, 0, 1e7, 0) | 0,
       inv: { can: num(inv.can, 0, 999, 0) | 0, water: num(inv.water, 0, 999, 0) | 0, med: num(inv.med, 0, 999, 0) | 0 },
-      ...weapons(p) },
+      ...weapons(p), sk: cleanSk(p.sk) },
     col: b.col, taken: Array.isArray(b.taken) ? b.taken.filter(n => Number.isInteger(n) && n >= 0).slice(0, 5000) : [] } };
 }
 const wrap = (body, rev) => { const r = { game: GAME, v: 2, rev, at: Date.now(), body }; r.sum = checksum(r); return r; };

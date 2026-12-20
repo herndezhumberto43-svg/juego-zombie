@@ -27,10 +27,12 @@ export function paintChip() {
 
 // ---------------------------------------------------------------- aviso (confirmar)
 let dlgRes = null;
-export function confirmDlg({ title, body, facts = [], note = '', yes = 'ACEPTAR', no = 'CANCELAR', danger = true, work = null }) {
+let dlgLock = false;
+export function confirmDlg({ title, body, facts = [], note = '', yes = 'ACEPTAR', no = 'CANCELAR', danger = true, work = null, lock = false }) {
+  dlgLock = lock;
   $('dlgT').textContent = title; $('dlgB').textContent = body; $('dlgN').textContent = note;
   const F = $('dlgF'); F.replaceChildren(...facts.map(f => { const s = document.createElement('span'); s.textContent = f; return s; })); F.style.display = facts.length ? '' : 'none';
-  const Y = $('dlgYes'), N = $('dlgNo'); Y.textContent = yes; N.textContent = no; Y.classList.toggle('danger', danger); Y.disabled = N.disabled = false;
+  const Y = $('dlgYes'), N = $('dlgNo'); Y.textContent = yes; N.textContent = no || ''; N.classList.toggle('hide2', !no); Y.classList.toggle('danger', danger); Y.disabled = N.disabled = false;
   $('dlgI').style.display = danger ? '' : 'none';
   show($('dlg'), true); setTimeout(() => N.focus({ preventScroll: true }), 30); // lo seguro queda enfocado
   return new Promise(res => {
@@ -157,10 +159,10 @@ export async function signIn(accP, force = false) {
 export function initUI(hooks) {
   H = hooks;
   $('dlgYes').addEventListener('click', () => dlgRes?.(true)); $('dlgNo').addEventListener('click', () => dlgRes?.(false));
-  $('dlg').addEventListener('click', e => { if (e.target === $('dlg') && !$('dlgNo').disabled) dlgRes?.(false); });
+  $('dlg').addEventListener('click', e => { if (e.target === $('dlg') && !$('dlgNo').disabled && !dlgLock) dlgRes?.(false); });
   $('bSetClose').addEventListener('click', closeSettings);
   $('sSet').addEventListener('click', e => { if (e.target === $('sSet')) closeSettings(); });
-  addEventListener('keydown', e => { if (e.code !== 'Escape') return; if (dlgRes) { e.stopImmediatePropagation(); dlgRes(false); } else if (!$('sSet').classList.contains('hide')) { e.stopImmediatePropagation(); closeSettings(); } else if (talkS) { e.stopImmediatePropagation(); closeTalk(); } }, true);
+  addEventListener('keydown', e => { if (e.code !== 'Escape') return; if (dlgRes) { e.stopImmediatePropagation(); if (!dlgLock) dlgRes(false); } else if (!$('sSet').classList.contains('hide')) { e.stopImmediatePropagation(); closeSettings(); } else if (talkS) { e.stopImmediatePropagation(); closeTalk(); } }, true);
   const upd = f => { const p = H.prefs(); f(p); H.setPrefs(p); };
   $('rVol').addEventListener('input', e => upd(p => p.vol = e.target.value / 100));
   $('rSens').addEventListener('input', e => upd(p => p.sens = e.target.value / 100));

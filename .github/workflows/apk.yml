@@ -1,11 +1,12 @@
 name: APK de Android
 
-# Cada vez que el juego cambia en main se arma un APK nuevo y se sube a "Releases".
+# La app abre el juego desde GitHub Pages (se actualiza solo). Solo hace falta un APK nuevo
+# cuando cambia algo de la app en sí (carpeta apk/): entonces se arma y se sube a "Releases".
 # Enlace fijo de descarga: https://github.com/<usuario>/<repo>/releases/latest/download/ultimo-refugio.apk
 on:
   push:
     branches: [main]
-    paths: ['juego/**', 'apk/**', '.github/workflows/apk.yml']
+    paths: ['apk/**', '.github/workflows/apk.yml']
   workflow_dispatch:
 
 permissions:
@@ -29,11 +30,6 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-
-      - name: Copiar el juego
-        run: |
-          mkdir -p apk/www
-          rsync -a --exclude '*.b64.txt' --exclude 'firestore.rules' juego/ apk/www/
 
       - name: Crear el proyecto de Android
         working-directory: apk
