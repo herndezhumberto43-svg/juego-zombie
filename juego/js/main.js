@@ -17,6 +17,7 @@ import * as SR from './search.js';
 import * as D from './drive.js';
 import * as BS from './base.js';
 import * as RS from './rescue.js';
+import { buildHuman, makeAnim, gameBones, CAST } from './human.js';
 
 const $ = id => document.getElementById(id);
 const isTouch = matchMedia('(pointer: coarse)').matches;
@@ -54,7 +55,7 @@ const manager = new THREE.LoadingManager();
 manager.onProgress = (u, l, t) => { $('loadBar').style.width = (l / t * 100) + '%'; };
 const GL = new GLTFLoader(manager);
 setSeed(20261219);
-let gMateo, gSoldier, gMich, gRpm, hdr, gAnimals = {};
+let gSoldier, gMich, gRpm, hdr, gAnimals = {};
 // en claude.ai los modelos van como texto base64 (.b64.txt); en local, el .glb directo
 // en GitHub Pages también están los .glb: se cargan directo (más rápido)
 const LOCAL = (/^(localhost|127\.|192\.168\.)/.test(location.hostname) || location.hostname.endsWith('github.io')) && !location.search.includes('b64');
@@ -67,10 +68,10 @@ async function model(n) {
     const bin = atob((await r.text()).trim()); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
     g = await GL.parseAsync(u.buffer, './assets/');
   }
-  $('loadBar').style.width = (++loadedN / 9 * 100) + '%'; return g;
+  $('loadBar').style.width = (++loadedN / 8 * 100) + '%'; return g;
 }
 try {
-  [gMateo, gSoldier, gMich, gRpm, hdr] = await Promise.all([model('mateo.glb'), model('Soldier.glb'), model('Michelle.glb'), model('rpm.glb'), new THREE.TextureLoader(manager).loadAsync('./assets/urban.png')]);
+  [gSoldier, gMich, gRpm, hdr] = await Promise.all([model('Soldier.glb'), model('Michelle.glb'), model('rpm.glb'), new THREE.TextureLoader(manager).loadAsync('./assets/urban.png')]);
   hdr.mapping = THREE.EquirectangularReflectionMapping; hdr.colorSpace = THREE.SRGBColorSpace;
   // animales (si alguno falla, el juego sigue sin él)
   const an = ['Horse', 'Fox', 'Stork', 'Parrot', 'Flamingo']; const ag = await Promise.allSettled(an.map(n => model(n + '.glb')));
@@ -104,12 +105,10 @@ const ORDER = ['pistol', 'rifle', 'shotgun', 'machete'];
 Object.defineProperty(player, 'mag', { get() { return player.mags[player.weapon] ?? 0; }, set(v) { if (player.mags[player.weapon] !== undefined) player.mags[player.weapon] = v; } });
 Object.defineProperty(player, 'reserve', { get() { return player.ammo[WPN[player.weapon].ammo || 'pistol']; }, set(v) { player.ammo[WPN[player.weapon].ammo || 'pistol'] = Math.max(0, v | 0); } });
 const pg = new THREE.Group(); scene.add(pg);
-const mateo = gMateo.scene; pg.add(mateo);
-mateo.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
-const pmix = new THREE.AnimationMixer(mateo); const PA = {};
-for (const c of gMateo.animations) { const a = pmix.clipAction(c); a.play(); a.setEffectiveWeight(c.name === 'Idle' ? 1 : 0); PA[c.name] = a; }
-const pb = n => mateo.getObjectByName('mixamorig' + n);
-const PB = { hips: pb('Hips'), lu: pb('LeftUpLeg'), ll: pb('LeftLeg'), lft: pb('LeftFoot'), ru: pb('RightUpLeg'), rl: pb('RightLeg'), rft: pb('RightFoot'), la: pb('LeftArm'), lf: pb('LeftForeArm'), lh: pb('LeftHand'), ra: pb('RightArm'), rf: pb('RightForeArm'), rh: pb('RightHand'), sp: pb('Spine1'), sp2: pb('Spine2'), head: pb('Head') };
+// el jugador: persona hecha con código (cuerpo, cara, ropa) con esqueleto; mismas posturas que la gente del refugio
+const pHuman = buildHuman(CAST.mateo); const mateo = pHuman.root; pg.add(mateo);
+const pmix = makeAnim(pHuman); const PA = pmix.acts;
+const PB = gameBones(pHuman);
 
 // rifle hecho con piezas
 const rifle = new THREE.Group();

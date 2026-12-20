@@ -2,6 +2,7 @@
 // y los sobrevivientes que van apareciendo con los días (adultos y, de vez en cuando, niños).
 import * as THREE from 'three';
 import { SAFE, SZ } from './world.js';
+import { disposeHuman } from './human.js';
 import { makeHuman, spawnZombie, validSpawn, zombies, noise, damage, HOOKS } from './zombies.js';
 import { collide, pointBlocked, nearestTree, TREES, R, clamp, damp, rayBoxes } from './util.js';
 import * as T from './terrain.js';
@@ -16,21 +17,21 @@ export const WOOD_MAX = 15, FIRE_COST = 3, FENCE_COST = 5, LOG_FUEL = 240;
 // ---------------------------------------------------------------- quiénes llegan y cuándo
 // mismo cuerpo base, distinta ropa; los niños son el mismo modelo a escala
 const ROSTER = [
-  { id: 'raul', name: 'Raúl', role: 'exmilitar', job: 'guard', kind: 'soldier', day: 3,
+  { id: 'raul', look: { skin: 0xa8704c, hair: 0x101010, hairStyle: 'buzz', top: 0x5a6248, topStyle: 'jacket', shirt: 0x4a5040, pants: 0x55603f, shoes: 0x2a2520, extras: ['vest', 'helmet', 'gloves', 'cargo'], vestColor: 0x434b35, helmetColor: 0x4f5739 }, name: 'Raúl', role: 'exmilitar', job: 'guard', kind: 'soldier', day: 3,
     radio: 'Aquí Raúl, exmilitar. Estoy atrincherado {w}. Se me acaba la munición…', join: 'Raúl: "Gracias. Yo vigilo la entrada; tú no bajes la guardia."' },
-  { id: 'ana', name: 'Ana', role: 'médica', job: 'medic', kind: 'mich', outfit: { top: 0xd8dde0, accent: 0x3a8a9a, bottom: 0x3a5a8a }, day: 5,
+  { id: 'ana', look: { sex: 'f', skin: 0xd9a582, hair: 0x5a3220, hairStyle: 'pony', eyes: 0x4a6a3a, top: 0x5a86a0, topStyle: 'hoodie', pants: 0x3a4a6a, shoes: 0xe0ddd5, shoeStyle: 'sneaker', sole: 0xd8d4cc, scale: .95, headScale: 1.03 }, name: 'Ana', role: 'médica', job: 'medic', kind: 'mich', outfit: { top: 0xd8dde0, accent: 0x3a8a9a, bottom: 0x3a5a8a }, day: 5,
     radio: '¿Alguien me escucha? Soy Ana, soy médica. Estoy {w}, rodeada…', join: 'Ana: "Si te muerden o te hieren, ven conmigo. Tengo vendas."' },
-  { id: 'lucia', name: 'Lucía', role: 'niña, 8 años', job: 'child', kind: 'mich', child: true, outfit: { top: 0xb04a72, accent: 0xf0c040, bottom: 0x6a4a8a }, day: 8,
+  { id: 'lucia', look: { sex: 'f', skin: 0xc89070, hair: 0x241810, hairStyle: 'long', eyes: 0x2a1a10, top: 0xb04a72, topStyle: 'tshirt', pants: 0x6a4a8a, shoes: 0xa03040, shoeStyle: 'sneaker', sole: 0xf0f0f0, scale: .7, headScale: 1.2 }, name: 'Lucía', role: 'niña, 8 años', job: 'child', kind: 'mich', child: true, outfit: { top: 0xb04a72, accent: 0xf0c040, bottom: 0x6a4a8a }, day: 8,
     radio: '(voz de niña, llorando) …¿hola? Me llamo Lucía… estoy escondida {w}. Tengo miedo…', join: 'Lucía: "¿Aquí no entran los monstruos? …Me quedo cerca de la fogata."' },
-  { id: 'tomas', name: 'Tomás', role: 'carpintero', job: 'wood', kind: 'rpm', outfit: { Wolf3D_Outfit_Top: 0x8a2a22, Wolf3D_Outfit_Bottom: 0x34445e, Wolf3D_Headwear: 0x4a3a2a }, day: 10,
+  { id: 'tomas', look: { skin: 0xe0b090, hair: 0xb8b4ac, hairStyle: 'short', beard: 0xc8c4bc, top: 0x8a3a2e, topStyle: 'flannel', shirt: 0xd8d0c0, pants: 0x5a4a38, shoes: 0x4a3a2a, extras: ['glasses', 'cap'], capColor: 0x2e4a3a, scale: .98 }, name: 'Tomás', role: 'carpintero', job: 'wood', kind: 'rpm', outfit: { Wolf3D_Outfit_Top: 0x8a2a22, Wolf3D_Outfit_Bottom: 0x34445e, Wolf3D_Headwear: 0x4a3a2a }, day: 10,
     radio: 'Soy Tomás, carpintero. Estoy {w}. Si me sacan de aquí les corto toda la leña que quieran.', join: 'Tomás: "Dame un hacha y no les faltará leña."' },
-  { id: 'elena', name: 'Elena', role: 'agricultora', job: 'cook', kind: 'mich', outfit: { top: 0x5e6e3a, accent: 0xc89a40, bottom: 0x6a4e34 }, day: 13,
+  { id: 'elena', look: { sex: 'f', skin: 0xb88060, hair: 0x3a2618, hairStyle: 'long', eyes: 0x3a2a1a, top: 0x5e6e3a, topStyle: 'flannel', shirt: 0xd8cfb8, pants: 0x6a4e34, shoes: 0x4a3524, scale: .96, headScale: 1.02 }, name: 'Elena', role: 'agricultora', job: 'cook', kind: 'mich', outfit: { top: 0x5e6e3a, accent: 0xc89a40, bottom: 0x6a4e34 }, day: 13,
     radio: 'Me llamo Elena. Tenía una granja… ahora estoy sola {w}. Sé cultivar y cocinar.', join: 'Elena: "Con unas semillas armo un huerto. Comida no nos va a faltar."' },
-  { id: 'diego', name: 'Diego', role: 'niño, 6 años', job: 'child', kind: 'rpm', child: true, scale: .56, outfit: { Wolf3D_Outfit_Top: 0x2a6ab0, Wolf3D_Outfit_Bottom: 0x4a4a52, Wolf3D_Outfit_Footwear: 0xd0d0d0, Wolf3D_Headwear: 0x2a1c12 }, day: 16,
+  { id: 'diego', look: { skin: 0xc49070, hair: 0x2a1c12, hairStyle: 'short', top: 0x2a6ab0, topStyle: 'tshirt', pants: 0x4a4a52, shoes: 0xd0d0d0, shoeStyle: 'sneaker', sole: 0xf0f0f0, scale: .6, headScale: 1.24 }, name: 'Diego', role: 'niño, 6 años', job: 'child', kind: 'rpm', child: true, scale: .56, outfit: { Wolf3D_Outfit_Top: 0x2a6ab0, Wolf3D_Outfit_Bottom: 0x4a4a52, Wolf3D_Outfit_Footwear: 0xd0d0d0, Wolf3D_Headwear: 0x2a1c12 }, day: 16,
     radio: '(se oye a un niño) …mi mamá no regresó… estoy {w}…', join: 'Diego: "¿Puedo dormir con Lucía? …¿tienen algo de comer?"' },
-  { id: 'marcos', name: 'Marcos', role: 'mecánico', job: 'wood', kind: 'rpm', outfit: { Wolf3D_Outfit_Top: 0x50585e, Wolf3D_Outfit_Bottom: 0x2a2e36, Wolf3D_Headwear: 0x8a6a20 }, skin: 0xc08a6a, day: 19,
+  { id: 'marcos', look: { skin: 0xc08a6a, hair: 0x1a120c, hairStyle: 'buzz', beard: 0x2a1c12, top: 0x50585e, topStyle: 'jacket', shirt: 0x2e3238, pants: 0x2a2e36, shoes: 0x2a2420, extras: ['cap', 'gloves', 'cargo'], capColor: 0x8a6a20 }, name: 'Marcos', role: 'mecánico', job: 'wood', kind: 'rpm', outfit: { Wolf3D_Outfit_Top: 0x50585e, Wolf3D_Outfit_Bottom: 0x2a2e36, Wolf3D_Headwear: 0x8a6a20 }, skin: 0xc08a6a, day: 19,
     radio: 'Habla Marcos, mecánico. Estoy {w}. Si alguien tiene un refugio, sé arreglar lo que sea.', join: 'Marcos: "Ese camión del ejército… a lo mejor lo hago andar algún día."' },
-  { id: 'sofia', name: 'Sofía', role: 'exbombera', job: 'guard', kind: 'mich', outfit: { top: 0x3a3e44, accent: 0xe0a020, bottom: 0x2a3a5a }, day: 23,
+  { id: 'sofia', look: { sex: 'f', skin: 0xa87050, hair: 0x141010, hairStyle: 'pony', eyes: 0x2a1a10, top: 0x3a3e44, topStyle: 'jacket', shirt: 0x2a2c30, pants: 0x2a3a5a, shoes: 0x2a2420, extras: ['vest', 'gloves'], vestColor: 0xb8861e, scale: .97, headScale: 1.02 }, name: 'Sofía', role: 'exbombera', job: 'guard', kind: 'mich', outfit: { top: 0x3a3e44, accent: 0xe0a020, bottom: 0x2a3a5a }, day: 23,
     radio: 'Aquí Sofía, era bombera. Estoy {w}. Puedo ayudar a defender un refugio.', join: 'Sofía: "Me turno con Raúl en la guardia."' },
 ];
 // quiénes eran antes: edad, oficio e historia (se cuenta por partes al hablar)
@@ -436,7 +437,7 @@ async function evBitten(s) {
 }
 function loseSurvivor(s) {
   for (const q of SZ.seats) if (q.used === s) q.used = null;
-  scene.remove(s.obj); s.tool?.parent?.remove(s.tool); S.splice(S.indexOf(s), 1); C.lost.push(s.def.id);
+  scene.remove(s.obj); disposeHuman(s.human); s.tool?.parent?.remove(s.tool); S.splice(S.indexOf(s), 1); C.lost.push(s.def.id);
 }
 function resolveTurn(m) {
   const t = C.turn; if (!t || m < t.at) return; C.turn = null;

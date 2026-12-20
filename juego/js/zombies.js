@@ -1,3 +1,4 @@
+import { buildHuman, makeAnim, gameBones } from './human.js';
 import * as THREE from 'three';
 import * as SU from 'three/addons/utils/SkeletonUtils.js';
 import { R, rnd, pick, collide, pointBlocked, groundAt } from './util.js';
@@ -123,6 +124,11 @@ function tintMich(tex, top, accent, bottom) {
   });
 }
 export function makeHuman(def) {
+  if (def.look) { // persona hecha con código
+    const h = buildHuman({ ...def.look, lite: def.lite ?? true }); const g = new THREE.Group(); g.add(h.root); scene.add(g);
+    const mx = makeAnim(h);
+    return { obj: g, model: h.root, mixer: mx, acts: mx.acts, bones: gameBones(h), human: h };
+  }
   const kind = def.kind; const o = SU.clone(SRC[kind].scene);
   o.traverse(m => {
     if (!m.isMesh) return; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;

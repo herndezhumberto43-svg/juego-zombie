@@ -2,6 +2,7 @@
 // Se cubren a media distancia, disparan en ráfagas y huyen cuando están muy heridos.
 import * as THREE from 'three';
 import { makeHuman, noise } from './zombies.js';
+import { disposeHuman } from './human.js';
 import { applyPose } from './colony.js';
 import { collide, rayBoxes, pointBlocked, R, clamp } from './util.js';
 import { SAFE } from './world.js';
@@ -13,9 +14,9 @@ export const raiders = [];
 let nextAt = null, warned = false;
 const DAY = 1440;
 const LOOKS = [
-  { kind: 'rpm', outfit: { Wolf3D_Outfit_Top: 0x1c1e20, Wolf3D_Outfit_Bottom: 0x2a2c30, Wolf3D_Outfit_Footwear: 0x141414, Wolf3D_Headwear: 0x101010 } },
-  { kind: 'rpm', outfit: { Wolf3D_Outfit_Top: 0x3a2e22, Wolf3D_Outfit_Bottom: 0x1e2226, Wolf3D_Headwear: 0x2a2a2a }, skin: 0xb88a6a },
-  { kind: 'mich', outfit: { top: 0x24262a, accent: 0x7a1814, bottom: 0x22242a } },
+  { kind: 'rpm', look: { skin: 0xb07a58, hair: 0x101010, hairStyle: 'buzz', beard: 0x181210, top: 0x1c1e20, topStyle: 'jacket', shirt: 0x2a2c30, pants: 0x2a2c30, shoes: 0x141414, extras: ['gloves', 'cargo', 'vest'], vestColor: 0x24262a } },
+  { kind: 'rpm', look: { skin: 0xb88a6a, hair: 0x2a1c12, hairStyle: 'short', beard: 0x2a1c12, top: 0x3a2e22, topStyle: 'hoodie', pants: 0x1e2226, shoes: 0x2a2a2a, extras: ['cap', 'backpack'], capColor: 0x2a2a2a, packColor: 0x2e2a24 } },
+  { kind: 'mich', look: { sex: 'f', skin: 0xc8946c, hair: 0x1a1210, hairStyle: 'pony', top: 0x24262a, topStyle: 'jacket', shirt: 0x5a1814, pants: 0x22242a, shoes: 0x1a1a1a, extras: ['gloves'], scale: .96 } },
 ];
 const gunG = (() => { const g = new THREE.Group(); const m = new THREE.MeshStandardMaterial({ color: 0x18191a, roughness: .5, metalness: .6 });
   for (const [w, h, d, x, y, z] of [[.06, .09, .62, 0, 0, .18], [.05, .14, .06, 0, -.09, .02], [.05, .08, .22, 0, -.01, -.18], [.035, .035, .25, 0, .02, .58]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = true; g.add(b); }
@@ -24,7 +25,7 @@ const gunG = (() => { const g = new THREE.Group(); const m = new THREE.MeshStand
 export function initRaiders(sc, a) { scene = sc; api = a; }
 export function resetRaiders() { for (const r of [...raiders]) remove(r); nextAt = null; warned = false; }
 
-function remove(r) { scene.remove(r.obj); scene.remove(r.gun); const i = raiders.indexOf(r); if (i >= 0) raiders.splice(i, 1); }
+function remove(r) { scene.remove(r.obj); scene.remove(r.gun); disposeHuman(r.human); const i = raiders.indexOf(r); if (i >= 0) raiders.splice(i, 1); }
 const wp = o => o.getWorldPosition(new THREE.Vector3());
 
 function spawnGroup(pp) {

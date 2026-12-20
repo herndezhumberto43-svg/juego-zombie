@@ -7,13 +7,15 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const V3 = (a) => new THREE.Vector3(...a);
+// calidad de la malla: 1 = completa (jugador, página de muestra); menos = más ligera (gente lejos de la cámara)
+let Q = 1; const q = (n, min = 4) => Math.max(min, Math.round(n * Q));
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // ruido suave para que la tela y la piel no se vean planas
 const nz = (x, y, z, s = 40) => Math.sin(x * s + 1.3) * Math.sin(y * s * 1.17 + .7) * Math.sin(z * s * .93 + 2.1);
 
 // ---------------------------------------------------------------- piezas
 const G = {
-  ball: (rx, ry, rz, w = 18, h = 12) => new THREE.SphereGeometry(1, w, h).scale(rx, ry, rz),
+  ball: (rx, ry, rz, w = 18, h = 12) => new THREE.SphereGeometry(1, q(w, 6), q(h, 4)).scale(rx, ry, rz),
   // media esfera de arriba (pelo, gorra, casco); t = qué tanto baja (0..1 de media esfera)
   dome: (rx, ry, rz, t = 1, w = 20, h = 10) => new THREE.SphereGeometry(1, w, h, 0, Math.PI * 2, 0, Math.PI / 2 * t).scale(rx, ry, rz),
   limb: (a, b, r0, r1 = r0, seg = 12, rings = 4) => {
@@ -100,7 +102,7 @@ function grid(rings, seg, capA, capB) {
 }
 // tronco: llaves [y, medio ancho, medio fondo, corrimiento al frente]; sección casi rectangular redondeada
 function trunk(K, sq = 2.6, seg = 32) {
-  const y0 = K[0][0], y1 = K[K.length - 1][0], n = Math.ceil((y1 - y0) / .01), rings = [];
+  seg = q(seg, 12); const y0 = K[0][0], y1 = K[K.length - 1][0], n = Math.ceil((y1 - y0) / (.01 / Q)), rings = [];
   for (let i = 0; i <= n; i++) { const y = y0 + (y1 - y0) * i / n, [w, dd, zo] = spline(K, y); const r = [];
     for (let j = 0; j < seg; j++) { const a = j / seg * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); r.push([w * Math.sign(c) * Math.abs(c) ** (2 / sq), y, zo + dd * Math.sign(s) * Math.abs(s) ** (2 / sq)]); } rings.push(r); }
   const [, , zb] = spline(K, y0), [, , zt] = spline(K, y1);
@@ -109,6 +111,7 @@ function trunk(K, sq = 2.6, seg = 32) {
 // tubo a lo largo de una curva: llaves [t(0..1), x, y, z, radio de lado, radio de frente]
 const _T = new THREE.Vector3(), _N = new THREE.Vector3(), _B = new THREE.Vector3(), _R = new THREE.Vector3();
 function tube(K, seg = 14, step = .012, ref = [0, 0, 1], caps = true) {
+  seg = q(seg, 5); step /= Q;
   let len = 0; for (let i = 1; i < K.length; i++) len += Math.hypot(K[i][1] - K[i - 1][1], K[i][2] - K[i - 1][2], K[i][3] - K[i - 1][3]);
   const n = Math.max(4, Math.ceil(len / step)), rings = []; let first, last;
   for (let i = 0; i <= n; i++) {
@@ -121,7 +124,7 @@ function tube(K, seg = 14, step = .012, ref = [0, 0, 1], caps = true) {
   return grid(rings, seg, caps ? first : null, caps ? last : null);
 }
 // esfera deformada por una función (la cabeza)
-function shaped(fn, w = 36, h = 26) { const g = new THREE.SphereGeometry(1, w, h), p = g.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const o = fn(v.x, v.y, v.z); p.setXYZ(i, o[0], o[1], o[2]); } g.computeVertexNormals(); return g; }
+function shaped(fn, w = 36, h = 26) { const g = new THREE.SphereGeometry(1, q(w, 10), q(h, 8)), p = g.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const o = fn(v.x, v.y, v.z); p.setXYZ(i, o[0], o[1], o[2]); } g.computeVertexNormals(); return g; }
 // cabeza: de una esfera unitaria a una cabeza (mandíbula, barbilla, nuca, cuencas de los ojos)
 const HC = [0, 1.655, .002];
 function headPt(x, y, z, grow = 0, fem = false) {
@@ -139,6 +142,7 @@ function headPt(x, y, z, grow = 0, fem = false) {
 // def: { skin, hair, hairStyle, eyes, top, topStyle, shirt, pants, shoes, shoeStyle, extras: [...], sex, scale, beard }
 export function buildHuman(def) {
   const d = { skin: 0xc68a62, hair: 0x2a1c12, hairStyle: 'short', eyes: 0x3a2a1a, top: 0x5a6a4a, shirt: 0xd8d4c8, topStyle: 'jacket', pants: 0x2e3a52, shoes: 0x3a2a1e, sole: 0x1a1612, sex: 'm', scale: 1, extras: [], ...def };
+  Q = d.lite ? .5 : 1;
   const fem = d.sex === 'f', P = [], ex = k => d.extras.includes(k);
   const add = (b, g, c, o = {}) => P.push({ b, g, c, ...o });
   const S = d.skin, dk = (c, k = .8) => new THREE.Color(c).multiplyScalar(k).getHex(), mix = (a, b, k) => new THREE.Color(a).lerp(new THREE.Color(b), k).getHex();
@@ -241,10 +245,11 @@ export function buildHuman(def) {
   for (const [n, p, a] of BONES) { const b = new THREE.Bone(); b.name = n; b.userData.w = V3(a); if (p) { b.position.copy(b.userData.w).sub(map[p].userData.w); map[p].add(b); } else b.position.copy(b.userData.w); map[n] = b; bones.push(b); }
   const geo = skin(P, bones); geo.computeBoundingSphere(); geo.boundingSphere.radius *= 1.5;
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, metalness: 0 });
-  const mesh = new THREE.SkinnedMesh(geo, mat); mesh.castShadow = mesh.receiveShadow = true;
+  const mesh = new THREE.SkinnedMesh(geo, mat); mesh.castShadow = mesh.receiveShadow = true; mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .9, 0), 1.35);
   mesh.add(bones[0]); mesh.bind(new THREE.Skeleton(bones));
   for (const b of bones) { b.userData.q0 = b.quaternion.clone(); b.userData.p0 = b.position.clone(); }
   const root = new THREE.Group(); root.add(mesh); root.scale.setScalar(d.scale);
+  Q = 1;
   return { root, mesh, bones: map, list: bones, def: d, tris: geo.attributes.position.count / 3 };
 }
 // ---------------------------------------------------------------- posturas
@@ -357,3 +362,39 @@ export const CAST = {
   tomas: { label: 'Tomás (carpintero)', skin: 0xe0b090, hair: 0xb8b4ac, hairStyle: 'short', beard: 0xc8c4bc, top: 0x8a3a2e, topStyle: 'flannel', shirt: 0xd8d0c0, pants: 0x5a4a38, shoes: 0x4a3a2a, extras: ['glasses', 'cap'], capColor: 0x2e4a3a, scale: .98 },
   sofia: { label: 'Sofía (niña)', sex: 'f', skin: 0xc89070, hair: 0x241810, hairStyle: 'long', eyes: 0x2a1a10, top: 0xd8a040, topStyle: 'tshirt', pants: 0x404a6a, shoes: 0xa03040, shoeStyle: 'sneaker', sole: 0xf0f0f0, scale: .68, headScale: 1.2, extras: [] },
 };
+
+// ---------------------------------------------------------------- para el juego
+// huesos con los nombres que usa el juego (los mismos que antes tenían los modelos)
+export function gameBones(h) {
+  const B = h.bones;
+  return { hips: B.hips, lu: B.thL, ll: B.shL, lft: B.ftL, ru: B.thR, rl: B.shR, rft: B.ftR, la: B.uaL, lf: B.faL, lh: B.hdL, ra: B.uaR, rf: B.faR, rh: B.hdR, sp: B.spine, sp2: B.chest, head: B.head };
+}
+// mezcla de posturas parado / caminar / correr con pesos, como un mezclador de animaciones
+const _acc = [];
+export function makeAnim(h, extra = {}) {
+  const acts = {};
+  for (const [k, n] of [['Idle', 'idle'], ['Walk', 'walk'], ['Run', 'run'], ...Object.entries(extra)]) acts[k] = { pose: n, w: k === 'Idle' ? 1 : 0, timeScale: 1, time: Math.random() * 4, setEffectiveWeight(v) { this.w = v; return this; }, play() { return this; }, stop() { return this; }, getClip: () => ({ duration: 4 }) };
+  const L = h.list, n = L.length;
+  for (let i = _acc.length; i < n; i++) _acc.push(new THREE.Quaternion());
+  const mix = {
+    acts, timeScale: 1,
+    update(dt) {
+      let tot = 0; for (const k in acts) { const a = acts[k]; a.time += dt * a.timeScale * mix.timeScale; if (a.w > .001) tot += a.w; }
+      if (tot < .001) { acts.Idle.w = 1; tot = 1; }
+      for (let i = 0; i < n; i++) _acc[i].set(0, 0, 0, 0);
+      let dy = 0;
+      for (const k in acts) {
+        const a = acts[k]; if (a.w <= .001) continue; const w = a.w / tot;
+        pose(h, a.pose, a.time); dy += h.mesh.position.y * w;
+        for (let i = 0; i < n; i++) { const qq = L[i].quaternion, ac = _acc[i], s = (ac.x * qq.x + ac.y * qq.y + ac.z * qq.z + ac.w * qq.w) < 0 ? -w : w; ac.x += qq.x * s; ac.y += qq.y * s; ac.z += qq.z * s; ac.w += qq.w * s; }
+      }
+      for (let i = 0; i < n; i++) L[i].quaternion.copy(_acc[i]).normalize();
+      h.mesh.position.set(0, dy, 0);
+    },
+    stopAllAction() {}, uncacheRoot() {},
+  };
+  mix.update(0);
+  return mix;
+}
+// libera la malla de una persona que ya no se usa
+export function disposeHuman(h) { if (!h) return; h.mesh.geometry.dispose(); h.mesh.material.dispose(); h.mesh.skeleton.dispose(); }
