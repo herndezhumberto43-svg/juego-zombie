@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { cloudTex } from './tex.js';
 import { R, clamp, damp, collide, buildGrid, rayBoxes, rayHit, setSeed, groundAt } from './util.js';
-import { buildWorld, updateWorld, interiors, itemSpots, SAFE, PARK, roadPoint, HALF, GRID, ROAD, blocks, fires, decalGeo, decalMat, addFire, SZ, updateSafeZone, checkpoints, rampAt, buildingUsable, setBuildingHooks, updateBuildings, setWorldAge } from './world.js';
+import { buildWorld, updateWorld, interiors, itemSpots, SAFE, PARK, roadPoint, HALF, GRID, ROAD, blocks, fires, decalGeo, decalMat, addFire, SZ, updateSafeZone, checkpoints, rampAt, buildingUsable, setBuildingHooks, updateBuildings, setWorldAge, cars, BLD } from './world.js';
 import * as T from './terrain.js';
 import { initZombies, spawnZombie, spawnCorpse, updateZombies, rayZombies, damage, noise, zombies, validSpawn, ZMOD, setNav } from './zombies.js';
 import * as A from './audio.js';
@@ -541,6 +541,7 @@ function die(why) {
 }
 
 // ---------------------------------------------------------------- pantallas, cuenta y guardado
+let devAge = null; // menú de pruebas: ver el mundo en otro día
 let started = false, paused = false, loaded = { save: null, backup: null, guest: null };
 const NCITY = itemSpots.length; // objetos de la ciudad (siempre en el mismo orden): se guarda cuáles ya tomaste
 function saveBody() {
@@ -589,7 +590,8 @@ function paintSkills() {
 function setPause(p) { if (mapOpen && !p) return; if (UIX.talkOpen()) return; paused = p; if (p) paintSkills(); $('sPause').classList.toggle('hide', !p); A.suspend(p); if (p) { writeSave(true); $('pauseNote').textContent = UIX.syncText(); } }
 UIX.initUI({
   prefs: () => PREFS, quality: () => quality, inGame: () => started && player.alive,
-  setPrefs: p => { PREFS = p; ACCT.savePrefs(p); applyPrefs(); },
+  setPrefs: p => { PREFS = p; ACCT.savePrefs(p); applyPrefs(); try { localStorage.setItem('ultimo-refugio:texq', String(p.quality)); } catch (e) { } },
+  version: () => VER.VERSION, devActions: () => devActions(),
   saveNow: () => writeSave(true), backup: () => loaded.backup,
   askNewGame: async () => {
     if (!started && !loaded.save) { $('sSet').classList.add('hide'); newGame(); return; }
@@ -1077,7 +1079,7 @@ function frame() {
 
   // ---- HUD
   toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show');
-  hudT -= dt; if (hudT <= 0) { hudT = .5; setWorldAge(gameMin / 1440); updateHUD(); drawObjective(); saveT -= .5; if (saveT <= 0 && alive && !zombies.some(z => z.alive && z.state === 'chase' && z.obj.position.distanceTo(player.pos) < 20)) { saveT = 45; writeSave(); } const day = Math.floor(gameMin / 1440) + 1; const hh = Math.floor(hr), mi = Math.floor(gameMin % 60); $('clock').innerHTML = `<b>DÍA ${day}</b>${String(hh).padStart(2, '0')}:${String(mi).padStart(2, '0')}${$('clock').dataset.w ? `<span class="weather">${$('clock').dataset.w}</span>` : ''}`; }
+  hudT -= dt; if (hudT <= 0) { hudT = .5; setWorldAge(devAge ?? gameMin / 1440); updateHUD(); drawObjective(); saveT -= .5; if (saveT <= 0 && alive && !zombies.some(z => z.alive && z.state === 'chase' && z.obj.position.distanceTo(player.pos) < 20)) { saveT = 45; writeSave(); } const day = Math.floor(gameMin / 1440) + 1; const hh = Math.floor(hr), mi = Math.floor(gameMin % 60); $('clock').innerHTML = `<b>DÍA ${day}</b>${String(hh).padStart(2, '0')}:${String(mi).padStart(2, '0')}${$('clock').dataset.w ? `<span class="weather">${$('clock').dataset.w}</span>` : ''}`; }
   mmT -= dt; if (mmT <= 0) { mmT = .1; drawMinimap(); }
   bldT -= dt; if (bldT <= 0) { bldT = .3; updateBuildings(player.pos); cullItems(); }
 
@@ -1086,6 +1088,51 @@ function frame() {
   window.STATS = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, z: zombies.length };
 }
 resize();
-window.GAME = { setAge: d => setWorldAge(d), W, setRain, ZMOD, T, RA, WPN, switchWeapon, giveWeapon, swing, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys, PB, C, SZ, setGameMin: m => gameMin = m, getWork: () => work, writeSave, ACCT, UIX, saveBody, loaded: () => loaded, prefs: () => PREFS };
+// ---------------------------------------------------------------- menú de pruebas (Ajustes: tocar 5 veces la versión)
+function devGo(x, z, tx, tz, msg) {
+  if (!started || !player.alive) { toast('Primero entra a tu partida y luego abre el menú de pruebas.', 3); return; }
+  paused && setPause(false);
+  player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; T.updateTerrain(player.pos, 0, 0, true); updateBuildings(player.pos);
+  if (tx !== undefined) yaw = Math.atan2(tx - x, tz - z); pitch = -.08; if (msg) toast(msg, 4);
+}
+function devNear(c, d = 9, msg) { // aparece a unos metros de un carro, mirándolo
+  if (!c) { toast('No encontré ese lugar en este mapa.', 3); return; } const a = Math.random() * 6.28; devGo(c.x + Math.cos(a) * d, c.z + Math.sin(a) * d, c.x, c.z, msg);
+}
+function devActions() {
+  const far = c => Math.hypot(c.x - SAFE.x, c.z - SAFE.z) > 90, day = () => Math.floor(gameMin / 1440) * 1440;
+  const crash = cars.find(c => c.flip && far(c)), pole = cars.find(c => c.pitch > 0 && far(c)), bar = cars.find(c => (c.t === 'bus' || c.t === 'army') && far(c) && !cars.some(o => o.t === 'police' && Math.hypot(o.x - c.x, o.z - c.z) < 12));
+  const burnt = cars.find(c => c.burnt && far(c)), side = cars.find(c => c.y > .05 && !c.pitch && far(c)), cp = checkpoints[1] || checkpoints[0];
+  const unpause = f => () => { if (started && player.alive && paused) setPause(false); f(); };
+  return [
+    ['LUGARES NUEVOS (VERSIÓN 1.4)', [
+      ['Embotellamiento en la salida', () => devGo(190, -12, 260, 0, 'La salida este: carros chuecos, atravesados, con puertas abiertas.')],
+      ['Choque con carro volteado', () => devNear(crash, 9, 'Choque: vidrios en el piso y un carro volteado.')],
+      ['Carro contra un poste', () => devNear(pole, 8, 'El poste quedó chueco y los cables cuelgan.')],
+      ['Barricada (autobús o camión)', () => devNear(bar, 12, 'Barricada atravesada en la calle.')],
+      ['Carro quemado', () => devNear(burnt, 8)],
+      ['Carro subido a la banqueta', () => devNear(side, 8)],
+      ['Retén con camión militar', () => cp ? devGo(cp.x + 12, cp.z + 12, cp.x, cp.z, 'Retén abandonado.') : toast('Sin retén', 2)],
+      ['Carretera del campo', () => devGo(520, 9, 640, 0, 'Carretera al este: carros abandonados y choques en las orillas.')],
+    ]],
+    ['OTROS LUGARES', [
+      ['Zona segura', () => devGo(SAFE.x, SAFE.z + 30, SAFE.x, SAFE.z)],
+      ['Edificio con escalera', () => { const B = BLD.slice().sort((a, b) => Math.hypot(a.x - player.pos.x, a.z - player.pos.z) - Math.hypot(b.x - player.pos.x, b.z - player.pos.z))[0]; const r = interiors.find(i => i.kind === 'bld' && i.bld === B && !i.below); r ? devGo(r.door.out.x, r.door.out.z, r.door.in.x, r.door.in.z, 'Entra por la puerta: escalera al primer piso y escotilla a la azotea.') : toast('Sin edificio', 2); }],
+      ['Aeropuerto', () => devGo(T.AIR.x, T.AIR.z + 80, T.AIR.x, T.AIR.z)],
+      ['Base militar', () => devGo(T.BASE.x - T.BASE.w / 2 - 20, T.BASE.z, T.BASE.x, T.BASE.z)],
+    ]],
+    ['HORA Y CLIMA', [
+      ['Mañana (7:00)', () => { gameMin = day() + 7 * 60; }], ['Mediodía (12:00)', () => { gameMin = day() + 12 * 60; }],
+      ['Atardecer (19:00)', () => { gameMin = day() + 19 * 60; }], ['Noche (23:30)', () => { gameMin = day() + 23.5 * 60; }],
+      ['Que llueva', () => { setRain(true); W.rain = W.target; }], ['Quitar la lluvia', () => { setRain(false); W.rain = 0; }],
+    ]],
+    ['MUNDO Y RECURSOS', [
+      ['Ver el mundo en el día 200', () => { devAge = 200; setWorldAge(200); toast('Así se verá en el día 200 (solo para ver: tu partida no cambia).', 4); }],
+      ['Volver al día de mi partida', () => { devAge = null; setWorldAge(gameMin / 1440); }],
+      ['Darme comida, agua y botiquines', () => { player.inv.can += 5; player.inv.water += 5; player.inv.med += 3; Object.assign(player, { hp: 100, food: 100, water: 100, energy: 100 }); toast('+5 latas, +5 aguas, +3 botiquines. Salud y energía al máximo.', 3); }],
+      ['Darme balas', () => { for (const k in player.ammo) player.ammo[k] += 60; toast('+60 balas de cada arma', 2.5); }],
+    ]],
+  ].map(([t, l]) => [t, l.map(([n, f]) => [n, unpause(f)])]);
+}
+window.GAME = { devActions, setAge: d => { devAge = d; setWorldAge(d); }, W, setRain, ZMOD, T, RA, WPN, switchWeapon, giveWeapon, swing, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys, PB, C, SZ, setGameMin: m => gameMin = m, getWork: () => work, writeSave, ACCT, UIX, saveBody, loaded: () => loaded, prefs: () => PREFS };
 window.READY = true;
 frame();

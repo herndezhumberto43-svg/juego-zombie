@@ -242,6 +242,12 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 .tog:after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#f3efe6;transition:transform 200ms cubic-bezier(.23,1,.32,1)}
 .tog.on{background:#ffb066}
 .tog.on:after{transform:translateX(22px)}
+.ver{font-size:12px;color:#7d7566;text-align:center;margin:18px 0 4px;padding:10px;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.devnote,.qnote{font-size:12px;color:#a89f8e;margin:0 0 10px}
+.qnote{margin:-4px 0 8px}
+#devBtns h4{font-size:11px;letter-spacing:.08em;color:#a89f8e;margin:12px 0 6px;font-weight:700}
+#devBtns .dg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#devBtns .line{font-size:13px;padding:10px 12px;min-height:44px}
 .line{font:inherit;font-size:14px;font-weight:700;text-align:left;color:#f3efe6;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:13px 16px;min-height:48px;touch-action:manipulation;transition:transform 100ms ease-out,background 120ms}
 .line:active{transform:scale(.98);background:rgba(255,255,255,.12)}
 .line.danger{color:#ff8a7a;border-color:rgba(255,120,100,.3)}
@@ -401,6 +407,7 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
         <label class="rowi"><span>Volumen</span><input type="range" id="rVol" min="0" max="100" step="1"></label>
         <label class="rowi"><span>Sensibilidad de la cámara</span><input type="range" id="rSens" min="40" max="200" step="5"></label>
         <div class="rowi"><span>Calidad gráfica</span><div class="seg" id="segQ"><button data-q="0">BAJA</button><button data-q="1">MEDIA</button><button data-q="2">ALTA</button></div></div>
+        <p class="qnote hide2" id="qNote">Las texturas de la ciudad cambian la próxima vez que abras el juego.</p>
         <div class="rowi"><span>Vibrar al recibir daño</span><button class="tog" id="tVib" role="switch" aria-label="Vibración"></button></div>
       </section>
       <section><h3>PARTIDA</h3>
@@ -416,6 +423,11 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
         <button class="line danger quiet" id="bDelete">Borrar mis partidas</button>
         <button class="line danger quiet hide2" id="bDelAcc">Borrar mi cuenta por completo</button>
       </section>
+      <section id="devSec" class="hide2"><h3>PRUEBAS</h3>
+        <p class="devnote">Para revisar lo nuevo. Toca un botón y el juego te lleva ahí.</p>
+        <div id="devBtns"></div>
+      </section>
+      <p class="ver" id="verTxt"></p>
     </div>
   </div>
 </div>

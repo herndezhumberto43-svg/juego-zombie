@@ -2,7 +2,9 @@
 // Usan su propio generador de números al azar: no cambian el mundo ni el orden de los objetos guardados.
 import * as THREE from 'three';
 
-export const HI = Math.min(innerWidth, innerHeight) >= 500; // tablet o computadora: texturas más grandes
+// tablet o computadora: texturas más grandes; en calidad BAJA (Ajustes) siempre chicas
+const TQ = (() => { try { return localStorage.getItem('ultimo-refugio:texq'); } catch (e) { return null; } })();
+export const HI = TQ === '0' ? false : TQ === '2' ? true : Math.min(innerWidth, innerHeight) >= 500;
 export function rng(seed) { let s = (Math.abs(seed | 0) % 2147483646) + 1; const f = () => (s = s * 16807 % 2147483647) / 2147483647; f.R = (a, b) => a + f() * (b - a); f.pick = a => a[Math.floor(f() * a.length)]; f.i = n => Math.floor(f() * n); return f; }
 const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 function tex(c, srgb, rep) { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (rep) t.repeat.set(...rep); return t; }

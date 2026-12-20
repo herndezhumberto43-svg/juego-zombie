@@ -44,8 +44,18 @@ export function confirmDlg({ title, body, facts = [], note = '', yes = 'ACEPTAR'
 }
 
 // ---------------------------------------------------------------- ajustes
+const DEV_KEY = 'ultimo-refugio:pruebas';
+function paintDev() {
+  const on = localStorage.getItem(DEV_KEY) === '1', box = $('devBtns'); $('devSec').classList.toggle('hide2', !on); $('verTxt').textContent = `Versión ${H.version()}` + (on ? ' · pruebas activadas' : '');
+  if (!on) return; box.textContent = '';
+  for (const [title, list] of H.devActions()) {
+    const h = document.createElement('h4'); h.textContent = title; const g = document.createElement('div'); g.className = 'dg';
+    for (const [label, fn] of list) { const b = document.createElement('button'); b.className = 'line'; b.textContent = label; b.addEventListener('click', () => { closeSettings(); fn(); }); g.appendChild(b); }
+    box.append(h, g);
+  }
+}
 export function openSettings() {
-  const p = H.prefs();
+  const p = H.prefs(); paintDev();
   $('rVol').value = Math.round(p.vol * 100); $('rSens').value = Math.round(p.sens * 100);
   document.querySelectorAll('#segQ [data-q]').forEach(b => b.classList.toggle('on', +b.dataset.q === H.quality()));
   $('tVib').classList.toggle('on', p.vib); $('tVib').setAttribute('aria-checked', p.vib);
@@ -166,7 +176,7 @@ export function initUI(hooks) {
   const upd = f => { const p = H.prefs(); f(p); H.setPrefs(p); };
   $('rVol').addEventListener('input', e => upd(p => p.vol = e.target.value / 100));
   $('rSens').addEventListener('input', e => upd(p => p.sens = e.target.value / 100));
-  document.querySelectorAll('#segQ [data-q]').forEach(b => b.addEventListener('click', () => { document.querySelectorAll('#segQ [data-q]').forEach(x => x.classList.toggle('on', x === b)); upd(p => p.quality = +b.dataset.q); }));
+  document.querySelectorAll('#segQ [data-q]').forEach(b => b.addEventListener('click', () => { document.querySelectorAll('#segQ [data-q]').forEach(x => x.classList.toggle('on', x === b)); upd(p => p.quality = +b.dataset.q); $('qNote').classList.remove('hide2'); }));
   $('tVib').addEventListener('click', () => upd(p => { p.vib = !p.vib; $('tVib').classList.toggle('on', p.vib); $('tVib').setAttribute('aria-checked', p.vib); if (p.vib) navigator.vibrate?.(30); }));
   $('bSaveNow').addEventListener('click', async () => { $('bSaveNow').disabled = true; $('bSaveNow').textContent = 'Guardando…'; await H.saveNow(); $('bSaveNow').disabled = false; $('bSaveNow').textContent = 'Guardar ahora'; $('setSync').textContent = syncText(); });
   $('bNew').addEventListener('click', () => H.askNewGame());
@@ -175,5 +185,9 @@ export function initUI(hooks) {
   $('bLogin').addEventListener('click', () => H.askLogin());
   $('bLogout').addEventListener('click', () => H.askLogout());
   $('bDelAcc').addEventListener('click', () => H.askDelAcc());
+  // menú de pruebas: tocar 5 veces la versión (se queda activado en este dispositivo)
+  let taps = 0, tapT = 0;
+  $('verTxt').addEventListener('click', () => { const now = performance.now(); taps = now - tapT < 1500 ? taps + 1 : 1; tapT = now;
+    if (taps >= 5) { taps = 0; const on = localStorage.getItem(DEV_KEY) !== '1'; try { localStorage.setItem(DEV_KEY, on ? '1' : '0'); } catch (e) { } paintDev(); $('devSec').scrollIntoView?.({ behavior: 'smooth', block: 'start' }); } });
   ACCT.onAccount(() => { paintChip(); if (!$('sSet').classList.contains('hide')) $('setSync').textContent = syncText(); });
 }

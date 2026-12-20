@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as SU from 'three/addons/utils/SkeletonUtils.js';
 import { canvasTex, addBoxDyn, removeBox, TREES, treeKey, regTree, unregTree } from './util.js';
+import * as V from './vehicles.js';
 
 export const WORLD = 3000, CITY = 400, CH = 160;
 
@@ -444,21 +445,28 @@ function crates(ch, x, z, y, n, mat = M.crate) { for (let i = 0; i < n; i++) { c
 function gable(w, d, h) { const s = new THREE.Shape(); s.moveTo(-w / 2 - .4, 0); s.lineTo(0, h); s.lineTo(w / 2 + .4, 0); s.lineTo(-w / 2 - .4, 0); const g = new THREE.ExtrudeGeometry(s, { depth: d + .8, bevelEnabled: false }); g.translate(0, 0, -d / 2 - .4); return g; }
 function item(kind, x, z, y = null) { hooks.item?.(kind, x, (y ?? heightAt(x, z)) + .02, z); }
 function loot(pi, list) { if (poiDone.has(pi)) return; poiDone.add(pi); for (const [k, x, z, y] of list) item(k, x, z, y); }
+// carro abandonado en el campo: mismos modelos que en la ciudad (ry: hacia dónde apunta, como los modelos viejos a lo largo de z)
+const RURAL_T = [['pickup', 30], ['sedan', 18], ['hatch', 12], ['suv', 15], ['van', 8], ['truck', 8], ['taxi', 3], ['police', 2], ['bus', 2], ['amb', 2]];
+function rtype() { let t = 0; for (const [, w] of RURAL_T) t += w; let k = rr() * t; for (const [v, w] of RURAL_T) if ((k -= w) <= 0) return v; return 'sedan'; }
+const _cm = new THREE.Matrix4(), _cp = new THREE.Vector3(), _cq = new THREE.Quaternion(), _cs = new THREE.Vector3();
 function car(ch, x, z, ry, burnt, o = {}) {
-  const h = o.y ?? heightAt(x, z); const body = burnt ? M.burnt : new THREE.MeshLambertMaterial({ color: pick([0x6a7078, 0x8a2a22, 0x2a3a5a, 0xc8c4b8, 0x3a4a3a, 0x1e1e20]) });
-  const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(1.8, .7, 4.3), body); b.position.y = .65; const c = new THREE.Mesh(new THREE.BoxGeometry(1.6, .6, 2.2), burnt ? M.burnt : M.glass); c.position.set(0, 1.25, -.2);
-  g.add(b, c); for (const [wx, wz] of [[-.85, 1.3], [.85, 1.3], [-.85, -1.3], [.85, -1.3]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.34, .34, .25, 10).rotateZ(Math.PI / 2), M.dark); w.position.set(wx, .34, wz); g.add(w); }
-  // o.flip: 1 = de techo, 2 = de lado; o.pitch/o.roll siguen la pendiente
-  const lift = o.flip === 1 ? 1.5 : o.flip === 2 ? .9 : 0;
-  g.position.set(x, h + lift, z); g.rotation.order = 'YXZ'; g.rotation.set(o.pitch || 0, ry, (o.roll || 0) + (o.flip === 1 ? Math.PI : o.flip === 2 ? Math.PI / 2 : 0)); g.traverse(o => { if (o.isMesh) { o.castShadow = true; ch.geos.push(o.geometry); } }); ch.grp.add(g);
-  ch.boxes.push(addBoxDyn(x - 1.6, x + 1.6, z - 1.6, z + 1.6, h + 1.5, h - 1));
+  const t = o.t || rtype(), a = ry - Math.PI / 2, h = o.y ?? heightAt(x, z), sz = V.vsize(t);
+  // sigue la pendiente: nariz y costados
+  const fx = Math.cos(a), fz = -Math.sin(a), sx = Math.sin(a), sz2 = Math.cos(a), hl = sz.L / 2 - .3, hw = sz.W / 2;
+  const pitch = o.pitch ?? Math.atan((heightAt(x + fx * hl, z + fz * hl) - heightAt(x - fx * hl, z - fz * hl)) / (2 * hl));
+  const roll = o.roll ?? -Math.atan((heightAt(x + sx * hw, z + sz2 * hw) - heightAt(x - sx * hw, z - sz2 * hw)) / (2 * hw));
+  const door = !burnt && !o.flip && rr() < .3 ? (rr() < .5 ? 1 : -1) : 0;
+  const g = V.vehicleGroup(t, V.vcolor(t, rr), { burnt, broken: rr() < .35 || !!o.flip, door, doorAng: R(.6, 1.2) });
+  V.vehicleMatrix(_cm, t, x, z, a, { y: h - .03, pitch, roll, flip: o.flip || 0, sink: burnt ? .18 : 0 }); _cm.decompose(_cp, _cq, _cs);
+  g.position.copy(_cp); g.quaternion.copy(_cq); ch.grp.add(g);
+  const b = V.vehicleBox(t, x, z, a, o.flip || 0); ch.boxes.push(addBoxDyn(b.x0, b.x1, b.z0, b.z1, h + b.h, h - 1));
   if (burnt && !o.flip && rr() < .5) hooks.fire?.(x, z, h + .9, .8);
 }
 // auto que se salió de la carretera y quedó volteado en la ladera
 function wreck(ch, x, z, ry) {
   const h = heightAt(x, z), fx = Math.sin(ry), fz = Math.cos(ry), rx = Math.cos(ry), rz = -Math.sin(ry);
   const df = (heightAt(x + fx * 2, z + fz * 2) - heightAt(x - fx * 2, z - fz * 2)) / 4, dr = (heightAt(x + rx, z + rz) - heightAt(x - rx, z - rz)) / 2;
-  const flip = rr() < .65 ? 1 : 2; car(ch, x, z, ry, rr() < .2, { y: h, flip, pitch: -Math.atan(df), roll: flip === 1 ? -Math.atan(dr) : Math.atan(dr) });
+  const flip = rr() < .65 ? 1 : 2; car(ch, x, z, ry, rr() < .2, { y: h, flip, pitch: Math.atan(df), roll: flip === 1 ? -Math.atan(dr) : Math.atan(dr) });
   if (rr() < .7) bloodFloor(ch, x + R(-3, 3), z + R(-3, 3), heightAt(x, z) - .04, R(.9, 1.6));
   for (let i = 0; i < 3; i++) if (rr() < .6) { const px = x + R(-6, 6), pz = z + R(-6, 6); add(ch, new THREE.BoxGeometry(R(.2, .6), .05, R(.2, .8)), M.dark, px, heightAt(px, pz) + .04, pz, R(0, 6), false); }
 }
