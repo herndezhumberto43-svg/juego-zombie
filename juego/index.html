@@ -118,6 +118,7 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 .vhud .eng.bad{color:#e0533d}
 #hud.driving .vhud{opacity:1;transform:translate(-50%,0)}
 #hud.driving [data-b=fire],#hud.driving [data-b=aim],#hud.driving [data-b=run],#hud.driving [data-b=crouch],#hud.driving [data-b=prone],#hud.driving #ammo,#hud.driving #cross{opacity:0;pointer-events:none}
+.sleepfade{position:fixed;inset:0;background:#05070a;opacity:0;pointer-events:none;transition:opacity 500ms ease-out;z-index:40}.sleepfade.on{opacity:1;transition-duration:250ms}
 .bag{width:min(560px,100%);display:grid;gap:8px;text-align:left}
 .bag h2{font-size:12px;letter-spacing:.12em;color:#a89f8e;font-weight:700;margin:0}
 .bag ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
@@ -296,6 +297,7 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 <body>
 <canvas id="game"></canvas>
 
+<div class="sleepfade" id="sleepFade"></div>
 <div class="layer" id="hud">
   <div class="lookzone" id="lookzone"></div>
   <div class="joyzone" id="joyzone"></div>

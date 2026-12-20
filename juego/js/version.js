@@ -1,11 +1,12 @@
 // Versión del juego y novedades que ven los jugadores al entrar después de una actualización.
 // Al publicar cambios: sube VERSION y escribe las novedades (cortas, en lenguaje sencillo).
-export const VERSION = '1.8.0';
+export const VERSION = '1.9.0';
 export const NOTES = [
-  'Ya puedes manejar: hay una camioneta en la zona segura, carros con algo de gasolina en las calles, una camioneta en cada rancho y vehículos en gasolineras, la base militar y el aeropuerto.',
-  'Párate junto al vehículo y presiona USAR. Joystick: arriba acelera, abajo frena o va en reversa, a los lados giras. El botón de brincar es el claxon.',
-  'Gastan gasolina: échales con los bidones que sacas de las bombas de las gasolineras (USAR junto al carro).',
-  'El motor hace ruido y atrae zombies. Puedes atropellarlos, pero los choques dañan el motor (y a ti si vas muy rápido). Un motor descompuesto se repara con 1 herramienta y 2 de chatarra.',
+  'Nueva mesa de trabajo en la zona segura (junto a la fogata). Ahí construyes con los materiales que juntas.',
+  'Puedes construir: torre de vigilancia (un sobreviviente dispara a los zombies que se acercan), generador con luces para la noche, tinaco que junta agua de lluvia, catres para dormir hasta la mañana y lámina para que la cerca aguante el doble.',
+  'También puedes fabricar munición (chatarra y tornillos) y botiquines (tela y cinta).',
+  'Y la radio de onda corta: ármala con cobre, piezas electrónicas, baterías, alambre, cinta y una herramienta. Pronto sabrás para qué sirve.',
+  'La gasolina ahora se cuenta en bidones.',
 ];
 // Versión mínima de la app de Android. Si la app instalada es más vieja, se ofrece descargar la nueva.
 export const APK_MIN = 2;

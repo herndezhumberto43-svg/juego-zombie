@@ -11,7 +11,7 @@ export const MAT = {
   alambre: { name: 'alambre', one: 'alambre', icon: '〰' },
   bateria: { name: 'baterías', one: 'batería', icon: '🔋' },
   electro: { name: 'piezas electrónicas', one: 'pieza electrónica', icon: '📟' },
-  gasolina: { name: 'litros de gasolina', one: 'litro de gasolina', icon: '⛽' },
+  gasolina: { name: 'bidones de gasolina', one: 'bidón de gasolina', icon: '⛽' },
   herram: { name: 'herramientas', one: 'herramienta', icon: '🔧' },
   tela: { name: 'tela', one: 'tela', icon: '🧵' },
   piel: { name: 'pieles', one: 'piel', icon: '🟫' },

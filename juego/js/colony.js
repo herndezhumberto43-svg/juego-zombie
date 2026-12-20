@@ -10,6 +10,7 @@ import * as A from './audio.js';
 let scene, api;
 const rnd = Math.random;
 const DAY = 1440;
+export const MOD = { fence: 1 }; // la lámina de la base hace que la cerca aguante más
 export const WOOD_MAX = 15, FIRE_COST = 3, FENCE_COST = 5, LOG_FUEL = 240;
 
 // ---------------------------------------------------------------- quiénes llegan y cuándo
@@ -82,6 +83,7 @@ const C = { stage: 0, wood: 0, pile: 0, fuel: 0, fire: false, lit: false, fence:
   fhp: [100, 100, 100, 100], hordeAt: null, hordeOn: false, hordeEnd: 0, stash: { can: 0, water: 0, ammo: 0, med: 0 }, eventAt: null, turn: null, lost: [], cookAt: 0 };
 const S = []; // sobrevivientes en el mundo
 export const state = C, survivors = S;
+export const homeCount = () => S.filter(s => s.state === 'home').length;
 
 // ---------------------------------------------------------------- utilidades de huesos y poses
 const wp = o => o.getWorldPosition(new THREE.Vector3());
@@ -454,7 +456,7 @@ function resolveTurn(m) {
 function sideOf(x, z) { const ex = x - SAFE.x, ez = z - SAFE.z; let bi = 0, bd = -1e9; SZ.fence.forEach((f, i) => { const d = ex * f.out.x + ez * f.out.z; if (d > bd) { bd = d; bi = i; } }); return bi; }
 function fenceHit(zp, dt) {
   const i = sideOf(zp.x, zp.z); if (!C.fence[i]) return false;
-  const before = C.fhp[i]; C.fhp[i] -= dt * .5 * (home().some(o => o.def.id === 'marcos') ? .7 : 1); // cada zombie: ~3 min para romper un lado solo
+  const before = C.fhp[i]; C.fhp[i] -= dt * .5 * MOD.fence * (home().some(o => o.def.id === 'marcos') ? .7 : 1); // cada zombie: ~3 min para romper un lado solo
   if (before >= 50 && C.fhp[i] < 50) api.toast(`¡La cerca del lado ${SZ.fence[i].name} está cediendo!`, 3);
   if (C.fhp[i] <= 0) { C.fhp[i] = 0; C.fence[i] = false; if (C.stage > 2) C.stage = 2; syncWorld(); A.fenceHit?.(zp); api.toast(`¡Rompieron la cerca del lado ${SZ.fence[i].name}! Detenlos y vuelve a levantarla (${FENCE_COST} de leña).`, 5); return false; }
   return true;

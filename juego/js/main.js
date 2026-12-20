@@ -15,6 +15,7 @@ import * as SKL from './skills.js';
 import * as VER from './version.js';
 import * as SR from './search.js';
 import * as D from './drive.js';
+import * as BS from './base.js';
 
 const $ = id => document.getElementById(id);
 const isTouch = matchMedia('(pointer: coarse)').matches;
@@ -216,6 +217,15 @@ C.initColony(scene, { toast: (m, s) => toast(m, s), minutes: () => gameMin, play
   // decisiones difíciles: el juego se detiene hasta que eliges
   decide: async o => { paused = true; const r = await UIX.confirmDlg({ ...o, danger: false, lock: true }); paused = false; clock.getDelta(); updateHUD(); return r; },
   busy: () => paused || !started || mapOpen || !!work || UIX.talkOpen() || !$('dlg').classList.contains('hide') });
+// la base: construir y fabricar con materiales
+BS.initBase(scene, { mat: () => player.mat, talk: menu => { paused = true; UIX.openTalk(menu, () => { paused = false; clock.getDelta(); updateHUD(); }); },
+  sound: k => { if (k === 'build') A.hammer(player.pos); }, setFenceMul: m => { C.MOD.fence = m; },
+  craft: k => { if (k === 'med') { player.inv.med++; updateHUD(); return 'Hiciste un botiquín.'; }
+    const guns = ORDER.filter(g => player.owned[g] && !WPN[g].melee), g = guns[Math.floor(Math.random() * guns.length)] || 'pistol', w = WPN[g], n = Math.round(g === 'shotgun' ? R(5, 8) : g === 'pistol' ? R(10, 16) : R(14, 22));
+    player.ammo[w.ammo] += n; updateHUD(); return `Fabricaste ${n} ${w.ammoName}.`; },
+  giveWater: n => { player.inv.water += n; A.drink(); toast(`Tomaste ${n} ${n === 1 ? 'botella' : 'botellas'} de agua del tinaco.`); updateHUD(); },
+  canSleep: () => { const h = (gameMin / 60) % 24; return (h >= 20 || h < 5) && !zombies.some(z => z.alive && z.obj.position.distanceTo(player.pos) < 30); },
+  sleep: () => sleepTillMorning() });
 RA.initRaiders(scene, { toast: (m, s) => toast(m, s), item: (kind, x, y, z) => items.push(makeItem({ kind, x, y, z })) });
 let shotAt = null;
 const pAxe = C.makeTool('axe'), pHammer = C.makeTool('hammer');
@@ -524,6 +534,7 @@ function findUsable() {
   if (!best && player.inv.meat > 0) { const f = nearFire(); if (f) best = { type: 'cook', label: `Asar carne (${player.inv.meat} cruda)` }; }
   if (!best) { const s = SR.nearSpot(player.pos); if (s) best = { type: 'search', spot: s, kind: s.kind, x: s.x, z0: s.z, label: SR.KIND[s.kind].label }; }
   if (!best) { const c = buildingUsable(player.pos); if (c) best = { type: 'colony', c, label: c.label }; }
+  if (!best) { const c = BS.usable(player.pos); if (c) best = { type: 'colony', c, label: c.label }; }
   if (!best) { const c = C.usable(player.pos); if (c) best = { type: 'colony', c, label: c.label }; }
   if (!best) for (const w of T.wells) if (Math.hypot(w.x - player.pos.x, w.z - player.pos.z) < 2.2) best = { type: 'drink', label: 'Sacar agua del pozo y beber' };
   if (!best && T.inWater(player.pos.x, player.pos.z)) best = { type: 'drink', label: 'Beber agua' };
@@ -613,6 +624,13 @@ function hitPlayer(amount, src) {
   player.hp -= amount; dmgFlash = 1; A.hurt(); recoil += .03; bloodOv = Math.min(1, bloodOv + .55); groundSplat.add(new THREE.Vector3(player.pos.x + R(-.5, .5), player.pos.y + .05, player.pos.z + R(-.5, .5)), UPV, R(.4, .7));
   if (player.hp <= 0) die(src === 'raider' ? 'Te mataron unos saqueadores.' : src === 'fall' ? 'Caíste desde muy alto.' : src === 'dog' ? 'Te despedazó una jauría de perros.' : 'Te alcanzaron los infectados.');
 }
+// dormir en los catres: pasa la noche, recuperas energía y algo de salud; da hambre y sed
+function sleepTillMorning() {
+  const h = (gameMin / 60) % 24, add = ((7 - h) + 24) % 24 * 60; gameMin += add;
+  player.energy = 100; player.hp = Math.min(100, player.hp + 25); player.food = Math.max(5, player.food - add / 60 * 1.6); player.water = Math.max(5, player.water - add / 60 * 2.2);
+  const f = $('sleepFade'); f.classList.add('on'); setTimeout(() => f.classList.remove('on'), 1400);
+  toast('Dormiste hasta las 7 de la mañana. Recuperaste tu energía.', 4); updateHUD(); writeSave(true);
+}
 function die(why) {
   if (D.cur) { D.forceExit(); pg.visible = true; A.engine(-1); }
   player.alive = false; player.hp = 0; updateHUD();
@@ -627,7 +645,7 @@ const NCITY = itemSpots.length; // objetos de la ciudad (siempre en el mismo ord
 function saveBody() {
   const P = player;
   return { gameMin: Math.round(gameMin * 10) / 10, p: { x: +P.pos.x.toFixed(2), y: +P.pos.y.toFixed(2), z: +P.pos.z.toFixed(2), hp: Math.round(P.hp), food: Math.round(P.food), water: Math.round(P.water), energy: Math.round(P.energy), mag: P.mag, reserve: P.reserve, inv: { ...P.inv }, mat: { ...P.mat }, kills: P.kills, weapon: P.weapon, owned: { ...P.owned }, mags: { ...P.mags }, ammo: { ...P.ammo }, sk: { ...P.sk } },
-    col: C.serialize(), taken: items.slice(0, NCITY).map((it, i) => it.taken ? i : -1).filter(i => i >= 0), srch: SR.serialize(), veh: D.serialize() };
+    col: C.serialize(), taken: items.slice(0, NCITY).map((it, i) => it.taken ? i : -1).filter(i => i >= 0), srch: SR.serialize(), veh: D.serialize(), base: BS.serialize() };
 }
 async function writeSave(force = false) {
   if (!started || !player.alive) return false;
@@ -645,14 +663,14 @@ function startGame(msg) {
   if (document.documentElement.requestFullscreen && isTouch) document.documentElement.requestFullscreen().catch(() => {});
   setTimeout(() => writeSave(true), 4000);
 }
-function newGame() { C.newGame(); player.mat = SR.freshMat(); SR.load([]); D.reset(); pg.visible = true; startGame('Esta plaza puede ser tu refugio. Despéjala: elimina a los zombies y retira los escombros.'); }
+function newGame() { BS.load(null); C.newGame(); player.mat = SR.freshMat(); SR.load([]); D.reset(); pg.visible = true; startGame('Esta plaza puede ser tu refugio. Despéjala: elimina a los zombies y retira los escombros.'); }
 function continueGame(sv) {
   const d = sv.body; gameMin = d.gameMin; Object.assign(player, { hp: d.p.hp, food: d.p.food, water: d.p.water, energy: d.p.energy, inv: d.p.inv, kills: d.p.kills, sk: SKL.clean(d.p.sk) });
   if (d.p.owned) { Object.assign(player.owned, d.p.owned); Object.assign(player.mags, d.p.mags); Object.assign(player.ammo, d.p.ammo); player.weapon = player.owned[d.p.weapon] ? d.p.weapon : 'pistol'; }
   else { player.owned.rifle = true; player.weapon = 'rifle'; player.mags.rifle = d.p.mag; player.ammo.rifle = d.p.reserve; } // partida de antes de las armas nuevas
   muzzleTip = gunMesh[player.weapon].userData.tip;
   player.pos.set(d.p.x, Math.max(T.walkHeight(d.p.x, d.p.z), d.p.y || 0), d.p.z); player.vy = 0; T.updateTerrain(player.pos, 0, 0, true); updateBuildings(player.pos);
-  player.mat = SR.cleanMat(d.p.mat); SR.load(d.srch); D.load(d.veh); pg.visible = true; player.inv = { meat: 0, cooked: 0, ...player.inv };
+  player.mat = SR.cleanMat(d.p.mat); SR.load(d.srch); D.load(d.veh); BS.load(d.base); pg.visible = true; player.inv = { meat: 0, cooked: 0, ...player.inv };
   for (const i of d.taken) { const it = items[i]; if (it && i < NCITY && !it.taken) { it.taken = true; scene.remove(it.mesh); } }
   try { C.load(d.col); } catch (e) { console.warn('colonia', e); C.newGame(); }
   updateHUD(); startGame(`Día ${Math.floor(gameMin / 1440) + 1}. Continúas donde te quedaste.`);
@@ -1119,6 +1137,7 @@ function frame() {
   }
   updateZombies(dt, player, t, hitPlayer);
   // sobrevivientes y misión de la zona segura
+  BS.update(dt, gm, { hour: (gameMin / 60) % 24, rain: W.rain, zombies, damage, guards: C.homeCount(), sound: (k, p) => A.npcShot(p) });
   C.updateColony(dt, { gm, player, minutes: gameMin, hour: (gameMin / 60) % 24, heading: player.heading, camDist: p => p.distanceTo(camera.position) });
   { const hr = (gameMin / 60) % 24; RA.updateRaiders(dt, { player, minutes: gameMin, night: hr < 6 || hr >= 20, rain: W.rain > .3, shotAt, hit: hitPlayer, camDist: p => p.distanceTo(camera.position) }); shotAt = null; }
   updateSafeZone(dt);
@@ -1235,6 +1254,11 @@ function devActions() {
       ['Cuerpo para revisar', () => { const a = yaw; const x = player.pos.x + Math.sin(a) * 1.4, z = player.pos.z + Math.cos(a) * 1.4; const c = spawnCorpse(x, z); if (c) corpses.push(c); toast('Un cuerpo enfrente: mantén USAR para revisarlo.', 3); }],
       ['Base militar: radios del puesto de mando', () => devGo(T.BASE.x + 32, T.BASE.z + 76, T.BASE.x + 45, T.BASE.z + 76, 'Entra por la puerta y desarma los radios (mucho cobre).')],
       ['Ver mi mochila', () => setTimeout(() => setPause(true), 50)],
+    ]],
+    ['CONSTRUIR (VERSIÓN 1.9)', [
+      ['Ir a la mesa de trabajo', () => devGo(BS.BENCH.x + .4, BS.BENCH.z + 1.6, BS.BENCH.x, BS.BENCH.z, 'Presiona USAR junto a la mesa para construir y fabricar.')],
+      ['Darme materiales de sobra', () => { for (const k of Object.keys(SR.MAT)) player.mat[k] += 12; toast('Te di 12 de cada material.'); }],
+      ['Hacer de noche (para probar luces y catres)', () => { gameMin = day() + 22 * 60; }],
     ]],
     ['MANEJAR (VERSIÓN 1.8)', [
       ['Camioneta de la zona segura', () => { const v = D.list.find(v => v.key === 'safe'); if (!v) return toast('No está la camioneta'); const [x, z] = [v.x - Math.sin(v.ry) * (v.W / 2 + .9), v.z - Math.cos(v.ry) * (v.W / 2 + .9)]; devGo(x, z, v.x, v.z, 'Párate junto a la camioneta y presiona USAR para manejarla.'); }],

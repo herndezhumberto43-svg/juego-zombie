@@ -85,7 +85,7 @@ function paintTalk(m) {
     b.addEventListener('click', () => { const r = o.act?.(); if (o.close) return closeTalk(); const nm = talkS.menu(); if (r) $('tkLine').textContent = r; paintTalk(nm); });
     box.append(b);
   }
-  const bye = document.createElement('button'); bye.className = 'line'; bye.textContent = 'Adiós'; bye.addEventListener('click', closeTalk); box.append(bye);
+  const bye = document.createElement('button'); bye.className = 'line'; bye.textContent = m.bye || 'Adiós'; bye.addEventListener('click', closeTalk); box.append(bye);
 }
 export function closeTalk() { if (!talkS) return; const f = talkS.onClose; talkS = null; show($('talk'), false); f?.(); }
 export const talkOpen = () => !!talkS;
