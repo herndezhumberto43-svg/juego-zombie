@@ -83,16 +83,30 @@ function roadNear(x, z) {
 }
 // gasolineras: pegadas a la carretera, de frente a ella, sobre una plancha de concreto plana
 export const GAS = [];
+// busca junto a la carretera el tramo más recto y parejo cerca de (tx, tz): el frente de la plancha queda pegado
+// a la orilla sin meterse al asfalto, y atrás no hay otra carretera
 function gasSite(tx, tz) {
   let best = null;
-  for (const s of SEGS) { if (s.r.dirt) continue; const dx = s.bx - s.ax, dz = s.bz - s.az; let t = ((tx - s.ax) * dx + (tz - s.az) * dz) / (s.len * s.len); t = t < 0 ? 0 : t > 1 ? 1 : t;
-    const px = s.ax + dx * t, pz = s.az + dz * t, d = Math.hypot(tx - px, tz - pz); if (!best || d < best.d) best = { d, px, pz, s, dx, dz }; }
+  for (const s of SEGS) {
+    if (s.r.dirt) continue; const dx = s.bx - s.ax, dz = s.bz - s.az, t0 = ((tx - s.ax) * dx + (tz - s.az) * dz) / (s.len * s.len);
+    const hw = s.r.w / 2, off = hw + 17.5, alongX = Math.abs(dx) > Math.abs(dz);
+    for (let k = -8; k <= 8; k++) {
+      const t = t0 + k * 12 / s.len; if (t < .04 || t > .96) continue;
+      const px = s.ax + dx * t, pz = s.az + dz * t, dist = Math.hypot(tx - px, tz - pz); if (dist > 170) continue;
+      for (const side of [-1, 1]) {
+        let x, z, ry; if (alongX) { z = pz + side * off; x = px; ry = side < 0 ? 0 : Math.PI; } else { x = px + side * off; z = pz; ry = side < 0 ? Math.PI / 2 : -Math.PI / 2; }
+        if (inCity(x, z, 60) || Math.abs(x - riverX(z)) < 90 || Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 60) continue;
+        const c = Math.cos(ry), sn = Math.sin(ry), P = (lx, lz) => [x + lx * c + lz * sn, z - lx * sn + lz * c];
+        let bad = dist * .02, lv = [];
+        for (const lx of [-21, -10, 0, 10, 21]) { const [qx, qz] = P(lx, 17.3); const rn = roadNear(qx, qz); const gap = rn.s ? rn.d - rn.s.r.w / 2 : 30; bad += gap < 0 ? 8 - gap * 6 : gap * .6; if (rn.s) lv.push(roadLevel(rn.x, rn.z)); }
+        for (const lx of [-21, 21]) for (const lz of [-18, 0]) { const [qx, qz] = P(lx, lz); const rn = roadNear(qx, qz); if (rn.s && rn.s !== s && rn.d < rn.s.r.w / 2 + 3) bad += 40; }
+        if (lv.length > 1) bad += (Math.max(...lv) - Math.min(...lv)) * 5;
+        if (!best || bad < best.bad) best = { bad, x, z, ry, px, pz, alongX };
+      }
+    }
+  }
   if (!best) return null;
-  const hw = best.s.r.w / 2, off = hw + 17.5, alongX = Math.abs(best.dx) > Math.abs(best.dz);
-  let x, z, ry;
-  if (alongX) { const side = tz < best.pz ? -1 : 1; z = best.pz + side * off; x = best.px; ry = side < 0 ? 0 : Math.PI; }
-  else { const side = tx < best.px ? -1 : 1; x = best.px + side * off; z = best.pz; ry = side < 0 ? Math.PI / 2 : -Math.PI / 2; }
-  const g = { type: 'gas', x, z, ry, name: 'Gasolinera', rx: best.px, rz: best.pz, hx: alongX ? 21 : 20, hz: alongX ? 20 : 21, h: null };
+  const g = { type: 'gas', x: best.x, z: best.z, ry: best.ry, name: 'Gasolinera', rx: best.px, rz: best.pz, hx: best.alongX ? 21 : 20, hz: best.alongX ? 20 : 21, h: null };
   GAS.push(g); return g;
 }
 function gasPad(x, z, h) {
@@ -135,13 +149,19 @@ function roadLevel(px, pz) { const c = sstep(CITY + 15, CITY + 130, Math.max(Mat
 function flatAt(x, z, h) { for (const f of FLATS) { const dx = Math.max(f.x0 - x, 0, x - f.x1), dz = Math.max(f.z0 - z, 0, z - f.z1); const k = 1 - sstep(0, 60, Math.hypot(dx, dz)); if (k > 0) h = h + (f.h - h) * k; } return h; }
 export function heightAt(x, z) {
   let h = carve(x, z, rawH(x, z));
+  // primero las zonas aplanadas (gasolineras, casas); la carretera va encima y siempre gana
+  if (GAS.length) h = gasPad(x, z, h);
+  if (PADS.length && !padOff) h = housePad(x, z, h);
   const r = roadNear(x, z);
   if (r.s) {
     const onDeck = Math.abs(r.x - riverX(r.z)) < 62; const hw = r.s.r.w / 2;
     if (!onDeck) { const k = 1 - sstep(hw + .5, hw + 12, r.d); if (k > 0) h = h + (roadLevel(r.x, r.z) - .14 - h) * k; }
   }
-  h = GAS.length ? gasPad(x, z, h) : h;
-  return PADS.length && !padOff ? housePad(x, z, h) : h;
+  // la plancha de la gasolinera manda dentro de su área (sin tapar el asfalto)
+  if (GAS.length && (!r.s || r.d > r.s.r.w / 2 + .3)) for (const g of GAS) {
+    if (g.h === null) continue; const d = Math.max(Math.abs(x - g.x) - g.hx, Math.abs(z - g.z) - g.hz, 0); if (d < 3) h = h + (g.h - h) * (1 - sstep(0, 3, d));
+  }
+  return h;
 }
 // terreno aplanado bajo las casas del campo (se calcula la altura del centro la primera vez)
 const PADS = []; let padOff = false;
@@ -454,9 +474,10 @@ function buildChunk(cx, cz) {
       const inside = (px, pz) => px >= x0 && px < x0 + CH && pz >= z0 && pz < z0 + CH && !inCity(px, pz, 12) && Math.abs(px - riverX(pz)) > 70;
       const ry = Math.atan2(dx, dz), nx = dz, nz = -dx;
       // la fila de autos que nunca salió: los primeros ~260 m desde cada salida de la ciudad
-      if (Math.hypot(s.ax, s.az) < CITY + 20) for (const lane of [-1, 1]) for (let t = 10; t < 260; t += 5.2 + (rr() < .1 ? R(4, 14) : R(0, .8))) {
+      if (Math.hypot(s.ax, s.az) < CITY + 20) for (const lane of [-1, 1]) for (let t = 10; t < Math.min(260, s.len - 4); t += 5.2 + (rr() < .1 ? R(4, 14) : R(0, .8))) {
         const px = s.ax + dx * t + nx * lane * 2.8, pz = s.az + dz * t + nz * lane * 2.8; if (!inside(px, pz)) continue;
-        const odd = rr() < .1; car(ch, px, pz, ry + (odd ? R(-.7, .7) : R(-.06, .06)), rr() < .06, { y: roadLevel(px, pz) });
+        { const rn = roadNear(px, pz); if (!rn.s || rn.d > rn.s.r.w / 2 - .6) continue; } // solo sobre el asfalto (en las curvas no se sale)
+        const odd = rr() < .1; car(ch, px, pz, ry + (odd ? R(-.7, .7) : R(-.06, .06)), rr() < .06, { y: Math.max(roadLevel(px, pz), heightAt(px, pz)) });
         if (rr() < .18) bloodFloor(ch, px + nx * R(1.8, 3), pz + nz * R(1.8, 3), roadLevel(px, pz), R(.8, 1.4));
       }
       // autos volteados en las laderas junto a la carretera
@@ -599,7 +620,7 @@ function buildGas(ch, pi) {
   const B = (lx, lz, w, d, h, b = -1) => { const [wx, wz] = P(lx, lz); const W = swap ? d : w, D = swap ? w : d; ch.boxes.push(addBoxDyn(wx - W / 2, wx + W / 2, wz - D / 2, wz + D / 2, y + h, y + b)); };
   const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
   // plancha de concreto con rayas y manchas de aceite
-  A(box(42, 1.2, 40), G2.pad, 0, -.6, 2, 0, false).receiveShadow = true;
+  A(box(42, 1.2, 35.2), G2.pad, 0, -.6, -.4, 0, false).receiveShadow = true;
   for (const lx of [-15.5, -12.5, -9.5]) A(box(.12, .02, 5), G2.line, lx, .01, -2, 0, false);
   for (let i = 0; i < 7; i++) A(new THREE.CircleGeometry(R(.4, 1.1), 10).rotateX(-Math.PI / 2), G2.oil, R(-12, 12), .012, R(1, 14), 0, false);
   // tienda (se puede entrar): puerta y ventanal al frente
