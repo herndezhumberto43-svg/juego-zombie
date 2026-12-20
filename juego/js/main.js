@@ -767,7 +767,7 @@ async function showNews() {
   const KEY = 'ultimo-refugio:version', seen = localStorage.getItem(KEY);
   const appV = +(navigator.userAgent.match(/UltimoRefugioApp\/(\d+)/) || [])[1] || 0;
   if (appV && appV < VER.APK_MIN) {
-    const ok = await UIX.confirmDlg({ title: 'Hay una app nueva', body: 'Para seguir recibiendo novedades, descarga e instala la app nueva encima de esta. Tu partida no se pierde.', yes: 'DESCARGAR', no: 'MÁS TARDE', danger: false });
+    const ok = await UIX.confirmDlg({ title: 'Hay una app nueva', body: 'La app cambió su firma de seguridad. Descarga la nueva, desinstala esta y luego instala la nueva. Tu partida está guardada en tu cuenta: al entrar con tu correo vuelve sola.', yes: 'DESCARGAR', no: 'MÁS TARDE', danger: false });
     if (ok) { location.href = VER.APK_URL; return; }
   }
   if (seen === VER.VERSION) return;

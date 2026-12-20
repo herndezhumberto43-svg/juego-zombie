@@ -6,5 +6,5 @@ export const NOTES = [
   'Tu partida en la nube queda todavía más protegida, y el juego solo funciona en su sitio oficial (las copias no arrancan).',
 ];
 // Versión mínima de la app de Android. Si la app instalada es más vieja, se ofrece descargar la nueva.
-export const APK_MIN = 2;
+export const APK_MIN = 3;
 export const APK_URL = 'https://github.com/herndezhumberto43-svg/juego-zombie/releases/latest/download/ultimo-refugio.apk';
