@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14171a">
+<title>Último Refugio · Personajes</title>
+<style>
+html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;overscroll-behavior:none}
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;overflow:hidden;background:#14171a;color:#f2efe8;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+.top{position:fixed;left:0;right:0;top:0;padding:calc(14px + env(safe-area-inset-top,0px)) 18px 0;pointer-events:none;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.top h1{margin:0;font-size:15px;letter-spacing:.14em;font-weight:800}.top p{margin:4px 0 0;font-size:12px;opacity:.65;max-width:46ch}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(12px + env(safe-area-inset-bottom,0px));display:grid;gap:8px;background:linear-gradient(transparent,rgba(10,12,14,.85) 40%)}
+.row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px}.row::-webkit-scrollbar{display:none}
+button{font:inherit;font-size:13px;font-weight:700;color:#f2efe8;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:9px 14px;white-space:nowrap;touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:transform 100ms ease-out,background 140ms ease-out,border-color 140ms ease-out;cursor:pointer}
+button:active{transform:scale(.97)}
+button.on{background:#ffb066;color:#1a1208;border-color:#ffb066}
+@media (hover:hover) and (pointer:fine){button:not(.on):hover{background:rgba(255,255,255,.14)}}
+.lbl{font-size:10px;letter-spacing:.16em;opacity:.55;font-weight:800;margin:0 4px}
+</style>
+<script type="importmap">{ "imports": { "three": "./lib/three.module.min.js", "three/addons/": "./lib/addons/" } }</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="top"><div><h1>PERSONAJES</h1><p>Hechos con código: cuerpo, cara, pelo y ropa. Arrastra para girar, pellizca para acercar. Elige una postura abajo.</p></div></div>
+<div class="bar">
+  <div class="lbl">POSTURA</div><div class="row" id="poses"></div>
+  <div class="lbl">VER DE CERCA</div><div class="row" id="cast"></div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import * as H from './js/human.js';
+const cv = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.15;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x1b1f23); scene.fog = new THREE.Fog(0x1b1f23, 9, 22);
+// luz de estudio suave
+{ const env = new THREE.Scene(); env.background = new THREE.Color(0x9aa4ad); const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(env, .04).texture; scene.environmentIntensity = .55; }
+scene.add(new THREE.HemisphereLight(0xdfe8f0, 0x3a3228, .9));
+const key = new THREE.DirectionalLight(0xfff0e0, 2.6); key.position.set(3, 6, 4); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5 }); key.shadow.bias = -.0004; key.shadow.normalBias = .02; scene.add(key);
+const rim = new THREE.DirectionalLight(0x9ac0ff, 1.2); rim.position.set(-4, 3, -5); scene.add(rim);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(7, 64), new THREE.MeshStandardMaterial({ color: 0x3a3d40, roughness: .95 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const camera = new THREE.PerspectiveCamera(32, 1, .05, 60);
+
+// los personajes en fila
+const keys = Object.keys(H.CAST), people = [];
+keys.forEach((k, i) => {
+  const h = H.buildHuman(H.CAST[k]); const x = (i - (keys.length - 1) / 2) * 1.15; h.root.position.set(x, 0, 0); scene.add(h.root);
+  // silla (solo en la postura de silla)
+  const chair = new THREE.Group(), wm = new THREE.MeshStandardMaterial({ color: 0x6a4a30, roughness: .8 }), s = h.def.scale;
+  const bx = (w, hh, d, px, py, pz) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), wm); m.position.set(px, py, pz); m.castShadow = m.receiveShadow = true; chair.add(m); };
+  bx(.46, .04, .44, 0, .45, -.08); for (const [a, b] of [[-.2, -.27], [.2, -.27], [-.2, .11], [.2, .11]]) bx(.035, .45, .035, a, .225, b); bx(.46, .5, .03, 0, .72, -.3);
+  chair.scale.setScalar(s); chair.position.set(x, 0, 0); chair.visible = false; scene.add(chair);
+  people.push({ k, h, x, chair });
+});
+let poseName = 'idle', focus = -1;
+const posesEl = document.getElementById('poses'), castEl = document.getElementById('cast');
+for (const [k, n] of Object.entries(H.POSES)) { const b = document.createElement('button'); b.textContent = n; b.dataset.k = k; b.onclick = () => { poseName = k; paint(); }; posesEl.append(b); }
+{ const b = document.createElement('button'); b.textContent = 'Todos'; b.dataset.i = -1; b.onclick = () => { focus = -1; paint(); }; castEl.append(b); }
+people.forEach((p, i) => { const b = document.createElement('button'); b.textContent = H.CAST[p.k].label; b.dataset.i = i; b.onclick = () => { focus = i; paint(); }; castEl.append(b); });
+function paint() { for (const b of posesEl.children) b.classList.toggle('on', b.dataset.k === poseName); for (const b of castEl.children) b.classList.toggle('on', +b.dataset.i === focus); for (const p of people) p.chair.visible = poseName === 'sit'; }
+paint();
+
+// cámara: arrastrar para girar, pellizcar o rueda para acercar
+let yaw = .25, pitch = .12, dist = 7.2, tYaw = yaw, tDist = dist, idle = 0; const tgt = new THREE.Vector3(0, .9, 0), tTgt = tgt.clone();
+const pts = new Map(); let pinch0 = 0;
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); idle = 0; });
+cv.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; const [x0, y0] = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); idle = 0;
+  if (pts.size === 1) { tYaw -= (e.clientX - x0) * .008; pitch = Math.max(-.1, Math.min(.9, pitch + (e.clientY - y0) * .005)); }
+  else if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch0) tDist = Math.max(1.4, Math.min(12, tDist * pinch0 / d)); pinch0 = d; } });
+const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch0 = 0; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+cv.addEventListener('wheel', e => { tDist = Math.max(1.4, Math.min(12, tDist * (1 + e.deltaY * .001))); e.preventDefault(); }, { passive: false });
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+const clock = new THREE.Clock(); let t = 0;
+// al cambiar de enfoque la distancia va a la de ese modo
+const _paint = paint; paint = function () { _paint(); tDist = focus >= 0 ? 2.6 * Math.max(.75, people[focus].h.def.scale) : 7.2; };
+const qs = new URLSearchParams(location.search); if (qs.get('pose')) { poseName = qs.get('pose'); paint(); } if (qs.get('f')) { focus = +qs.get('f'); paint(); } if (qs.get('t')) t = +qs.get('t'); if (qs.get('yaw')) tYaw = yaw = +qs.get('yaw'); if (qs.get('p')) pitch = +qs.get('p'); if (qs.get('d')) tDist = +qs.get('d');
+const still = qs.has('still');
+function frame() {
+  requestAnimationFrame(frame); const dt = Math.min(clock.getDelta(), .05); if (!still) t += dt; idle += dt;
+  if (idle > 4 && !still) tYaw += dt * .12;
+  for (const p of people) H.pose(p.h, poseName, t + p.x * .37);
+  const f = people[focus]; tTgt.set(f ? f.x : 0, qs.get('ty') ? +qs.get('ty') : f ? .85 * f.h.def.scale : .9, 0);
+  const k1 = still ? 1 : 1 - Math.exp(-dt * 6); tgt.lerp(tTgt, k1); yaw += (tYaw - yaw) * (still ? 1 : 1 - Math.exp(-dt * 10)); dist += (tDist - dist) * k1;
+  camera.position.set(tgt.x + Math.sin(yaw) * Math.cos(pitch) * dist, tgt.y + Math.sin(pitch) * dist, tgt.z + Math.cos(yaw) * Math.cos(pitch) * dist); camera.lookAt(tgt);
+  renderer.render(scene, camera);
+}
+frame();
+</script>
+</body>
+</html>
