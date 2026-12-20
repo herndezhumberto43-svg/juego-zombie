@@ -395,3 +395,16 @@ export function vehicle(kind, p, imp = 0) {
   }
   else if (kind === 'horn') { for (const f of [392, 494]) { const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = f; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1600; const g = ctx.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.18, t + .03); g.gain.setValueAtTime(.18, t + .55); g.gain.exponentialRampToValueAtTime(.0001, t + .65); o.connect(lp).connect(g); g.connect(sfx); g.connect(verb); o.start(t); o.stop(t + .7); } }
 }
+// helicóptero: golpeteo de las aspas (ruido modulado) que se oye más fuerte al acercarse
+let heliN = null;
+export function heli(level, dist) {
+  if (!ctx) return;
+  if (level < 0 || !enabled) { if (heliN) heliN.g.gain.setTargetAtTime(0, ctx.currentTime, .3); return; }
+  if (!heliN) {
+    const n = noiseSrc(), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420;
+    const chop = ctx.createGain(); chop.gain.value = .5; const lfo = ctx.createOscillator(); lfo.frequency.value = 17; const lg = ctx.createGain(); lg.gain.value = .5; lfo.connect(lg).connect(chop.gain);
+    const g = ctx.createGain(); g.gain.value = 0; n.connect(lp).connect(chop).connect(g); g.connect(sfx); g.connect(verb); n.start(); lfo.start(); heliN = { g, lp };
+  }
+  const near = Math.max(0, 1 - dist / 700), t = ctx.currentTime;
+  heliN.g.gain.setTargetAtTime(level * (.08 + near * .9), t, .2); heliN.lp.frequency.setTargetAtTime(300 + near * 700, t, .3);
+}

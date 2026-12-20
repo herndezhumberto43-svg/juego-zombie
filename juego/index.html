@@ -119,6 +119,12 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 #hud.driving .vhud{opacity:1;transform:translate(-50%,0)}
 #hud.driving [data-b=fire],#hud.driving [data-b=aim],#hud.driving [data-b=run],#hud.driving [data-b=crouch],#hud.driving [data-b=prone],#hud.driving #ammo,#hud.driving #cross{opacity:0;pointer-events:none}
 .sleepfade{position:fixed;inset:0;background:#05070a;opacity:0;pointer-events:none;transition:opacity 500ms ease-out;z-index:40}.sleepfade.on{opacity:1;transition-duration:250ms}
+.endscr .kick{letter-spacing:.3em;font-weight:800;font-size:11px;opacity:.6}
+.endscr:not(.hide) h1,.endscr:not(.hide) p,.endscr:not(.hide) .endbtns,.endscr:not(.hide) .kick{animation:endIn 700ms cubic-bezier(.23,1,.32,1) both}
+.endscr:not(.hide) h1{animation-delay:150ms}.endscr:not(.hide) p{animation-delay:350ms}.endscr:not(.hide) .endbtns{animation-delay:600ms}
+.endbtns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}.bigbtn.ghost{background:transparent;border:1px solid rgba(255,255,255,.3);color:#fff}
+@keyframes endIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.endscr:not(.hide) *{animation:none!important}}
 .bag{width:min(560px,100%);display:grid;gap:8px;text-align:left}
 .bag h2{font-size:12px;letter-spacing:.12em;color:#a89f8e;font-weight:700;margin:0}
 .bag ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
@@ -404,6 +410,12 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
   <div class="skills" id="skills" aria-label="Habilidades"></div>
   <div class="row"><button class="bigbtn" id="bResume">CONTINUAR</button><button class="bigbtn sec" id="bPauseSet">AJUSTES</button><button class="bigbtn sec" id="bQuit">GUARDAR Y SALIR</button></div>
   <p class="note" id="pauseNote"></p>
+</div>
+<div class="screen hide endscr" id="sEnd">
+  <small class="kick">BASE NORTE · FIN</small>
+  <h1>Te <span>rescataron</span></h1>
+  <p id="endTxt"></p>
+  <div class="endbtns"><button class="bigbtn" id="bEndGo">SEGUIR EXPLORANDO</button><button class="bigbtn ghost" id="bEndMenu">IR AL INICIO</button></div>
 </div>
 <div class="screen hide" id="sDead">
   <h1>Has <span>muerto</span></h1>
