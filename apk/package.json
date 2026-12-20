@@ -5,7 +5,7 @@
   "description": "Empaqueta el juego de la carpeta juego/ como app de Android con Capacitor.",
   "dependencies": {
     "@capacitor/android": "7.6.11",
-    "@capacitor/cli": "7.6.11",
+    "@capacitor/cli": "9.2.0",
     "@capacitor/core": "7.6.11"
   },
   "overrides": {
