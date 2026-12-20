@@ -711,13 +711,24 @@ export function updateBuildings(p) {
 }
 
 // ---------------------------------------------------------------- calles
+// altura de la banqueta en un punto (para pisarla en vez de atravesarla)
+export function curbAt(x, z) {
+  const E = HALF + ROAD / 2 + WALK; if (Math.abs(x) > E || Math.abs(z) > E) return -1e9;
+  const dx = Math.abs(((x + HALF) % GRID + GRID + GRID / 2) % GRID - GRID / 2), dz = Math.abs(((z + HALF) % GRID + GRID + GRID / 2) % GRID - GRID / 2);
+  const bx = dx > ROAD / 2 && dx < ROAD / 2 + WALK, bz = dz > ROAD / 2 && dz < ROAD / 2 + WALK;
+  return (bx && dz > ROAD / 2) || (bz && dx > ROAD / 2) ? .18 : -1e9;
+}
 function buildRoads() {
   // el suelo (pasto y cerros) lo pone terrain.js
   const roads = [], walks = [], lines = [];
   for (let i = -HALF; i <= HALF; i += GRID) {
     roads.push(new THREE.PlaneGeometry(2 * HALF + ROAD, ROAD).rotateX(-Math.PI / 2).translate(0, .01, i));
     roads.push(new THREE.PlaneGeometry(ROAD, 2 * HALF + ROAD).rotateX(-Math.PI / 2).translate(i, .012, 0));
-    for (const o of [-1, 1]) { walks.push(new THREE.BoxGeometry(2 * HALF + ROAD + 2 * WALK, .18, WALK).translate(0, .09, i + o * (ROAD / 2 + WALK / 2))); walks.push(new THREE.BoxGeometry(WALK, .18, 2 * HALF + ROAD + 2 * WALK).translate(i + o * (ROAD / 2 + WALK / 2), .09, 0)); }
+    // banquetas por cuadra: se cortan donde cruza la otra calle (las esquinas sí llevan banqueta)
+    for (const o of [-1, 1]) for (let j = -HALF - GRID; j <= HALF; j += GRID) {
+      const a0 = Math.max(j + ROAD / 2, -HALF - ROAD / 2 - WALK), a1 = Math.min(j + GRID - ROAD / 2, HALF + ROAD / 2 + WALK); if (a1 - a0 < .5) continue; const L = a1 - a0, m = (a0 + a1) / 2;
+      walks.push(new THREE.BoxGeometry(L, .18, WALK).translate(m, .09, i + o * (ROAD / 2 + WALK / 2))); walks.push(new THREE.BoxGeometry(WALK, .18, L).translate(i + o * (ROAD / 2 + WALK / 2), .09, m));
+    }
     for (let t = -HALF; t < HALF; t += 10) { if (Math.abs(((t + HALF) % GRID)) < ROAD) continue; lines.push(new THREE.PlaneGeometry(4.5, .2).rotateX(-Math.PI / 2).translate(t, .03, i), new THREE.PlaneGeometry(.2, 4.5).rotateX(-Math.PI / 2).translate(i, .03, t)); }
   }
   roads.forEach(g => { const p = g.attributes.position, uv = g.attributes.uv; for (let k = 0; k < p.count; k++) uv.setXY(k, p.getX(k) / 12, p.getZ(k) / 12); });

@@ -81,6 +81,28 @@ function roadNear(x, z) {
   }
   return RN;
 }
+// gasolineras: pegadas a la carretera, de frente a ella, sobre una plancha de concreto plana
+export const GAS = [];
+function gasSite(tx, tz) {
+  let best = null;
+  for (const s of SEGS) { if (s.r.dirt) continue; const dx = s.bx - s.ax, dz = s.bz - s.az; let t = ((tx - s.ax) * dx + (tz - s.az) * dz) / (s.len * s.len); t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const px = s.ax + dx * t, pz = s.az + dz * t, d = Math.hypot(tx - px, tz - pz); if (!best || d < best.d) best = { d, px, pz, s, dx, dz }; }
+  if (!best) return null;
+  const hw = best.s.r.w / 2, off = hw + 17.5, alongX = Math.abs(best.dx) > Math.abs(best.dz);
+  let x, z, ry;
+  if (alongX) { const side = tz < best.pz ? -1 : 1; z = best.pz + side * off; x = best.px; ry = side < 0 ? 0 : Math.PI; }
+  else { const side = tx < best.px ? -1 : 1; x = best.px + side * off; z = best.pz; ry = side < 0 ? Math.PI / 2 : -Math.PI / 2; }
+  const g = { type: 'gas', x, z, ry, name: 'Gasolinera', rx: best.px, rz: best.pz, hx: alongX ? 21 : 20, hz: alongX ? 20 : 21, h: null };
+  GAS.push(g); return g;
+}
+function gasPad(x, z, h) {
+  for (const g of GAS) {
+    const d = Math.max(Math.abs(x - g.x) - g.hx, Math.abs(z - g.z) - g.hz, 0); if (d > 16) continue;
+    if (g.h === null) g.h = roadLevel(g.rx, g.rz) - .14;
+    h = h + (g.h - h) * (1 - sstep(0, 16, d));
+  }
+  return h;
+}
 // zonas aplanadas (aeropuerto, base, granjas)
 const FLATS = [
   { x0: AIR.x - AIR.len / 2 - 40, x1: AIR.x + AIR.len / 2 + 40, z0: AIR.z - 60, z1: AIR.z + 150 },
@@ -118,13 +140,28 @@ export function heightAt(x, z) {
     const onDeck = Math.abs(r.x - riverX(r.z)) < 62; const hw = r.s.r.w / 2;
     if (!onDeck) { const k = 1 - sstep(hw + .5, hw + 12, r.d); if (k > 0) h = h + (roadLevel(r.x, r.z) - .14 - h) * k; }
   }
+  h = GAS.length ? gasPad(x, z, h) : h;
+  return PADS.length && !padOff ? housePad(x, z, h) : h;
+}
+// terreno aplanado bajo las casas del campo (se calcula la altura del centro la primera vez)
+const PADS = []; let padOff = false;
+// dentro de una casa, granero o gasolinera (ahí no crece pasto ni hay piedras)
+function onPad(x, z) { for (const p of PADS) if (Math.abs(x - p.x) < p.hx + 1 && Math.abs(z - p.z) < p.hx + 1) return true; for (const g of GAS) if (Math.abs(x - g.x) < g.hx + 1 && Math.abs(z - g.z) < g.hz + 1) return true; return false; }
+function housePad(x, z, h) {
+  for (const p of PADS) {
+    const d = Math.max(Math.abs(x - p.x) - p.hx, Math.abs(z - p.z) - p.hx, 0); if (d > 14) continue;
+    if (p.h === null) { padOff = true; let s2 = 0; for (const [a, b] of [[0, 0], [-p.hx, -p.hx], [p.hx, -p.hx], [-p.hx, p.hx], [p.hx, p.hx]]) s2 += heightAt(p.x + a, p.z + b); padOff = false; p.h = s2 / 5; }
+    h = h + (p.h - h) * (1 - sstep(0, 14, d));
+  }
   return h;
 }
 // altura donde se camina: el puente y el fondo del agua (el agua llega a la cintura)
+let curbFn = null; export function setCurb(f) { curbFn = f; }
 export function walkHeight(x, z) {
   const r = roadNear(x, z);
   if (r.s && r.d < r.s.r.w / 2 + .3 && Math.abs(r.x - riverX(r.z)) < 64) return DECK + .3;
-  return Math.max(heightAt(x, z), -1.3);
+  const h = Math.max(heightAt(x, z), -1.3);
+  return curbFn && Math.abs(x) < CITY + 20 && Math.abs(z) < CITY + 20 ? Math.max(h, curbFn(x, z)) : h;
 }
 export const WATER_Y = -.42;
 export function inWater(x, z) { return walkHeight(x, z) < WATER_Y - .1; }
@@ -248,9 +285,7 @@ function makePOIs() {
   const r = mulberry(4242);
   POIS.push({ type: 'base', x: BASE.x, z: BASE.z, name: 'Base militar' });
   POIS.push({ type: 'air', x: AIR.x, z: AIR.z + 60, name: 'Aeropuerto' });
-  POIS.push({ type: 'gas', x: 34, z: 640, name: 'Gasolinera' });
-  POIS.push({ type: 'gas', x: -1100, z: 46, name: 'Gasolinera' });
-  POIS.push({ type: 'gas', x: 1800, z: -14, name: 'Gasolinera' }); POIS.push({ type: 'gas', x: -1600, z: 92, name: 'Gasolinera' }); POIS.push({ type: 'gas', x: 34, z: 1700, name: 'Gasolinera' });
+  for (const [tx, tz] of [[40, 600], [-1100, 40], [850, 30], [-1650, 70], [-40, -560], [110, 1700]]) { const g = gasSite(tx, tz); if (g) POIS.push(g); }
   for (const q of RANCHES) POIS.push({ type: 'ranch', x: q.x, z: q.z, ry: q.ry, name: 'Rancho' });
   POIS.push({ type: 'cabin', x: -1335, z: -1330, ry: .8, name: 'Cabaña del lago' });
   POIS.push({ type: 'cabin', x: -2250, z: 360, ry: 2.2, name: 'Cabaña de cazadores' });
@@ -264,7 +299,11 @@ function makePOIs() {
     if (POIS.some(p => Math.hypot(p.x - x, p.z - z) < 330)) continue;
     POIS.push({ type: 'farm', x, z, ry: Math.floor(r() * 4) * Math.PI / 2, name: 'Granja', seed: k }); n++;
   }
-  for (const p of POIS) CLEAR.push({ x: p.x, z: p.z, r: p.type === 'farm' || p.type === 'ranch' ? 70 : p.type === 'cabin' ? 38 : p.type === 'base' || p.type === 'air' ? 10 : 30 });
+  for (const p of POIS) {
+    const R2 = Math.round((p.ry || 0) / (Math.PI / 2)) * Math.PI / 2, pad = (lx, lz, hx) => { const [a, b] = rot(p.x, p.z, R2, lx, lz); PADS.push({ x: a, z: b, hx, h: null }); };
+    if (p.type === 'cabin') pad(0, 1.2, 7); else if (p.type === 'farm') { pad(16, 5.3, 8); pad(-18, 0, 12.5); } else if (p.type === 'ranch') pad(0, 9.3, 9.5); else if (p.type === 'camp') pad(0, 0, 11); else if (p.type === 'tower') { pad(0, 0, 4); TOWERS.push({ x: p.x, z: p.z, y: null, gy: null }); }
+  }
+  for (const p of POIS) CLEAR.push({ x: p.x, z: p.z, r: p.type === 'farm' || p.type === 'ranch' ? 70 : p.type === 'cabin' ? 38 : p.type === 'gas' ? 38 : p.type === 'base' || p.type === 'air' ? 10 : 30 });
   CLEAR.push({ x: (-1335 + LAKE.x) / 2, z: (-1330 + LAKE.z) / 2, r: 70 });
   // milpas junto a cada rancho (atrás de la casa)
   for (const q of RANCHES) { const bx = q.x - Math.sin(q.ry) * 85, bz = q.z - Math.cos(q.ry) * 85; POIS.push({ type: 'field', x: bx, z: bz, w: 70, d: 50, kind: 0 }); CLEAR.push({ x: bx, z: bz, r: 40 }); }
@@ -373,8 +412,8 @@ function buildChunk(cx, cz) {
     arr.push(m4); (isPine ? pc : oc).push(col4);
     ch.trees[ch.trees.length - 1].box = box(x - .35 * sc, x + .35 * sc, z - .35 * sc, z + .35 * sc, h + 7, h - 1);
   }
-  for (let i = 0; i < 18 * dens; i++) { const x = x0 + rr() * CH, z = z0 + rr() * CH, h = heightAt(x, z); if (h < -.2 || inCity(x, z, 30)) continue; const d = forestDensity(x, z); if (d < .2 && rr() < .6) continue; const s = R(.5, 1.4); bush.push([x, z, s]); }
-  const nR = (z0 < -1100 ? 28 : 8) * dens; for (let i = 0; i < nR; i++) { const x = x0 + rr() * CH, z = z0 + rr() * CH, h = heightAt(x, z); if (inCity(x, z, 40)) continue; const r2 = roadNear(x, z); if (r2.s && r2.d < r2.s.r.w) continue; const s = R(.4, z0 < -1100 ? 3 : 1.4); rock.push(mtx(x, h - s * .25, z, R(0, 6), s, s * R(.5, .8), s * R(.8, 1.2))); if (s > 1) box(x - s * .7, x + s * .7, z - s * .7, z + s * .7, h + s * .45, h - 1); }
+  for (let i = 0; i < 18 * dens; i++) { const x = x0 + rr() * CH, z = z0 + rr() * CH, h = heightAt(x, z); if (h < -.2 || inCity(x, z, 30) || onPad(x, z)) continue; const d = forestDensity(x, z); if (d < .2 && rr() < .6) continue; const s = R(.5, 1.4); bush.push([x, z, s]); }
+  const nR = (z0 < -1100 ? 28 : 8) * dens; for (let i = 0; i < nR; i++) { const x = x0 + rr() * CH, z = z0 + rr() * CH, h = heightAt(x, z); if (inCity(x, z, 40) || onPad(x, z)) continue; const r2 = roadNear(x, z); if (r2.s && r2.d < r2.s.r.w) continue; const s = R(.4, z0 < -1100 ? 3 : 1.4); rock.push(mtx(x, h - s * .25, z, R(0, 6), s, s * R(.5, .8), s * R(.8, 1.2))); if (s > 1) box(x - s * .7, x + s * .7, z - s * .7, z + s * .7, h + s * .45, h - 1); }
   const PT = inst(TG.pineT, barkMat, pine, true, ch.grp), PL = inst(TG.pineL, leafMat, pine, true, ch.grp, pc);
   const OT = inst(TG.oakT, barkMat, oak, true, ch.grp), OL = inst(TG.oakL, leafMat, oak, true, ch.grp, oc);
   // árboles talables: al talar se oculta la instancia y se quita su colisión
@@ -389,7 +428,7 @@ function buildChunk(cx, cz) {
   for (let i = 0, tries = 0; weed.length < nW && tries < nW * 3; tries++) {
     let x = x0 + rr() * CH, z = z0 + rr() * CH; if (i % 4 && weed.length) { const b = weed[weed.length - 1]; x = b[0] + R(-3, 3); z = b[1] + R(-3, 3); } i++;
     if (inCity(x, z, 14)) continue; const h = heightAt(x, z); if (h < -.15 || h > 80) continue;
-    const r2 = roadNear(x, z); if (r2.s && r2.d < r2.s.r.w / 2 + 1.5) continue; if (fieldsNear(x, z).length) continue;
+    const r2 = roadNear(x, z); if (r2.s && r2.d < r2.s.r.w / 2 + 1.5) continue; if (fieldsNear(x, z).length || onPad(x, z)) continue;
     const s = R(.7, 1.5), dry = sstep(.0, .5, fbm(x / 160 + 9, z / 160, 2)) * .6 + rr() * .4;
     weed.push([x, z]); const m4 = mtx(x, h - .05, z, R(0, 6), s * R(.8, 1.2), s * R(.55, 1.05), s * R(.8, 1.2)); weed[weed.length - 1].m = m4;
     wc.push(new THREE.Color().setRGB(.48 + dry * .36, .6 + dry * .18, .26 + dry * .1));
@@ -529,6 +568,96 @@ function bridge(ch) {
   for (const o of [-1, 1]) { const [rx, rz] = [cx + dz * o * (s.r.w / 2 + .3), cz - dx * o * (s.r.w / 2 + .3)]; add(ch, new THREE.BoxGeometry(.3, 1, 128), M.conc, rx, DECK + .8, rz, ry); ch.boxes.push(addBoxDyn(rx - .3, rx + .3, rz - 64, rz + 64, DECK + 1.3, DECK)); }
   for (const k of [-40, 0, 40]) add(ch, new THREE.BoxGeometry(3, DECK + 4, 3), M.conc, cx + dx * k, (DECK - 4) / 2 - .5, cz + dz * k, ry);
 }
+// ---------------------------------------------------------------- gasolinera completa
+// todo en coordenadas locales: +z mira a la carretera, x a lo largo de ella
+const GM = {};
+function gasMats() {
+  if (GM.pad) return GM;
+  GM.pad = new THREE.MeshLambertMaterial({ map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#a8a59c'; g.fillRect(0, 0, w, h); ns(g, w, h, 9000, ['#8e8b84', '#bcb9b0', '#9a968c', '#7c7a74'], .5, 3); g.strokeStyle = 'rgba(60,58,54,.55)'; g.lineWidth = 2; g.strokeRect(1, 1, w - 2, h - 2);
+    for (let i = 0; i < 5; i++) { g.fillStyle = `rgba(30,28,24,${R(.12, .3)})`; g.beginPath(); g.ellipse(R(0, w), R(0, h), R(8, 30), R(5, 18), R(0, 3), 0, 7); g.fill(); }
+    g.strokeStyle = 'rgba(40,38,34,.5)'; g.lineWidth = 1; for (let i = 0; i < 3; i++) { g.beginPath(); let x = R(0, w), y = R(0, h); g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += R(-25, 25); y += R(-25, 25); g.lineTo(x, y); } g.stroke(); } }) });
+  GM.pad.map.repeat.set(1, 1);
+  GM.red = new THREE.MeshLambertMaterial({ color: 0xb8261e }); GM.white = new THREE.MeshLambertMaterial({ color: 0xeeebe4 }); GM.grey = new THREE.MeshLambertMaterial({ color: 0x6a6c6e });
+  GM.yellow = new THREE.MeshLambertMaterial({ color: 0xe0b81c }); GM.black = new THREE.MeshLambertMaterial({ color: 0x1a1b1c }); GM.wall = new THREE.MeshLambertMaterial({ color: 0xd8d0bc });
+  GM.screen = new THREE.MeshStandardMaterial({ color: 0x0c1418, roughness: .2, emissive: 0x0a2a1a, emissiveIntensity: .25 }); GM.hose = new THREE.MeshLambertMaterial({ color: 0x141414 });
+  GM.line = new THREE.MeshLambertMaterial({ color: 0xe8e4d8, polygonOffset: true, polygonOffsetFactor: -3 }); GM.oil = new THREE.MeshBasicMaterial({ color: 0x0c0c0a, transparent: true, opacity: .45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
+  GM.sign = new THREE.MeshLambertMaterial({ map: canvasTex(128, 256, (g, w, h) => { g.fillStyle = '#b8261e'; g.fillRect(0, 0, w, h); g.fillStyle = '#f4f0e6'; g.fillRect(6, 6, w - 12, 62); g.fillStyle = '#b8261e'; g.font = 'bold 30px sans-serif'; g.textAlign = 'center'; g.fillText('GAS', w / 2, 50);
+    const rows = [['REGULAR', '23.49'], ['PREMIUM', '25.89'], ['DIÉSEL', '24.99']]; rows.forEach(([n, v], i) => { const y = 82 + i * 56; g.fillStyle = '#111'; g.fillRect(8, y, w - 16, 48); g.fillStyle = '#f4f0e6'; g.font = 'bold 12px sans-serif'; g.fillText(n, w / 2, y + 14); g.fillStyle = '#ff9a2a'; g.font = 'bold 26px monospace'; g.fillText(v, w / 2, y + 42); }); }) });
+  GM.fascia = new THREE.MeshLambertMaterial({ map: canvasTex(512, 32, (g, w, h) => { g.fillStyle = '#b8261e'; g.fillRect(0, 0, w, h); g.fillStyle = '#f4f0e6'; g.fillRect(0, h * .62, w, h * .14); g.font = 'bold 18px sans-serif'; g.textAlign = 'center'; g.fillText('GASOLINERA  •  24 HORAS', w / 2, 17); }) });
+  GM.store = new THREE.MeshLambertMaterial({ map: canvasTex(512, 32, (g, w, h) => { g.fillStyle = '#1e5a8a'; g.fillRect(0, 0, w, h); g.fillStyle = '#f4f0e6'; g.font = 'bold 20px sans-serif'; g.textAlign = 'center'; g.fillText('TIENDA  •  ABARROTES  •  BEBIDAS', w / 2, 23); }) });
+  GM.goods = new THREE.MeshLambertMaterial({ map: canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#6a6c6e'; g.fillRect(0, 0, w, h); for (let r = 0; r < 4; r++) { g.fillStyle = '#4a4c4e'; g.fillRect(0, r * 32 + 28, w, 4); for (let x = 2; x < w; x += R(7, 14)) { if (rr() < .25) continue; g.fillStyle = pick(['#c8302a', '#e0b030', '#2a6ab0', '#3a8a3a', '#e8e4d8', '#8a3a8a', '#e07020', '#40a0b0']); const hh = R(12, 26); g.fillRect(x, r * 32 + 28 - hh, R(5, 11), hh); } } }) });
+  GM.drinks = new THREE.MeshStandardMaterial({ roughness: .15, map: canvasTex(128, 256, (g, w, h) => { g.fillStyle = '#0e1418'; g.fillRect(0, 0, w, h); for (let r = 0; r < 6; r++) for (let x = 6; x < w - 6; x += 10) { if (rr() < .3) continue; g.fillStyle = pick(['#c8302a', '#2a6ab0', '#3a8a3a', '#e8a020', '#e8e4d8']); g.fillRect(x, r * 42 + 12, 7, 26); } g.fillStyle = 'rgba(200,230,255,.15)'; g.fillRect(0, 0, w, h); }) });
+  GM.ice = new THREE.MeshLambertMaterial({ map: canvasTex(128, 64, (g, w, h) => { g.fillStyle = '#eef2f4'; g.fillRect(0, 0, w, h); g.fillStyle = '#2a7ab8'; g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.fillText('HIELO', w / 2, 40); }) });
+  return GM;
+}
+function buildGas(ch, pi) {
+  const G2 = gasMats(), ry = pi.ry, c = Math.cos(ry), s = Math.sin(ry);
+  if (pi.h === null) pi.h = roadLevel(pi.rx, pi.rz) - .14; const y = pi.h + .06; // piso de la plancha
+  const P = (lx, lz) => [pi.x + lx * c + lz * s, pi.z - lx * s + lz * c];
+  const swap = Math.abs(s) > .5;
+  const A = (geo, mat, lx, ly, lz, rot = 0, cast = true) => { const [wx, wz] = P(lx, lz); return add(ch, geo, mat, wx, y + ly, wz, ry + rot, cast); };
+  const B = (lx, lz, w, d, h, b = -1) => { const [wx, wz] = P(lx, lz); const W = swap ? d : w, D = swap ? w : d; ch.boxes.push(addBoxDyn(wx - W / 2, wx + W / 2, wz - D / 2, wz + D / 2, y + h, y + b)); };
+  const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+  // plancha de concreto con rayas y manchas de aceite
+  A(box(42, 1.2, 40), G2.pad, 0, -.6, 2, 0, false).receiveShadow = true;
+  for (const lx of [-15.5, -12.5, -9.5]) A(box(.12, .02, 5), G2.line, lx, .01, -2, 0, false);
+  for (let i = 0; i < 7; i++) A(new THREE.CircleGeometry(R(.4, 1.1), 10).rotateX(-Math.PI / 2), G2.oil, R(-12, 12), .012, R(1, 14), 0, false);
+  // tienda (se puede entrar): puerta y ventanal al frente
+  const sx = -3, sz = -11, sw = 18, sd = 10, sh = 4.2;
+  { const [wx, wz] = P(sx, sz), W = swap ? sd : sw, D = swap ? sw : sd;
+    const dl = P(sx - 3, sz + sd / 2), nrm = [Math.round(s), Math.round(c)]; // normal del frente en el mundo
+    const side = nrm[1] > 0 ? 's' : nrm[1] < 0 ? 'n' : nrm[0] > 0 ? 'e' : 'w', cc = side === 's' || side === 'n' ? dl[0] - wx : dl[1] - wz;
+    hollow(ch, wx, wz, W, D, sh, y, G2.wall, [{ s: side, c: cc, w: 2 }], { kind: 'shop', glass: [side], roof: G2.grey, lampStep: 4, light: 16 }); }
+  A(box(sw + .6, .9, .3), G2.store, sx, sh - .3, sz + sd / 2 + .3, 0, false); // letrero de la tienda
+  A(box(sw + 2.4, .2, 2.4), G2.grey, sx, sh - .9, sz + sd / 2 + 1.2); // tejabán sobre la entrada
+  A(box(1, 2.1, .08), G2.grey, sx + sw / 2 - .1, 1.05, sz + 2, Math.PI / 2, false); // puerta del baño (cerrada, al costado)
+  // adentro: góndolas, refrigeradores, mostrador con caja
+  for (const gz of [-12.6, -10]) { A(box(9, 1.6, .9), G2.goods, sx - .5, .8, sz + gz + 11); B(sx - .5, sz + gz + 11, 9, .9, 1.6); }
+  { const [px, pz] = P(sx - 3, sz - 1.6); spot(ch, 'shopShelf', px, pz, y, 1.6); const [qx, qz] = P(sx + 2, sz + 1); spot(ch, 'shopShelf', qx, qz, y, 1.6); }
+  A(box(8, 2.2, .8), G2.drinks, sx + 1, 1.1, sz - sd / 2 + .6); B(sx + 1, sz - sd / 2 + .6, 8, .8, 2.2);
+  { const [px, pz] = P(sx + 1, sz - sd / 2 + 1.6); spot(ch, 'shopFridge', px, pz, y, 1.8); }
+  A(box(3.2, 1.05, .8), G2.wall, sx + 5.8, .52, sz + 2.2); A(box(3.3, .06, .9), G2.black, sx + 5.8, 1.08, sz + 2.2); A(box(.45, .3, .4), G2.black, sx + 6.6, 1.26, sz + 2.2); B(sx + 5.8, sz + 2.2, 3.2, .8, 1.1);
+  A(box(3, 1.8, .4), G2.goods, sx + 5.8, 1.6, sz - .1); // cigarros y botanas detrás del mostrador
+  { const [px, pz] = P(sx + 5.8, sz + 1.3); spot(ch, 'register', px, pz, y, 1.4); const [qx, qz] = P(sx + 4.2, sz + 1.3); spot(ch, 'counter', qx, qz, y, 1.4); }
+  { const [lx, lz] = P(sx - 2, sz + 2.6), [l2x, l2z] = P(sx + 3, sz - 3.2), [l3x, l3z] = P(sx + 6, sz + 2.2); loot(pi, [['water', lx, lz, y], ['can', l2x, l2z, y], [rr() < .5 ? 'med' : 'can', l3x, l3z, y + 1.12]]); }
+  bloodFloor(ch, ...P(sx + R(-5, 5), sz + R(-2, 2)), y, R(.8, 1.3));
+  // techumbre de las bombas
+  const cz = 6, cw = 22, cd = 12, chh = 5.6;
+  A(box(cw, .7, cd), G2.white, 0, chh + .35, cz); A(box(cw + .1, .5, cd + .1), G2.fascia, 0, chh + .35, cz, 0, false);
+  for (let lx = -8; lx <= 8; lx += 4) for (const lz of [cz - 3, cz + 3]) A(box(1.6, .05, .6), M.lamp, lx, chh - .03, lz, 0, false);
+  for (const [lx, lz] of [[-7.5, cz - 3.5], [7.5, cz - 3.5], [-7.5, cz + 3.5], [7.5, cz + 3.5]]) { A(box(.5, chh, .5), G2.white, lx, chh / 2, lz); A(box(.7, .5, .7), G2.red, lx, .25, lz); B(lx, lz, .6, .6, chh); }
+  // islas con dos bombas cada una
+  for (const ix of [-3.6, 3.6]) {
+    A(box(1.5, .25, 7.2), G2.grey, ix, .125, cz); for (const e of [-1, 1]) A(box(1.52, .26, .5), G2.yellow, ix, .13, cz + e * 3.45);
+    for (const e of [-1, 1]) { A(new THREE.CylinderGeometry(.09, .09, 1, 8), G2.yellow, ix, .6, cz + e * 4.1); B(ix, cz + e * 4.1, .25, .25, 1); }
+    for (const pz of [cz - 1.6, cz + 1.6]) {
+      A(box(.75, 1.9, .55), G2.white, ix, 1.2, pz); A(box(.77, .45, .57), G2.red, ix, 2.0, pz); A(box(.5, .3, .02), G2.screen, ix, 1.55, pz + .29, 0, false); A(box(.5, .3, .02), G2.screen, ix, 1.55, pz - .29, 0, false);
+      for (const sd2 of [-1, 1]) { A(box(.08, .18, .12), G2.black, ix + sd2 * .4, 1.2, pz); A(new THREE.TorusGeometry(.32, .025, 5, 10, Math.PI * 1.2), G2.hose, ix + sd2 * .42, .95, pz, Math.PI / 2, false); }
+      const [px, pz2] = P(ix + 1.1, pz); spot(ch, 'pump', px, pz2, y, 1.3);
+    }
+    B(ix, cz, 1.5, 7.2, 2.2);
+  }
+  // letrero alto con precios (en la esquina, junto a la carretera)
+  const px0 = 18, pz0 = 15.5;
+  A(box(.5, 7, .5), G2.grey, px0, 3.5, pz0); A(box(2.6, 4.6, .45), G2.sign, px0, 8.6, pz0); A(box(2.7, .3, .55), G2.red, px0, 11, pz0); B(px0, pz0, .6, .6, 7);
+  // postes de luz
+  for (const [lx, lz] of [[-19, 15], [-19, -16], [19, -16]]) { A(box(.22, 7.5, .22), G2.grey, lx, 3.75, lz); A(box(1.4, .15, .4), G2.grey, lx + (lx < 0 ? .6 : -.6), 7.5, lz); A(box(.6, .08, .3), M.lamp, lx + (lx < 0 ? 1 : -1), 7.42, lz, 0, false); B(lx, lz, .3, .3, 7.5); }
+  // aire y agua, hielera, jaula de gas, botes, llantas, contenedor
+  A(box(.6, 1.4, .5), G2.red, sx + sw / 2 + 1.3, .7, sz + 3); A(new THREE.TorusGeometry(.22, .03, 5, 10), G2.hose, sx + sw / 2 + 1.3, 1, sz + 3.3, 0, false); B(sx + sw / 2 + 1.3, sz + 3, .6, .5, 1.4);
+  A(box(2, 1.2, .9), G2.ice, sx - 7, .6, sz + sd / 2 + .8); B(sx - 7, sz + sd / 2 + .8, 2, .9, 1.2);
+  A(box(1.6, 1.6, .9), G2.grey, sx - 9.8, .8, sz + sd / 2 + .8); for (let k = 0; k < 4; k++) A(new THREE.CylinderGeometry(.16, .16, .9, 8), GM.white, sx - 10.4 + k * .4, .5, sz + sd / 2 + .8, 0, false); B(sx - 9.8, sz + sd / 2 + .8, 1.6, .9, 1.6);
+  for (const lx of [-1.8, 1.8]) { A(new THREE.CylinderGeometry(.28, .25, .9, 10), G2.grey, lx * 3.4, .45, cz); const [bx, bz] = P(lx * 3.4, cz); spot(ch, 'bin', bx, bz, y, 1.2); }
+  for (let k = 0; k < 4; k++) A(new THREE.TorusGeometry(.33, .13, 6, 12).rotateX(Math.PI / 2), G2.black, sx + sw / 2 + 1.5, .13 + k * .26, sz - 2.5, 0, k === 3);
+  B(sx + sw / 2 + 1.5, sz - 2.5, .9, .9, 1.1);
+  { const [dx, dz] = P(sx + 4, sz - sd / 2 - 1.6); add(ch, TG.dumpster.clone(), M.olive, dx, y, dz, ry); B(sx + 4, sz - sd / 2 - 1.6, 2, 1.2, 1.4); spot(ch, 'dumpster', ...P(sx + 4, sz - sd / 2 - 2.6), y, 2); }
+  { const [bx, bz] = P(sx - sw / 2 - 1.2, sz - 3); add(ch, new THREE.CylinderGeometry(.3, .3, .9, 12).translate(0, .45, 0), M.rust, bx, y, bz); spot(ch, 'barrel', bx, bz, y, 1.3); B(sx - sw / 2 - 1.2, sz - 3, .6, .6, .9); }
+  // basura regada
+  for (let i = 0; i < 10; i++) A(box(R(.15, .45), .04, R(.1, .35)), pick([G2.white, G2.red, M.dark, G2.yellow]), R(-16, 16), .03, R(-4, 16), R(0, 3), false);
+  // un carro en la bomba y otro abandonado; a veces alguien no alcanzó a huir
+  { const [vx, vz] = P(0, cz + R(-1, 1)); hooks.vehicle?.(`gas:${pi.x | 0},${pi.z | 0}`, rr() < .5 ? 'sedan' : 'suv', vx, vz, ry - Math.PI / 2 + (rr() < .5 ? 0 : Math.PI), { fuel: .15 + rr() * .3 }); }
+  { const [vx, vz] = P(-11, -1.8); car(ch, vx, vz, ry + R(-.15, .15), rr() < .3, { y }); }
+  if (rr() < .6) hooks.corpse?.(...P(R(-6, 6), R(10, 14)));
+}
 function buildPOI(ch, pi) {
   const { x, z } = pi; const h0 = heightAt(x, z);
   if (pi.type === 'field') {
@@ -542,16 +671,32 @@ function buildPOI(ch, pi) {
   }
   if (pi.type === 'farm') {
     const ry = pi.ry; const P = (lx, lz) => rot(x, z, ry, lx, lz);
-    let [bx, bz] = P(-18, 0); const by = heightAt(bx, bz);
-    solid(ch, 14, 8, 20, M.red, bx, bz, ry, by); add(ch, gable(14, 20, 5), M.roof, bx, by + 8, bz, ry);
-    const [dx2, dz2] = P(-18, 10.05); add(ch, new THREE.BoxGeometry(5, 5, .1), M.white, dx2, by + 2.5, dz2, ry, false);
-    [bx, bz] = P(-4, -9); { const sy = heightAt(bx, bz); add(ch, new THREE.CylinderGeometry(3, 3, 14, 18), M.metal, bx, sy + 7, bz); add(ch, new THREE.SphereGeometry(3, 18, 8, 0, 6.29, 0, 1.57), M.metal, bx, sy + 14, bz); ch.boxes.push(addBoxDyn(bx - 2.6, bx + 2.6, bz - 2.6, bz + 2.6, sy + 14, sy - 2)); }
-    [bx, bz] = P(16, 4); { const hy = heightAt(bx, bz); solid(ch, 10, 5.5, 8, M.white, bx, bz, ry, hy); add(ch, gable(10, 8, 3.4), M.roof, bx, hy + 5.5, bz, ry);
-      const [px2, pz2] = P(16, 9.5); add(ch, new THREE.BoxGeometry(10, .25, 3), M.wood, px2, hy + .4, pz2, ry); add(ch, new THREE.BoxGeometry(10.4, .15, 3.4), M.roof, px2, hy + 3.1, pz2, ry);
-      for (const k of [-4.6, 4.6]) { const [qx, qz] = P(16 + k, 10.8); add(ch, new THREE.BoxGeometry(.18, 2.8, .18), M.wood, qx, hy + 1.7, qz, ry); }
-      const [l1x, l1z] = P(14, 9.2), [l2x, l2z] = P(18.5, 10), [l3x, l3z] = P(16, 8.8);
-      loot(pi, [['can', l1x, l1z, hy + .55], ['water', l2x, l2z, hy + .55], [rr() < .5 ? 'med' : 'can', l3x, l3z, hy + .55]]);
-      { const [qx, qz] = P(13, 9.6); add(ch, new THREE.BoxGeometry(1.2, .7, .6).translate(0, .35, 0), M.wood, qx, hy + .52, qz, ry); spot(ch, 'boxes', qx, qz, hy + .52, 1.4); const [mx, mz] = P(19, 9.6); add(ch, TG.toolbox.clone(), M.redbox, mx, hy + .52, mz, ry); spot(ch, 'toolbox', mx, mz, hy + .52, 1.3); } }
+    let bx, bz; const C = cottageMats();
+    // granero: se entra por el portón; pacas, herramientas y tractor viejo adentro
+    { const [gx, gz] = P(-18, 0); const g = cottage(ch, { x: gx, z: gz, ry, w: 14, d: 20, h: 6, rh: 4.2, wall: M.red, roof: C.tin, dw: 3.6, frameMat: M.white, doorMat: M.red, kind: 'big', light: 18, rug: false, floor: M.sand, win: [['l', -5], ['l', 5], ['r', -5], ['r', 5]],
+        furn: [['toolbox', 5.8, -8.5, [1.6, .9, .6], M.redbox], ['boxes', -5.8, -8.2, [1.3, .8, 1], M.wood], ['barrel', 5.9, 6, [.6, .9, .6], M.olive], [null, -6, 0, [1.6, 1.3, 5], M.hay], [null, -6, -4, [1.6, 2.6, 3], M.hay], ['crate', 4, -8.6, [1.2, 1, 1.2], M.crate]] });
+      const { A } = g; A(new THREE.BoxGeometry(14 - .5, .2, 6), M.wood, 0, 3.4, -6.6); g.Bx(0, -6.6, 13.5, 6, g.y + 3.5, g.y + 3.3); // tapanco
+      for (const e of [-1, 1]) A(new THREE.BoxGeometry(.25, 3.4, .25), M.wood, e * 3, 1.7, -3.7); A(new THREE.BoxGeometry(.5, 3.6, .08), M.wood, 6, 1.7, -3.5, -.35, false); // escalera recargada
+      for (const e of [-1, 1]) { const m = A(new THREE.BoxGeometry(.14, 3.6, .06), M.white, e * 4.2, 2.6, 10.2, 0, false); m.rotation.z = e * .7; } A(new THREE.BoxGeometry(6, .14, .06), M.white, 0, 4.4, 10.2, 0, false); // adornos blancos del frente
+      for (let i = 0; i < 3; i++) { const m = A(new THREE.CylinderGeometry(.75, .75, 1.3, 14), M.hay, -5.4 + i * 1.6, 4.25, -7.5, 0); m.rotation.set(Math.PI / 2, 0, 0, 'YXZ'); }
+      for (const e of [-1, 1]) { const [px, pz] = P(-18 + e * 4.5, 13.2); spot(ch, 'pile', px, pz, null, 1.4); } }
+    // silo con escalerilla y aros
+    [bx, bz] = P(-4, -9); { const sy = heightAt(bx, bz); add(ch, new THREE.CylinderGeometry(3, 3, 14, 18), C.tin, bx, sy + 7, bz); add(ch, new THREE.SphereGeometry(3, 18, 8, 0, 6.29, 0, 1.57), M.metal, bx, sy + 14, bz); ch.boxes.push(addBoxDyn(bx - 2.6, bx + 2.6, bz - 2.6, bz + 2.6, sy + 14, sy - 2));
+      for (const hy of [3, 7, 11]) add(ch, new THREE.TorusGeometry(3.03, .07, 4, 24).rotateX(Math.PI / 2), M.rust, bx, sy + hy, bz, 0, false);
+      const [lx, lz] = rot(bx, bz, ry, 0, 3.1); for (const e of [-.25, .25]) { const [qx, qz] = rot(lx, lz, ry, e, 0); add(ch, new THREE.BoxGeometry(.05, 13, .05), M.metal, qx, sy + 6.5, qz, 0, false); } for (let k2 = 1; k2 < 26; k2++) add(ch, new THREE.BoxGeometry(.5, .04, .04), M.metal, lx, sy + k2 * .5, lz, ry, false); }
+    // casa de la granja: porche, chimenea y cuartos con muebles
+    { const [hx, hz] = P(16, 4); const hs = cottage(ch, { x: hx, z: hz, ry, w: 10, d: 8, h: 3.1, rh: 2.4, wall: M.white, roof: M.roof, door: 1.5, porch: true, chimney: true, win: [['f', -2.6], ['l', -1.5], ['l', 1.8], ['r', 1.8], ['b', -2.5], ['b', 2.5]],
+        furn: [['kitchen', 3.2, -3.4, [2.6, .9, .6], M.wood], ['fridge', 4.5, -1.6, [.75, 1.8, .7], M.metal, Math.PI / 2], ['wardrobe', -4.6, -2.4, [.6, 2, 1.4], M.wood], ['night', -2.2, -3.5, [.45, .5, .4], M.wood], [null, -3.4, -2.7, [1.6, .5, 2.1], M.sheet],
+          ['tv', -4.5, 1.8, [.5, .55, 1.1], M.dark], ['shelf', .3, -3.6, [1.2, 1.8, .4], M.wood], [null, 1.8, 1.2, [1.6, .76, .9], M.wood], [null, -1.6, 2.1, [2, .45, .8], M.seat]] });
+      const { P: HP, y: hy, rs: hrs } = hs; { const [mx, mz] = HP(-.8, -3.85); spot(ch, 'medcab', mx, mz, hy, 1.2); add(ch, new THREE.BoxGeometry(.45, .55, .12), M.white, mx, hy + 1.5, mz, hrs); }
+      const [l1x, l1z] = HP(-2, 5), [l2x, l2z] = HP(2.5, 5.6), [l3x, l3z] = HP(1.8, 1.2);
+      loot(pi, [['can', l1x, l1z, hy], ['water', l2x, l2z, hy], [rr() < .5 ? 'med' : 'can', l3x, l3z, hy + .8]]);
+      { const [qx, qz] = HP(-3.5, 5.4); add(ch, new THREE.BoxGeometry(1.2, .7, .6).translate(0, .35, 0), M.wood, qx, hy, qz, hrs); spot(ch, 'boxes', qx, qz, hy, 1.4); const [mx, mz] = HP(4, 5.4); add(ch, TG.toolbox.clone(), M.redbox, mx, hy, mz, hrs); spot(ch, 'toolbox', mx, mz, hy, 1.3); }
+      { const [rx, rz] = HP(-1, 5.3); add(ch, new THREE.BoxGeometry(.6, .5, .6), M.wood, rx, hy + .25, rz, hrs + .4, false); } // mecedora (sencilla)
+      { const [tx, tz] = HP(-7.5, 2), ty = heightAt(tx, tz); for (const [a, b] of [[-.7, -.7], [.7, -.7], [-.7, .7], [.7, .7]]) add(ch, new THREE.BoxGeometry(.12, 3.4, .12), M.metal, tx + a, ty + 1.7, tz + b); add(ch, new THREE.CylinderGeometry(.95, .95, 1.3, 14), M.dark, tx, ty + 4, tz); } // tinaco
+      // tendedero
+      { const [ax, az] = HP(-3, -7), [bx2, bz2] = HP(3, -7), ay = heightAt(ax, az); for (const [qx, qz] of [[ax, az], [bx2, bz2]]) add(ch, new THREE.BoxGeometry(.1, 2, .1), M.wood, qx, heightAt(qx, qz) + 1, qz, 0, false);
+        const ln = add(ch, new THREE.BoxGeometry(6, .02, .02), M.dark, (ax + bx2) / 2, ay + 1.9, (az + bz2) / 2, hrs, false); void ln; for (let i = 0; i < 4; i++) { const [cx3, cz3] = HP(-2.2 + i * 1.4, -7); add(ch, new THREE.BoxGeometry(.7, .8, .02), [M.white, C.cloth, M.sheet, M.redbox][i], cx3, ay + 1.5, cz3, hrs, false); } } }
     [bx, bz] = P(4, 14); tractor(ch, bx, bz, ry + R(-.5, .5));
     { const [ex, ez] = P(8, 10); herd(ch, 'chicken', 5 + Math.floor(rr() * 5), ex, ez, 8); const [px, pz] = P(30, -6); fence(ch, px, pz, 10, 8, ry); herd(ch, 'pig', 2 + Math.floor(rr() * 2), px, pz, 3.2, { corral: true }); }
     { const [tx, tz] = P(-10.2, 6); const ty = heightAt(tx, tz); add(ch, TG.toolbox.clone(), M.redbox, tx, ty, tz, ry + R(-.4, .4)); spot(ch, 'toolbox', tx, tz, ty, 1.3);
@@ -566,35 +711,27 @@ function buildPOI(ch, pi) {
     return;
   }
   if (pi.type === 'ranch') { buildRanch(ch, pi); return; }
-  if (pi.type === 'gas') {
-    const y = h0; add(ch, new THREE.BoxGeometry(16, .5, 10), M.white, x, y + 5.2, z); for (const [a, b] of [[-6, -3.5], [6, -3.5], [-6, 3.5], [6, 3.5]]) { add(ch, new THREE.BoxGeometry(.35, 5, .35), M.conc, x + a, y + 2.5, z + b); }
-    add(ch, new THREE.BoxGeometry(16.2, .8, 10.2), new THREE.MeshLambertMaterial({ color: 0xb03028 }), x, y + 5.7, z, 0, false);
-    for (const a of [-3, 3]) { solid(ch, .9, 1.7, .6, M.conc, x + a, z, 0, y); spot(ch, 'pump', x + a, z + 1, y, 1.3); }
-    spot(ch, 'counter', x - 2, z - 8.4, y, 1.6); spot(ch, 'dumpster', x + 8, z - 8, y, 2); add(ch, TG.dumpster.clone(), M.olive, x + 8, y, z - 8.9); ch.boxes.push(addBoxDyn(x + 7, x + 9, z - 9.5, z - 8.3, y + 1.4, y - 1));
-    solid(ch, 14, 4.2, 9, M.sign, x, z - 14, 0, y); add(ch, new THREE.BoxGeometry(6, 2.2, .1), M.glass, x - 2, y + 1.6, z - 9.45, 0, false);
-    add(ch, new THREE.BoxGeometry(.4, 8, .4), M.conc, x + 10, y + 4, z + 6); add(ch, new THREE.BoxGeometry(3, 2, .3), new THREE.MeshLambertMaterial({ color: 0xb03028 }), x + 10, y + 8, z + 6);
-    hooks.vehicle?.(`gas:${x | 0},${z | 0}`, rr() < .5 ? 'sedan' : 'suv', x - 1, z + 5.5, 0, { fuel: .15 + rr() * .3 }); loot(pi, [['water', x + 2, z - 8.6], ['can', x - 4, z - 8.8], ['can', x + 5, z - 8.5]]); return;
-  }
+  if (pi.type === 'gas') { buildGas(ch, pi); return; }
   if (pi.type === 'cabin') {
-    const ry = pi.ry || 0; solid(ch, 7, 3.6, 6, M.wood, x, z, ry, h0); add(ch, gable(7, 6, 2.2), M.roof, x, h0 + 3.6, z, ry);
-    const [dx2, dz2] = rot(x, z, ry, 0, 3.02); add(ch, new THREE.BoxGeometry(1.2, 2.1, .08), M.dark, dx2, h0 + 1.05, dz2, ry, false);
-    const [px2, pz2] = rot(x, z, ry, 0, 4.4); add(ch, new THREE.BoxGeometry(7, .2, 2.4), M.wood, px2, h0 + .3, pz2, ry);
-    const [lx, lz] = rot(x, z, ry, -2, 4.3), [l2x, l2z] = rot(x, z, ry, 1.6, 4.5);
-    loot(pi, [['can', lx, lz, h0 + .42], [rr() < .5 ? 'ammo' : 'water', l2x, l2z, h0 + .42]]);
-    { const [bx2, bz2] = rot(x, z, ry, 2.8, 4.2); add(ch, TG.toolbox.clone(), M.redbox, bx2, h0 + .4, bz2, ry + .3); spot(ch, 'toolbox', bx2, bz2, h0 + .4, 1.3); const [cx3, cz3] = rot(x, z, ry, -2.6, 4.6); add(ch, new THREE.BoxGeometry(.9, .55, .55).translate(0, .27, 0), M.wood, cx3, h0 + .4, cz3, ry); spot(ch, 'boxes', cx3, cz3, h0 + .4, 1.3); }
-    if (pi.name.includes('lago')) { const [mx, mz] = rot(x, z, ry, 0, 60); const a = Math.atan2(LAKE.x - x, LAKE.z - z); for (let i = 0; i < 9; i++) add(ch, new THREE.BoxGeometry(2.4, .15, 2), M.wood, x + Math.sin(a) * (30 + i * 2), WATER_Y + .35, z + Math.cos(a) * (30 + i * 2), a); void mx; void mz; }
-    hooks.fire?.(x + 4, z + 2, h0 + .1, .5); return;
+    const C = cottageMats();
+    const k = cottage(ch, { x, z, ry: pi.ry || 0, w: 8, d: 6.5, h: 3, rh: 2.2, wall: M.wood, roof: C.tin, door: -1.2, porch: true, chimney: true, win: [['f', 1.9], ['l', 0], ['b', -1.5], ['b', 1.8]],
+      furn: [['night', -3.3, -2.7, [.5, .55, .45], M.wood], [null, -2.6, -1.5, [1.5, .45, 2.1], M.sheet], ['wardrobe', -.6, -2.9, [1.3, 2, .55], M.wood], ['kitchen', 2.6, 2.7, [2.2, .9, .6], M.wood],
+        ['shelf', -3.6, 1.5, [.4, 1.7, 1.4], M.wood], ['crate', 1.2, -2.8, [1, .55, .6], M.crate], [null, 1.2, .6, [1.3, .76, .8], M.wood]] });
+    const { P, y, A } = k;
+    for (const e of [-1, 1]) A(new THREE.BoxGeometry(.42, .45, .42), M.wood, 1.2 + e * .95, .22, .6, 0, false); // sillas
+    A(new THREE.BoxGeometry(.7, .12, .15), M.dark, -3.7, 2.1, 2.4, Math.PI / 2, false); A(new THREE.BoxGeometry(.05, .9, .05), M.wood, -3.75, 1.7, 2.4, 0, false); // rifle colgado (adorno)
+    { const [lx, lz] = P(-2.4, 4.4), [l2x, l2z] = P(2.6, 4.6), [l3x, l3z] = P(1.2, .6); loot(pi, [['can', lx, lz, y], [rr() < .5 ? 'ammo' : 'water', l2x, l2z, y], [rr() < .5 ? 'med' : 'can', l3x, l3z, y + .8]]); }
+    { const [bx2, bz2] = P(3, 4.3); add(ch, TG.toolbox.clone(), M.redbox, bx2, y, bz2, k.rs + .3); spot(ch, 'toolbox', bx2, bz2, y, 1.3); }
+    // leña apilada al costado y hacha en el tronco
+    { const [wx, wz] = P(-5.3, -1), wy = heightAt(wx, wz); for (let r2 = 0; r2 < 3; r2++) for (let c2 = 0; c2 < 5 - r2; c2++) { const [lx, lz] = P(-5.3, -2.4 + c2 * .55 + r2 * .27); add(ch, new THREE.CylinderGeometry(.14, .14, 1.1, 7).rotateX(Math.PI / 2).rotateY(Math.PI / 2), M.fence, lx, wy + .14 + r2 * .25, lz, k.rs + Math.PI / 2, false); } }
+    { const [sx, sz] = P(-6.2, 4), sy = heightAt(sx, sz); add(ch, new THREE.CylinderGeometry(.35, .38, .5, 10), M.fence, sx, sy + .25, sz); add(ch, new THREE.BoxGeometry(.06, .8, .06), M.wood, sx + .1, sy + .75, sz, .4, false); }
+    if (pi.name.includes('lago')) { const a = Math.atan2(LAKE.x - x, LAKE.z - z); for (let i = 0; i < 9; i++) add(ch, new THREE.BoxGeometry(2.4, .15, 2), M.wood, x + Math.sin(a) * (30 + i * 2), WATER_Y + .35, z + Math.cos(a) * (30 + i * 2), a); }
+    { const [fx, fz] = P(-2, 9.5), fy = heightAt(fx, fz); hooks.fire?.(fx, fz, fy + .1, .5); for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28; add(ch, new THREE.DodecahedronGeometry(.22, 0), M.conc, fx + Math.cos(a) * .7, fy + .08, fz + Math.sin(a) * .7, a, false); }
+      for (const a of [.6, 2.4, 4.2]) { const lx = fx + Math.cos(a) * 1.9, lz = fz + Math.sin(a) * 1.9; add(ch, new THREE.CylinderGeometry(.22, .22, 1.4, 8).rotateZ(Math.PI / 2), M.fence, lx, heightAt(lx, lz) + .22, lz, -a, false); } }
+    return;
   }
-  if (pi.type === 'camp') {
-    for (let i = 0; i < 4; i++) { const tx = x + R(-14, 14), tz = z + R(-12, 12), ty = heightAt(tx, tz); const t = add(ch, new THREE.ConeGeometry(1.8, 1.9, 4), M.canvas, tx, ty + .95, tz, R(0, 6)); t.scale.z = 1.4; spot(ch, 'suitcase', tx, tz, ty, 2.4); }
-    car(ch, x + 12, z + 10, 1.2, false); loot(pi, [['can', x + 1, z + 1], ['water', x - 2, z + 3], ['med', x + 3, z - 2]]); hooks.fire?.(x, z, h0 + .05, .6);
-    hooks.corpse?.(x - 5, z + 6); return;
-  }
-  if (pi.type === 'tower') {
-    for (const [a, b] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) add(ch, new THREE.BoxGeometry(.3, 12, .3), M.wood, x + a, h0 + 6, z + b);
-    add(ch, new THREE.BoxGeometry(4.4, .3, 4.4), M.wood, x, h0 + 12, z); add(ch, new THREE.ConeGeometry(3.6, 2, 4, 1).rotateY(Math.PI / 4), M.roof, x, h0 + 15.5, z);
-    ch.boxes.push(addBoxDyn(x - 1.9, x + 1.9, z - 1.9, z + 1.9, h0 + 12, h0 - 1)); loot(pi, [['ammo', x + 2.6, z], ['water', x - 2.6, z + .5]]); spot(ch, 'crate', x, z + 2.6, null, 1.4); add(ch, new THREE.BoxGeometry(1.1, .6, .7).translate(0, .3, 0), M.olive, x, heightAt(x, z + 2.9), z + 2.9); return;
-  }
+  if (pi.type === 'camp') { buildCamp(ch, pi, h0); return; }
+  if (pi.type === 'tower') { buildTower(ch, pi, h0); return; }
   if (pi.type === 'base') {
     const y = h0, W = BASE.w, D = BASE.d;
     // cerca perimetral con entrada al oeste
@@ -675,21 +812,143 @@ function buildPOI(ch, pi) {
   }
 }
 // rancho: casa (se puede entrar y revisar), corral con vacas, gallinero, chiquero, pozo, tinaco y camioneta
+// ---------------------------------------------------------------- casas rurales por las que se entra
+// o: { x, z, ry, w, d, h, rh (alto del techo), wall, roof, door (desplazamiento local en x), dw, porch, chimney, win: [[lado 'f'|'b'|'l'|'r', posición]], furn, kind }
+// el frente (puerta) mira hacia +z local; se acomoda a 90° porque las paredes con colisión van alineadas a los ejes
+const CM = {};
+function cottageMats() {
+  if (CM.frame) return CM;
+  CM.frame = new THREE.MeshLambertMaterial({ color: 0x3e3226 }); CM.pane = new THREE.MeshStandardMaterial({ color: 0x24323a, roughness: .08, metalness: .6 });
+  CM.shut = new THREE.MeshLambertMaterial({ map: plank('#4a5e46') }); CM.brick = new THREE.MeshLambertMaterial({ map: canvasTex(64, 128, (g, w, h) => { g.fillStyle = '#7a4a38'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(30,20,15,.6)'; for (let y = 0; y < h; y += 8) { g.fillRect(0, y, w, 1.5); for (let x = (y / 8) % 2 ? 0 : 8; x < w; x += 16) g.fillRect(x, y, 1.5, 8); } ns(g, w, h, 500, ['#000', '#a86a50'], .15, 2); }) });
+  CM.rug = new THREE.MeshLambertMaterial({ map: canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#7a2e22'; g.fillRect(0, 0, w, h); g.strokeStyle = '#c8a050'; g.lineWidth = 3; g.strokeRect(5, 5, w - 10, h - 10); g.strokeRect(14, 14, w - 28, h - 28); ns(g, w, h, 300, ['#000', '#3a1a10'], .2, 2); }) });
+  CM.cloth = new THREE.MeshLambertMaterial({ color: 0x5a6a7a }); CM.stove = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: .6, metalness: .5 });
+  CM.tin = new THREE.MeshStandardMaterial({ map: canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#7d8286'; g.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 6) { g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x, 0, 2, h); } ns(g, w, h, 400, ['#6a4030', '#9aa0a4'], .35, 3); }), roughness: .55, metalness: .5 });
+  return CM;
+}
+// escalones desde (lx, lz) hacia afuera (+z local) bajando de yTop al suelo
+function stairs(ch, P, rs, lx, lz, yTop, w, mat, H) {
+  const [ex, ez] = P(lx, lz + 1.2), yg = H(lx, lz + 1.2), drop = yTop - yg; if (drop < .12) return;
+  const n = Math.ceil(drop / .28), rise = drop / n, swap = Math.abs(Math.sin(rs)) > .5; void ex; void ez;
+  for (let i = 1; i <= n; i++) { const top = yTop - i * rise, lz2 = lz + (i - .5) * .38; const [sx, sz] = P(lx, lz2); const hh = top - yg + .6;
+    add(ch, new THREE.BoxGeometry(w, hh, .38), mat, sx, top - hh / 2, sz, rs); const W = swap ? .38 : w, D = swap ? w : .38; ch.boxes.push(addBoxDyn(sx - W / 2, sx + W / 2, sz - D / 2, sz + D / 2, top, Math.max(top - 2.4, yg - .6))); }
+}
+function cottage(ch, o) {
+  const C = cottageMats(), q4 = ((Math.round(o.ry / (Math.PI / 2)) % 4) + 4) % 4, rs = q4 * Math.PI / 2;
+  const P = (lx, lz) => rot(o.x, o.z, rs, lx, lz), H = (lx, lz) => { const [a, b] = P(lx, lz); return heightAt(a, b); };
+  const { w, d, h } = o, W = q4 % 2 ? d : w, D = q4 % 2 ? w : d, pd = o.porch ? 2.6 : 0, swap = q4 % 2 === 1;
+  let y = -1e9, y0 = 1e9; for (const [a, b] of [[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2 + pd], [w / 2, d / 2 + pd], [0, 0]]) { const hh = H(a, b); y = Math.max(y, hh); y0 = Math.min(y0, hh); } y += .35;
+  const ph = y - y0 + .6, [cx, cz] = P(0, 0);
+  const A = (geo, mat, lx, ly, lz, rot2 = 0, cast = true) => { const [wx, wz] = P(lx, lz); return add(ch, geo, mat, wx, y + ly, wz, rs + rot2, cast); };
+  const Bx = (lx, lz, bw, bd, top, bot) => { const [wx, wz] = P(lx, lz); const BW = swap ? bd : bw, BD = swap ? bw : bd; ch.boxes.push(addBoxDyn(wx - BW / 2, wx + BW / 2, wz - BD / 2, wz + BD / 2, top, bot)); };
+  // base de piedra/concreto (pisable)
+  add(ch, new THREE.BoxGeometry(W + .5, ph, D + .5), M.conc, cx, y - ph / 2, cz); Bx(0, 0, w + .5, d + .5, y, y - Math.min(ph, 2.4));
+  const side = ['s', 'e', 'n', 'w'][q4], dl = o.door || 0, dw = o.dw || 1.3; const [dx, dz] = P(dl, d / 2); const c = side === 's' || side === 'n' ? dx - cx : dz - cz;
+  const r = hollow(ch, cx, cz, W, D, h, y, o.wall, [{ s: side, c, w: dw }], { kind: o.kind || 'house', roof: o.wall, lampStep: 4, light: o.light || 13, floor: o.floor });
+  // techo de dos aguas con alero, y los triángulos de los frentes del color de la pared
+  const rh = o.rh || 2;
+  A(gable(w + .3, d + .5, rh), o.roof || M.roof, 0, h + .3, 0); A(gable(w - 1.1, d - .3, rh * (w - .3) / (w + 1.1)), o.wall, 0, h + .3, 0);
+  // puerta: marco y hoja abierta hacia adentro
+  const dh = Math.min(3, h - .6), fm = o.frameMat || C.frame;
+  for (const e of [-1, 1]) A(new THREE.BoxGeometry(.14, dh, .44), fm, dl + e * (dw / 2 + .07), dh / 2, d / 2, 0, false);
+  A(new THREE.BoxGeometry(dw + .42, .16, .44), fm, dl, dh + .06, d / 2, 0, false);
+  { const hx = dl - dw / 2, a = 1.25; const leaf = A(new THREE.BoxGeometry(dw - .08, dh - .1, .06).translate((dw - .08) / 2, 0, 0), o.doorMat || C.frame, hx, (dh - .1) / 2, d / 2 - .2, 0, false); leaf.rotation.y = rs + a; }
+  // ventanas (de adorno por fuera y por dentro) con postigos
+  for (const [sd, pos] of o.win || []) {
+    const nrm = { f: [0, 1], b: [0, -1], l: [-1, 0], r: [1, 0] }[sd], half = sd === 'f' || sd === 'b' ? d / 2 : w / 2, rot2 = sd === 'f' || sd === 'b' ? 0 : Math.PI / 2;
+    for (const k of [1, -1]) { const off = half + k * .19; const lx = nrm[0] ? nrm[0] * off : pos, lz = nrm[1] ? nrm[1] * off : pos;
+      A(new THREE.BoxGeometry(1.3, 1.25, .05), C.frame, lx, 1.6, lz, rot2, false); const [ox, oz] = [nrm[0] * k * .03, nrm[1] * k * .03]; A(new THREE.BoxGeometry(1.08, 1.03, .04), C.pane, lx + ox, 1.6, lz + oz, rot2, false);
+      if (k === 1) { for (const e of [-1, 1]) { const t = e * .95; A(new THREE.BoxGeometry(.55, 1.3, .05), C.shut, lx + (nrm[1] ? t : 0), 1.6, lz + (nrm[0] ? t : 0), rot2 + (nrm[0] ? 0 : 0), false); } A(new THREE.BoxGeometry(1.4, .08, .22), C.frame, lx + nrm[0] * .08, 1.0, lz + nrm[1] * .08, rot2, false); } }
+  }
+  // porche con barandal y techito
+  if (o.porch) {
+    A(new THREE.BoxGeometry(w + .4, .18, pd), M.wood, 0, -.09, d / 2 + pd / 2, 0, true); Bx(0, d / 2 + pd / 2, w + .4, pd, y, y - Math.min(ph, 2.4));
+    A(new THREE.BoxGeometry(w + .4, ph, pd), M.conc, 0, -.18 - ph / 2, d / 2 + pd / 2); // la base también bajo el porche
+    for (const e of [-1, 1]) { A(new THREE.BoxGeometry(.18, 2.5, .18), M.wood, e * (w / 2 - .1), 1.25, d / 2 + pd - .15); Bx(e * (w / 2 - .1), d / 2 + pd - .15, .2, .2, y + 2.5, y - .2); }
+    A(new THREE.BoxGeometry(w + 1, .12, pd + .4), o.roof || M.roof, 0, 2.6, d / 2 + pd / 2 - .1);
+    for (const e of [-1, 1]) A(new THREE.BoxGeometry((w - dw) / 2 - 1.2, .08, .08), M.wood, e * (w / 4 + dw / 4 + .3), .9, d / 2 + pd - .15, 0, false);
+    stairs(ch, P, rs, dl, d / 2 + pd, y, dw + .5, M.wood, H);
+  } else stairs(ch, P, rs, dl, d / 2 + .25, y, dw + .4, M.conc, H);
+  // chimenea de ladrillo (afuera, en el costado derecho) y estufa de leña adentro
+  if (o.chimney) {
+    const lz = -d / 4, top = h + rh + .8, gy = H(w / 2 + .5, lz) - y; A(new THREE.BoxGeometry(.9, top - gy, .9), C.brick, w / 2 + .52, gy + (top - gy) / 2, lz); Bx(w / 2 + .52, lz, .9, .9, y + top, y + gy - 1);
+    A(new THREE.BoxGeometry(.9, .5, .9), C.stove, w / 2 - .7, .25, lz); A(new THREE.CylinderGeometry(.08, .08, h - .5, 8), C.stove, w / 2 - .5, .5 + (h - .5) / 2, lz, 0, false);
+  }
+  // muebles: [tipo de búsqueda | null, x, z, [ancho, alto, fondo], material, giro]
+  for (const [k, lx, lz, [fw, fh, fd], m, rr2 = 0] of o.furn || []) {
+    A(new THREE.BoxGeometry(fw, fh, fd), m, lx, fh / 2, lz, rr2); if (fh > .6) Bx(lx, lz, rr2 ? fd : fw, rr2 ? fw : fd, y + fh, y - .1);
+    if (k) { const sx = lx * .72, sz = lz * .72; const [px, pz] = P(sx, sz); spot(ch, k, px, pz, y, 1.25); }
+  }
+  if (o.rug !== false) A(new THREE.BoxGeometry(Math.min(2.6, w * .4), .02, Math.min(1.8, d * .3)), C.rug, 0, .065, .2, 0, false);
+  return { P, H, y, rs, q4, r, A, Bx };
+}
+// campamento: casas de campaña alrededor de la fogata, sillas, mesa, hielera, tendedero
+function buildCamp(ch, pi, h0) {
+  const { x, z } = pi, C = cottageMats();
+  if (!C.tentO) { C.tentO = new THREE.MeshLambertMaterial({ color: 0xb8642a, side: THREE.DoubleSide }); C.tentB = new THREE.MeshLambertMaterial({ color: 0x2c4c7a, side: THREE.DoubleSide }); }
+  hooks.fire?.(x, z, h0 + .05, .6);
+  for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; add(ch, new THREE.DodecahedronGeometry(.22, 0), M.conc, x + Math.cos(a) * .8, h0 + .08, z + Math.sin(a) * .8, a, false); }
+  for (let i = 0; i < 4; i++) { const a = i * 1.57 + .7, lx = x + Math.cos(a) * 2.3, lz = z + Math.sin(a) * 2.3, ly = heightAt(lx, lz); add(ch, new THREE.CylinderGeometry(.24, .24, 1.5, 8).rotateZ(Math.PI / 2), M.fence, lx, ly + .24, lz, -a + Math.PI / 2, false); }
+  { const [ax, az] = [x - .9, z], [bx, bz] = [x + .9, z]; for (const qx of [ax, bx]) add(ch, new THREE.BoxGeometry(.05, 1.1, .05), M.dark, qx, h0 + .55, az, 0, false); add(ch, new THREE.BoxGeometry(1.8, .04, .04), M.dark, x, h0 + 1.1, bz, 0, false); add(ch, new THREE.CylinderGeometry(.2, .16, .3, 10), CM.stove, x, h0 + .85, z, 0, false); } // olla colgada
+  const mats = [M.canvas, C.tentO, C.tentB, M.canvas, C.tentO];
+  for (let i = 0; i < 5; i++) {
+    const a = i / 5 * 6.28 + R(-.25, .25), rad = R(7.5, 10), tx = x + Math.cos(a) * rad, tz = z + Math.sin(a) * rad, ty = heightAt(tx, tz), ry = Math.atan2(x - tx, z - tz);
+    const big = i % 2 === 0, tw = big ? 1.8 : 1.3, td = big ? 2.4 : 1.9, th = big ? 1.7 : 1.3;
+    add(ch, gable(tw, td, th), mats[i], tx, ty, tz, ry); const fx = tx + Math.sin(ry) * (td / 2 + .41), fz = tz + Math.cos(ry) * (td / 2 + .41);
+    add(ch, new THREE.BoxGeometry(tw * .45, th * .7, .02), M.dark, fx, ty + th * .35, fz, ry, false);
+    for (const e of [-1, 1]) { const px = tx + Math.sin(ry) * e * (td / 2 + .7), pz = tz + Math.cos(ry) * e * (td / 2 + .7); add(ch, new THREE.BoxGeometry(.04, .3, .04), M.wood, px, heightAt(px, pz) + .12, pz, 0, false); }
+    ch.boxes.push(addBoxDyn(tx - 1.2, tx + 1.2, tz - 1.2, tz + 1.2, ty + th * .8, ty - 1));
+    const sx = tx + Math.sin(ry) * (td / 2 + 1.1), sz = tz + Math.cos(ry) * (td / 2 + 1.1); spot(ch, 'suitcase', sx, sz, null, 1.4);
+    if (rr() < .6) { const bx = sx + Math.cos(ry) * .8, bz = sz - Math.sin(ry) * .8; add(ch, new THREE.BoxGeometry(.4, .55, .25).translate(0, .27, 0), M.bag, bx, heightAt(bx, bz), bz, ry + R(-.5, .5)); }
+  }
+  // mesa plegable con linterna y latas, dos sillas, hielera
+  { const tx = x + 4, tz = z - 3.5, ty = heightAt(tx, tz); add(ch, new THREE.BoxGeometry(1.4, .05, .7), M.metal, tx, ty + .72, tz, .3); for (const [a, b] of [[-.6, -.3], [.6, -.3], [-.6, .3], [.6, .3]]) add(ch, new THREE.BoxGeometry(.04, .72, .04), M.metal, tx + a, ty + .36, tz + b, 0, false);
+    add(ch, new THREE.CylinderGeometry(.08, .1, .25, 8), M.yellow, tx - .3, ty + .87, tz, 0, false); add(ch, new THREE.CylinderGeometry(.05, .05, .1, 8), M.metal, tx + .2, ty + .8, tz + .1, 0, false); ch.boxes.push(addBoxDyn(tx - .7, tx + .7, tz - .45, tz + .45, ty + .75, ty - 1)); spot(ch, 'counter', tx, tz + .9, ty, 1.2); }
+  for (const [cx, cz, a] of [[x - 3, z + 2.6, .6], [x + 2.6, z + 3, -.5]]) { const cy = heightAt(cx, cz); add(ch, new THREE.BoxGeometry(.5, .05, .45), C.tentB, cx, cy + .42, cz, a, false); add(ch, new THREE.BoxGeometry(.5, .5, .05), C.tentB, cx - Math.sin(a) * .22, cy + .65, cz - Math.cos(a) * .22, a, false); for (const e of [-1, 1]) add(ch, new THREE.BoxGeometry(.03, .42, .5), M.metal, cx + Math.cos(a) * e * .24, cy + .21, cz - Math.sin(a) * e * .24, a, false); }
+  { const kx = x - 4.2, kz = z - 2.8, ky = heightAt(kx, kz); add(ch, new THREE.BoxGeometry(.8, .45, .45).translate(0, .22, 0), M.redbox, kx, ky, kz, .4); add(ch, new THREE.BoxGeometry(.84, .08, .49), M.white, kx, ky + .48, kz, .4, false); spot(ch, 'fridge', kx, kz, ky, 1.2); }
+  // tendedero entre dos postes
+  { const ax = x - 9, az = z - 8, bx = x - 4, bz = z - 10; for (const [qx, qz] of [[ax, az], [bx, bz]]) add(ch, new THREE.BoxGeometry(.08, 1.9, .08), M.wood, qx, heightAt(qx, qz) + .95, qz, 0, false);
+    const ly = (heightAt(ax, az) + heightAt(bx, bz)) / 2 + 1.8, a = Math.atan2(bx - ax, bz - az), L = Math.hypot(bx - ax, bz - az); add(ch, new THREE.BoxGeometry(.02, .02, L), M.dark, (ax + bx) / 2, ly, (az + bz) / 2, a, false);
+    for (let i = 0; i < 3; i++) { const t = .25 + i * .25; add(ch, new THREE.BoxGeometry(.6, .7, .02), [C.cloth, M.white, C.tentO][i], ax + (bx - ax) * t, ly - .36, az + (bz - az) * t, a + Math.PI / 2, false); } }
+  car(ch, x + 12, z + 10, 1.2, false); loot(pi, [['can', x + 1.5, z + 1.5], ['water', x - 2, z + 3.2], ['med', x + 3.2, z - 2]]);
+  hooks.corpse?.(x - 5, z + 6);
+}
+// torre de vigilancia: patas con contravientos, escalera, plataforma con barandal y techo; se sube con "usar"
+export const TOWERS = [];
+function buildTower(ch, pi, h0) {
+  const { x, z } = pi, top = h0 + 12, C = cottageMats();
+  const T0 = TOWERS.find(t => t.x === x && t.z === z); if (T0) { T0.y = top; T0.gy = heightAt(x, z + 3.4); }
+  for (const [a, b] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) { const gy = heightAt(x + a * 1.2, z + b * 1.2); const L = top - gy; const leg = add(ch, new THREE.BoxGeometry(.32, L + .4, .32), M.wood, x + a * 1.1, gy + L / 2, z + b * 1.1); leg.rotation.set(-Math.sign(b) * .035, 0, Math.sign(a) * .035); ch.boxes.push(addBoxDyn(x + a * 1.1 - .2, x + a * 1.1 + .2, z + b * 1.1 - .2, z + b * 1.1 + .2, top - .5, gy - 1)); }
+  for (const lv of [3, 6.5, 10]) for (const [ax, az, rr2] of [[0, -2.15, 0], [0, 2.15, 0], [-2.15, 0, Math.PI / 2], [2.15, 0, Math.PI / 2]]) { add(ch, new THREE.BoxGeometry(4.4, .16, .12), M.wood, x + ax, h0 + lv, z + az, rr2, false); for (const e of [-1, 1]) { const m = add(ch, new THREE.BoxGeometry(5.3, .12, .1), M.wood, x + ax, h0 + lv + 1.6, z + az, rr2, false); m.rotateZ(e * .62); } }
+  // escalera de mano por el frente (+z)
+  for (const e of [-.3, .3]) add(ch, new THREE.BoxGeometry(.07, 12.4, .07), M.wood, x + e, h0 + 6, z + 2.75, 0, false);
+  for (let k = 1; k < 30; k++) add(ch, new THREE.BoxGeometry(.6, .05, .05), M.wood, x, h0 + k * .4, z + 2.75, 0, false);
+  // plataforma con barandal, techo de lámina
+  add(ch, new THREE.BoxGeometry(5, .3, 5), M.wood, x, top - .15, z); ch.boxes.push(addBoxDyn(x - 2.5, x + 2.5, z - 2.5, z + 2.5, top, top - .4));
+  for (const [ax, az, rr2] of [[0, -2.45, 0], [0, 2.45, 0], [-2.45, 0, Math.PI / 2], [2.45, 0, Math.PI / 2]]) { add(ch, new THREE.BoxGeometry(5, 1.05, .08), M.wood, x + ax, top + .55, z + az, rr2); const W = rr2 ? .2 : 5, D = rr2 ? 5 : .2; ch.boxes.push(addBoxDyn(x + ax - W / 2, x + ax + W / 2, z + az - D / 2, z + az + D / 2, top + 1.1, top + .05)); }
+  for (const [a, b] of [[-2.4, -2.4], [2.4, -2.4], [-2.4, 2.4], [2.4, 2.4]]) add(ch, new THREE.BoxGeometry(.16, 2.6, .16), M.wood, x + a, top + 1.3, z + b);
+  add(ch, new THREE.ConeGeometry(4.1, 1.6, 4, 1).rotateY(Math.PI / 4), C.tin, x, top + 3.4, z);
+  add(ch, new THREE.BoxGeometry(1.4, .06, .7), M.wood, x - 1.4, top + .8, z - 1.6); add(ch, new THREE.BoxGeometry(1.2, .8, .5), M.wood, x - 1.4, top + .4, z - 1.6, 0, false);
+  add(ch, new THREE.BoxGeometry(.5, .3, .3), M.olive, x - 1.6, top + .98, z - 1.6, .3, false); spot(ch, 'radio', x - 1.4, z - 1, top, 1.3);
+  add(ch, new THREE.BoxGeometry(1.1, .6, .7).translate(0, .3, 0), M.olive, x + 1.5, top, z - 1.6); spot(ch, 'crate', x + 1.5, z - .9, top, 1.3);
+  loot(pi, [['ammo', x + 1.4, z + 1, top], ['water', x - 1.2, z + .8, top]]);
+}
+// subir o bajar de la torre (botón usar)
+export function towerUsable(p, tp) {
+  for (const t of TOWERS) { if (t.y === null) continue;
+    if (Math.abs(p.y - t.gy) < 1 && Math.hypot(p.x - t.x, p.z - (t.z + 3.3)) < 1.4) return { label: 'Subir a la torre', work: { kind: 'climb', dur: 3, done: () => tp(t.x, t.y, t.z + .6, 'Estás arriba de la torre: desde aquí ves todo el valle.') } };
+    if (Math.abs(p.y - t.y) < .6 && Math.hypot(p.x - t.x, p.z - t.z) < 3) return { label: 'Bajar de la torre', work: { kind: 'climb', dur: 2.4, done: () => tp(t.x, heightAt(t.x, t.z + 3.6), t.z + 3.6, 'Bajaste de la torre') } };
+  }
+  return null;
+}
 function buildRanch(ch, pi) {
-  const rs = Math.round(pi.ry / (Math.PI / 2)) * Math.PI / 2, q4 = ((Math.round(pi.ry / (Math.PI / 2)) % 4) + 4) % 4, { x, z } = pi;
+  const rs = Math.round(pi.ry / (Math.PI / 2)) * Math.PI / 2, { x, z } = pi;
   const P = (lx, lz) => rot(x, z, rs, lx, lz), H = (lx, lz) => { const [a, b] = P(lx, lz); return heightAt(a, b); };
-  // casa: el frente mira al camino
-  const [hx, hz] = P(0, 8), sw = q4 % 2 ? 9 : 13, sd = q4 % 2 ? 13 : 9;
-  let hy = -1e9; for (const [a, b] of [[-6.5, 3.5], [6.5, 3.5], [-6.5, 12.5], [6.5, 12.5]]) hy = Math.max(hy, H(a, b)); hy += .25;
-  add(ch, new THREE.BoxGeometry(sw + .6, 3, sd + .6), M.conc, hx, hy - 1.5, hz, 0, true); ch.boxes.push(addBoxDyn(hx - sw / 2 - .3, hx + sw / 2 + .3, hz - sd / 2 - .3, hz + sd / 2 + .3, hy, hy - 3));
-  const side = ['s', 'e', 'n', 'w'][q4];
-  hollow(ch, hx, hz, sw, sd, 3.2, hy, M.white, [{ s: side, c: 0, w: 1.4 }], { kind: 'house', roof: M.roof, lampStep: 5, light: 14 });
-  const I = (lx, lz) => P(lx, 8 + lz); // dentro de la casa (coordenadas locales)
-  const furn = [['kitchen', 4.5, -3.3, [2.6, .9, .6], M.wood], ['fridge', 1.8, -3.6, [.75, 1.8, .7], M.metal], ['wardrobe', -5.6, -2.5, [.6, 2, 1.4], M.wood], ['night', -3.4, -3.8, [.45, .5, .4], M.wood]];
-  for (const [k, lx, lz, [w, h, d], m] of furn) { const [fx, fz] = I(lx, lz); add(ch, new THREE.BoxGeometry(w, h, d), m, fx, hy + h / 2, fz, rs); const [sx, sz] = I(lx, lz + (lz < 0 ? .9 : -.9)); spot(ch, k, sx, sz, hy, 1.3); }
-  { const [bx, bz] = I(-4.6, -2.6); add(ch, new THREE.BoxGeometry(1.6, .5, 2.1), M.sheet, bx, hy + .25, bz, rs); }
-  { const [tx, tz] = I(2.5, 1.2); add(ch, new THREE.BoxGeometry(1.6, .08, .9), M.wood, tx, hy + .78, tz, rs); add(ch, new THREE.BoxGeometry(1.4, .74, .7), M.dark, tx, hy + .37, tz, rs); spot(ch, 'shelf', tx, tz + 1, hy, 1.2); }
-  { const [mx, mz] = I(.2, -4.3); spot(ch, 'medcab', mx, mz, hy, 1.2); add(ch, new THREE.BoxGeometry(.45, .55, .12), M.white, mx, hy + 1.5, mz, rs); }
+  // casa: el frente mira al camino; porche, ventanas y cuartos con muebles
+  const [hx, hz] = P(0, 8);
+  { const hs = cottage(ch, { x: hx, z: hz, ry: rs, w: 13, d: 9, h: 3.2, rh: 2.4, wall: M.white, roof: M.roof, porch: true, chimney: true, win: [['f', -4], ['f', 4], ['l', 0], ['r', 2], ['b', -3], ['b', 3]],
+      furn: [['kitchen', 4.5, -3.8, [2.6, .9, .6], M.wood], ['fridge', 1.8, -4, [.75, 1.8, .7], M.metal], ['wardrobe', -6, -2.5, [.6, 2, 1.4], M.wood], ['night', -3.4, -4, [.45, .5, .4], M.wood], [null, -4.6, -3, [1.6, .5, 2.1], M.sheet],
+        ['shelf', 2.5, 1.2, [1.6, .76, .9], M.wood], ['tv', -6, 2, [.5, .55, 1.1], M.dark], [null, -3.5, 2.6, [2.2, .45, .8], M.seat]] });
+    const { P: HP, y: hy, rs: hrs } = hs; const [mx, mz] = HP(.2, -4.35); spot(ch, 'medcab', mx, mz, hy, 1.2); add(ch, new THREE.BoxGeometry(.45, .55, .12), M.white, mx, hy + 1.5, mz, hrs); }
   hooks.spawn?.(hx, hz, false);
   // corral con vacas
   const [cx, cz] = P(-30, -12); fence(ch, cx, cz, 36, 28, rs);
@@ -704,7 +963,7 @@ function buildRanch(ch, pi) {
   { const [wx, wz] = P(9, -2), wy = H(9, -2); add(ch, new THREE.CylinderGeometry(.9, .9, .9, 14, 1, true), M.conc, wx, wy + .45, wz); ch.boxes.push(addBoxDyn(wx - .9, wx + .9, wz - .9, wz + .9, wy + .9, wy - 1)); wells.push({ x: wx, z: wz, y: wy }); ch.wells = (ch.wells || []).concat(wells.at(-1)); }
   { const [tx, tz] = P(-9, 2), ty = H(-9, 2); for (const [a, b] of [[-.8, -.8], [.8, -.8], [-.8, .8], [.8, .8]]) add(ch, new THREE.BoxGeometry(.15, 4, .15), M.metal, tx + a, ty + 2, tz + b); add(ch, new THREE.CylinderGeometry(1.1, 1.1, 1.6, 14), M.dark, tx, ty + 4.8, tz); }
   // camioneta, caja de herramientas, tambo
-  { const [vx, vz] = P(10, 18); hooks.vehicle?.(`ranch:${pi.x | 0},${pi.z | 0}`, 'pickup', vx, vz, rs + Math.PI / 2 + R(-.3, .3), { fuel: .2 + rr() * .45 }); }
+  { const [vx, vz] = P(12, 21); hooks.vehicle?.(`ranch:${pi.x | 0},${pi.z | 0}`, 'pickup', vx, vz, rs + Math.PI / 2 + R(-.3, .3), { fuel: .2 + rr() * .45 }); }
   { const [tx, tz] = P(14, 6), ty = H(14, 6); add(ch, TG.toolbox.clone(), M.redbox, tx, ty, tz, rs + .4); spot(ch, 'toolbox', tx, tz, ty, 1.3); }
   { const [bx, bz] = P(15.5, 4), by = H(15.5, 4); add(ch, new THREE.CylinderGeometry(.3, .3, .9, 12).translate(0, .45, 0), M.olive, bx, by, bz); spot(ch, 'barrel', bx, bz, by, 1.3); }
   // entrada: portón de madera

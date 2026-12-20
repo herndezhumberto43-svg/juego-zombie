@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { cloudTex } from './tex.js';
 import { R, clamp, damp, collide, buildGrid, rayBoxes, rayHit, setSeed, groundAt } from './util.js';
-import { buildWorld, updateWorld, interiors, itemSpots, SAFE, PARK, roadPoint, HALF, GRID, ROAD, blocks, fires, decalGeo, decalMat, addFire, SZ, updateSafeZone, checkpoints, rampAt, buildingUsable, setBuildingHooks, updateBuildings, setWorldAge, cars, BLD } from './world.js';
+import { buildWorld, updateWorld, interiors, itemSpots, SAFE, PARK, roadPoint, HALF, GRID, ROAD, blocks, fires, decalGeo, decalMat, addFire, SZ, updateSafeZone, checkpoints, rampAt, buildingUsable, setBuildingHooks, updateBuildings, setWorldAge, cars, BLD, curbAt } from './world.js';
 import * as T from './terrain.js';
 import { initZombies, spawnZombie, spawnCorpse, updateZombies, rayZombies, damage, noise, zombies, validSpawn, ZMOD, setNav } from './zombies.js';
 import * as A from './audio.js';
@@ -190,6 +190,7 @@ placeVehicle('safe', 'pickup', SAFE.x - 34, SAFE.z - 8, Math.PI / 2, { fuel: .3 
   for (let i = 0, n = 0; i < 80 && n < 12; i++) { const p = roadPoint(); const alongX = near(p.z); const ry = (alongX ? 0 : Math.PI / 2) + (Math.random() < .5 ? Math.PI : 0) + R(-.15, .15);
     if (Math.hypot(p.x - SAFE.x, p.z - SAFE.z) < SAFE.r + 8) continue; if (D.free(types[n], p.x, p.z, ry)) { D.spawn('city' + n, types[n], p.x, p.z, ry, { fuel: Math.random() < .3 ? 0 : R(.08, .4) }); n++; } }
 }
+T.setCurb(curbAt);
 T.initTerrain(scene, { quality: q0, models: gAnimals, hooks: {
   player: () => ({ pos: player.pos, crouch: player.stance > 0, alive: player.alive && started }), onStreet,
   bite: (d) => { if (started && !paused) hitPlayer(d, 'dog'); }, sound: (k, p) => A.animal(k, p),
@@ -202,9 +203,10 @@ T.initTerrain(scene, { quality: q0, models: gAnimals, hooks: {
   spawn: (x, z, mil) => { if (!dormant.some(d => Math.abs(d.x - x) < 1 && Math.abs(d.z - z) < 1)) dormant.push({ x, z, mil }); },
 } });
 // edificios del centro: infectados encerrados y la escotilla de la azotea
+const teleportTo = (x, y, z, msg) => { player.pos.set(x, y, z); player.vy = 0; player.vel.set(0, 0, 0); A.step(false, true); if (msg) toast(msg, 3.5); };
 setBuildingHooks({
   spawn: (x, z) => { if (!dormant.some(d => Math.abs(d.x - x) < 1 && Math.abs(d.z - z) < 1)) dormant.push({ x, z }); },
-  teleport: (x, y, z, msg) => { player.pos.set(x, y, z); player.vy = 0; player.vel.set(0, 0, 0); A.step(false, true); if (msg) toast(msg, 3.5); },
+  teleport: teleportTo,
 });
 T.buildCitySilhouette(blocks);
 const worldMap = T.worldMapCanvas(isTouch ? 320 : 400);
@@ -536,7 +538,7 @@ function findUsable() {
   if (!best) for (const a of T.animals) { if (a.alive || a.butchered || a.dead < .4) continue; const pa = a.obj.position, d = Math.hypot(pa.x - player.pos.x, pa.z - player.pos.z); const meat = a.proc ? a.S.meat : a.name === 'Horse' ? 6 : 1; if (d < 1.4 + a.r && (meat || a.S?.hide)) { best = { type: 'butcher', a, label: `Destazar ${a.proc ? (['vaca', 'gallina'].includes(a.label) ? 'la ' : 'el ') + a.label : a.name === 'Horse' ? 'el caballo' : 'el zorro'}` }; break; } }
   if (!best && player.inv.meat > 0) { const f = nearFire(); if (f) best = { type: 'cook', label: `Asar carne (${player.inv.meat} cruda)` }; }
   if (!best) { const s = SR.nearSpot(player.pos); if (s) best = { type: 'search', spot: s, kind: s.kind, x: s.x, z0: s.z, label: SR.KIND[s.kind].label }; }
-  if (!best) { const c = buildingUsable(player.pos); if (c) best = { type: 'colony', c, label: c.label }; }
+  if (!best) { const c = buildingUsable(player.pos) || T.towerUsable(player.pos, teleportTo); if (c) best = { type: 'colony', c, label: c.label }; }
   if (!best) { const c = RS.usable(player.pos); if (c) best = { type: 'colony', c, label: c.label }; }
   if (!best) { const c = BS.usable(player.pos); if (c) best = { type: 'colony', c, label: c.label }; }
   if (!best) { const c = C.usable(player.pos); if (c) best = { type: 'colony', c, label: c.label }; }
@@ -923,10 +925,11 @@ function frame() {
   const tv = wish.clone().multiplyScalar(speed * (mag > .1 ? 1 : 0));
   player.vel.x = damp(player.vel.x, tv.x, 10, dt); player.vel.z = damp(player.vel.z, tv.z, 10, dt);
   player.pos.x += player.vel.x * dt; player.pos.z += player.vel.z * dt;
-  collide(player.pos, .38);
+  const stepH = player.vy === 0 && !D.cur ? .45 : .05; // escalones y banquetas se suben caminando
+  collide(player.pos, .38, stepH);
   const WL = T.WORLD - 15; if (Math.abs(player.pos.x) > WL || Math.abs(player.pos.z) > WL) { player.pos.x = clamp(player.pos.x, -WL, WL); player.pos.z = clamp(player.pos.z, -WL, WL); if (!player._edgeMsg) { toast('No puedes ir más lejos: aquí termina el mapa', 2.5); player._edgeMsg = true; } } else player._edgeMsg = false;
   // salto y gravedad; terreno, puente y cosas bajas (bancas, cajas, barreras)
-  player.ground = Math.max(groundAt(player.pos.x, player.pos.z, player.pos.y), T.walkHeight(player.pos.x, player.pos.z), rampAt(player.pos.x, player.pos.z, player.pos.y));
+  player.ground = Math.max(groundAt(player.pos.x, player.pos.z, player.pos.y + stepH - .05), T.walkHeight(player.pos.x, player.pos.z), rampAt(player.pos.x, player.pos.z, player.pos.y));
   if (player.vy === 0 && player.pos.y > player.ground && player.pos.y - player.ground < .45) player.pos.y = player.ground; // bajando una pendiente
   if (player.vy !== 0 || player.pos.y > player.ground) { player.vy -= 12 * dt; player.pos.y += player.vy * dt; if (player.pos.y <= player.ground) { if (player.vy < -3) A.step(true, !!indoorNow); if (player.vy < -11.5) hitPlayer(Math.round((-player.vy - 10.5) * 7), 'fall'); player.pos.y = player.ground; player.vy = 0; } }
   else player.pos.y = player.ground;
@@ -1290,8 +1293,14 @@ function devActions() {
       ['Jauría de perros', () => devAnimal('dog', 'Jauría: algunas te atacan. Dispárales o aléjate.')],
       ['Conejos', () => devAnimal('rabbit', 'Conejos en el pastizal.')],
       ['Cuervos en un sembradío', () => devAnimal('crow', 'Cuervos: si te acercas, salen volando.')],
-      ['Gasolinera en la carretera', () => devGo(1800, 28, 1800, -14, 'Gasolinera junto a la carretera: bombas (gasolina), mostrador y contenedor.')],
+      ['Gasolinera en la carretera', () => { const g = T.GAS[2] || T.GAS[0]; const fx = Math.sin(g.ry), fz = Math.cos(g.ry); devGo(g.x + fx * 24, g.z + fz * 24, g.x, g.z, 'Gasolinera: bombas (gasolina), tienda para entrar a revisar y contenedor.'); }],
       ['Darme carne cruda y una fogata', () => { player.inv.meat += 3; const x = player.pos.x + Math.sin(yaw) * 2.2, z = player.pos.z + Math.cos(yaw) * 2.2; addFire(x, z, T.walkHeight(x, z), .7); toast('+3 carnes crudas y una fogata enfrente: acércate y usa "Asar carne".', 4); }],
+    ]],
+    ['CASAS DEL CAMPO (VERSIÓN 2.2)', [
+      ['Cabaña (se puede entrar)', () => { const q = T.POIS.find(p => p.type === 'cabin'); const r = Math.round(q.ry / (Math.PI / 2)) * Math.PI / 2; devGo(q.x + Math.sin(r) * 13, q.z + Math.cos(r) * 13, q.x, q.z, 'Cabaña: sube los escalones del porche y entra. Revisa la cama, el ropero, la cocina y el estante.'); }],
+      ['Granja (casa y granero)', () => { const q = T.POIS.find(p => p.type === 'farm'); const [x, z] = [q.x + Math.sin(q.ry) * 30 + Math.cos(q.ry) * 2, q.z + Math.cos(q.ry) * 30 - Math.sin(q.ry) * 2]; devGo(x, z, q.x, q.z, 'Granja: entra a la casa (porche) y al granero por el portón.'); }],
+      ['Campamento', () => { const q = T.POIS.find(p => p.type === 'camp'); devGo(q.x + 14, q.z + 4, q.x, q.z, 'Campamento: revisa las mochilas junto a las casas de campaña, la hielera y la mesa.'); }],
+      ['Torre de vigilancia', () => { const t = T.TOWERS[0] || T.POIS.find(p => p.type === 'tower'); devGo(t.x, t.z + 6, t.x, t.z, 'Torre: párate al pie de la escalera y presiona USAR para subir.'); }],
     ]],
     ['OTROS LUGARES', [
       ['Zona segura', () => devGo(SAFE.x, SAFE.z + 30, SAFE.x, SAFE.z)],

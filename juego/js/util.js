@@ -74,10 +74,10 @@ export function removeBox(i) {
   colliders[i] = null; freeIds.push(i);
 }
 // empuja un círculo fuera de las cajas
-export function collide(p, rad) {
+export function collide(p, rad, step = .05) {
   const py = p.y || 0;
   for (const c of nearBoxes(p.x, p.z, rad + 1)) {
-    if (c.h < py + .05) continue; // estás encima (saltaste sobre algo bajo)
+    if (c.h < py + step) continue; // estás encima, o es un escalón que se sube caminando
     if (c.b !== undefined && c.b > py + 1.7) continue; // pasa por encima (puente)
     const cx = clamp(p.x, c.x0, c.x1), cz = clamp(p.z, c.z0, c.z1);
     let dx = p.x - cx, dz = p.z - cz; const d2 = dx * dx + dz * dz;
