@@ -2,7 +2,7 @@
   "appId": "io.github.ultimorefugio",
   "appName": "Último Refugio",
   "webDir": "web",
-  "appendUserAgent": "UltimoRefugioApp/2",
+  "appendUserAgent": "UltimoRefugioApp/3",
   "backgroundColor": "#0b0c0e",
   "android": { "allowMixedContent": false, "backgroundColor": "#0b0c0e" },
   "server": {

@@ -4,8 +4,11 @@
   "version": "1.0.0",
   "description": "Empaqueta el juego de la carpeta juego/ como app de Android con Capacitor.",
   "dependencies": {
-    "@capacitor/android": "^7.4.0",
-    "@capacitor/cli": "^7.4.0",
-    "@capacitor/core": "^7.4.0"
+    "@capacitor/android": "7.6.11",
+    "@capacitor/cli": "7.6.11",
+    "@capacitor/core": "7.6.11"
+  },
+  "overrides": {
+    "tar": "8.1.10"
   }
 }

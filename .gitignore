@@ -2,4 +2,4 @@ juego/assets/*.b64.txt
 apk/www/
 apk/node_modules/
 apk/android/
-apk/package-lock.json
+apk/release.jks

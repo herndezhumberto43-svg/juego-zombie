@@ -6,7 +6,7 @@
 // copia de respaldo. Sin cuenta se puede jugar, pero solo se guarda en el dispositivo.
 import { FIREBASE } from './firebase-config.js';
 
-export const TERMS_V = 2;
+export const TERMS_V = 3;
 const GAME = 'valle-silencio'; // nombre interno de los guardados (no cambia aunque el juego cambie de nombre)
 export const ACC = { mode: 'loading', uid: null, name: '', email: '', cloudRead: false, lastCloud: 0, status: '', readonly: false, server: !!FIREBASE };
 let F = null, auth = null, fs = null, user = null;
@@ -46,7 +46,8 @@ async function useUser(u) {
 const ERR = {
   'auth/email-already-in-use': 'Ese correo ya tiene una cuenta. Toca "Entrar".',
   'auth/invalid-email': 'Ese correo no es válido.',
-  'auth/weak-password': 'La contraseña debe tener al menos 6 caracteres.',
+  'auth/weak-password': 'Usa al menos 8 caracteres, con letras y números.',
+  'auth/password-does-not-meet-requirements': 'Usa al menos 8 caracteres, con letras y números.',
   'auth/missing-password': 'Escribe tu contraseña.',
   'auth/invalid-credential': 'El correo o la contraseña no coinciden.',
   'auth/wrong-password': 'El correo o la contraseña no coinciden.',
@@ -66,6 +67,11 @@ export const errText = e => ERR[e?.code] || ERR[e]
 const NAME_RE = /^[A-Za-z0-9_ÁÉÍÓÚÜÑáéíóúüñ]{3,16}$/;
 const nameKey = n => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 export const validName = n => NAME_RE.test(n || '');
+// contraseña para cuentas nuevas: 8 o más, con letras y números (Firebase la guarda cifrada con hash; el juego nunca la guarda)
+export const strongPass = p => typeof p === 'string' && p.length >= 8 && p.length <= 128 && /[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/.test(p) && /[0-9]/.test(p);
+// pausa tras varios intentos fallidos de entrar (además del bloqueo propio de Firebase)
+let fails = 0, lockUntil = 0;
+export const loginWait = () => Math.max(0, Math.ceil((lockUntil - Date.now()) / 1000));
 
 // crear cuenta: el nombre de jugador es único (se reserva en usernames/<nombre>)
 export async function register(email, pass, name) {
@@ -74,20 +80,24 @@ export async function register(email, pass, name) {
   const key = nameKey(name), nref = F.doc(fs, 'usernames', key);
   const pre = await timeout(F.getDoc(nref), 10000); if (pre.exists()) throw { code: 'name-taken' };
   const cred = await timeout(F.createUserWithEmailAndPassword(auth, email.trim(), pass), 20000);
-  try {
-    await timeout(F.runTransaction(fs, async tx => {
-      const s = await tx.get(nref); if (s.exists()) throw { code: 'name-taken' };
-      tx.set(nref, { uid: cred.user.uid });
-      tx.set(F.doc(fs, 'users', cred.user.uid), { name, created: F.serverTimestamp() });
-    }), 15000);
-  } catch (e) { try { await F.deleteUser(cred.user); } catch (x) { } throw e; } // sin nombre no queda la cuenta a medias
+  // perfil con la clave del nombre (reglas nuevas); si el servidor aún tiene las reglas viejas, sin ella
+  const reserve = withKey => timeout(F.runTransaction(fs, async tx => {
+    const s = await tx.get(nref); if (s.exists()) throw { code: 'name-taken' };
+    tx.set(nref, { uid: cred.user.uid });
+    tx.set(F.doc(fs, 'users', cred.user.uid), withKey ? { name, key, created: F.serverTimestamp() } : { name, created: F.serverTimestamp() });
+  }), 15000);
+  try { try { await reserve(true); } catch (e) { if (e?.code !== 'permission-denied') throw e; await reserve(false); } }
+  catch (e) { try { await F.deleteUser(cred.user); } catch (x) { } throw e; } // sin nombre no queda la cuenta a medias
   try { await F.updateProfile(cred.user, { displayName: name }); } catch (e) { }
   F.sendEmailVerification(cred.user).catch(() => { });
   await useUser(cred.user); ACC.name = name; emit(); return ACC;
 }
 export async function login(email, pass) {
   if (!(await boot())) throw { code: 'no-server' };
-  const cred = await timeout(F.signInWithEmailAndPassword(auth, email.trim(), pass), 20000);
+  let cred;
+  try { cred = await timeout(F.signInWithEmailAndPassword(auth, email.trim(), pass), 20000); }
+  catch (e) { if (/credential|password|user-not-found/.test(e?.code || '')) { fails++; if (fails >= 5) { lockUntil = Date.now() + Math.min(300, 30 * 2 ** (fails - 5)) * 1000; } } throw e; }
+  fails = 0; lockUntil = 0;
   await useUser(cred.user); emit(); return ACC;
 }
 export async function resetPass(email) {
@@ -175,13 +185,19 @@ export async function loadGame() {
 export function adoptGuest(g) { ldel(`${GAME}:save:guest`); rev = g.rev; sessionBackup = g; return g; }
 
 // ---------------------------------------------------------------- guardar
-const inflight = {}, queued = {};
+const inflight = {}, queued = {}, lastWrite = {}; let legacyRules = false;
 async function cloudSet(name, data) {
   if (!user || ACC.readonly) return false;
   if (inflight[name]) { queued[name] = data; return inflight[name]; }
   const run = (async () => {
     let ok = false;
-    try { await timeout(F.setDoc(docOf(name), { rec: JSON.stringify(data), at: Date.now() }), 15000); ok = true; ACC.lastCloud = Date.now(); ACC.status = 'ok'; }
+    const wait = 1200 - (Date.now() - (lastWrite[name] || 0)); if (wait > 0) await new Promise(r => setTimeout(r, wait)); // las reglas piden 1 s entre escrituras
+    const rec = { rec: JSON.stringify(data), at: Date.now() }; if (!legacyRules) rec.t = F.serverTimestamp();
+    try {
+      try { await timeout(F.setDoc(docOf(name), rec), 15000); }
+      catch (e) { if (e?.code !== 'permission-denied' || legacyRules) throw e; legacyRules = true; delete rec.t; try { await timeout(F.setDoc(docOf(name), rec), 15000); } catch (e2) { legacyRules = false; throw e2; } } // servidor con reglas viejas
+      lastWrite[name] = Date.now(); ok = true; ACC.lastCloud = Date.now(); ACC.status = 'ok';
+    }
     catch (e) {
       const c = e && e.code; ACC.status = c === 'resource-exhausted' ? 'full' : c === 'permission-denied' || c === 'unauthenticated' ? 'denied' : 'offline';
     }

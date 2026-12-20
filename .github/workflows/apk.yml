@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: write   # solo para subir el APK a Releases
 
 concurrency:
   group: apk
@@ -34,7 +34,7 @@ jobs:
       - name: Crear el proyecto de Android
         working-directory: apk
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund   # versiones exactas (package-lock.json)
           npx cap add android
           npx cap sync android
 
@@ -51,29 +51,41 @@ jobs:
           sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" app/build.gradle
           grep -n "versionCode\|versionName" app/build.gradle
 
-      - name: Compilar el APK
-        working-directory: apk/android
+      - name: Llave de firma (secreta)
+        env:
+          APK_KEY_PASS: ${{ secrets.APK_KEY_PASS }}
         run: |
-          # Llave fija: así cada APK nuevo se instala encima del anterior sin borrar la app.
+          if [ -z "$APK_KEY_PASS" ]; then
+            echo "::error::Falta el secreto APK_KEY_PASS. Agrégalo en Settings > Secrets and variables > Actions (ver docs/SEGURIDAD.md)."
+            exit 1
+          fi
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in apk/release.jks.enc -out apk/release.jks -pass env:APK_KEY_PASS
+
+      - name: Compilar el APK (release, firmado, no depurable)
+        working-directory: apk/android
+        env:
+          APK_KEY_PASS: ${{ secrets.APK_KEY_PASS }}
+        run: |
           cat >> app/build.gradle <<'G'
-          android { signingConfigs { debug {
-            storeFile file('../../debug.keystore'); storePassword 'android'
-            keyAlias 'androiddebugkey'; keyPassword 'android'
-          } } }
+          android {
+            signingConfigs { release {
+              storeFile file('../../release.jks'); storeType 'pkcs12'
+              storePassword System.getenv('APK_KEY_PASS'); keyAlias 'ultimorefugio'; keyPassword System.getenv('APK_KEY_PASS')
+            } }
+            buildTypes { release { signingConfig signingConfigs.release } }
+          }
           G
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk ../../ultimo-refugio.apk
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../../ultimo-refugio.apk
+          rm -f ../release.jks
           ls -la ../../ultimo-refugio.apk
           keytool -printcert -jarfile ../../ultimo-refugio.apk | grep -m1 SHA256
 
       - name: Subir a Releases
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: Último Refugio 1.0.${{ github.run_number }}
-          body: |
-            Descarga **ultimo-refugio.apk** en tu Android, ábrelo y permite "instalar apps de origen desconocido" si te lo pide.
-            Si ya tenías el juego, se actualiza sin perder la partida.
-          files: ultimo-refugio.apk
-          make_latest: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v1.1.${{ github.run_number }}" ultimo-refugio.apk --latest \
+            --title "Último Refugio 1.1.${{ github.run_number }}" \
+            --notes "Descarga **ultimo-refugio.apk** en tu Android, ábrelo y permite \"instalar apps de origen desconocido\" si te lo pide. Si ya tenías el juego, se actualiza sin perder la partida."

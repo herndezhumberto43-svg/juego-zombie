@@ -121,7 +121,7 @@ export async function signIn(accP, force = false) {
     $('fName').classList.toggle('hide2', mode !== 'new' || termsOnly || !ACC.server);
     mail.parentElement.classList.toggle('hide2', termsOnly || !ACC.server); pass.parentElement.classList.toggle('hide2', termsOnly || !ACC.server);
     $('accLegal').classList.toggle('hide2', mode !== 'new' && !termsOnly); $('accChk').classList.toggle('hide2', mode !== 'new' && !termsOnly);
-    pass.autocomplete = mode === 'new' ? 'new-password' : 'current-password';
+    pass.autocomplete = mode === 'new' ? 'new-password' : 'current-password'; pass.placeholder = mode === 'new' ? '8 o más, con letras y números' : 'Tu contraseña';
     go.textContent = termsOnly ? 'CONTINUAR' : !ACC.server ? 'JUGAR' : mode === 'new' ? 'CREAR CUENTA' : 'ENTRAR';
     $('bForgot').classList.toggle('hide2', mode !== 'in' || termsOnly); $('bAccGuest').classList.toggle('hide2', termsOnly || !ACC.server);
     if (!ACC.server) say('Las cuentas todavía no están activadas: por ahora tu partida se guarda solo en este dispositivo.');
@@ -142,7 +142,9 @@ export async function signIn(accP, force = false) {
       const em = mail.value.trim(), pw = pass.value;
       if (mode === 'new' && !ACCT.validName(name.value.trim())) return bad(name, ACCT.errText('name-bad'));
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) return bad(mail, 'Escribe un correo válido.');
+      if (mode === 'new' && !ACCT.strongPass(pw)) return bad(pass, 'Usa al menos 8 caracteres, con letras y números.');
       if (pw.length < 6) return bad(pass, 'La contraseña debe tener al menos 6 caracteres.');
+      const wait = ACCT.loginWait(); if (mode !== 'new' && wait > 0) return say(`Demasiados intentos fallidos. Espera ${wait} segundos y vuelve a probar.`);
       if (mode === 'new' && !ok.checked) return say('Para crear tu cuenta, acepta los términos y la privacidad.');
       busy(true, mode === 'new' ? 'CREANDO…' : 'ENTRANDO…');
       try {

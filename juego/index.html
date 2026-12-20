@@ -2,6 +2,8 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-E0KNpN+fVS6W00c4CWdGmvmY7N8IPNdeq36cvHnNLms='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebaseinstallations.googleapis.com; worker-src 'self' blob:; frame-src https://ultimo-refugio-ae925.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#0b0c0e">
 <meta name="color-scheme" content="dark">
@@ -368,11 +370,11 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
       <div class="seg tabs" role="tablist"><button type="button" role="tab" data-m="new" class="on">CREAR CUENTA</button><button type="button" role="tab" data-m="in">ENTRAR</button></div>
       <label class="fld" id="fName"><span>Nombre de jugador</span><input id="inName" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="16" placeholder="Así te verán los demás" enterkeyhint="next"></label>
       <label class="fld"><span>Correo</span><input id="inMail" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="tucorreo@ejemplo.com" enterkeyhint="next"></label>
-      <label class="fld pw"><span>Contraseña</span><input id="inPass" name="password" type="password" autocomplete="new-password" minlength="6" placeholder="Mínimo 6 caracteres" enterkeyhint="go"><button type="button" class="eye" id="bEye" aria-label="Mostrar contraseña">VER</button></label>
+      <label class="fld pw"><span>Contraseña</span><input id="inPass" name="password" type="password" autocomplete="new-password" minlength="6" maxlength="128" placeholder="8 o más, con letras y números" enterkeyhint="go"><button type="button" class="eye" id="bEye" aria-label="Mostrar contraseña">VER</button></label>
       <p class="err" id="accErr" role="alert"></p>
       <ul class="legal" id="accLegal">
-        <li><b>Términos.</b> Juego gratuito de ficción con violencia y sangre, para mayores de 16 años. Uso personal: no se vende ni se copia para venderlo.</li>
-        <li><b>Privacidad.</b> Guardamos tu correo, tu nombre de jugador, tu progreso y tus ajustes en Firebase (Google), en un espacio que solo tú puedes leer. No se vende ni se comparte. Puedes borrar tu cuenta en Ajustes.</li>
+        <li><b>Términos.</b> Juego gratuito de ficción con violencia y sangre, para mayores de 16 años. Último Refugio (código, diseño, personajes y mapa) © 2026, todos los derechos reservados: no se puede copiar, modificar ni volver a publicar, ni completo ni en partes.</li>
+        <li><b>Privacidad.</b> Guardamos tu correo, tu nombre de jugador, tu progreso y tus ajustes en Firebase (Google), en un espacio que solo tú puedes leer. Tu contraseña nunca se guarda tal cual: Google la protege con un hash. No se vende ni se comparte. Puedes borrar tu cuenta en Ajustes.</li>
         <li><b>Cookies.</b> Sin cookies de publicidad ni de rastreo. Solo el almacenamiento del dispositivo para mantener tu sesión y jugar sin conexión.</li>
       </ul>
       <label class="chk" id="accChk"><input type="checkbox" id="accOk"><span>Leí y acepto los términos y la privacidad</span></label>
@@ -446,8 +448,8 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
       </section>
       <section><h3>PRIVACIDAD</h3>
         <ul class="legal">
-      <li><b>Términos.</b> Juego gratuito de ficción con violencia y sangre, para mayores de 16 años. Es para uso personal: no se vende ni se puede copiar para venderlo.</li>
-      <li><b>Privacidad.</b> Guardamos tu correo, tu nombre de jugador, tu progreso y tus ajustes en Firebase (Google), en un espacio que solo tú puedes leer. No se vende ni se comparte.</li>
+      <li><b>Términos.</b> Juego gratuito de ficción con violencia y sangre, para mayores de 16 años. Último Refugio (código, diseño, personajes y mapa) © 2026, todos los derechos reservados: no se puede copiar, modificar ni volver a publicar, ni completo ni en partes.</li>
+      <li><b>Privacidad.</b> Guardamos tu correo, tu nombre de jugador, tu progreso y tus ajustes en Firebase (Google), en un espacio que solo tú puedes leer. Tu contraseña nunca se guarda tal cual: Google la protege con un hash. No se vende ni se comparte.</li>
       <li><b>Cookies.</b> Sin cookies de publicidad ni de rastreo. Solo el almacenamiento del dispositivo para mantener tu sesión y jugar sin conexión.</li>
     </ul>
         <button class="line danger quiet" id="bDelete">Borrar mis partidas</button>
@@ -458,6 +460,7 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
         <div id="devBtns"></div>
       </section>
       <p class="ver" id="verTxt"></p>
+      <p class="ver">© 2026 Último Refugio · Todos los derechos reservados</p>
     </div>
   </div>
 </div>

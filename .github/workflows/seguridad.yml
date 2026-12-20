@@ -1,0 +1,40 @@
+name: Pruebas de seguridad
+
+# Corre solo en cada cambio: busca secretos filtrados y prueba las reglas de la base de datos
+# en el emulador de Firebase (no toca las cuentas ni las partidas reales).
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  secretos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Buscar contraseñas, llaves y tokens
+        run: bash pruebas/secretos.sh
+
+  reglas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Probar las reglas de Firestore
+        working-directory: pruebas/reglas
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+      - name: Revisar dependencias con fallas conocidas
+        run: |
+          (cd apk && npm audit --audit-level=high --omit=dev)
+          (cd pruebas/reglas && npm audit --audit-level=critical --omit=dev)

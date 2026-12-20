@@ -1,43 +1,66 @@
 rules_version = '2';
-// Reglas de Firestore para Último Refugio.
-// Cada jugador solo puede leer y escribir lo suyo. Los nombres de jugador son únicos.
+// Reglas de Firestore para Último Refugio (versión 2.3).
+// - Cada jugador solo puede leer y escribir lo suyo (nadie más, ni sin cuenta).
+// - Cada cuenta tiene UN solo nombre de jugador y los nombres son únicos.
+// - Los datos tienen forma y tamaño fijos, y se limita qué tan seguido se escribe.
+// Para aplicarlas: consola de Firebase > Firestore Database > Reglas > pegar todo > Publicar.
 service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() { return request.auth != null; }
     function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+    function docPath(col, id) { return /databases/$(database)/documents/$(col)/$(id); }
+    function validProfile() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['name', 'key', 'created'])
+        && d.name is string && d.name.size() >= 3 && d.name.size() <= 16
+        && d.created is timestamp;
+    }
 
-    // Perfil: { name, created }
+    // Perfil: { name, key (nombre en minúsculas, reservado en usernames), created }
     match /users/{uid} {
       allow read, delete: if isOwner(uid);
-      allow create, update: if isOwner(uid)
-        && request.resource.data.keys().hasOnly(['name', 'created'])
-        && request.resource.data.name is string
-        && request.resource.data.name.size() >= 3
-        && request.resource.data.name.size() <= 16;
+      allow create: if isOwner(uid) && validProfile()
+        && request.resource.data.created == request.time
+        && request.resource.data.key is string
+        && request.resource.data.key.matches('^[a-z0-9_]{3,16}$')
+        && getAfter(docPath('usernames', request.resource.data.key)).data.uid == uid;
+      allow update: if isOwner(uid) && validProfile()
+        && request.resource.data.get('key', '') == resource.data.get('key', '')
+        && request.resource.data.created == resource.data.created;
 
-      // Partida, respaldo y ajustes: { rec: texto JSON, at }
-      match /data/{doc} {
-        allow read, delete: if isOwner(uid) && doc in ['save', 'backup', 'prefs'];
-        allow write: if isOwner(uid)
-          && doc in ['save', 'backup', 'prefs']
-          && request.resource.data.keys().hasOnly(['rec', 'at'])
+      // Partida, respaldo y ajustes: { rec: texto JSON, at: número, t: hora del servidor }
+      match /data/{name} {
+        allow read, delete: if isOwner(uid) && name in ['save', 'backup', 'prefs'];
+        allow create, update: if isOwner(uid)
+          && name in ['save', 'backup', 'prefs']
+          && request.resource.data.keys().hasOnly(['rec', 'at', 't'])
           && request.resource.data.rec is string
-          && request.resource.data.rec.size() < 900000;
+          && request.resource.data.rec.size() < 900000
+          && request.resource.data.at is number
+          && request.resource.data.t == request.time
+          // máximo una escritura por segundo en cada documento
+          && (resource == null || !('t' in resource.data) || request.time > resource.data.t + duration.value(1, 's'));
       }
     }
 
     // Nombres de jugador reservados: { uid }
     match /usernames/{name} {
-      allow get: if true;
-      allow list: if false;
+      allow get: if true;      // para avisar si un nombre ya está ocupado
+      allow list: if false;    // nadie puede sacar la lista de jugadores
       allow create: if signedIn()
         && name.matches('^[a-z0-9_]{3,16}$')
         && request.resource.data.keys().hasOnly(['uid'])
-        && request.resource.data.uid == request.auth.uid;
+        && request.resource.data.uid == request.auth.uid
+        // solo el nombre que quedó en tu perfil (uno por cuenta)
+        && getAfter(docPath('users', request.auth.uid)).data.get('key', '') == name;
       allow delete: if signedIn() && resource.data.uid == request.auth.uid;
       allow update: if false;
     }
 
+    // Todo lo demás: cerrado
+    match /{document=**} {
+      allow read, write: if false;
+    }
   }
 }

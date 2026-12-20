@@ -1,0 +1,28 @@
+Último Refugio
+Copyright (c) 2026 herndezhumberto43-svg. Todos los derechos reservados. / All rights reserved.
+
+Este repositorio es público solo para que el juego pueda publicarse en GitHub Pages.
+Que el código se pueda ver NO da permiso de usarlo.
+
+Sin permiso escrito del autor NO se permite:
+  - copiar, descargar para volver a publicar, modificar o distribuir el juego o partes de él
+    (código, diseño, personajes, mapa, textos, iconos, audio);
+  - publicarlo en otro sitio, tienda de apps o plataforma, ni meterlo dentro de otra página;
+  - usarlo para vender, poner publicidad o cualquier fin comercial.
+
+Sí se permite jugarlo gratis en su sitio oficial:
+  https://herndezhumberto43-svg.github.io/juego-zombie/juego/
+y con la app oficial de Android publicada en los Releases de este repositorio.
+
+This repository is public only so the game can be served by GitHub Pages. Viewing the source
+does not grant any license. No copying, modification, redistribution or re-hosting is permitted
+without the author's written permission.
+
+-------------------------------------------------------------------------------
+Partes de terceros (con sus propias licencias, que se respetan):
+  - three.js (juego/lib/three.module.min.js, juego/lib/addons): licencia MIT, ver juego/lib/LICENSE-three.txt
+  - Firebase JavaScript SDK (juego/lib/firebase.js): Apache License 2.0
+  - Capacitor (apk/): licencia MIT
+  - Modelos de ejemplo de three.js en juego/assets (Fox, Horse, Stork, Parrot, Flamingo, Soldier,
+    Michelle, rpm): pertenecen a sus autores y se usan bajo sus licencias. Fox: modelo de PixelMannen
+    (CC0) con esqueleto y animación de @tomkranis (CC BY 4.0), de glTF Sample Models de Khronos.
