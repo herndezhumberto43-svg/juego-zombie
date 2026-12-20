@@ -366,3 +366,32 @@ export function animal(kind, p) {
   else if (kind === 'oink') tone(p, 'sawtooth', rand(220, 280), rand(160, 200), .25, .45, 700, 2, 0, 35);
   else if (kind === 'deer') tone(p, 'sawtooth', rand(500, 650), rand(300, 400), .35, .3, 900, 3);
 }
+
+// ---- vehículos: motor (sube de tono con la velocidad), arranque, choque, atropello y claxon
+let eng = null;
+export function engine(level) {
+  if (!ctx) return;
+  if (level < 0 || !enabled) { if (eng) { eng.g.gain.setTargetAtTime(0, ctx.currentTime, .15); } return; }
+  if (!eng) {
+    const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(); o1.type = 'sawtooth'; o2.type = 'square';
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 500; lp.Q.value = 2;
+    const n = noiseSrc(), nf = ctx.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 160; nf.Q.value = 1; const ng = ctx.createGain(); ng.gain.value = .35;
+    const g = ctx.createGain(); g.gain.value = 0; const m2 = ctx.createGain(); m2.gain.value = .5;
+    o1.connect(lp); o2.connect(m2).connect(lp); n.connect(nf).connect(ng).connect(lp); lp.connect(g).connect(sfx);
+    o1.start(); o2.start(); n.start(); eng = { o1, o2, lp, g };
+  }
+  const t = ctx.currentTime, f = 38 + level * 95;
+  eng.o1.frequency.setTargetAtTime(f, t, .08); eng.o2.frequency.setTargetAtTime(f * .5, t, .08); eng.lp.frequency.setTargetAtTime(380 + level * 900, t, .1); eng.g.gain.setTargetAtTime(.09 + level * .07, t, .1);
+}
+export function vehicle(kind, p, imp = 0) {
+  if (!ctx || !enabled) return;
+  const t = ctx.currentTime;
+  if (kind === 'start') { for (let i = 0; i < 4; i++) setTimeout(() => click(rand(120, 200), .4, .08), i * 110); }
+  else if (kind === 'stop') click(300, .3, .05);
+  else if (kind === 'crash' || kind === 'thud') {
+    const out = panner(p), n = noiseSrc(), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = kind === 'crash' ? 1800 : 500;
+    const g = ctx.createGain(); const v = kind === 'crash' ? Math.min(1.2, .4 + imp * .04) : .7; env(g, t, .005, v, kind === 'crash' ? .5 : .18); n.connect(lp).connect(g).connect(out); n.start(t); n.stop(t + .7);
+    if (kind === 'crash') { click(rand(700, 1100), .6, .12); setTimeout(() => glass(p), 60); }
+  }
+  else if (kind === 'horn') { for (const f of [392, 494]) { const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = f; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1600; const g = ctx.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.18, t + .03); g.gain.setValueAtTime(.18, t + .55); g.gain.exponentialRampToValueAtTime(.0001, t + .65); o.connect(lp).connect(g); g.connect(sfx); g.connect(verb); o.start(t); o.stop(t + .7); } }
+}

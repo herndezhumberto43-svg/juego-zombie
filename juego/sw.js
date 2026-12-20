@@ -3,11 +3,11 @@
 // - Código (html, js, json): primero intenta la versión nueva de internet; si no hay conexión, usa la guardada.
 // - Modelos, texturas y librerías (assets/, lib/, icons/): usa la copia guardada (son pesados y casi no cambian).
 //   Si alguno cambia, cámbiale el nombre al archivo para que se descargue de nuevo.
-const CACHE = 'ultimo-refugio-8';
+const CACHE = 'ultimo-refugio-9';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest',
   'js/main.js', 'js/account.js', 'js/audio.js', 'js/colony.js', 'js/firebase-config.js', 'js/raiders.js', 'js/skills.js',
-  'js/terrain.js', 'js/tex.js', 'js/ui.js', 'js/util.js', 'js/vehicles.js', 'js/search.js', 'js/rig.js', 'js/fauna.js', 'js/version.js', 'js/world.js', 'js/zombies.js',
+  'js/terrain.js', 'js/tex.js', 'js/ui.js', 'js/util.js', 'js/vehicles.js', 'js/search.js', 'js/rig.js', 'js/fauna.js', 'js/drive.js', 'js/version.js', 'js/world.js', 'js/zombies.js',
   'lib/three.module.min.js', 'lib/firebase.js', 'lib/addons/loaders/GLTFLoader.js', 'lib/addons/loaders/RGBELoader.js',
   'lib/addons/objects/Sky.js', 'lib/addons/utils/BufferGeometryUtils.js', 'lib/addons/utils/SkeletonUtils.js',
   'assets/mateo.glb', 'assets/Soldier.glb', 'assets/Michelle.glb', 'assets/rpm.glb', 'assets/Horse.glb', 'assets/Fox.glb',

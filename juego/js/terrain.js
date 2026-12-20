@@ -573,7 +573,7 @@ function buildPOI(ch, pi) {
     spot(ch, 'counter', x - 2, z - 8.4, y, 1.6); spot(ch, 'dumpster', x + 8, z - 8, y, 2); add(ch, TG.dumpster.clone(), M.olive, x + 8, y, z - 8.9); ch.boxes.push(addBoxDyn(x + 7, x + 9, z - 9.5, z - 8.3, y + 1.4, y - 1));
     solid(ch, 14, 4.2, 9, M.sign, x, z - 14, 0, y); add(ch, new THREE.BoxGeometry(6, 2.2, .1), M.glass, x - 2, y + 1.6, z - 9.45, 0, false);
     add(ch, new THREE.BoxGeometry(.4, 8, .4), M.conc, x + 10, y + 4, z + 6); add(ch, new THREE.BoxGeometry(3, 2, .3), new THREE.MeshLambertMaterial({ color: 0xb03028 }), x + 10, y + 8, z + 6);
-    car(ch, x - 3, z + 1.5, R(0, 6), false); loot(pi, [['water', x + 2, z - 8.6], ['can', x - 4, z - 8.8], ['can', x + 5, z - 8.5]]); return;
+    hooks.vehicle?.(`gas:${x | 0},${z | 0}`, rr() < .5 ? 'sedan' : 'suv', x - 1, z + 5.5, 0, { fuel: .15 + rr() * .3 }); loot(pi, [['water', x + 2, z - 8.6], ['can', x - 4, z - 8.8], ['can', x + 5, z - 8.5]]); return;
   }
   if (pi.type === 'cabin') {
     const ry = pi.ry || 0; solid(ch, 7, 3.6, 6, M.wood, x, z, ry, h0); add(ch, gable(7, 6, 2.2), M.roof, x, h0 + 3.6, z, ry);
@@ -637,6 +637,7 @@ function buildPOI(ch, pi) {
     hooks.fire?.(x + 60, z - 80, y + .4, 1.2); for (let i = 0; i < 4; i++) hooks.corpse?.(x - 70 + i * 30, z + R(-20, 20));
     // infectados que eran soldados, adentro de los edificios
     for (const [sx, sz] of [[x - 60, z - 70], [x, z - 70], [x - 60, z - 30], [x, z - 30], [x + 90, z + 48], [x + 84, z + 56], [x + 45, z + 76]]) hooks.spawn?.(sx + R(-3, 3), sz + R(-1, 1), true);
+    hooks.vehicle?.('base', 'pickup', BASE.x - BASE.w / 2 + 22, BASE.z + 4, 0, { fuel: .55, col: 0x4a5236 });
     return;
   }
   if (pi.type === 'air') {
@@ -669,6 +670,7 @@ function buildPOI(ch, pi) {
     for (let i = 0; i < 3; i++) car(ch, AIR.x + R(-60, 120), AIR.z + R(90, 105), R(0, 6), rr() < .3);
     loot(pi, [['water', AIR.x + 10, AIR.z + 136, y + 1.18], ['can', AIR.x + 40, AIR.z + 136, y + 1.18], ['med', AIR.x - 236, AIR.z + 100, y + 1.05], ['can', AIR.x + 70, AIR.z + 136, y + 1.18], ['ammo', AIR.x + 60, AIR.z + 136, y + 1.18], ['water', AIR.x - 207, AIR.z + 118, y + 1.05]]);
     for (let i = 0; i < 3; i++) hooks.corpse?.(AIR.x + R(-40, 100), AIR.z + R(80, 108));
+    hooks.vehicle?.('air', 'van', AIR.x + 10, AIR.z + 104, 0, { fuel: .4, col: 0xd8d8d0 });
     return;
   }
 }
@@ -702,7 +704,7 @@ function buildRanch(ch, pi) {
   { const [wx, wz] = P(9, -2), wy = H(9, -2); add(ch, new THREE.CylinderGeometry(.9, .9, .9, 14, 1, true), M.conc, wx, wy + .45, wz); ch.boxes.push(addBoxDyn(wx - .9, wx + .9, wz - .9, wz + .9, wy + .9, wy - 1)); wells.push({ x: wx, z: wz, y: wy }); ch.wells = (ch.wells || []).concat(wells.at(-1)); }
   { const [tx, tz] = P(-9, 2), ty = H(-9, 2); for (const [a, b] of [[-.8, -.8], [.8, -.8], [-.8, .8], [.8, .8]]) add(ch, new THREE.BoxGeometry(.15, 4, .15), M.metal, tx + a, ty + 2, tz + b); add(ch, new THREE.CylinderGeometry(1.1, 1.1, 1.6, 14), M.dark, tx, ty + 4.8, tz); }
   // camioneta, caja de herramientas, tambo
-  { const [vx, vz] = P(10, 18); car(ch, vx, vz, rs + Math.PI / 2 + R(-.3, .3), false, { t: 'pickup' }); }
+  { const [vx, vz] = P(10, 18); hooks.vehicle?.(`ranch:${pi.x | 0},${pi.z | 0}`, 'pickup', vx, vz, rs + Math.PI / 2 + R(-.3, .3), { fuel: .2 + rr() * .45 }); }
   { const [tx, tz] = P(14, 6), ty = H(14, 6); add(ch, TG.toolbox.clone(), M.redbox, tx, ty, tz, rs + .4); spot(ch, 'toolbox', tx, tz, ty, 1.3); }
   { const [bx, bz] = P(15.5, 4), by = H(15.5, 4); add(ch, new THREE.CylinderGeometry(.3, .3, .9, 12).translate(0, .45, 0), M.olive, bx, by, bz); spot(ch, 'barrel', bx, bz, by, 1.3); }
   // entrada: portón de madera

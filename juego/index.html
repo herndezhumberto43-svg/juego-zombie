@@ -111,6 +111,13 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 .skills .sk i::after{content:"";display:block;height:100%;width:var(--p);background:#ffb066;border-radius:3px}
 .skills .sk small{font-size:11px;color:#a89f8e;line-height:1.3}
 @media (max-height:520px){.skills{gap:6px 18px}.skills .sk small{display:none}}
+.vhud{position:absolute;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translate(-50%,6px);opacity:0;transition:opacity 160ms ease-out,transform 160ms ease-out;display:flex;align-items:center;gap:14px;padding:8px 16px;border-radius:999px;font-weight:800;font-size:13px;letter-spacing:.06em;font-variant-numeric:tabular-nums;pointer-events:none;white-space:nowrap}
+.vhud b{font-size:20px;min-width:2.2em;text-align:right;display:inline-block}.vhud small{opacity:.7;font-size:10px;margin-left:3px}
+.vhud .fuel{display:flex;align-items:center;gap:6px}.vhud .fuel i{width:70px;height:6px;border-radius:3px;background:rgba(255,255,255,.15);overflow:hidden;position:relative}
+.vhud .fuel i:after{content:'';position:absolute;inset:0;width:var(--f,0%);background:#e8c450;border-radius:3px;transition:width 300ms ease-out}.vhud .fuel.low i:after{background:#e0533d}
+.vhud .eng.bad{color:#e0533d}
+#hud.driving .vhud{opacity:1;transform:translate(-50%,0)}
+#hud.driving [data-b=fire],#hud.driving [data-b=aim],#hud.driving [data-b=run],#hud.driving [data-b=crouch],#hud.driving [data-b=prone],#hud.driving #ammo,#hud.driving #cross{opacity:0;pointer-events:none}
 .bag{width:min(560px,100%);display:grid;gap:8px;text-align:left}
 .bag h2{font-size:12px;letter-spacing:.12em;color:#a89f8e;font-weight:700;margin:0}
 .bag ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
@@ -300,6 +307,7 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
   <div class="obj glass z" id="obj"></div>
   <div class="kills glass z" id="kills">ELIMINADOS 0</div>
   <div class="zone z" id="zone">ZONA SEGURA</div>
+  <div class="vhud glass z" id="vhud"><span><b id="vSpd">0</b><small>KM/H</small></span><span class="fuel" id="vFuel">GAS <i></i></span><span class="eng" id="vEng">MOTOR 100%</span></div>
   <div class="topbtns z"><div class="ib glass" id="bPause" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></div></div>
   <div class="toast glass z" id="toast"></div>
   <div class="prompt glass z" id="prompt"></div>
