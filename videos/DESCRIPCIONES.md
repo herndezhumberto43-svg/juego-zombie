@@ -104,3 +104,64 @@ Todo un mundo por explorar en Último Refugio.
 🧟 Último Refugio: juego de zombies GRATIS, en el navegador y en Android
 👇 Juega aquí
 https://herndezhumberto43-svg.github.io/juego-zombie/
+
+---
+---
+
+# Tráilers de cine (horizontales)
+
+Los 3 tráilers son horizontales (1920×1080, 16:9), con franjas negras de cine, y duran unos 50 segundos. Lo ideal es subirlos a **YouTube** (como video normal, no como Short) y a **Facebook**. En TikTok e Instagram también se pueden subir, pero se verán con franjas arriba y abajo.
+
+Consejo: en YouTube, usa el tráiler oficial como "video destacado" de tu canal, y pon el link en la primera línea de la descripción.
+
+---
+
+## Tráiler 1 · "Tráiler oficial"
+Archivo: `trailer-1-oficial.mp4`
+
+**Título:** ÚLTIMO REFUGIO | Tráiler oficial 🧟 Juego de zombies GRATIS
+
+**Descripción:**
+👉 Juega GRATIS: https://herndezhumberto43-svg.github.io/juego-zombie/
+
+Hace 30 días esta ciudad estaba viva. Hoy solo quedan ellos.
+Sobrevive en un mundo abierto lleno de infectados: consigue armas, maneja por carreteras abandonadas, encuentra a tu perro compañero, arma tu refugio y rescata a otros sobrevivientes.
+
+🎮 Gratis en tu navegador (celular o computadora) y en Android.
+
+#ultimorefugio #zombies #trailer #juegosgratis #survival #mundoabierto #apocalipsiszombie #indiegame #gaming #juegosandroid
+
+---
+
+## Tráiler 2 · "La noche"
+Archivo: `trailer-2-la-noche.mp4`
+
+**Título:** ÚLTIMO REFUGIO | La noche 🌑 (Tráiler de terror)
+
+**Descripción:**
+👉 Juega GRATIS: https://herndezhumberto43-svg.github.io/juego-zombie/
+
+Cuando el sol se va, ellos despiertan.
+No hagas ruido. Algunos caminan… otros CORREN.
+¿Cuántas noches aguantarás?
+
+🎮 Gratis en tu navegador y en Android. Juégalo con audífonos. 🎧
+
+#ultimorefugio #terror #zombies #trailer #juegosdeterror #survivalhorror #juegosgratis #indiegame #gaming #miedo
+
+---
+
+## Tráiler 3 · "El refugio"
+Archivo: `trailer-3-el-refugio.mp4`
+
+**Título:** ÚLTIMO REFUGIO | El refugio 🔥🐕 Tráiler
+
+**Descripción:**
+👉 Juega GRATIS: https://herndezhumberto43-svg.github.io/juego-zombie/
+
+No todo está perdido. Encuentra un hogar, enciende la fogata, cuida a tu perro… y defiéndelo.
+Porque esta noche, vienen por ti.
+
+🎮 Gratis en tu navegador y en Android.
+
+#ultimorefugio #zombies #trailer #survival #construye #refugio #juegosgratis #perro #indiegame #gaming
