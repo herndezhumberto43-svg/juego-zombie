@@ -57,6 +57,7 @@ export const KIND = {
   radio: K('Desarmar los radios', 4, [2, 4], { electro: 6, cobre: 4, bateria: 4, alambre: 2 }),
   pump: K('Sacar gasolina de la bomba', 4, [1, 2], { gasolina: 6, nada: 1 }, true),
   tractor: K('Revisar el tractor', 3.5, [1, 3], { gasolina: 4, herram: 3, metal: 3, cobre: 1, tornillos: 2 }),
+  cache: K('Abrir el escondite', 3, [5, 7], { ammo: 4, med: 3, can: 3, water: 3, herram: 2, electro: 2, bateria: 2, gasolina: 2, cobre: 2 }),
   counter: K('Revisar el mostrador', 2, [0, 2], { bateria: 2, electro: 2, water: 2, can: 1, nada: 2 }),
 };
 // cuánto da cada cosa

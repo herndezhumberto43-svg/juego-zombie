@@ -120,6 +120,7 @@ export function update(px, pz) { for (const v of list) v.grp.visible = v === cur
 
 export function refuel(v, units) { v.fuel = Math.min(1, v.fuel + units * .25); }
 export function repair(v) { v.hp = 100; }
+export function paint(v, col) { v.col = col; const im = v.grp.children[0]; if (im?.setColorAt) { im.setColorAt(0, new THREE.Color(col)); im.instanceColor.needsUpdate = true; } for (const o of v.grp.children.slice(3)) if (o.material === v.grp.children[0].material && o.setColorAt) { o.setColorAt(0, new THREE.Color(col)); o.instanceColor.needsUpdate = true; } }
 
 // guardar: posición, gasolina y daño de cada vehículo
 export function serialize() { const o = {}; for (const v of list) o[v.key] = [v.t, v.col, +v.x.toFixed(2), +v.z.toFixed(2), +v.ry.toFixed(3), +v.fuel.toFixed(3), Math.round(v.hp)]; return o; }

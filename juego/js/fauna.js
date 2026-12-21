@@ -82,7 +82,13 @@ const SP = {
   },
   dog: {
     label: 'perro', hp: 40, meat: 2, hide: 1, r: .45, hgt: .45, see: 26, speed: [1.3, 8.5], dog: true,
-    make: () => { const c = pick([0x3a2a1e, 0x8a6a42, 0x1a1816, 0xb89a6a, 0x5a4a3a]);
+    make: (o = {}) => {
+      if (o.breed && o.breed !== 'criollo') { const B = { // razas del perro compañero (tienda)
+        pastor: { L: .8, H: .42, R: .19, W: .15, col: 0x2a1e16, belly: 0xa8783e, legC: 0xa8783e, headL: .3, headR: .105, snout: 0x1e1610, neckA: .75, neckL: .22, neckR: .6, tailL: .34, tailR: .04, ear: [.12, .05], earA: .05, legR: .038, hoofH: .04, hoof: 0x1a1612 },
+        husky: { L: .76, H: .4, R: .19, W: .15, col: 0x6a6e72, belly: 0xe8e8e4, legC: 0xd8d8d4, headL: .27, headR: .105, snout: 0xe0e0dc, neckA: .72, neckL: .2, neckR: .62, tailL: .3, tailR: .06, ear: [.1, .05], earA: .08, legR: .037, hoofH: .04, hoof: 0x2a2624 },
+        xolo: { L: .7, H: .44, R: .14, W: .12, col: 0x2a2624, belly: 0x3a3430, legC: 0x2a2624, headL: .27, headR: .085, snout: 0x2a2624, neckA: .78, neckL: .24, neckR: .55, tailL: .32, tailR: .02, ear: [.13, .05], earA: .02, legR: .028, hoofH: .035, hoof: 0x1a1612 } }[o.breed];
+        if (B) return quad(B); }
+      const c = pick([0x3a2a1e, 0x8a6a42, 0x1a1816, 0xb89a6a, 0x5a4a3a]);
       const bl = blot(R(0, 99), 9), pinto = Math.random() < .35;
       return quad({ pat: pinto ? (x, y, z) => bl(x, y, z) > .3 ? 0xe8e0d0 : null : null, L: .72, H: .36, R: .17, W: .14, col: c, belly: c === 0x1a1816 ? 0x3a3430 : 0xc8b494, legC: c, headL: .28, headR: .1, snout: c, neckA: .7, neckL: .2, neckR: .6, tailL: .3, tailR: .03, ear: [.09, .05], earA: .35, legR: .035, hoofH: .04, hoof: 0x1a1612 }); },
   },
@@ -127,7 +133,7 @@ export const SPECIES = SP;
 let CTX = null; // { scene, heightAt, inWater, blocked, player(): {pos, crouch, alive}, bite(dmg), sound(kind, pos) }
 export function initFauna(ctx) { CTX = ctx; }
 export function makeAnimal(kind, x, z, opt = {}) {
-  const S = SP[kind]; const built = S.make(); const obj = new THREE.Group(); obj.add(built.rig.mesh);
+  const S = SP[kind]; const built = S.make(opt); const obj = new THREE.Group(); obj.add(built.rig.mesh);
   obj.position.set(x, CTX.heightAt(x, z), z); obj.rotation.y = R(0, 6.28); CTX.scene.add(obj);
   const a = { proc: true, kind, name: kind, label: S.label, S, obj, rig: built.rig, alive: true, hp: S.hp, r: S.r, hgt: S.hgt, dead: 0, heading: obj.rotation.y, speed: 0,
     legL: Math.max(.08, (built.rig.bones.uFL || built.rig.bones.uL)?.userData.w.y || .5), runK: 0, animAcc: 0,

@@ -2,7 +2,7 @@
 // generador con luces, tinaco, catres y lámina para la cerca. En la mesa también se fabrica
 // munición y botiquines, y se arma la radio (el final del juego).
 import * as THREE from 'three';
-import { SAFE } from './world.js';
+import { SAFE, SZ } from './world.js';
 import { addBoxDyn, removeBox } from './util.js';
 import { MAT } from './search.js';
 
@@ -15,12 +15,14 @@ export const BUILD = {
 };
 export const CRAFT = {
   ammo: { name: 'Fabricar munición', cost: { metal: 2, tornillos: 1 }, what: 'Balas para tus armas de fuego.' },
+  kit: { name: 'Hacer un kit de reparación', cost: { metal: 2, tornillos: 3, cinta: 1 }, what: 'Deja un arma como nueva.' },
+  bag: { name: 'Coser una mochila mediana', cost: { tela: 6, cinta: 2, alambre: 2, piel: 1 }, what: 'Cargas 55 en vez de 30.', once: true },
   med: { name: 'Hacer un botiquín', cost: { tela: 2, cinta: 1 }, what: 'Vendas con lo que tienes.' },
 };
 // la radio de onda corta: con ella pides que te rescaten
 export const RADIO = { cost: { cobre: 6, electro: 4, bateria: 2, alambre: 3, cinta: 2, herram: 1 } };
 
-const st = { built: {}, water: 0, radio: 0 }; // radio: 0 descompuesta, 1 armada, 2 ya llamaste
+const st = { built: {}, water: 0, radio: 0, food: 0, ex: {} }; // ex: cosas de la tienda (huerto, tinaco grande, adornos) // radio: 0 descompuesta, 1 armada, 2 ya llamaste
 export const state = st;
 let scene, api, grp = {}, lightsOn = false, gunT = 0;
 const P = (x, z) => [SAFE.x + x, SAFE.z + z];
@@ -75,11 +77,36 @@ export function initBase(sc, a) {
     for (const [a, b] of [[-3.6, -1.6], [3.6, -1.6], [-3.6, 1.6], [3.6, 1.6]]) box(g, .1, 2.6, .1, woodD, a, 1.3, b);
     const roof = box(g, 7.6, .04, 3.8, tarp, 0, 2.65, 0); roof.rotation.z = .04;
     g.visible = false; scene.add(g); grp.beds = g; }
+  buildExtras();
   sync();
 }
+// ---- cosas de la tienda
+const GARDEN = [10, -31];
+function buildExtras() {
+  const fx = SZ.fireSpot?.x ?? SAFE.x, fz = SZ.fireSpot?.z ?? SAFE.z;
+  { const [x, z] = P(...GARDEN), g = new THREE.Group(); g.position.set(x, 0, z); const soil = std(0x4a3424, 1), leaf = std(0x4f7a2e, .9), leaf2 = std(0x6a9a3a, .9), tom = std(0xb8321e, .6);
+    for (let r = 0; r < 3; r++) { box(g, 6, .18, .9, soil, 0, .09, -1.6 + r * 1.6); for (let i = 0; i < 6; i++) { const px = -2.5 + i, pz = -1.6 + r * 1.6; const l = new THREE.Mesh(new THREE.IcosahedronGeometry(.24 + (i + r) % 3 * .05, 0), (i + r) % 2 ? leaf : leaf2); l.position.set(px, .38, pz); l.scale.y = .8; l.castShadow = true; g.add(l); if (r === 1 && i % 2) { const t = new THREE.Mesh(new THREE.SphereGeometry(.06, 6, 5), tom); t.position.set(px + .12, .42, pz + .14); g.add(t); } } }
+    for (const [a, b] of [[-3.2, -2.3], [3.2, -2.3], [-3.2, 2.3], [3.2, 2.3]]) box(g, .08, .7, .08, woodD, a, .35, b);
+    for (const b of [-2.3, 2.3]) box(g, 6.4, .05, .04, woodD, 0, .6, b); for (const a of [-3.2, 3.2]) box(g, .04, .05, 4.6, woodD, a, .6, 0);
+    g.visible = false; scene.add(g); grp.garden = g; }
+  { const g = new THREE.Group(); g.position.set(fx, 0, fz - 4.8); const fab = std(0x6a3a2a, .95), fab2 = std(0x3a4a5a, .95);
+    const sofa = (x, ry, m) => { const s2 = new THREE.Group(); s2.position.set(x, 0, 0); s2.rotation.y = ry; box(s2, 1.8, .4, .8, m, 0, .3, 0); box(s2, 1.8, .5, .2, m, 0, .65, -.35); box(s2, .2, .3, .8, m, -.85, .55, 0); box(s2, .2, .3, .8, m, .85, .55, 0); g.add(s2); };
+    sofa(-1.3, .35, fab); sofa(1.3, -.35, fab2); box(g, 1, .06, .6, wood, 0, .42, .6); for (const [a, b] of [[-.42, .35], [.42, .35], [-.42, .85], [.42, .85]]) box(g, .05, .4, .05, woodD, a, .2, b);
+    g.rotation.y = 0; g.visible = false; scene.add(g); grp.sofas = g; }
+  { const g = new THREE.Group(), cols = [0xc0392b, 0x2e86c1, 0xf1c40f, 0x27ae60];
+    [[-30, -41], [30, -41], [-30, 41], [30, 41], [-41, -12], [41, -12], [-41, 14], [41, 14]].forEach(([a, b], i) => { const [x, z] = P(a, b); cyl(g, .04, .05, 4.5, dark, x, 2.25, z, 6); const f = new THREE.Mesh(new THREE.PlaneGeometry(1.1, .7), new THREE.MeshStandardMaterial({ color: cols[i % 4], side: THREE.DoubleSide, roughness: .9 })); f.position.set(x + .56, 4.05, z); f.rotation.y = i * .7; f.userData.ph = i; g.add(f); });
+    g.visible = false; scene.add(g); grp.flags = g; }
+  { const g = new THREE.Group(), pts = [[-12, -12], [12, -12], [12, 12], [-12, 12]].map(([a, b]) => P(a, b)), bulbs = [];
+    const mats = [0xff5a4a, 0x4ad0ff, 0xffd34a, 0x7dff6a, 0xff7ad9].map(c => new THREE.MeshStandardMaterial({ color: 0x222222, emissive: c, emissiveIntensity: 0 }));
+    for (const [x, z] of pts) cyl(g, .05, .06, 3.6, woodD, x, 1.8, z, 6);
+    for (let i = 0; i < 4; i++) { const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % 4]; for (let k = 1; k < 16; k++) { const t = k / 16, b = new THREE.Mesh(new THREE.SphereGeometry(.07, 6, 5), mats[k % 5]); b.position.set(ax + (bx - ax) * t, 3.5 - Math.sin(t * Math.PI) * .9, az + (bz - az) * t); g.add(b); bulbs.push(b); } }
+    g.userData.mats = mats; g.visible = false; scene.add(g); grp.strings = g; }
+}
+export function setExtras(owned) { st.ex = {}; for (const k of ['garden', 'bigtank', 'flags', 'sofas', 'strings']) st.ex[k] = owned.has(k); if (st.ex.bigtank) st.built.tank = true; sync(); }
 const boxes = {};
 function sync() {
   const b = st.built;
+  if (grp.garden) { grp.garden.visible = !!st.ex.garden; grp.sofas.visible = !!st.ex.sofas; grp.flags.visible = !!st.ex.flags; grp.strings.visible = !!st.ex.strings; }
   grp.tower.visible = !!b.tower; grp.gen.visible = grp.lights.visible = !!b.lights; grp.tank.visible = !!b.tank; grp.beds.visible = !!b.beds; grp.radio.visible = st.radio > 0;
   api.setFenceMul?.(b.armor ? .5 : 1);
   const add = (k, x0, x1, z0, z1, h) => { if (b[k] && boxes[k] === undefined) { const [cx, cz] = P(...BUILD[k].at); boxes[k] = solid(cx + x0, cx + x1, cz + z0, cz + z1, h); } };
@@ -99,7 +126,7 @@ function menu() {
     const ok = has(d.cost, mat);
     opts.push({ label: `Construir: ${d.name}`, sub: `${d.what} · ${costTxt(d.cost, mat)}`, disabled: !ok, act: () => { pay(d.cost, mat); st.built[k] = true; sync(); api.sound?.('build'); return `Construiste: ${d.name}. ${d.what}`; } });
   }
-  for (const [k, d] of Object.entries(CRAFT)) { const ok = has(d.cost, mat); opts.push({ label: d.name, sub: `${d.what} · ${costTxt(d.cost, mat)}`, disabled: !ok, act: () => { pay(d.cost, mat); return api.craft(k); } }); }
+  for (const [k, d] of Object.entries(CRAFT)) { if (d.once && api.crafted?.(k)) { opts.push({ label: `${d.name} ✓`, sub: 'Ya la tienes', disabled: true }); continue; } const ok = has(d.cost, mat); opts.push({ label: d.name, sub: `${d.what} · ${costTxt(d.cost, mat)}`, disabled: !ok, act: () => { pay(d.cost, mat); return api.craft(k); } }); }
   if (st.radio === 0) { const ok = has(RADIO.cost, mat); opts.push({ label: 'Armar la radio de onda corta', sub: `Con ella puedes pedir ayuda · ${costTxt(RADIO.cost, mat)}`, disabled: !ok, act: () => { pay(RADIO.cost, mat); st.radio = 1; sync(); api.sound?.('build'); return 'Armaste la radio. Úsala en la mesa para llamar a quien esté escuchando.'; } }); }
   return { name: 'Mesa de trabajo', role: 'Construir y fabricar', line: 'Aquí usas los materiales que juntas revisando cosas. Lo que construyas aparece en la plaza.', opts, bye: 'Cerrar' };
 }
@@ -112,6 +139,7 @@ export function usable(p) {
     return { label: 'Usar la mesa de trabajo (construir y fabricar)', now: () => api.talk(menu) };
   }
   if (st.built.tank) { const [x, z] = P(...BUILD.tank.at); if (d(x, z) < 2.2) { const n = Math.floor(st.water); return n > 0 ? { label: `Tomar agua del tinaco (${n} ${n === 1 ? 'botella' : 'botellas'})`, now: () => { st.water -= n; api.giveWater(n); } } : { label: 'El tinaco está juntando agua', info: 'Todavía no hay agua. Junta una botella cada 6 horas (más rápido si llueve).' }; } }
+  if (st.ex.garden) { const [x, z] = P(...GARDEN); if (d(x, z) < 4.2) { const n = Math.floor(st.food); return n > 0 ? { label: `Cosechar el huerto (${n} ${n === 1 ? 'comida' : 'comidas'})`, now: () => { st.food -= n; api.giveFood?.(n); } } : { label: 'Huerto', info: 'Todavía no hay nada que cosechar: da una comida cada 8 horas.' }; } }
   if (st.built.beds) { const [x, z] = P(...BUILD.beds.at); if (d(x, z) < 4) return api.canSleep() ? { label: 'Dormir hasta la mañana', now: () => api.sleep() } : { label: 'Catres', info: 'Solo puedes dormir de noche (de 8 de la noche a 5 de la mañana) y sin zombies cerca.' }; }
   return null;
 }
@@ -119,9 +147,12 @@ export function usable(p) {
 const _a = new THREE.Vector3(), _b = new THREE.Vector3();
 export function update(dt, gm, ctx) {
   // agua: una botella cada 6 horas del juego (el doble con lluvia), máximo 4
-  if (st.built.tank) st.water = Math.min(4, st.water + gm / 360 * (ctx.rain > .3 ? 2 : 1));
+  if (st.built.tank) st.water = Math.min(st.ex.bigtank ? 10 : 4, st.water + gm / 360 * (ctx.rain > .3 ? 2 : 1) * (st.ex.bigtank ? 2 : 1));
+  if (st.ex.garden) st.food = Math.min(4, st.food + gm / 480);
+  if (st.ex.flags && grp.flags.visible) for (const f of grp.flags.children) if (f.userData.ph !== undefined) f.rotation.y += Math.sin(performance.now() / 600 + f.userData.ph) * dt * .4;
   // luces de noche
   const night = ctx.hour < 6.2 || ctx.hour >= 19.5, on = !!st.built.lights && night;
+  if (grp.strings) { const sOn = night && st.ex.strings; if (grp.strings.userData.on !== sOn) { grp.strings.userData.on = sOn; for (const m of grp.strings.userData.mats) m.emissiveIntensity = sOn ? 2.5 : 0; } }
   if (on !== lightsOn) { lightsOn = on; grp.bulbM.emissiveIntensity = on ? 3 : 0; for (const o of grp.lights.children) if (o.isPointLight) o.intensity = on ? 900 : 0; }
   // el vigía de la torre
   if (st.built.tower && ctx.guards > 0 && (gunT -= dt) <= 0) {
@@ -130,6 +161,6 @@ export function update(dt, gm, ctx) {
     if (best) { const zp = best.obj.position; _b.set(zp.x - tx, 0, zp.z - tz).normalize(); ctx.sound?.('shot', _a); if (Math.random() < .7) ctx.damage(best, Math.random() < .35 ? 60 : 40, Math.random() < .35, _b); }
   }
 }
-export function serialize() { return { b: Object.keys(st.built).filter(k => st.built[k]), w: +st.water.toFixed(2), r: st.radio }; }
-export function load(d) { st.built = {}; st.water = 0; st.radio = 0; if (d) { for (const k of d.b || []) if (BUILD[k]) st.built[k] = true; st.water = d.w || 0; st.radio = d.r || 0; } for (const k of Object.keys(boxes)) if (!st.built[k]) { removeBox(boxes[k]); delete boxes[k]; } sync(); }
+export function serialize() { return { b: Object.keys(st.built).filter(k => st.built[k]), w: +st.water.toFixed(2), r: st.radio, f: +st.food.toFixed(2) }; }
+export function load(d) { st.built = {}; st.water = 0; st.radio = 0; st.food = 0; if (d) { for (const k of d.b || []) if (BUILD[k]) st.built[k] = true; st.water = d.w || 0; st.radio = d.r || 0; st.food = d.f || 0; } for (const k of Object.keys(boxes)) if (!st.built[k]) { removeBox(boxes[k]); delete boxes[k]; } sync(); }
 export const lit = () => lightsOn;

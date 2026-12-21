@@ -128,26 +128,30 @@ function checksum(rec) { const s = stable([rec.rev, rec.body]); let h = 0x811c9d
 const num = (v, lo, hi, def = lo) => (typeof v === 'number' && isFinite(v)) ? Math.min(hi, Math.max(lo, v)) : def;
 
 // armas: solo nombres conocidos y cantidades dentro de rango (partidas viejas no traen esto)
-const WK = ['pistol', 'rifle', 'shotgun', 'crossbow', 'machete'];
+const WK = ['pistol', 'revolver', 'rifle', 'sniper', 'shotgun', 'crossbow', 'bow', 'machete', 'axe', 'bat'];
 function weapons(p) {
   if (!p.owned || typeof p.owned !== 'object') return {};
   const o = p.owned, m = p.mags || {}, a = p.ammo || {};
-  const owned = { pistol: !!o.pistol, rifle: !!o.rifle, shotgun: !!o.shotgun, crossbow: !!o.crossbow, machete: !!o.machete };
+  const owned = {}; for (const k of WK) owned[k] = !!o[k];
+  const du = p.dur && typeof p.dur === 'object' ? p.dur : {}, dur = {}; for (const k of WK) dur[k] = num(du[k], 0, 100, 100);
   return { weapon: WK.includes(p.weapon) ? p.weapon : 'pistol', owned,
-    mags: { pistol: num(m.pistol, 0, 12, 12) | 0, rifle: num(m.rifle, 0, 24, 24) | 0, shotgun: num(m.shotgun, 0, 6, 6) | 0, crossbow: num(m.crossbow, 0, 1, 1) | 0 },
-    ammo: { pistol: num(a.pistol, 0, 9999, 0) | 0, rifle: num(a.rifle, 0, 9999, 0) | 0, shells: num(a.shells, 0, 9999, 0) | 0, bolts: num(a.bolts, 0, 9999, 0) | 0 } };
+    mags: { pistol: num(m.pistol, 0, 12, 12) | 0, rifle: num(m.rifle, 0, 24, 24) | 0, shotgun: num(m.shotgun, 0, 6, 6) | 0, crossbow: num(m.crossbow, 0, 1, 1) | 0, revolver: num(m.revolver, 0, 6, 6) | 0, sniper: num(m.sniper, 0, 5, 5) | 0, bow: num(m.bow, 0, 1, 1) | 0 },
+    ammo: { pistol: num(a.pistol, 0, 9999, 0) | 0, rifle: num(a.rifle, 0, 9999, 0) | 0, shells: num(a.shells, 0, 9999, 0) | 0, bolts: num(a.bolts, 0, 9999, 0) | 0 }, dur };
 }
 // revisa que el guardado esté completo y con valores razonables (nunca se ejecuta nada de él)
 // partes del guardado que cada módulo vuelve a revisar al cargar: aquí solo se acota su forma y tamaño
+const counts = o => { const r = {}; let n = 0; for (const [k, v] of Object.entries(o)) { if (n++ > 30 || typeof k !== 'string' || k.length > 12) continue; const x = num(v, 0, 9999, 0) | 0; if (x) r[k] = x; } return r; };
+const str = v => typeof v === 'string' ? v.slice(0, 24) : '';
 const obj = o => o && typeof o === 'object' && !Array.isArray(o) ? o : null;
 const RPH = ['off', 'wait', 'hold', 'landed', 'done'];
 function extra(b) {
   const out = {};
   if (Array.isArray(b.srch)) out.srch = b.srch.filter(k => typeof k === 'string' && k.length < 40).slice(0, 20000);
   const v = obj(b.veh); if (v) { const o = {}; let n = 0; for (const [k, a] of Object.entries(v)) { if (n++ > 400 || typeof k !== 'string' || k.length > 40 || !Array.isArray(a) || a.length !== 7) continue; const [t, col, ...r] = a; if (typeof t !== 'string' || r.some(x => !Number.isFinite(x))) continue; o[k] = [t.slice(0, 20), typeof col === 'number' ? col : 0, num(r[0], -3000, 3000, 0), num(r[1], -3000, 3000, 0), num(r[2], -1e4, 1e4, 0), num(r[3], 0, 1, .5), num(r[4], 0, 100, 100)]; } out.veh = o; }
-  const ba = obj(b.base); if (ba) out.base = { b: Array.isArray(ba.b) ? ba.b.filter(k => typeof k === 'string' && k.length < 30).slice(0, 50) : [], w: num(ba.w, 0, 1e4, 0), r: num(ba.r, 0, 10, 0) };
+  const ba = obj(b.base); if (ba) out.base = { b: Array.isArray(ba.b) ? ba.b.filter(k => typeof k === 'string' && k.length < 30).slice(0, 50) : [], w: num(ba.w, 0, 1e4, 0), r: num(ba.r, 0, 10, 0), f: num(ba.f, 0, 10, 0) };
   const re = obj(b.rescue); if (re) out.rescue = { p: RPH.includes(re.p) ? re.p : 'off', a: num(re.a, 0, 1e8, 0), t: num(re.t, 0, 100, 0) | 0 };
-  const sh = obj(b.shop); if (sh) out.shop = { v: num(sh.v, 0, 1e7, 0) | 0, own: Array.isArray(sh.own) ? sh.own.filter(k => typeof k === 'string' && k.length < 24).slice(0, 100) : [], fit: typeof sh.fit === 'string' ? sh.fit.slice(0, 24) : '', day: num(sh.day, 0, 1e6, 0) | 0, st: num(sh.st, 0, 1e4, 0) | 0, k25: num(sh.k25, 0, 1e6, 0) | 0, dog: obj(sh.dog) ? { hp: num(sh.dog.hp, 0, 100, 100) } : null };
+  const dr = obj(b.drop); if (dr && obj(dr.it)) out.drop = { x: num(dr.x, -3000, 3000, 0), y: num(dr.y, -50, 400, 0), z: num(dr.z, -3000, 3000, 0), it: counts(dr.it) };
+  const sh = obj(b.shop); if (sh) out.shop = { v: num(sh.v, 0, 1e7, 0) | 0, own: Array.isArray(sh.own) ? sh.own.filter(k => typeof k === 'string' && k.length < 24).slice(0, 100) : [], fit: typeof sh.fit === 'string' ? sh.fit.slice(0, 24) : '', day: num(sh.day, 0, 1e6, 0) | 0, st: num(sh.st, 0, 1e4, 0) | 0, k25: num(sh.k25, 0, 1e6, 0) | 0, dog: obj(sh.dog) ? { hp: num(sh.dog.hp, 0, 100, 100) } : null, skin: str(sh.skin), breed: str(sh.breed), acc: Array.isArray(sh.acc) ? sh.acc.filter(k => typeof k === 'string' && k.length < 24).slice(0, 20) : [], rev: num(sh.rev, 0, 999, 0) | 0, xp2: num(sh.xp2, 0, 1e7, 0), tm: obj(sh.tm) ? { x: num(sh.tm.x, -3000, 3000, 0), y: num(sh.tm.y, -50, 400, 0), z: num(sh.tm.z, -3000, 3000, 0) } : null };
   return out;
 }
 const cleanSk = o => { const r = {}; for (const k of ['res', 'fue', 'pun', 'sig']) { const v = +(o && o[k]); r[k] = Number.isFinite(v) ? Math.min(Math.max(v, 0), 3300) : 0; } return r; };
@@ -160,7 +164,8 @@ export function validRec(rec) {
     gameMin: num(b.gameMin, 0, 1e7, 480),
     p: { x: num(p.x, -3000, 3000, 0), y: num(p.y, -50, 400, 0), z: num(p.z, -3000, 3000, 0), hp: num(p.hp, 1, 100, 100), food: num(p.food, 0, 100, 80), water: num(p.water, 0, 100, 80), energy: num(p.energy, 0, 100, 100),
       mag: num(p.mag, 0, 24, 24) | 0, reserve: num(p.reserve, 0, 9999, 48) | 0, kills: num(p.kills, 0, 1e7, 0) | 0,
-      inv: { can: num(inv.can, 0, 999, 0) | 0, water: num(inv.water, 0, 999, 0) | 0, med: num(inv.med, 0, 999, 0) | 0, meat: num(inv.meat, 0, 999, 0) | 0, cooked: num(inv.cooked, 0, 999, 0) | 0 },
+      inv: { can: num(inv.can, 0, 999, 0) | 0, water: num(inv.water, 0, 999, 0) | 0, med: num(inv.med, 0, 999, 0) | 0, meat: num(inv.meat, 0, 999, 0) | 0, cooked: num(inv.cooked, 0, 999, 0) | 0, kit: num(inv.kit, 0, 999, 0) | 0 },
+      pack: obj(p.pack) ? counts(p.pack) : {},
       mat: obj(p.mat) || {}, ...weapons(p), sk: cleanSk(p.sk) },
     col: b.col, taken: Array.isArray(b.taken) ? b.taken.filter(n => Number.isInteger(n) && n >= 0).slice(0, 5000) : [], ...extra(b) } };
 }

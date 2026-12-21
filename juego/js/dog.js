@@ -11,13 +11,16 @@ export const has = () => !!dog;
 export const obj = () => dog;
 // h: { player, zombies, ground(x,z,y), damage(z,dmg,dir), sound(k,p), inCar(), kill(z) }
 export function init(h) { H = h; }
-export function spawn() {
-  if (dog) return dog;
-  const p = H.player().pos, x = p.x - 1.6, z = p.z - 1.6;
-  dog = F.makeAnimal('dog', x, z, { pack: { hungry: false } }); dog.companion = true; dog.state = 'idle'; dog.obj.position.y = H.ground(x, z, p.y);
+let breedNow = null;
+export function spawn(breed = 'criollo') {
+  if (dog && breed === breedNow) return dog;
+  const old = dog; breedNow = breed;
+  const p = old ? old.obj.position : H.player().pos, x = p.x - (old ? 0 : 1.6), z = p.z - (old ? 0 : 1.6);
+  if (old) F.removeAnimal(old);
+  dog = F.makeAnimal('dog', x, z, { pack: { hungry: false }, breed }); dog.companion = true; dog.state = 'idle'; dog.obj.position.y = H.ground(x, z, p.y);
   return dog;
 }
-export function remove() { if (dog) F.removeAnimal(dog); dog = null; }
+export function remove() { if (dog) F.removeAnimal(dog); dog = null; breedNow = null; }
 // junto al jugador (al salir del carro, al cargar la partida o si se quedó muy lejos)
 function bring() { const pl = H.player(), p = dog.obj.position, a = pl.heading + Math.PI + .6; p.x = pl.pos.x + Math.sin(a) * 1.8; p.z = pl.pos.z + Math.cos(a) * 1.8; p.y = H.ground(p.x, p.z, pl.pos.y + .5); dog.speed = 0; }
 const _d = new THREE.Vector3();
@@ -43,8 +46,8 @@ export function update(dt) {
     if (barkCD <= 0) { H.sound('bark', p); barkCD = R(1.5, 3); }
     if (d < 1.5 && biteCD <= 0) {
       biteCD = R(.9, 1.3); dog.lunge = .35; H.sound('bite', p); _d.set(fx, 0, fz).normalize();
-      if (H.damage(foe, R(40, 50), Math.random() < .15, _d)) { H.kill(foe); foe = null; }
-      else if (Math.random() < .12) hurtT = 2.5; // a veces lo avientan: se aparta un momento
+      if (H.damage(foe, R(40, 50) * (H.vest?.() ? 1.4 : 1), Math.random() < .15, _d)) { H.kill(foe); foe = null; }
+      else if (!H.vest?.() && Math.random() < .12) hurtT = 2.5; // a veces lo avientan: se aparta un momento
     }
   } else {
     // te sigue un poco atrás y a un lado; si estás quieto, se sienta

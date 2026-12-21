@@ -70,6 +70,8 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 .st .t{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.16);overflow:hidden}
 .st .t i{display:block;height:100%;border-radius:3px;transition:width .3s linear}
 .st.low span{color:#ff8a7a}
+.st em{font-style:normal;font-size:10px;color:#c9c1b2;font-variant-numeric:tabular-nums;min-width:34px;text-align:right}
+.st.pk span{color:#e0c9a0}
 .clock{position:absolute;right:calc(84px + env(safe-area-inset-right,0px));top:calc(20px + env(safe-area-inset-top,0px));font-size:13px;font-weight:700;text-align:right;text-shadow:0 1px 4px rgba(0,0,0,.9);pointer-events:none}
 .clock b{display:block;font-size:10px;letter-spacing:.14em;color:#ffb066;margin-bottom:3px}
 .topbtns{position:absolute;right:calc(16px + env(safe-area-inset-right,0px));top:calc(16px + env(safe-area-inset-top,0px));display:flex;gap:10px}
@@ -134,11 +136,21 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 .bag li b{color:#ffb066;font-weight:700}
 .bag li.zero{opacity:.4}
 .bag p{font-size:12px;color:#a89f8e;margin:0;line-height:1.4}
+.bag h2 small{letter-spacing:0;font-weight:600;color:#8d8576;margin-left:6px;font-size:11px}
+.bag ul.arms{flex-direction:column;flex-wrap:nowrap}
+.bag li.arm{border-radius:10px;gap:10px}
+.bag li.arm span{min-width:96px}
+.bag li.arm i{flex:1;height:6px;border-radius:3px;background:linear-gradient(90deg,#9ad66a var(--p),rgba(255,255,255,.12) var(--p))}
+.bag li.arm.low i{background:linear-gradient(90deg,#e8584a var(--p),rgba(255,255,255,.12) var(--p))}
+.bag li.arm b{min-width:38px;text-align:right}
+.bag li.arm button{font:inherit;font-size:12px;font-weight:700;color:#1a1208;background:#ffb066;border:0;border-radius:999px;padding:5px 12px;touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:transform 120ms cubic-bezier(.23,1,.32,1)}
+.bag li.arm button:active{transform:scale(.96)}
+.bag li.arm button:disabled{opacity:.35}
 .weak{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 35%,rgba(10,8,6,.55) 70%,rgba(5,4,3,.92) 100%)}
 .bloodov{position:fixed;inset:0;pointer-events:none;opacity:0;background-size:100% 100%;background-repeat:no-repeat}
 .zone{position:absolute;left:50%;top:calc(104px + env(safe-area-inset-top,0px));transform:translateX(-50%);font-size:11px;letter-spacing:.2em;font-weight:800;color:#a7e38a;text-shadow:0 1px 4px #000;opacity:0;transition:opacity .4s;pointer-events:none}
 .zone.show{opacity:1}
-.obj{position:absolute;left:calc(16px + env(safe-area-inset-left,0px));top:calc(288px + env(safe-area-inset-top,0px));width:180px;padding:8px 12px;border-radius:12px;pointer-events:none;font-size:11px;font-weight:700;line-height:1.4;color:#ece6da}
+.obj{position:absolute;left:calc(16px + env(safe-area-inset-left,0px));top:calc(308px + env(safe-area-inset-top,0px));width:180px;padding:8px 12px;border-radius:12px;pointer-events:none;font-size:11px;font-weight:700;line-height:1.4;color:#ece6da}
 .obj b{display:block;font-size:10px;letter-spacing:.14em;color:#ffb066;margin-bottom:3px}
 .obj .w{display:flex;gap:10px;flex-wrap:wrap;margin-top:5px;padding-top:5px;border-top:1px solid rgba(255,255,255,.12);font-size:10px;letter-spacing:.06em;color:#d6cfc0}
 .prompt.work{background:linear-gradient(90deg,rgba(255,176,102,.42) var(--p,0%),rgba(16,17,19,.6) var(--p,0%))}
@@ -233,6 +245,8 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 .spinrow{display:flex;align-items:center;gap:12px;font-size:14px;color:#cfc8b8;min-height:48px}
 @media (max-height:520px){.acc form{gap:8px}.fld input{min-height:42px;padding:9px 12px}.legal li{font-size:11px}}
 @media (max-height:520px){#sAcc .appicon{display:none}#sAcc h1{font-size:24px}}
+.bigbtn.revive{background:#5fd3a8;color:#0e231b;box-shadow:0 10px 30px rgba(95,211,168,.25)}
+.bigbtn.revive:active{background:#7ee0bb}
 .bigbtn.danger{background:#d9483a;color:#fff;box-shadow:0 10px 30px rgba(217,72,58,.3)}
 .bigbtn.danger:active{background:#e8604f}
 .hide2{display:none!important}
@@ -482,7 +496,8 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 <div class="screen hide" id="sDead">
   <h1>Has <span>muerto</span></h1>
   <p id="deadTxt"></p>
-  <button class="bigbtn" id="bAgain">VOLVER AL INICIO</button>
+  <p class="note" id="deadPack"></p>
+  <div class="endbtns"><button class="bigbtn revive hide2" id="bRevive"></button><button class="bigbtn" id="bWake">DESPERTAR EN EL REFUGIO</button><button class="bigbtn ghost" id="bAgain">IR AL INICIO</button></div>
 </div>
 
 <div class="sheetov hide" id="sSet">
