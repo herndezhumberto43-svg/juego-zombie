@@ -679,9 +679,12 @@ function findUsable() {
   let best = null, bd = 2.0;
   for (const it of items) { if (it.taken) continue; const d = Math.hypot(it.x - player.pos.x, it.z - player.pos.z); if (d < bd && Math.abs(it.y - player.pos.y - 1) < 1.3) { bd = d; best = { type: 'item', it, label: 'Recoger ' + ITEM[it.kind].name }; } }
   if (!best) { const v = D.near(player.pos); if (v) { const pct = Math.round(v.fuel * 100), nm = D.NAME[v.t];
-    if (v.hp <= 0 && player.mat.herram > 0 && player.mat.metal >= 2) best = { type: 'vrepair', v, label: `Reparar el motor de ${nm} (1 herramienta, 2 de chatarra)` };
-    else if (v.fuel < .8 && player.mat.gasolina > 0) best = { type: 'vfuel', v, label: `Echar gasolina a ${nm} (tiene ${pct}%, traes ${player.mat.gasolina})` };
-    else best = { type: 'vdrive', v, label: `Manejar ${nm} · gasolina ${pct}%${v.hp <= 0 ? ' · descompuesto' : v.hp < 40 ? ' · dañado' : ''}` }; } }
+    // a los lados (puertas) siempre te puedes subir; atrás (cajuela) echas gasolina; adelante (cofre) reparas el motor
+    const aNm = nm.startsWith('el ') ? 'al ' + nm.slice(3) : 'a ' + nm, zn = D.zone(v, player.pos), canFix = v.hp <= 0 && player.mat.herram > 0 && player.mat.metal >= 2, canFuel = v.fuel < .97 && player.mat.gasolina > 0;
+    if (zn === 'front' && canFix) best = { type: 'vrepair', v, label: `Reparar el motor de ${nm} (1 herramienta, 2 de chatarra)` };
+    else if (zn === 'back' && canFuel) best = { type: 'vfuel', v, label: `Echar gasolina ${aNm} (tiene ${pct}%, traes ${player.mat.gasolina})` };
+    else { const tip = canFuel && canFix ? ' · gasolina: atrás · reparar: adelante' : canFuel ? ' · para echar gasolina ve atrás' : canFix ? ' · para reparar ve al cofre' : '';
+      best = { type: 'vdrive', v, label: `Subir ${aNm} · gasolina ${pct}%${v.hp <= 0 ? ' · descompuesto' : v.hp < 40 ? ' · dañado' : ''}${tip}` }; } } }
   if (!best) for (const z of zombies) { if (z.alive || z.searched || z.dead < .6) continue; const d = Math.hypot(z.obj.position.x - player.pos.x, z.obj.position.z - player.pos.z); if (d < 1.7 && d < bd + .5) { const k = z.mil || z.kind === 'soldier' ? 'soldier' : 'body'; best = { type: 'search', z, kind: k, x: z.obj.position.x, z0: z.obj.position.z, label: SR.KIND[k].label }; break; } }
   if (!best) for (const a of T.animals) { if (a.alive || a.butchered || a.dead < .4) continue; const pa = a.obj.position, d = Math.hypot(pa.x - player.pos.x, pa.z - player.pos.z); const meat = a.proc ? a.S.meat : a.name === 'Horse' ? 6 : 1; if (d < 1.4 + a.r && (meat || a.S?.hide)) { best = { type: 'butcher', a, label: `Destazar ${a.proc ? (['vaca', 'gallina'].includes(a.label) ? 'la ' : 'el ') + a.label : a.name === 'Horse' ? 'el caballo' : 'el zorro'}` }; break; } }
   if (!best && player.inv.meat > 0) { const f = nearFire(); if (f) best = { type: 'cook', label: `Asar carne (${player.inv.meat} cruda)` }; }

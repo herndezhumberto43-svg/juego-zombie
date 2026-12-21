@@ -1,9 +1,10 @@
 // Versión del juego y novedades que ven los jugadores al entrar después de una actualización.
 // Al publicar cambios: sube VERSION y escribe las novedades (cortas, en lenguaje sencillo).
-export const VERSION = '2.5.2';
+export const VERSION = '2.5.3';
 export const NOTES = [
-  'Los perros ahora ladran como perros de verdad: ladridos con golpe de aire y voz ronca, gruñidos al amenazar y mordidas con chasquido de dientes.',
-  'Los ladridos lejanos de los ranchos también suenan a perro, no a sirena.',
+  'Ya te puedes subir a cualquier carro aunque no le eches gasolina: acércate por un lado (las puertas) y toca USAR.',
+  'Para echarle gasolina ve a la parte de atrás del carro; para reparar el motor, al cofre (adelante).',
+  'Los perros ahora ladran como perros de verdad.',
 ];
 // Versión mínima de la app de Android. Si la app instalada es más vieja, se ofrece descargar la nueva.
 export const APK_MIN = 3;

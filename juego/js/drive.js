@@ -44,6 +44,8 @@ export function near(p) {
     if (d < 1.6 && d < bd && Math.abs(p.y - v.y) < 1.6) { bd = d; best = v; } }
   return best;
 }
+// en qué parte del vehículo está parado el jugador: 'back' (cajuela/tanque), 'front' (cofre/motor) o 'side' (puertas)
+export function zone(v, p) { const dx = p.x - v.x, dz = p.z - v.z, lx = dx * Math.cos(v.ry) - dz * Math.sin(v.ry); return lx < -v.L / 2 + .35 ? 'back' : lx > v.L / 2 - .35 ? 'front' : 'side'; }
 export function enter(v) { cur = v; unpark(v); v.speed = 0; CTX.sound?.('start', v); }
 // bajarse: por la puerta del conductor, la otra o atrás
 export function exit() {
