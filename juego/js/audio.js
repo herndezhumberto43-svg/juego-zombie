@@ -101,10 +101,10 @@ function voice(p, f0, dur, vol, rough = 1) {
 }
 // voces de infectado (archivos en assets/sfx): gruñidos, rugidos, alaridos, castañeteo y jadeos.
 // Si todavía no cargan (o fallan), se usa la voz sintetizada de respaldo.
-const VOX = { growl: 5, snarl: 4, shriek: 4, chatter: 2, rasp: 2 }, VB = {};
+const VOX = { growl: 5, snarl: 4, shriek: 4, chatter: 2, rasp: 2, 'dog-bark': 4, 'dog-growl': 2, 'dog-snap': 2 }, VB = {};
 function loadVoices() {
   for (const [k, n] of Object.entries(VOX)) { VB[k] = []; for (let i = 0; i < n; i++) {
-    fetch(`assets/sfx/z-${k}${i}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(ab => new Promise((ok, no) => ctx.decodeAudioData(ab, ok, no))).then(b => VB[k].push(b)).catch(() => {});
+    fetch(`assets/sfx/${k.startsWith('dog-') ? k : 'z-' + k}${i}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(ab => new Promise((ok, no) => ctx.decodeAudioData(ab, ok, no))).then(b => VB[k].push(b)).catch(() => {});
   } }
 }
 let lastVox = {};
@@ -114,7 +114,7 @@ function vox(kind, p, vol, rate = [.9, 1.1], o = {}) {
   const t = ctx.currentTime + (o.delay || 0), s = ctx.createBufferSource(); s.buffer = L[i]; s.playbackRate.value = rand(rate[0], rate[1]);
   const g = ctx.createGain(); g.gain.value = vol; let node = s;
   if (o.lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; node.connect(f); node = f; }
-  node.connect(g); g.connect(panner(p)); if (o.verb) { const vg = ctx.createGain(); vg.gain.value = o.verb; g.connect(vg).connect(verb); }
+  node.connect(g); g.connect(o.dest || panner(p)); if (o.verb) { const vg = ctx.createGain(); vg.gain.value = o.verb; g.connect(vg).connect(verb); }
   s.start(t); return true;
 }
 export function groan(p) { if (!ctx || !enabled) return; const r = Math.random(); if (!(r < .72 ? vox('growl', p, 1.0, [.85, 1.1], { verb: .25 }) : r < .9 ? vox('rasp', p, .9, [.9, 1.1]) : vox('chatter', p, .8, [.92, 1.08]))) voice(p, rand(70, 120), rand(1.1, 2.2), .55); }
@@ -224,7 +224,10 @@ function birdSong(v) {
 }
 function owl() { const dest = far(), t = ctx.currentTime, f = rand(330, 390); chirpAt(dest, t, f, f * .92, .35, .06); chirpAt(dest, t + .55, f, f * .9, .22, .05); chirpAt(dest, t + .85, f * 1.02, f * .88, .6, .06); }
 function frogs() { const dest = far(); const t = ctx.currentTime; for (let i = 0; i < 6 + rand(0, 6); i++) chirpAt(dest, t + i * rand(.2, .4), rand(500, 700), rand(300, 400), .12, .05, 'square'); }
-function farDog() { const dest = far(), t = ctx.currentTime, n = 2 + Math.floor(rand(0, 4)), f = rand(420, 600); for (let i = 0; i < n; i++) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t + i * .32); o.frequency.exponentialRampToValueAtTime(f * .6, t + i * .32 + .14); const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 800; bp.Q.value = 1.4; const g = ctx.createGain(); env(g, t + i * .32, .01, .035, .14); o.connect(bp).connect(g).connect(dest); o.start(t + i * .32); o.stop(t + i * .32 + .2); } }
+function farDog() {
+  // ladridos lejanos: muestras de ladrido reales con filtro de distancia; respaldo sintetizado si no cargaron
+  if (VB['dog-bark'] && VB['dog-bark'].length) { const dest = far(), n = 1 + Math.floor(rand(0, 4)), r = rand(.9, 1.1); let d = 0; for (let i = 0; i < n; i++) { vox('dog-bark', null, .09, [r * .97, r * 1.03], { dest, lp: rand(1400, 2200), delay: d }); d += rand(.38, .6); } return; }
+  const dest = far(), t = ctx.currentTime, n = 2 + Math.floor(rand(0, 4)), f = rand(420, 600); for (let i = 0; i < n; i++) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t + i * .32); o.frequency.exponentialRampToValueAtTime(f * .6, t + i * .32 + .14); const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 800; bp.Q.value = 1.4; const g = ctx.createGain(); env(g, t + i * .32, .01, .035, .14); o.connect(bp).connect(g).connect(dest); o.start(t + i * .32); o.stop(t + i * .32 + .2); } }
 // ciudad muerta: metal que cruje, una alarma de carro lejana o un vidrio
 function cityNoise() {
   const dest = far(), t = ctx.currentTime, k = Math.random();
@@ -379,6 +382,10 @@ function tone(p, type, f0, f1, dur, vol, fc, q = 2, delay = 0, trem = 0) {
 }
 export function animal(kind, p) {
   if (!ctx || !enabled || !p) return;
+  // perro: muestras de ladrido/gruñido/mordida (voz de perro sintetizada fuera de línea); respaldo con tonos si no cargaron
+  if (kind === 'bark' && VB['dog-bark'] && VB['dog-bark'].length) { const n = 1 + Math.floor(rand(0, 3)), r = rand(.92, 1.08); let d = 0; for (let i = 0; i < n; i++) { vox('dog-bark', p, 1.0, [r * .96, r * 1.04], { delay: d, verb: .12 }); d += rand(.3, .45); } return; }
+  if (kind === 'growl' && vox('dog-growl', p, .9, [.9, 1.08], { verb: .1 })) return;
+  if (kind === 'bite' && vox('dog-snap', p, 1.0, [.95, 1.08])) { click(2200, .5, .04); return; }
   if (kind === 'bark') { const n = 1 + Math.floor(rand(0, 3)), f = rand(380, 620); for (let i = 0; i < n; i++) { tone(p, 'sawtooth', f, f * .6, .13, .7, f * 1.6, 1.5, i * rand(.18, .26)); } }
   else if (kind === 'growl') tone(p, 'sawtooth', rand(85, 110), rand(70, 90), rand(.9, 1.4), .55, 380, 1.2, 0, rand(22, 30));
   else if (kind === 'bite') { tone(p, 'square', 900, 300, .06, .5, 1200, 2); click(2200, .5, .04); }
