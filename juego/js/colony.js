@@ -268,6 +268,8 @@ export function usable(p) {
     if (!C.fire) { const cost = C.lit ? 1 : FIRE_COST; return C.wood >= cost ? { label: `Encender la fogata (${cost} de leña)`, work: { kind: 'fire', dur: 3, done: () => lightFire(cost) } } : { label: `Necesitas ${cost} de leña para la fogata`, info: `Tala árboles para conseguir leña (tienes ${C.wood}).` }; }
     if (C.wood > 0 && C.fuel < DAY - LOG_FUEL) return { label: `Echar leña a la fogata (+4 h)`, work: { kind: 'fire', dur: 1.2, done: () => { C.wood--; C.fuel += LOG_FUEL; A.fireStart(); api.toast(`La fogata tiene leña para ${Math.ceil(C.fuel / 60)} horas`); } } };
   }
+  // tomar leña de la pila (si no traes nada encima)
+  if (C.wood === 0 && C.lit && C.pile > 0 && Math.hypot(p.x - SZ.woodpile.x, p.z - SZ.woodpile.z) < 2.2) { const n = Math.min(C.pile, WOOD_MAX); return { label: `Tomar leña de la pila (${n})`, now: () => { C.pile -= n; C.wood += n; SZ.setWood(C.pile); api.toast(`Tomaste ${n} de leña. En la pila quedan ${C.pile}.`); A.pickup(); } }; }
   if (C.wood > 0 && C.lit && Math.hypot(p.x - SZ.woodpile.x, p.z - SZ.woodpile.z) < 2.2) return { label: `Dejar tu leña en la pila (${C.wood})`, now: () => { C.pile += C.wood; api.toast(`Dejaste ${C.wood} de leña. En la pila hay ${C.pile}.`); C.wood = 0; SZ.setWood(C.pile); A.pickup(); } };
   // provisiones que trajeron los que salieron a buscar
   const st = C.stash, nSt = st.can + st.water + st.med + (st.ammo ? 1 : 0);

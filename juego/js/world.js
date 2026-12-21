@@ -979,7 +979,8 @@ function buildSafeZone() {
   SZ.woodpile = { x: x + 5, z: z - 4 };
   { const logG = new THREE.CylinderGeometry(.11, .12, 1.3, 7).rotateZ(Math.PI / 2); const im = new THREE.InstancedMesh(logG, std(0x6e4e30, .95), 24); const m4 = new THREE.Matrix4();
     for (let i = 0; i < 24; i++) { const row = Math.floor(i / 6), col = i % 6 - row * .5; m4.makeRotationY(R(-.08, .08)).setPosition(SZ.woodpile.x, .12 + row * .21, SZ.woodpile.z - 1.1 + col * .23 + row * .11); im.setMatrixAt(i, m4); }
-    im.count = 0; im.castShadow = im.receiveShadow = true; root.add(im);
+    // la esfera de recorte se calcula con los 24 troncos: si se calcula vacía, la pila desaparece según el ángulo de la cámara
+    im.computeBoundingSphere(); im.computeBoundingBox(); im.count = 0; im.castShadow = im.receiveShadow = true; root.add(im);
     SZ.setWood = n => { im.count = Math.min(24, Math.max(0, n * 2)); }; }
   // ---- tiendas de campaña (una por sobreviviente adulto)
   const tentS = new THREE.Shape(); tentS.moveTo(-1.6, 0); tentS.lineTo(0, 2); tentS.lineTo(1.6, 0); tentS.closePath();

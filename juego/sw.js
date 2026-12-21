@@ -3,7 +3,7 @@
 // - Código (html, js, json): primero intenta la versión nueva de internet; si no hay conexión, usa la guardada.
 // - Modelos, texturas y librerías (assets/, lib/, icons/): usa la copia guardada (son pesados y casi no cambian).
 //   Si alguno cambia, cámbiale el nombre al archivo para que se descargue de nuevo.
-const CACHE = 'ultimo-refugio-20';
+const CACHE = 'ultimo-refugio-21';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest',
   'js/main.js', 'js/guard.js', 'js/account.js', 'js/audio.js', 'js/colony.js', 'js/firebase-config.js', 'js/raiders.js', 'js/skills.js',
@@ -12,6 +12,7 @@ const CORE = [
   'lib/addons/objects/Sky.js', 'lib/addons/utils/BufferGeometryUtils.js', 'lib/addons/utils/SkeletonUtils.js',
   'assets/Soldier.glb', 'assets/Michelle.glb', 'assets/rpm.glb', 'assets/Horse.glb', 'assets/Fox.glb',
   'assets/Stork.glb', 'assets/Parrot.glb', 'assets/Flamingo.glb', 'assets/grass.jpg', 'assets/urban.hdr', 'assets/urban.png',
+  'assets/sfx/z-growl0.mp3', 'assets/sfx/z-growl1.mp3', 'assets/sfx/z-growl2.mp3', 'assets/sfx/z-growl3.mp3', 'assets/sfx/z-growl4.mp3', 'assets/sfx/z-snarl0.mp3', 'assets/sfx/z-snarl1.mp3', 'assets/sfx/z-snarl2.mp3', 'assets/sfx/z-snarl3.mp3', 'assets/sfx/z-shriek0.mp3', 'assets/sfx/z-shriek1.mp3', 'assets/sfx/z-shriek2.mp3', 'assets/sfx/z-shriek3.mp3', 'assets/sfx/z-chatter0.mp3', 'assets/sfx/z-chatter1.mp3', 'assets/sfx/z-rasp0.mp3', 'assets/sfx/z-rasp1.mp3',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/favicon-64.png',
 ];
 

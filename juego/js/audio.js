@@ -18,7 +18,7 @@ export function initAudio() {
   const L = ctx.sampleRate * 1.8, ir = ctx.createBuffer(2, L, ctx.sampleRate);
   for (let c = 0; c < 2; c++) { const ch = ir.getChannelData(c); for (let i = 0; i < L; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / L, 3.2); }
   verb.buffer = ir; const vg = ctx.createGain(); vg.gain.value = .32; verb.connect(vg).connect(master);
-  startAmbient();
+  startAmbient(); loadVoices();
 }
 export function setSound(on) { enabled = on; if (master) master.gain.setTargetAtTime(on ? vol : 0, ctx.currentTime, .05); }
 // volumen general 0..1 (ajustes)
@@ -99,9 +99,27 @@ function voice(p, f0, dur, vol, rough = 1) {
   o.connect(f1); o.connect(f2); n.connect(ng).connect(f1); f1.connect(g); f2.connect(g); g.connect(out);
   [o, lfo, n].forEach(s => { s.start(t); s.stop(t + dur + .1); });
 }
-export function groan(p) { if (ctx && enabled) voice(p, rand(70, 120), rand(1.1, 2.2), .55); }
-export function zombieAttack(p) { if (ctx && enabled) voice(p, rand(140, 210), rand(.45, .7), .9, 1.8); }
-export function zombieScream(p) { if (ctx && enabled) voice(p, rand(220, 320), rand(.8, 1.2), .8, 2.2); }
+// voces de infectado (archivos en assets/sfx): gruñidos, rugidos, alaridos, castañeteo y jadeos.
+// Si todavía no cargan (o fallan), se usa la voz sintetizada de respaldo.
+const VOX = { growl: 5, snarl: 4, shriek: 4, chatter: 2, rasp: 2 }, VB = {};
+function loadVoices() {
+  for (const [k, n] of Object.entries(VOX)) { VB[k] = []; for (let i = 0; i < n; i++) {
+    fetch(`assets/sfx/z-${k}${i}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(ab => new Promise((ok, no) => ctx.decodeAudioData(ab, ok, no))).then(b => VB[k].push(b)).catch(() => {});
+  } }
+}
+let lastVox = {};
+function vox(kind, p, vol, rate = [.9, 1.1], o = {}) {
+  const L = VB[kind]; if (!L || !L.length) return false;
+  let i = Math.floor(Math.random() * L.length); if (L.length > 1 && i === lastVox[kind]) i = (i + 1) % L.length; lastVox[kind] = i;
+  const t = ctx.currentTime + (o.delay || 0), s = ctx.createBufferSource(); s.buffer = L[i]; s.playbackRate.value = rand(rate[0], rate[1]);
+  const g = ctx.createGain(); g.gain.value = vol; let node = s;
+  if (o.lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; node.connect(f); node = f; }
+  node.connect(g); g.connect(panner(p)); if (o.verb) { const vg = ctx.createGain(); vg.gain.value = o.verb; g.connect(vg).connect(verb); }
+  s.start(t); return true;
+}
+export function groan(p) { if (!ctx || !enabled) return; const r = Math.random(); if (!(r < .72 ? vox('growl', p, 1.0, [.85, 1.1], { verb: .25 }) : r < .9 ? vox('rasp', p, .9, [.9, 1.1]) : vox('chatter', p, .8, [.92, 1.08]))) voice(p, rand(70, 120), rand(1.1, 2.2), .55); }
+export function zombieAttack(p) { if (!ctx || !enabled) return; if (!vox('snarl', p, 1.2, [.9, 1.12], { verb: .2 })) voice(p, rand(140, 210), rand(.45, .7), .9, 1.8); }
+export function zombieScream(p) { if (!ctx || !enabled) return; if (!vox('shriek', p, 1.15, [.9, 1.08], { verb: .45 })) voice(p, rand(220, 320), rand(.8, 1.2), .8, 2.2); else if (Math.random() < .5) vox('chatter', p, .6, [.95, 1.05], { delay: rand(.9, 1.3) }); }
 export function zombieHit(p, head) {
   if (!ctx || !enabled) return; const t = ctx.currentTime, out = panner(p);
   const n = noiseSrc(); const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = head ? 1800 : 900;
@@ -231,7 +249,7 @@ export function setIndoor(v) { setAmbience({ indoor: !!v }); }
 
 // grito lejano de infectado: largo, desgarrado, con eco de calle
 export function scream(p) {
-  if (!ctx || !enabled) return; const t = ctx.currentTime, out = panner(p); const d = rand(1.4, 2.3);
+  if (!ctx || !enabled) return; if (vox('shriek', p, 1.4, [.82, .98], { lp: rand(1800, 2800), verb: 1.1 })) return; const t = ctx.currentTime, out = panner(p); const d = rand(1.4, 2.3);
   const g = ctx.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.9, t + .12); g.gain.setValueAtTime(.8, t + d * .55); g.gain.exponentialRampToValueAtTime(.0001, t + d);
   const f0 = rand(330, 450);
   for (const det of [1, 1.013, .5]) {
