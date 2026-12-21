@@ -56,7 +56,7 @@ function quad(o) {
 // ---------------------------------------------------------------- especies
 const SP = {
   deer: {
-    label: 'venado', hp: 45, meat: 4, hide: 1, r: .6, hgt: .95, see: 38, speed: [1.1, 9.5],
+    label: 'venado', gait: .75, hp: 45, meat: 4, hide: 1, r: .6, hgt: .95, see: 38, speed: [1.1, 9.5],
     make: () => { const male = Math.random() < .4; const c = pick([0x8a5a34, 0x7a5030, 0x946238]);
       return quad({ L: 1.15, H: .72, R: .3, W: .24, col: c, belly: 0xe8dcc4, legC: c, headL: .4, headR: .12, snout: 0x3a2a1e, neckA: .78, neckL: .48, neckR: .42, pat: (x, y, z) => z < -.5 && y > .85 ? 0xeee6d6 : null, tailL: .14, tailR: .06, tailC: 0xf0ece0, ear: [.13, .06], legR: .04,
         extra: ({ hd }) => male ? [-1, 1].flatMap(s => [
@@ -130,6 +130,7 @@ export function makeAnimal(kind, x, z, opt = {}) {
   const S = SP[kind]; const built = S.make(); const obj = new THREE.Group(); obj.add(built.rig.mesh);
   obj.position.set(x, CTX.heightAt(x, z), z); obj.rotation.y = R(0, 6.28); CTX.scene.add(obj);
   const a = { proc: true, kind, name: kind, label: S.label, S, obj, rig: built.rig, alive: true, hp: S.hp, r: S.r, hgt: S.hgt, dead: 0, heading: obj.rotation.y, speed: 0,
+    legL: Math.max(.08, (built.rig.bones.uFL || built.rig.bones.uL)?.userData.w.y || .5), runK: 0, animAcc: 0,
     state: 'idle', t: R(1, 5), ph: R(0, 6), home: opt.home || [x, z, 40], corral: opt.corral, pack: opt.pack, butchered: false, air: 0, bite: 0, look: 0 };
   if (S.fly && opt.flying) { a.state = 'fly'; a.air = R(8, 20); a.flyA = R(0, 6); }
   return a;
@@ -184,7 +185,10 @@ export function updateFauna(a, dt) {
 
 // ---------------------------------------------------------------- poses y pasos
 function animate(a, dt, d) {
-  const B = a.rig.bones, S = a.S; if (d > 120 && a.alive) return;
+  const B = a.rig.bones, S = a.S;
+  // lejos se anima menos seguido (no se congela: antes se deslizaban quietos)
+  if (a.alive && d > 60) { a.animAcc += dt; if (a.animAcc < (d > 130 ? .2 : .08)) return; dt = a.animAcc; }
+  a.animAcc = 0;
   rest(a.rig);
   if (!a.alive) { // tirado de lado
     a.dead += dt; const k = Math.min(1, a.dead / .5);
@@ -194,7 +198,10 @@ function animate(a, dt, d) {
   }
   const sp = a.speed, moving = sp > .15;
   if (a.state === 'fly') { a.ph += dt * 14; const f = Math.sin(a.ph); rot(B.wL, 0, 0, f * 1.1); rot(B.wR, 0, 0, -f * 1.1); rot(B.uL, .9); rot(B.uR, .9); return; }
-  const fr = S.biped ? 6 + sp * 3 : S.hop ? 7 : 2.2 + sp * 1.05;
+  // el ritmo de las patas sale de la velocidad y el largo de la pata: así no patinan
+  a.runK += ((sp > S.speed[1] * .5 ? 1 : 0) - a.runK) * Math.min(1, dt * 4);
+  const amp = S.biped ? .7 : Math.min(.75 + .2 * a.runK, .3 + sp * .07), reach = 2 * a.legL * Math.sin(amp) * (1.5 - a.runK * .27);
+  const fr = S.hop ? 5 + sp * 1.6 : Math.min(S.biped ? 26 : 30, Math.max(2.5, Math.PI * sp / Math.max(.05, reach))) * (1 + ((S.gait || 1) - 1) * a.runK);
   a.ph += dt * (moving ? fr : 1.2);
   const ph = a.ph;
   if (S.biped) {
@@ -209,18 +216,18 @@ function animate(a, dt, d) {
     return;
   }
   if (moving) {
-    const run = sp > S.speed[1] * .55, amp = Math.min(.75, .25 + sp * .08);
-    // al trote las patas cruzadas van juntas; al galope, las de adelante y las de atrás
-    const o = run ? { FL: 0, FR: .25, BL: Math.PI, BR: Math.PI + .25 } : { FL: 0, BR: 0, FR: Math.PI, BL: Math.PI };
+    const rk = a.runK;
+    // al paso las patas cruzadas van juntas; al galope, las de adelante y las de atrás (cambio suave)
+    const o = { FL: 0, BR: rk * (Math.PI + .25), FR: Math.PI + rk * (.25 - Math.PI), BL: Math.PI };
     for (const k of ['FL', 'FR', 'BL', 'BR']) {
       const f = ph + o[k], s = Math.sin(f), front = k[0] === 'F';
       rot(B['u' + k], -s * amp);
       rot(B['l' + k], (front ? 1 : -1) * Math.max(0, Math.cos(f)) * amp * 1.2);
     }
-    B.body.position.y += Math.abs(Math.sin(ph * (run ? 1 : 2))) * (run ? .06 : .02) * (a.r + .3);
-    if (run) rot(B.body, Math.sin(ph) * .08);
-    rot(B.neck, run ? .15 + Math.sin(ph) * .1 : Math.sin(ph * 2) * .05);
-    rot(B.tail, run ? -.8 : -.2 + Math.sin(ph * 2) * .15);
+    B.body.position.y += (Math.abs(Math.sin(ph)) * .06 * rk + Math.abs(Math.sin(ph * 2)) * .02 * (1 - rk)) * (a.r + .3);
+    rot(B.body, Math.sin(ph) * .08 * rk);
+    rot(B.neck, (.15 + Math.sin(ph) * .1) * rk + Math.sin(ph * 2) * .05 * (1 - rk));
+    rot(B.tail, -.8 * rk + (-.2 + Math.sin(ph * 2) * .15) * (1 - rk));
     if (a.lunge > 0) { a.lunge -= dt; rot(B.neck, .4); rot(B.body, .15); }
   } else if (a.state === 'graze') {
     const k = Math.min(1, (a.graze = (a.graze || 0) + dt * 1.5)); rot(B.neck, 1.05 * k); rot(B.head, .35 * k + Math.sin(ph * 5) * .04); rot(B.tail, 0, Math.sin(ph * 1.7) * .4);

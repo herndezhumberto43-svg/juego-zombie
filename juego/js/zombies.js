@@ -306,13 +306,17 @@ export function updateZombies(dt, player, t, onHitPlayer) {
     // atorado contra algo: cambia de rumbo
     const moved = Math.hypot(zp.x - ox, zp.z - oz);
     if (want > .3 && moved < want * dt * .25 && !z.fenceAtk) { z.stuck += dt; if (z.stuck > .6) { z.heading = z.obj.rotation.y + R(1.2, 2.2) * (rnd() < .5 ? -1 : 1); if (z.state === 'chase') { z.state = 'wander'; z.wanderT = 1.2; setTimeout(() => { if (z.alive) z.state = 'chase'; }, 1200); } z.stuck = 0; } } else z.stuck = 0;
-    // ---- animación (solo cerca; lejos se congela para ahorrar)
-    if (d < 75) {
-      const runW = z.runner && z.speed > 2 ? 1 : 0;
-      z.run.setEffectiveWeight(runW); z.walk.setEffectiveWeight(1 - runW);
-      z.walk.timeScale = Math.max(.15, z.speed / 1.55); z.run.timeScale = Math.max(.3, z.speed / 4.3);
+    // ---- animación (cerca cada cuadro; lejos menos seguido para ahorrar, pero sin congelarse)
+    z.animAcc = (z.animAcc || 0) + dt;
+    if (d < 75 || z.animAcc >= (d < 105 ? .07 : .14)) {
+      const adt = z.animAcc; z.animAcc = 0;
+      // de caminar a correr con un cambio suave (antes saltaba de golpe)
+      const runT = z.runner ? Math.min(1, Math.max(0, (z.speed - 1.8) / 1.1)) : 0;
+      z.runW = (z.runW ?? runT) + (runT - (z.runW ?? runT)) * Math.min(1, adt * 6);
+      z.run.setEffectiveWeight(z.runW); z.walk.setEffectiveWeight(1 - z.runW);
+      z.walk.timeScale = Math.max(.15, z.speed / 1.55); z.run.timeScale = Math.max(.75, z.speed / 4.3);
       if (want === 0 && z.speed < .1) z.walk.timeScale = ZMOD.still > .5 && z.state !== 'chase' ? 0 : .08;
-      z.mixer.update(dt);
+      z.mixer.update(adt);
       const b = z.bones, f = z.off;
       const swing = z.atkPhase >= 0 ? Math.sin(Math.min(1, z.atkPhase / .5) * Math.PI) * .9 : 0;
       b.la?.rotateX(f.la - swing); b.ra?.rotateX(f.ra + swing); b.lf?.rotateZ(f.lf);

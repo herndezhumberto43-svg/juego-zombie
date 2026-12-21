@@ -661,7 +661,8 @@ function updateSurvivor(s, dt, ctx) {
   const v = s.sp; const wRun = clamp((v - 2.4) / 1.4, 0, 1), wWalk = clamp(v / 1.1, 0, 1) * (1 - wRun);
   s.acts.Idle.setEffectiveWeight(1 - wWalk - wRun); s.acts.Walk.setEffectiveWeight(wWalk); s.acts.Run.setEffectiveWeight(wRun);
   s.acts.Walk.timeScale = Math.max(.6, v / (kid ? 1.0 : 1.45)); s.acts.Run.timeScale = Math.max(.7, v / (kid ? 3.6 : 5));
-  if (s.obj.visible && ctx.camDist(p) < 90) s.mixer.update(dt);
+  s.animAcc = (s.animAcc || 0) + dt;
+  if (s.obj.visible) { const cd = ctx.camDist(p); if (cd < 90 || s.animAcc >= (cd < 160 ? .1 : .25)) { s.mixer.update(s.animAcc); s.animAcc = 0; } }
   s.obj.rotation.y = s.ry;
   const g = T.walkHeight(p.x, p.z); p.y = g;
   s.mode = v > .2 ? 'walk' : mode;

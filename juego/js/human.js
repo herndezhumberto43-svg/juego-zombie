@@ -272,9 +272,10 @@ export function pose(h, name, t) {
     leg(B, 'L', -.02, .04, .03); leg(B, 'R', .03, .06, -.03); arm(B, 'L', .03, -.12, .1); arm(B, 'R', .03, -.15, .1); fist(B, .35);
   } else if (name === 'walk' || name === 'hurt') {
     fist(B, name === 'hurt' ? .7 : .4); const hurt = name === 'hurt', sp = hurt ? 3.6 : 5.4, ph = t * sp, s = Math.sin(ph), c = Math.cos(ph);
-    const kn = p => Math.max(0, Math.sin(p + 1.9)) * (hurt ? .5 : .9) + .08;
-    leg(B, 'L', -s * .42, kn(ph), .02); leg(B, 'R', s * .42 * (hurt ? .6 : 1), kn(ph + Math.PI) * (hurt ? .5 : 1), -.02);
-    arm(B, 'L', s * .38, -.25 - Math.max(0, s) * .25, .08); if (hurt) { R(B.uaR, -.6, 0, -.25); R(B.faR, -1.4, 0, 0); } else arm(B, 'R', -s * .38, -.25 - Math.max(0, -s) * .25, .08);
+    // zancada: al caminar más rápido el paso se alarga (no solo se acelera)
+    const st = hurt ? 1 : (h.stride || 1), kn = p => Math.max(0, Math.sin(p + 1.9)) * (hurt ? .5 : .9) * (.75 + .25 * st) + .08;
+    leg(B, 'L', -s * .42 * st, kn(ph), .02); leg(B, 'R', s * .42 * st * (hurt ? .6 : 1), kn(ph + Math.PI) * (hurt ? .5 : 1), -.02);
+    arm(B, 'L', s * .38 * st, -.25 - Math.max(0, s) * .25 * st, .08); if (hurt) { R(B.uaR, -.6, 0, -.25); R(B.faR, -1.4, 0, 0); } else arm(B, 'R', -s * .38 * st, -.25 - Math.max(0, -s) * .25 * st, .08);
     R(B.hips, 0, s * .08, c * .03); R(B.chest, .04 + (hurt ? .18 : 0), -s * .1, 0); R(B.head, hurt ? .1 : 0, s * .04, hurt ? .08 : 0);
     dy = -Math.abs(c) * .025 + .01 - (hurt ? .03 : 0);
   } else if (name === 'run') {
@@ -378,8 +379,18 @@ export function makeAnim(h, extra = {}) {
   for (let i = _acc.length; i < n; i++) _acc.push(new THREE.Quaternion());
   const mix = {
     acts, timeScale: 1,
+    ph: Math.random() * 6.28,
     update(dt) {
       let tot = 0; for (const k in acts) { const a = acts[k]; a.time += dt * a.timeScale * mix.timeScale; if (a.w > .001) tot += a.w; }
+      // caminar y correr comparten UNA fase (el mismo pie al mismo tiempo), así la mezcla no cruza las piernas
+      const W = acts.Walk, Rn = acts.Run;
+      if (W && Rn) {
+        const tw = W.timeScale, st = Math.min(1.45, Math.max(.8, Math.sqrt(Math.abs(tw))));
+        h.stride = st;
+        const rw = 5.4 * tw / st, rr = 9.5 * Rn.timeScale, sw = W.w + Rn.w;
+        const rate = sw > .001 ? (rw * W.w + rr * Rn.w) / sw : rw;
+        mix.ph += dt * rate * mix.timeScale; W.time = mix.ph / 5.4; Rn.time = mix.ph / 9.5;
+      }
       if (tot < .001) { acts.Idle.w = 1; tot = 1; }
       for (let i = 0; i < n; i++) _acc[i].set(0, 0, 0, 0);
       let dy = 0;

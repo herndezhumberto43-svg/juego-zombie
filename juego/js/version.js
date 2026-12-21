@@ -1,9 +1,9 @@
 // Versión del juego y novedades que ven los jugadores al entrar después de una actualización.
 // Al publicar cambios: sube VERSION y escribe las novedades (cortas, en lenguaje sencillo).
-export const VERSION = '2.3.0';
+export const VERSION = '2.3.1';
 export const NOTES = [
-  'Más seguridad: contraseñas nuevas de 8 o más caracteres con letras y números, y una pausa si alguien intenta adivinar tu contraseña.',
-  'Tu partida en la nube queda todavía más protegida, y el juego solo funciona en su sitio oficial (las copias no arrancan).',
+  'Personas, animales y zombies se mueven más naturales: los pies ya no patinan y el paso de caminar a correr es suave.',
+  'Los que están lejos ya no se quedan congelados deslizándose: siguen caminando.',
 ];
 // Versión mínima de la app de Android. Si la app instalada es más vieja, se ofrece descargar la nueva.
 export const APK_MIN = 3;

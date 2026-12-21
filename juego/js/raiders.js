@@ -152,7 +152,8 @@ export function updateRaiders(dt, ctx) {
     r.acts.Idle.setEffectiveWeight(1 - wWalk - wRun); r.acts.Walk.setEffectiveWeight(wWalk); r.acts.Run.setEffectiveWeight(wRun);
     r.acts.Walk.timeScale = Math.max(.6, v / 1.45); r.acts.Run.timeScale = Math.max(.7, v / 5);
     r.obj.rotation.y = r.ry; p.y = T.walkHeight(p.x, p.z);
-    const near = ctx.camDist(p) < 110; if (near) r.mixer.update(dt);
+    const cdR = ctx.camDist(p), near = cdR < 110; r.animAcc = (r.animAcc || 0) + dt;
+    if (near || r.animAcc >= (cdR < 200 ? .1 : .25)) { r.mixer.update(r.animAcc); r.animAcc = 0; }
     r.obj.updateMatrixWorld(true);
     if (near && aim) { applyPose(r.bones, 'aim', r.t, r.ry, r.obj); r.obj.updateMatrixWorld(true); }
     // el arma en las manos, apuntando hacia adelante (o hacia ti)
