@@ -310,11 +310,10 @@ export function updateZombies(dt, player, t, onHitPlayer) {
     z.animAcc = (z.animAcc || 0) + dt;
     if (d < 75 || z.animAcc >= (d < 105 ? .07 : .14)) {
       const adt = z.animAcc; z.animAcc = 0;
-      // de caminar a correr con un cambio suave (antes saltaba de golpe)
-      const runT = z.runner ? Math.min(1, Math.max(0, (z.speed - 1.8) / 1.1)) : 0;
-      z.runW = (z.runW ?? runT) + (runT - (z.runW ?? runT)) * Math.min(1, adt * 6);
-      z.run.setEffectiveWeight(z.runW); z.walk.setEffectiveWeight(1 - z.runW);
-      z.walk.timeScale = Math.max(.15, z.speed / 1.55); z.run.timeScale = Math.max(.75, z.speed / 4.3);
+      // los corredores arrancan a correr de golpe, sin aviso
+      const runW = z.runner && z.speed > 2 ? 1 : 0;
+      z.run.setEffectiveWeight(runW); z.walk.setEffectiveWeight(1 - runW);
+      z.walk.timeScale = Math.max(.15, z.speed / 1.55); z.run.timeScale = Math.max(.3, z.speed / 4.3);
       if (want === 0 && z.speed < .1) z.walk.timeScale = ZMOD.still > .5 && z.state !== 'chase' ? 0 : .08;
       z.mixer.update(adt);
       const b = z.bones, f = z.off;

@@ -3,7 +3,7 @@
 // - Código (html, js, json): primero intenta la versión nueva de internet; si no hay conexión, usa la guardada.
 // - Modelos, texturas y librerías (assets/, lib/, icons/): usa la copia guardada (son pesados y casi no cambian).
 //   Si alguno cambia, cámbiale el nombre al archivo para que se descargue de nuevo.
-const CACHE = 'ultimo-refugio-17';
+const CACHE = 'ultimo-refugio-18';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest',
   'js/main.js', 'js/guard.js', 'js/account.js', 'js/audio.js', 'js/colony.js', 'js/firebase-config.js', 'js/raiders.js', 'js/skills.js',
