@@ -495,7 +495,7 @@ function updateHorde(dt, m, pp) {
   if (!C.hordeOn && m >= C.hordeAt) startHorde(m, pp);
   if (C.hordeOn) {
     const left = zombies.filter(z => z.alive && z.horde && Math.hypot(z.obj.position.x - SAFE.x, z.obj.position.z - SAFE.z) < 160).length;
-    if ((left === 0 && m > C.hordeAt + 5) || m > C.hordeEnd) { C.hordeOn = false; planHorde(m); api.toast('La horda terminó. Revisa la cerca y repárala con leña.', 4.5); }
+    if ((left === 0 && m > C.hordeAt + 5) || m > C.hordeEnd) { C.hordeOn = false; planHorde(m); api.toast('La horda terminó. Revisa la cerca y repárala con leña.', 4.5); if (left === 0) api.reward?.('horde'); }
   }
 }
 // los guardias disparan a los infectados que se acercan a la zona segura
@@ -545,6 +545,7 @@ function rescue(s) {
   api.toast(`${s.def.name}: "¡Gracias! Te sigo, sácame de aquí."`, 3.5);
 }
 function joinZone(s) {
+  api.reward?.('rescue');
   s.state = 'home'; s.task = null; C.pending = null; C.next++; C.lastRescue = api.minutes(); C.arrivalAt = arrivalTime(C.next);
   if (!s.def.child) { const used = new Set(S.map(o => o.tent)); for (let i = 0; i < SZ.tents.length; i++) if (!used.has(i)) { s.tent = i; break; } }
   api.toast(s.def.join, 5);

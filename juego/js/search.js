@@ -110,6 +110,15 @@ export function describe(found, itemName) {
   }
   return parts.join(', ');
 }
+// con los días, algunos lugares lejos de ti se vuelven a llenar (otros sobrevivientes dejan cosas, la gente esconde provisiones)
+export function regen(px, pz, frac = .08, minD = 150, rnd = Math.random) {
+  let n = 0;
+  for (const k of [...searched]) {
+    const m = /:(-?\d+),(-?\d+),/.exec(k); if (!m) continue;
+    if (Math.hypot(m[1] / 2 - px, m[2] / 2 - pz) > minD && rnd() < frac) { searched.delete(k); n++; }
+  }
+  return n;
+}
 // guardado: claves de lo ya revisado
 export function serialize() { return [...searched]; }
 export function load(list) { searched.clear(); if (Array.isArray(list)) for (const k of list) if (typeof k === 'string' && k.length < 40) searched.add(k); }

@@ -46,6 +46,10 @@ function panner(p) {
 // kind: rifle (seco), pistol (más corto y agudo), shotgun (grave y largo)
 export function gunshot(kind = 'rifle') {
   if (!ctx || !enabled) return; const t = ctx.currentTime;
+  if (kind === 'crossbow') { // ballesta: chasquido seco de la cuerda y un zumbido corto, casi sin ruido
+    click(900, .45, .05); const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(210, t); o.frequency.exponentialRampToValueAtTime(90, t + .18);
+    const og = ctx.createGain(); env(og, t, .002, .35, .18); o.connect(og).connect(sfx); o.start(t); o.stop(t + .3); return;
+  }
   const K = { rifle: [7000, 600, 1.4, .22, 140, 1.1], pistol: [9000, 900, 1.05, .14, 190, .7], shotgun: [5000, 300, 1.8, .38, 90, 1.5] }[kind] || [7000, 600, 1.4, .22, 140, 1.1];
   const n = noiseSrc(); const bp = ctx.createBiquadFilter(); bp.type = 'lowpass'; bp.frequency.setValueAtTime(K[0], t); bp.frequency.exponentialRampToValueAtTime(K[1], t + K[3] * .8);
   const g = ctx.createGain(); env(g, t, .002, K[2], K[3]); n.connect(bp).connect(g); g.connect(sfx); g.connect(verb); n.start(t); n.stop(t + .7);

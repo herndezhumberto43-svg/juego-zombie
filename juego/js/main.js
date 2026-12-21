@@ -18,7 +18,10 @@ import * as SR from './search.js';
 import * as D from './drive.js';
 import * as BS from './base.js';
 import * as RS from './rescue.js';
-import { buildHuman, makeAnim, gameBones, CAST } from './human.js';
+import { buildHuman, makeAnim, gameBones, CAST, pose, disposeHuman } from './human.js';
+import * as SHOP from './shop.js';
+import * as DOG from './dog.js';
+import { SPECIES } from './fauna.js';
 
 const $ = id => document.getElementById(id);
 const isTouch = matchMedia('(pointer: coarse)').matches;
@@ -91,7 +94,7 @@ initZombies(scene, gSoldier, gMich, gRpm);
 // ---------------------------------------------------------------- jugador
 const player = { pos: new THREE.Vector3(SAFE.x + 3, 0, SAFE.z + 8), heading: Math.PI, vel: new THREE.Vector3(), running: false, crouch: false, prone: false, stance: 0, vy: 0, ground: 0,
   hp: 100, food: 100, water: 100, energy: 100, inv: { can: 1, water: 1, med: 0, meat: 0, cooked: 0 }, mat: SR.freshMat(), kills: 0, alive: true,
-  weapon: 'pistol', owned: { pistol: true, machete: true, rifle: false, shotgun: false }, mags: { pistol: 12, rifle: 24, shotgun: 6 }, ammo: { pistol: 36, rifle: 0, shells: 0 }, sk: SKL.fresh(), seenMul: 1 };
+  weapon: 'pistol', owned: { pistol: true, machete: true, rifle: false, shotgun: false, crossbow: false }, mags: { pistol: 12, rifle: 24, shotgun: 6, crossbow: 1 }, ammo: { pistol: 36, rifle: 0, shells: 0, bolts: 0 }, sk: SKL.fresh(), seenMul: 1 };
 const lv = k => SKL.level(player.sk[k]);
 function xp(k, n) { SKL.addXP(player.sk, k, n, (key, l) => { A.pickup(); toast(`${SKL.SK[key].name} subió a nivel ${l}. ${SKL.SK[key].up}.`, 4); }); }
 // armas: daño por tiro (la cabeza multiplica x3 en zombies.js), cadencia, dispersión, ruido
@@ -99,9 +102,13 @@ const WPN = {
   pistol: { id: 'pistol', name: 'PISTOLA', mag: 12, ammo: 'pistol', dmg: [30, 38], cd: .26, spread: [.007, .03], pellets: 1, range: 110, noise: 55, kick: .04, reload: 1.3, snd: 'pistol', ammoName: 'balas de pistola' },
   rifle: { id: 'rifle', name: 'RIFLE', mag: 24, ammo: 'rifle', dmg: [30, 40], cd: .12, spread: [.006, .025], pellets: 1, range: 160, noise: 70, kick: .05, reload: 1.9, snd: 'rifle', ammoName: 'balas de rifle' },
   shotgun: { id: 'shotgun', name: 'ESCOPETA', mag: 6, ammo: 'shells', dmg: [13, 19], cd: .85, spread: [.045, .065], pellets: 8, range: 38, noise: 90, kick: .13, reload: 2.6, snd: 'shotgun', ammoName: 'cartuchos' },
+  // ballesta (tienda): casi sin ruido, un virote a la vez; a la cabeza tumba a cualquiera
+  crossbow: { id: 'crossbow', name: 'BALLESTA', mag: 1, ammo: 'bolts', dmg: [85, 100], cd: .9, spread: [.003, .015], pellets: 1, range: 90, noise: 6, kick: .03, reload: 1.5, snd: 'crossbow', ammoName: 'virotes', silent: true },
   machete: { id: 'machete', name: 'MACHETE', melee: true, dmg: [55, 70], cd: .62 },
 };
-const ORDER = ['pistol', 'rifle', 'shotgun', 'machete'];
+const ORDER = ['pistol', 'rifle', 'shotgun', 'crossbow', 'machete'];
+// munición que sale al buscar: los virotes vienen en pocas piezas
+const lootN = (g, n) => g === 'crossbow' ? Math.max(1, Math.round(n / 4)) : n;
 // mag y reserve siguen existiendo (los usan la colonia y el guardado viejo): apuntan al arma en la mano
 Object.defineProperty(player, 'mag', { get() { return player.mags[player.weapon] ?? 0; }, set(v) { if (player.mags[player.weapon] !== undefined) player.mags[player.weapon] = v; } });
 Object.defineProperty(player, 'reserve', { get() { return player.ammo[WPN[player.weapon].ammo || 'pistol']; }, set(v) { player.ammo[WPN[player.weapon].ammo || 'pistol'] = Math.max(0, v | 0); } });
@@ -110,6 +117,42 @@ const pg = new THREE.Group(); scene.add(pg);
 const pHuman = buildHuman(CAST.mateo); const mateo = pHuman.root; pg.add(mateo);
 const pmix = makeAnim(pHuman); const PA = pmix.acts;
 const PB = gameBones(pHuman);
+// ropa de la tienda: se arma otra persona con la misma estatura y se le pasa su malla (mismo esqueleto)
+const OUTFIT = {
+  mateo: {},
+  lenador: { top: 0x8a2a22, topStyle: 'flannel', shirt: 0x2a2a2a, pants: 0x34425e, extras: ['backpack', 'cap', 'gloves'], capColor: 0x3a3a30, packColor: 0x5a3a22 },
+  moto: { top: 0x161618, topStyle: 'jacket', shirt: 0x2a2a2c, pants: 0x1e1e22, shoes: 0x141414, extras: ['glasses', 'gloves'] },
+  policia: { top: 0x1c2a44, topStyle: 'jacket', shirt: 0x2a3a5a, pants: 0x1a2236, shoes: 0x141414, extras: ['vest', 'cap', 'gloves'], vestColor: 0x1a1a1e, capColor: 0x14182a },
+  bombero: { top: 0xb09a52, topStyle: 'jacket', shirt: 0x3a3a3a, pants: 0xa08a48, shoes: 0x1a1a1a, extras: ['helmet', 'gloves', 'cargo'], helmetColor: 0xb02a1e },
+  militar: { top: 0x4b5236, topStyle: 'jacket', shirt: 0x3a3e2c, pants: 0x4a4e36, shoes: 0x2a2418, extras: ['vest', 'helmet', 'gloves', 'cargo', 'backpack'], vestColor: 0x3a3e2c, helmetColor: 0x3c4230, packColor: 0x3e4230 },
+};
+let outfitNow = 'mateo';
+function setOutfit(id) {
+  if (!OUTFIT[id] || id === outfitNow) return; outfitNow = id;
+  const h = buildHuman({ ...CAST.mateo, ...OUTFIT[id] }), old = pHuman.mesh.geometry;
+  pHuman.mesh.geometry = h.mesh.geometry; old.dispose(); h.mesh.material.dispose(); h.mesh.skeleton.dispose();
+}
+// imágenes de la tienda: se dibujan una vez con el mismo motor, fuera de la pantalla
+const thumbs = {};
+function shopThumb(id) { return thumbs[id] ||= new Promise(res => requestAnimationFrame(() => { try { res(renderThumb(id)); } catch (e) { console.warn('miniatura', e); res(null); } })); }
+function renderThumb(id) {
+  const W = 400, Hh = 300, sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, W / Hh, .05, 50);
+  sc.add(new THREE.HemisphereLight(0xe8eef6, 0x4a3e30, 1.5)); const dl = new THREE.DirectionalLight(0xffe6c8, 2.4); dl.position.set(2, 4, 3); sc.add(dl); const bl = new THREE.DirectionalLight(0x9ab8ff, .8); bl.position.set(-3, 2, -2); sc.add(bl);
+  let done = () => {};
+  if (OUTFIT[id]) { const h = buildHuman({ ...CAST.mateo, ...OUTFIT[id] }); pose(h, 'idle', 1.2); h.root.rotation.y = -.55; sc.add(h.root); cam.position.set(.35, 1.2, 3.6); cam.lookAt(0, .93, 0); done = () => disposeHuman(h); }
+  else if (id === 'dog') { const b = SPECIES.dog.make(); const m = b.rig.mesh; const g = new THREE.Group(); g.add(m); g.rotation.y = -2.2; sc.add(g); cam.position.set(.2, .75, 2.2); cam.lookAt(0, .35, 0); done = () => { m.geometry.dispose(); m.skeleton?.dispose?.(); }; }
+  else if (id === 'crossbow') { const g = crossbowM.clone(true); g.visible = true; g.position.set(0, 0, 0); g.rotation.set(0, -.75, 0); sc.add(g); cam.position.set(.1, .95, 1.05); cam.lookAt(0, -.03, .03); }
+  else return null;
+  const rt = new THREE.WebGLRenderTarget(W, Hh), cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
+  renderer.setRenderTarget(rt); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(sc, cam);
+  const px = new Uint8Array(W * Hh * 4); renderer.readRenderTargetPixels(rt, 0, 0, W, Hh, px);
+  renderer.setRenderTarget(null); renderer.setClearColor(cc, ca); rt.dispose(); done();
+  // el destino guarda luz lineal: se pasa a sRGB (con un tope suave) y se voltea
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = Hh; const cx = cv.getContext('2d'), im = cx.createImageData(W, Hh), lut = new Uint8ClampedArray(256);
+  for (let i = 0; i < 256; i++) { const l = i / 255, t = l / (1 + l * .35) * 1.2; lut[i] = Math.round(255 * (t <= .0031308 ? 12.92 * t : 1.055 * Math.pow(t, 1 / 2.4) - .055)); }
+  for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) { const s = ((Hh - 1 - y) * W + x) * 4, d = (y * W + x) * 4; im.data[d] = lut[px[s]]; im.data[d + 1] = lut[px[s + 1]]; im.data[d + 2] = lut[px[s + 2]]; im.data[d + 3] = px[s + 3]; }
+  cx.putImageData(im, 0, 0); return cv.toDataURL('image/png');
+}
 
 // rifle hecho con piezas
 const rifle = new THREE.Group();
@@ -132,7 +175,17 @@ const pistolM = gunParts([[new THREE.BoxGeometry(.035, .045, .2), steelD, 0, .02
 const shotgunM = gunParts([[new THREE.CylinderGeometry(.017, .017, .62, 8).rotateX(Math.PI / 2), steelD, 0, .02, .45], [new THREE.CylinderGeometry(.014, .014, .5, 8).rotateX(Math.PI / 2), steelD, 0, -.015, .4], [new THREE.BoxGeometry(.055, .075, .26), steelD, 0, 0, .04],
   [new THREE.BoxGeometry(.05, .05, .2), woodD, 0, -.02, .36], [new THREE.BoxGeometry(.048, .11, .3), woodD, 0, -.035, -.24, .12]], .78);
 const macheteM = gunParts([[new THREE.BoxGeometry(.03, .035, .13), new THREE.MeshStandardMaterial({ color: 0x18120e, roughness: .9 }), 0, 0, -.02], [new THREE.BoxGeometry(.006, .055, .46), new THREE.MeshStandardMaterial({ color: 0x9a9ea2, roughness: .3, metalness: .85 }), 0, .008, .27]], .5);
-const gunMesh = { rifle, pistol: pistolM, shotgun: shotgunM, machete: macheteM };
+const limbM = new THREE.MeshStandardMaterial({ color: 0x23262a, roughness: .5, metalness: .4 }), strM = new THREE.MeshBasicMaterial({ color: 0xd8d2c0 });
+const crossbowM = gunParts([[new THREE.BoxGeometry(.05, .06, .5), woodD, 0, -.01, .12], [new THREE.BoxGeometry(.045, .11, .22), woodD, 0, -.04, -.22, .1], [new THREE.BoxGeometry(.07, .06, .06), steelD, 0, .015, .37],
+  [new THREE.CylinderGeometry(.006, .006, .42, 6).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x8a6a3a, roughness: .8 }), 0, .045, .25], [new THREE.BoxGeometry(.03, .04, .09), steelD, 0, .06, .02],
+  [new THREE.BoxGeometry(.012, .07, .025), steelD, 0, -.07, .02, .3]], .5);
+// brazos del arco, abiertos hacia atrás, y la cuerda tensa hasta la nuez
+for (const sd of [1, -1]) {
+  const limb = new THREE.Mesh(new THREE.BoxGeometry(.3, .03, .035), limbM); limb.position.set(sd * .17, .02, .33); limb.rotation.y = sd * .42; limb.castShadow = true; crossbowM.add(limb);
+  const tip = new THREE.Vector3(sd * .305, .025, .265), nut = new THREE.Vector3(0, .025, .1), str = new THREE.Mesh(new THREE.BoxGeometry(.005, .005, tip.distanceTo(nut)), strM);
+  str.position.copy(tip).add(nut).multiplyScalar(.5); str.lookAt(crossbowM.localToWorld(nut.clone())); crossbowM.add(str);
+}
+const gunMesh = { rifle, pistol: pistolM, shotgun: shotgunM, crossbow: crossbowM, machete: macheteM };
 let muzzleTip = pistolM.userData.tip;
 const fireTex = new THREE.CanvasTexture((() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,250,220,1)'); gr.addColorStop(.35, 'rgba(255,180,60,.9)'); gr.addColorStop(1, 'rgba(255,90,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c; })());
 const flashSpr = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); flashSpr.scale.setScalar(.5); flashSpr.visible = false; scene.add(flashSpr);
@@ -214,7 +267,7 @@ const worldMap = T.worldMapCanvas(isTouch ? 320 : 400);
 T.updateTerrain(new THREE.Vector3(SAFE.x, 0, SAFE.z), 0, 0, true);
 let zoneNow = null;
 // colonia: misión de la zona segura y sobrevivientes
-C.initColony(scene, { toast: (m, s) => toast(m, s), minutes: () => gameMin, player, giveWeapon: k => giveWeapon(k),
+C.initColony(scene, { toast: (m, s) => toast(m, s), minutes: () => gameMin, player, giveWeapon: k => giveWeapon(k), reward: k => SHOP.reward(k),
   // conversación: el juego se detiene mientras el menú está abierto
   talk: menu => { paused = true; UIX.openTalk(menu, () => { paused = false; clock.getDelta(); updateHUD(); }); },
   // decisiones difíciles: el juego se detiene hasta que eliges
@@ -224,7 +277,7 @@ C.initColony(scene, { toast: (m, s) => toast(m, s), minutes: () => gameMin, play
 BS.initBase(scene, { mat: () => player.mat, talk: menu => { paused = true; UIX.openTalk(menu, () => { paused = false; clock.getDelta(); updateHUD(); }); },
   sound: k => { if (k === 'build') A.hammer(player.pos); }, setFenceMul: m => { C.MOD.fence = m; },
   craft: k => { if (k === 'med') { player.inv.med++; updateHUD(); return 'Hiciste un botiquín.'; }
-    const guns = ORDER.filter(g => player.owned[g] && !WPN[g].melee), g = guns[Math.floor(Math.random() * guns.length)] || 'pistol', w = WPN[g], n = Math.round(g === 'shotgun' ? R(5, 8) : g === 'pistol' ? R(10, 16) : R(14, 22));
+    const guns = ORDER.filter(g => player.owned[g] && !WPN[g].melee), g = guns[Math.floor(Math.random() * guns.length)] || 'pistol', w = WPN[g], n = lootN(g, Math.round(g === 'shotgun' ? R(5, 8) : g === 'pistol' ? R(10, 16) : R(14, 22)));
     player.ammo[w.ammo] += n; updateHUD(); return `Fabricaste ${n} ${w.ammoName}.`; },
   giveWater: n => { player.inv.water += n; A.drink(); toast(`Tomaste ${n} ${n === 1 ? 'botella' : 'botellas'} de agua del tinaco.`); updateHUD(); },
   canSleep: () => { const h = (gameMin / 60) % 24; return (h >= 20 || h < 5) && !zombies.some(z => z.alive && z.obj.position.distanceTo(player.pos) < 30); },
@@ -436,13 +489,14 @@ function shoot() {
   if (reloading > 0) return;
   if (player.mag <= 0) { A.emptyClick(); fireCD = .3; if (player.reserve > 0) reload(); return; }
   player.mag--; fireCD = w.cd; recoil = Math.min(recoil + w.kick * SKL.fx.kick(lv('pun')), .22); shotHit = false; fireHold = .6;
-  A.gunshot(w.snd); noise(player.pos, w.noise); shotAt = player.pos.clone(); T.scare(player.pos, 90);
+  A.gunshot(w.snd); noise(player.pos, w.noise); if (!w.silent) { shotAt = player.pos.clone(); T.scare(player.pos, 90); }
   // rayo desde la cámara al centro de la mira (la escopeta lanza varios perdigones)
   camera.getWorldPosition(_o); camera.getWorldDirection(_d0); muzzleTip.getWorldPosition(_mz);
   const spread = (aimBlend > .5 ? w.spread[0] : w.spread[1]) * SKL.fx.spread(lv('pun'));
   for (let k = 0; k < w.pellets; k++) { _d.copy(_d0); _d.x += R(-spread, spread); _d.y += R(-spread, spread); _d.z += R(-spread, spread); _d.normalize(); ray(w, k < 3); }
-  muzzleLight.position.copy(_mz); muzzleLight.intensity = w.pellets > 1 ? 45 : 30; flashSpr.position.copy(_mz); flashSpr.visible = true; flashSpr.material.rotation = R(0, 6); flashSpr.scale.setScalar(R(.35, .55) * (w.pellets > 1 ? 1.5 : player.weapon === 'pistol' ? .7 : 1));
+  if (!w.silent) { muzzleLight.position.copy(_mz); muzzleLight.intensity = w.pellets > 1 ? 45 : 30; flashSpr.position.copy(_mz); flashSpr.visible = true; flashSpr.material.rotation = R(0, 6); flashSpr.scale.setScalar(R(.35, .55) * (w.pellets > 1 ? 1.5 : player.weapon === 'pistol' ? .7 : 1)); }
   if (shotHit) xp('pun', shotHit === 'head' ? 6 : 3);
+  if (w.mag === 1 && player.reserve > 0) setTimeout(() => { if (player.weapon === w.id && player.mag === 0) reload(); }, 350); // la ballesta se recarga sola
   updateHUD();
 }
 let shotHit = false;
@@ -458,7 +512,7 @@ function ray(w, trace) {
     puff(rh.p, 0x7a0a06, rh.head ? 12 : 7, .2, 1.8, 6); A.splat(rh.p); hitmT = .25; $('hitm').classList.add('show');
     groundSplat.add(new THREE.Vector3(rh.p.x + _d.x, T.heightAt(rh.p.x + _d.x, rh.p.z + _d.z) + .05, rh.p.z + _d.z), UPV, R(.5, 1));
     if (shotHit !== 'head') shotHit = rh.head ? 'head' : true;
-    if (RA.hurtRaider(rh.r, dmg(), rh.head, _d)) { player.kills++; updateHUD(); }
+    if (RA.hurtRaider(rh.r, dmg(), rh.head, _d)) { addKill(); updateHUD(); }
     if (trace) { const g = new THREE.BufferGeometry().setFromPoints([_mz.clone(), rh.p]); const l = new THREE.Line(g, tracerMat.clone()); scene.add(l); tracers.push({ l, t: .06 }); }
     return;
   }
@@ -476,7 +530,7 @@ function ray(w, trace) {
     const wb = rayBoxes(hit.p, _d, 3.2);
     if (wb < 3.2) { const wp2 = hit.p.clone().addScaledVector(_d, wb); const n = new THREE.Vector3(rayHit.n.x, rayHit.n.y, rayHit.n.z); wallBlood.add(wp2, n, R(.7, 1.3)); if (rnd2() < .5 && wp2.y > .9) drips.add(wp2.clone().add(new THREE.Vector3(0, -.45, 0)), n, R(.8, 1.1), 0); }
     else { const gx = hit.p.x + _d.x * R(.6, 1.8), gz = hit.p.z + _d.z * R(.6, 1.8); groundSplat.add(new THREE.Vector3(gx, Math.max(0, T.heightAt(gx, gz)) + .05, gz), UPV, R(.6, 1.2)); }
-    if (killed) { player.kills++; bloodDecal(hit.z.obj.position.x + _d.x * .8, hit.z.obj.position.z + _d.z * .8); updateHUD(); }
+    if (killed) { addKill(); bloodDecal(hit.z.obj.position.x + _d.x * .8, hit.z.obj.position.z + _d.z * .8); updateHUD(); }
   } else {
     const dist = Math.min(wall, MX);
     end = _o.clone().addScaledVector(_d, dist);
@@ -505,10 +559,11 @@ function swing() {
     groundSplat.add(new THREE.Vector3(p.x + f.x * .6, T.heightAt(p.x, p.z) + .05, p.z + f.z * .6), UPV, R(.5, 1));
     const md = R(w.dmg[0], w.dmg[1]) * SKL.fx.melee(lv('fue')); xp('fue', 4);
     const killed = raider ? RA.hurtRaider(best, md, head, f) : damage(best, md, head, f);
-    if (killed) { player.kills++; if (!raider) bloodDecal(best.obj.position.x + f.x * .8, best.obj.position.z + f.z * .8); }
+    if (killed) { addKill(); if (!raider) bloodDecal(best.obj.position.x + f.x * .8, best.obj.position.z + f.z * .8); }
     updateHUD();
   }, 170);
 }
+function addKill() { player.kills++; SHOP.kills(player.kills); }
 // cambiar de arma (solo las que ya tienes)
 function switchWeapon(to) {
   if (!player.alive || work) return;
@@ -519,8 +574,8 @@ function switchWeapon(to) {
 // recoger un arma nueva (si ya la tienes, te quedas con su munición)
 function giveWeapon(k, quiet) {
   const w = WPN[k]; if (!w) return;
-  if (player.owned[k]) { const n = k === 'shotgun' ? 6 : 15; player.ammo[w.ammo] += n; if (!quiet) toast(`Ya tenías ${w.name.toLowerCase()}: +${n} ${w.ammoName}`); return; }
-  player.owned[k] = true; player.ammo[w.ammo] += k === 'shotgun' ? 8 : 30;
+  if (player.owned[k]) { const n = k === 'shotgun' ? 6 : k === 'crossbow' ? 5 : 15; player.ammo[w.ammo] += n; if (!quiet) toast(`Ya tenías ${w.name.toLowerCase()}: +${n} ${w.ammoName}`); return; }
+  player.owned[k] = true; player.ammo[w.ammo] += k === 'shotgun' ? 8 : k === 'crossbow' ? 10 : 30;
   if (!quiet) toast(`¡${w.name[0] + w.name.slice(1).toLowerCase()}! Toca el contador de balas (o Q) para cambiar de arma.`, 4.5);
   switchWeapon(k);
 }
@@ -555,7 +610,7 @@ function use() {
     if (it.kind === 'ammo') {
       // la caja trae munición de alguna de tus armas de fuego
       const guns = ORDER.filter(k => player.owned[k] && !WPN[k].melee), k = guns[Math.floor(Math.random() * guns.length)] || 'pistol', w = WPN[k];
-      const n = Math.round(k === 'shotgun' ? R(4, 9) : k === 'pistol' ? R(8, 18) : R(12, 30)); player.ammo[w.ammo] += n; toast(`+${n} ${w.ammoName}`);
+      const n = lootN(k, Math.round(k === 'shotgun' ? R(4, 9) : k === 'pistol' ? R(8, 18) : R(12, 30))); player.ammo[w.ammo] += n; toast(`+${n} ${w.ammoName}`);
     }
     else if (WPN[it.kind]) giveWeapon(it.kind);
     else if (it.kind === 'meat') { player.inv.can++; toast('Recogiste carne (cuenta como comida)'); }
@@ -604,11 +659,16 @@ function nearFire() {
 }
 // revisar un lugar: lo que sale va al inventario o a la mochila
 const itemName = (k, n) => k === 'can' ? (n > 1 ? `${n} latas` : 'una lata') : k === 'water' ? (n > 1 ? `${n} botellas de agua` : 'agua') : k === 'med' ? (n > 1 ? `${n} botiquines` : 'un botiquín') : k === 'ammo' ? 'munición' : k;
+function regenWorld() {
+  const px = player.pos.x, pz = player.pos.z; let n = SR.regen(px, pz, .08, 150);
+  for (let i = 0; i < NCITY; i++) { const it = items[i]; if (it.taken && Math.random() < .08 && Math.hypot(it.mesh.position.x - px, it.mesh.position.z - pz) > 150) { it.taken = false; scene.add(it.mesh); n++; } }
+  return n;
+}
 function finishSearch(n) {
   if (n.spot) SR.searched.add(n.spot.key); if (n.z) n.z.searched = true;
   const found = SR.roll(n.kind), shown = {};
   for (const [k, v] of Object.entries(found)) {
-    if (k === 'ammo') { const guns = ORDER.filter(g => player.owned[g] && !WPN[g].melee), g = guns[Math.floor(Math.random() * guns.length)] || 'pistol', w = WPN[g]; const b = Math.round(g === 'shotgun' ? R(3, 7) : g === 'pistol' ? R(6, 14) : R(10, 24)) * v; player.ammo[w.ammo] += b; shown[`${b} ${w.ammoName}`] = 0; }
+    if (k === 'ammo') { const guns = ORDER.filter(g => player.owned[g] && !WPN[g].melee), g = guns[Math.floor(Math.random() * guns.length)] || 'pistol', w = WPN[g]; const b = lootN(g, Math.round(g === 'shotgun' ? R(3, 7) : g === 'pistol' ? R(6, 14) : R(10, 24)) * v); player.ammo[w.ammo] += b; shown[`${b} ${w.ammoName}`] = 0; }
     else if (player.inv[k] !== undefined) { player.inv[k] += v; shown[k] = v; }
     else if (SR.MAT[k]) { player.mat[k] += v; shown[k] = v; }
   }
@@ -661,7 +721,7 @@ const NCITY = itemSpots.length; // objetos de la ciudad (siempre en el mismo ord
 function saveBody() {
   const P = player;
   return { gameMin: Math.round(gameMin * 10) / 10, p: { x: +P.pos.x.toFixed(2), y: +P.pos.y.toFixed(2), z: +P.pos.z.toFixed(2), hp: Math.round(P.hp), food: Math.round(P.food), water: Math.round(P.water), energy: Math.round(P.energy), mag: P.mag, reserve: P.reserve, inv: { ...P.inv }, mat: { ...P.mat }, kills: P.kills, weapon: P.weapon, owned: { ...P.owned }, mags: { ...P.mags }, ammo: { ...P.ammo }, sk: { ...P.sk } },
-    col: C.serialize(), taken: items.slice(0, NCITY).map((it, i) => it.taken ? i : -1).filter(i => i >= 0), srch: SR.serialize(), veh: D.serialize(), base: BS.serialize(), rescue: RS.serialize() };
+    col: C.serialize(), taken: items.slice(0, NCITY).map((it, i) => it.taken ? i : -1).filter(i => i >= 0), srch: SR.serialize(), veh: D.serialize(), base: BS.serialize(), rescue: RS.serialize(), shop: SHOP.serialize() };
 }
 async function writeSave(force = false) {
   if (!started || !player.alive) return false;
@@ -678,8 +738,10 @@ function startGame(msg) {
   toast(msg, 6); drawObjective(); updateHUD();
   if (document.documentElement.requestFullscreen && isTouch) document.documentElement.requestFullscreen().catch(() => {});
   setTimeout(() => writeSave(true), 4000);
+  regenDay = Math.floor(gameMin / 1440);
+  setTimeout(() => { if (player.alive) SHOP.daily(); }, 6500);
 }
-function newGame() { BS.load(null); RS.load(null); C.newGame(); player.mat = SR.freshMat(); SR.load([]); D.reset(); pg.visible = true; startGame('Esta plaza puede ser tu refugio. Despéjala: elimina a los zombies y retira los escombros.'); }
+function newGame() { SHOP.load(loaded.save?.body.shop || loaded.backup?.body.shop || null, 0); applyShop(); BS.load(null); RS.load(null); C.newGame(); player.mat = SR.freshMat(); SR.load([]); D.reset(); pg.visible = true; startGame('Esta plaza puede ser tu refugio. Despéjala: elimina a los zombies y retira los escombros.'); }
 function continueGame(sv) {
   const d = sv.body; gameMin = d.gameMin; Object.assign(player, { hp: d.p.hp, food: d.p.food, water: d.p.water, energy: d.p.energy, inv: d.p.inv, kills: d.p.kills, sk: SKL.clean(d.p.sk) });
   if (d.p.owned) { Object.assign(player.owned, d.p.owned); Object.assign(player.mags, d.p.mags); Object.assign(player.ammo, d.p.ammo); player.weapon = player.owned[d.p.weapon] ? d.p.weapon : 'pistol'; }
@@ -688,6 +750,7 @@ function continueGame(sv) {
   player.pos.set(d.p.x, Math.max(T.walkHeight(d.p.x, d.p.z), d.p.y || 0), d.p.z); player.vy = 0; T.updateTerrain(player.pos, 0, 0, true); updateBuildings(player.pos);
   player.mat = SR.cleanMat(d.p.mat); SR.load(d.srch); D.load(d.veh); BS.load(d.base); RS.load(d.rescue); pg.visible = true; player.inv = { meat: 0, cooked: 0, ...player.inv };
   for (const i of d.taken) { const it = items[i]; if (it && i < NCITY && !it.taken) { it.taken = true; scene.remove(it.mesh); } }
+  SHOP.load(d.shop, player.kills); applyShop();
   try { C.load(d.col); } catch (e) { console.warn('colonia', e); C.newGame(); }
   updateHUD(); startGame(`Día ${Math.floor(gameMin / 1440) + 1}. Continúas donde te quedaste.`);
 }
@@ -702,7 +765,33 @@ const curFacts = () => UIX.factsOf(started ? saveBody() : loaded.save?.body);
 function paintSkills() {
   $('skills').innerHTML = Object.entries(SKL.SK).map(([k, d]) => { const l = lv(k); return `<div class="sk"><div><b>${d.name}</b><span>${l >= SKL.MAXL ? 'NIVEL MÁX.' : 'NIVEL ' + l}</span></div><i style="--p:${(SKL.progress(player.sk[k]) * 100).toFixed(0)}%"></i><small>${d.how}</small></div>`; }).join('');
 }
-function setPause(p) { if (mapOpen && !p) return; if (UIX.talkOpen()) return; paused = p; if (p) { paintSkills(); paintBag(); } $('sPause').classList.toggle('hide', !p); A.suspend(p); if (p) { writeSave(true); $('pauseNote').textContent = UIX.syncText(); } }
+function setPause(p) { if (mapOpen && !p) return; if (UIX.talkOpen()) return; if (!p && SHOP.isOpen()) SHOP.closeShop(); paused = p; if (p) { paintSkills(); paintBag(); $('bShopN').textContent = SHOP.SHOP.v.toLocaleString('es-MX'); } $('sPause').classList.toggle('hide', !p); A.suspend(p); if (p) { writeSave(true); $('pauseNote').textContent = UIX.syncText(); } }
+// ---------------------------------------------------------------- tienda, perro y recursos que vuelven
+let regenDay = 0, vgainT = 0;
+function applyShop() {
+  setOutfit(SHOP.SHOP.fit);
+  if (SHOP.SHOP.dog && !DOG.has()) DOG.spawn(); else if (!SHOP.SHOP.dog && DOG.has()) DOG.remove();
+}
+function shopApply(it) {
+  const id = it.id, guns = ORDER.filter(k => player.owned[k] && !WPN[k].melee);
+  if (it.fit) { setOutfit(id); return id === 'mateo' ? 'Volviste a tu ropa de siempre.' : `Ahora vas vestido de ${it.name.toLowerCase()}.`; }
+  if (id === 'crossbow') { giveWeapon('crossbow', true); return '¡Ballesta! Ya la traes en la mano. Toca el contador de balas para cambiar de arma.'; }
+  if (id === 'bolts') { player.ammo.bolts += 10; updateHUD(); return '+10 virotes'; }
+  if (id === 'dog') { SHOP.SHOP.dog = { hp: 100 }; DOG.spawn(); return 'Tu perro ya está contigo: te sigue y te avisa cuando hay infectados cerca.'; }
+  if (id === 'ammo') { const add = { pistol: 24, rifle: 40, shotgun: 12, crossbow: 6 }; for (const g of guns) player.ammo[WPN[g].ammo] += add[g] || 10; updateHUD(); return 'Caja de munición: balas para ' + guns.map(g => WPN[g].name.toLowerCase()).join(', ') + '.'; }
+  if (id === 'meds') { player.inv.med += 3; updateHUD(); return '+3 botiquines'; }
+  if (id === 'food') { player.inv.can += 5; player.inv.water += 5; updateHUD(); return '+5 latas y +5 botellas de agua'; }
+  if (id === 'mats') { const m = { metal: 6, tornillos: 12, cinta: 2, alambre: 4, cobre: 3, tela: 4 }; for (const k in m) if (player.mat[k] !== undefined) player.mat[k] += m[k]; return 'Materiales: chatarra, tornillos, cinta, alambre, cobre y tela.'; }
+}
+SHOP.initShop({
+  apply: shopApply, toast: (m, s) => toast(m, s), thumb: shopThumb, save: () => writeSave(true),
+  gain: (n, why) => { const el = $('vgain'); el.innerHTML = `${SHOP.VIAL}<b>+${n}</b><span>${why}</span>`; el.classList.add('show'); vgainT = 4; },
+  closed: () => { if (paused) { paintBag(); updateHUD(); } },
+});
+DOG.init({ player: () => player, zombies, inCar: () => !!D.cur, sound: (k, p) => A.animal(k, p),
+  ground: (x, z, y) => Math.max(T.walkHeight(x, z), groundAt(x, z, y)),
+  damage: (z, n, head, dir) => damage(z, n, head, dir), kill: () => { addKill(); updateHUD(); } });
+$('bShop').addEventListener('click', () => SHOP.openShop());
 UIX.initUI({
   prefs: () => PREFS, quality: () => quality, inGame: () => started && player.alive,
   setPrefs: p => { PREFS = p; ACCT.savePrefs(p); applyPrefs(); try { localStorage.setItem('ultimo-refugio:texq', String(p.quality)); } catch (e) { } },
@@ -1046,7 +1135,7 @@ function frame() {
         g.position.copy(hand);
         if (k === 'machete') { const d = swingT >= 0 ? aimDir.clone().lerp(fwd.clone().add(new THREE.Vector3(0, -.5, 0)), Math.min(1, swingT / .25)) : fwd.clone().multiplyScalar(.6).add(new THREE.Vector3(0, -.8, 0)); g.lookAt(tmpV.copy(hand).add(d)); }
         else { g.position.addScaledVector(aimDir, .04).add(new THREE.Vector3(0, .03, 0)); g.lookAt(tmpV.copy(g.position).add(aimDir)); }
-      } else if (k === 'rifle' || k === 'shotgun') {
+      } else if (k === 'rifle' || k === 'shotgun' || k === 'crossbow') {
         const n2 = backN++; const side = 1; const back = wp(PB.sp2).addScaledVector(fwd, -.2 - n2 * .07).addScaledVector(cl, n2 * .1);
         g.position.copy(back); const dir = new THREE.Vector3(0, 1, 0).addScaledVector(cl, .9 * side).normalize();
         g.lookAt(tmpV.copy(back).add(dir)); g.rotateZ(Math.PI / 2);
@@ -1153,6 +1242,10 @@ function frame() {
     }
   }
   updateZombies(dt, player, t, hitPlayer);
+  DOG.update(dt);
+  if (vgainT > 0 && (vgainT -= dt) <= 0) $('vgain').classList.remove('show');
+  // cada día del juego, algunas cosas lejos de ti vuelven a aparecer (otros sobrevivientes dejan provisiones)
+  { const day = Math.floor(gameMin / 1440); if (day > regenDay) { regenDay = day; regenWorld(); } }
   // sobrevivientes y misión de la zona segura
   RS.update(dt, { minutes: gameMin, player, noise, spawn: (x, z) => { const zz = spawnZombie(x, z); if (zz) { zz.state = 'chase'; zz.lastSeen = 0; } }, heliSound: (l, d) => A.heli(l, d) });
   BS.update(dt, gm, { hour: (gameMin / 60) % 24, rain: W.rain, zombies, damage, guards: C.homeCount(), sound: (k, p) => A.npcShot(p) });
@@ -1249,6 +1342,11 @@ function devActions() {
   const burnt = cars.find(c => c.burnt && far(c)), side = cars.find(c => c.y > .05 && !c.pitch && far(c)), cp = checkpoints[1] || checkpoints[0];
   const unpause = f => () => { if (started && player.alive && paused) setPause(false); f(); };
   return [
+    ['TIENDA (VERSIÓN 2.4)', [
+      ['Darme 3000 Viales', () => { SHOP.SHOP.v += 3000; toast('+3000 Viales para probar la tienda'); }],
+      ['Abrir la tienda', () => { if (started && player.alive) { if (!paused) setPause(true); SHOP.openShop(); } else toast('Entra a tu partida primero'); }],
+      ['Pasar un día (recursos que vuelven)', () => { gameMin += 1440; const n = regenWorld(); regenDay = Math.floor(gameMin / 1440); toast(`Pasó un día. Volvieron ${n} cosas lejos de ti.`, 4); }],
+    ]],
     ['LUGARES NUEVOS (VERSIÓN 1.4)', [
       ['Embotellamiento en la salida', () => devGo(190, -12, 260, 0, 'La salida este: carros chuecos, atravesados, con puertas abiertas.')],
       ['Choque con carro volteado', () => devNear(crash, 9, 'Choque: vidrios en el piso y un carro volteado.')],
@@ -1322,6 +1420,6 @@ function devActions() {
     ]],
   ].map(([t, l]) => [t, l.map(([n, f]) => [n, unpause(f)])]);
 }
-window.GAME = { D, RS, BS, devActions, setAge: d => { devAge = d; setWorldAge(d); }, W, setRain, ZMOD, T, RA, WPN, switchWeapon, giveWeapon, swing, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys, PB, C, SZ, setGameMin: m => gameMin = m, getWork: () => work, use, nearest: () => nearest, SR, writeSave, ACCT, UIX, saveBody, loaded: () => loaded, prefs: () => PREFS };
+window.GAME = { D, RS, BS, SHOP, DOG, setOutfit, regenWorld, devActions, setAge: d => { devAge = d; setWorldAge(d); }, W, setRain, ZMOD, T, RA, WPN, switchWeapon, giveWeapon, swing, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys, PB, C, SZ, setGameMin: m => gameMin = m, getWork: () => work, use, nearest: () => nearest, SR, writeSave, ACCT, UIX, saveBody, loaded: () => loaded, prefs: () => PREFS };
 window.READY = true;
 frame();

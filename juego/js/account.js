@@ -128,16 +128,28 @@ function checksum(rec) { const s = stable([rec.rev, rec.body]); let h = 0x811c9d
 const num = (v, lo, hi, def = lo) => (typeof v === 'number' && isFinite(v)) ? Math.min(hi, Math.max(lo, v)) : def;
 
 // armas: solo nombres conocidos y cantidades dentro de rango (partidas viejas no traen esto)
-const WK = ['pistol', 'rifle', 'shotgun', 'machete'];
+const WK = ['pistol', 'rifle', 'shotgun', 'crossbow', 'machete'];
 function weapons(p) {
   if (!p.owned || typeof p.owned !== 'object') return {};
   const o = p.owned, m = p.mags || {}, a = p.ammo || {};
-  const owned = { pistol: !!o.pistol, rifle: !!o.rifle, shotgun: !!o.shotgun, machete: !!o.machete };
+  const owned = { pistol: !!o.pistol, rifle: !!o.rifle, shotgun: !!o.shotgun, crossbow: !!o.crossbow, machete: !!o.machete };
   return { weapon: WK.includes(p.weapon) ? p.weapon : 'pistol', owned,
-    mags: { pistol: num(m.pistol, 0, 12, 12) | 0, rifle: num(m.rifle, 0, 24, 24) | 0, shotgun: num(m.shotgun, 0, 6, 6) | 0 },
-    ammo: { pistol: num(a.pistol, 0, 9999, 0) | 0, rifle: num(a.rifle, 0, 9999, 0) | 0, shells: num(a.shells, 0, 9999, 0) | 0 } };
+    mags: { pistol: num(m.pistol, 0, 12, 12) | 0, rifle: num(m.rifle, 0, 24, 24) | 0, shotgun: num(m.shotgun, 0, 6, 6) | 0, crossbow: num(m.crossbow, 0, 1, 1) | 0 },
+    ammo: { pistol: num(a.pistol, 0, 9999, 0) | 0, rifle: num(a.rifle, 0, 9999, 0) | 0, shells: num(a.shells, 0, 9999, 0) | 0, bolts: num(a.bolts, 0, 9999, 0) | 0 } };
 }
 // revisa que el guardado esté completo y con valores razonables (nunca se ejecuta nada de él)
+// partes del guardado que cada módulo vuelve a revisar al cargar: aquí solo se acota su forma y tamaño
+const obj = o => o && typeof o === 'object' && !Array.isArray(o) ? o : null;
+const RPH = ['off', 'wait', 'hold', 'landed', 'done'];
+function extra(b) {
+  const out = {};
+  if (Array.isArray(b.srch)) out.srch = b.srch.filter(k => typeof k === 'string' && k.length < 40).slice(0, 20000);
+  const v = obj(b.veh); if (v) { const o = {}; let n = 0; for (const [k, a] of Object.entries(v)) { if (n++ > 400 || typeof k !== 'string' || k.length > 40 || !Array.isArray(a) || a.length !== 7) continue; const [t, col, ...r] = a; if (typeof t !== 'string' || r.some(x => !Number.isFinite(x))) continue; o[k] = [t.slice(0, 20), typeof col === 'number' ? col : 0, num(r[0], -3000, 3000, 0), num(r[1], -3000, 3000, 0), num(r[2], -1e4, 1e4, 0), num(r[3], 0, 1, .5), num(r[4], 0, 100, 100)]; } out.veh = o; }
+  const ba = obj(b.base); if (ba) out.base = { b: Array.isArray(ba.b) ? ba.b.filter(k => typeof k === 'string' && k.length < 30).slice(0, 50) : [], w: num(ba.w, 0, 1e4, 0), r: num(ba.r, 0, 10, 0) };
+  const re = obj(b.rescue); if (re) out.rescue = { p: RPH.includes(re.p) ? re.p : 'off', a: num(re.a, 0, 1e8, 0), t: num(re.t, 0, 100, 0) | 0 };
+  const sh = obj(b.shop); if (sh) out.shop = { v: num(sh.v, 0, 1e7, 0) | 0, own: Array.isArray(sh.own) ? sh.own.filter(k => typeof k === 'string' && k.length < 24).slice(0, 100) : [], fit: typeof sh.fit === 'string' ? sh.fit.slice(0, 24) : '', day: num(sh.day, 0, 1e6, 0) | 0, st: num(sh.st, 0, 1e4, 0) | 0, k25: num(sh.k25, 0, 1e6, 0) | 0, dog: obj(sh.dog) ? { hp: num(sh.dog.hp, 0, 100, 100) } : null };
+  return out;
+}
 const cleanSk = o => { const r = {}; for (const k of ['res', 'fue', 'pun', 'sig']) { const v = +(o && o[k]); r[k] = Number.isFinite(v) ? Math.min(Math.max(v, 0), 3300) : 0; } return r; };
 export function validRec(rec) {
   if (!rec || typeof rec !== 'object' || rec.game !== GAME || rec.v !== 2 || typeof rec.rev !== 'number') return null;
@@ -148,9 +160,9 @@ export function validRec(rec) {
     gameMin: num(b.gameMin, 0, 1e7, 480),
     p: { x: num(p.x, -3000, 3000, 0), y: num(p.y, -50, 400, 0), z: num(p.z, -3000, 3000, 0), hp: num(p.hp, 1, 100, 100), food: num(p.food, 0, 100, 80), water: num(p.water, 0, 100, 80), energy: num(p.energy, 0, 100, 100),
       mag: num(p.mag, 0, 24, 24) | 0, reserve: num(p.reserve, 0, 9999, 48) | 0, kills: num(p.kills, 0, 1e7, 0) | 0,
-      inv: { can: num(inv.can, 0, 999, 0) | 0, water: num(inv.water, 0, 999, 0) | 0, med: num(inv.med, 0, 999, 0) | 0 },
-      ...weapons(p), sk: cleanSk(p.sk) },
-    col: b.col, taken: Array.isArray(b.taken) ? b.taken.filter(n => Number.isInteger(n) && n >= 0).slice(0, 5000) : [] } };
+      inv: { can: num(inv.can, 0, 999, 0) | 0, water: num(inv.water, 0, 999, 0) | 0, med: num(inv.med, 0, 999, 0) | 0, meat: num(inv.meat, 0, 999, 0) | 0, cooked: num(inv.cooked, 0, 999, 0) | 0 },
+      mat: obj(p.mat) || {}, ...weapons(p), sk: cleanSk(p.sk) },
+    col: b.col, taken: Array.isArray(b.taken) ? b.taken.filter(n => Number.isInteger(n) && n >= 0).slice(0, 5000) : [], ...extra(b) } };
 }
 const wrap = (body, rev) => { const r = { game: GAME, v: 2, rev, at: Date.now(), body }; r.sum = checksum(r); return r; };
 

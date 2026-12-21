@@ -1,9 +1,11 @@
 // Versión del juego y novedades que ven los jugadores al entrar después de una actualización.
 // Al publicar cambios: sube VERSION y escribe las novedades (cortas, en lenguaje sencillo).
-export const VERSION = '2.3.1';
+export const VERSION = '2.4.0';
 export const NOTES = [
-  'Personas, animales y zombies se mueven más naturales: los pies ya no patinan y los animales ya no patinan al huir.',
-  'Los que están lejos ya no se quedan congelados deslizándose: siguen caminando.',
+  'Tienda nueva (botón TIENDA en la pausa): ropa, ballesta silenciosa, perro compañero y suministros.',
+  'Viales: la moneda del juego. Se ganan jugando: regalo diario, rescates, hordas y zombies eliminados. Para empezar te regalamos 300.',
+  'Los recursos ya no se acaban para siempre: cada día algunas cosas lejos de ti vuelven a aparecer.',
+  'Arreglado: al volver a abrir el juego se perdían tus materiales, lo ya revisado, los carros y lo construido.',
 ];
 // Versión mínima de la app de Android. Si la app instalada es más vieja, se ofrece descargar la nueva.
 export const APK_MIN = 3;

@@ -184,7 +184,7 @@ export function updateFauna(a, dt) {
 }
 
 // ---------------------------------------------------------------- poses y pasos
-function animate(a, dt, d) {
+export function animate(a, dt, d) {
   const B = a.rig.bones, S = a.S;
   // lejos se anima menos seguido (no se congela: antes se deslizaban quietos)
   if (a.alive && d > 60) { a.animAcc += dt; if (a.animAcc < (d > 130 ? .2 : .08)) return; dt = a.animAcc; }
