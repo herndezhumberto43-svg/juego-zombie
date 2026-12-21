@@ -248,7 +248,17 @@ const asphaltT = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#3c3d3e'; g.f
 const dirtT = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#8a7458'; g.fillRect(0, 0, w, h); ns(g, w, h, 12000, ['#6a5a44', '#a08a6a', '#7a6a50'], .8, 4); g.fillStyle = 'rgba(90,120,50,.55)'; g.fillRect(w * .44, 0, w * .12, h); });
 const roadMat = new THREE.MeshLambertMaterial({ map: asphaltT, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 const dirtMat = new THREE.MeshLambertMaterial({ map: dirtT, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-const waterMat = new THREE.MeshStandardMaterial({ color: 0x2c4c52, roughness: .06, metalness: .15, transparent: true, opacity: .84, envMapIntensity: 1.2, side: THREE.DoubleSide });
+// agua: turbia (verde-café, casi no deja ver el fondo) con oleaje fino que se mueve con la corriente
+const waterNorm = (() => { const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), im = g.createImageData(N, N), d = im.data;
+  const W = []; let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 14; i++) W.push([Math.round(rnd() * 8 - 4) || 1, Math.round(rnd() * 8 - 4), rnd() * 6.28, .5 / (1 + i * .35)]); // ondas con frecuencias enteras: se repite sin costuras
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let hx = 0, hy = 0; for (const [fx, fy, ph, a] of W) { const k = 2 * Math.PI * (fx * x + fy * y) / N + ph, cc = Math.cos(k) * a; hx += cc * fx; hy += cc * fy; }
+    const nx = -hx * .09, ny = -hy * .09, l = Math.hypot(nx, ny, 1), o = (y * N + x) * 4; d[o] = (nx / l * .5 + .5) * 255; d[o + 1] = (ny / l * .5 + .5) * 255; d[o + 2] = (1 / l * .5 + .5) * 255; d[o + 3] = 255; }
+  g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 1); return t; })();
+const waterMat = new THREE.MeshStandardMaterial({ color: 0x1c2a22, roughness: .3, metalness: 0, transparent: true, opacity: .95, envMapIntensity: .3, normalMap: waterNorm, normalScale: new THREE.Vector2(.55, .55), side: THREE.DoubleSide });
+// la corriente: mueve el oleaje poco a poco
+// de noche el agua casi no refleja (antes se veía blanca por reflejar el cielo de día)
+export function waterTick(dt, env, dayK) { waterNorm.offset.x += dt * .012; waterNorm.offset.y += dt * .021; if (env && waterMat.envMap !== env) { waterMat.envMap = env; waterMat.needsUpdate = true; } waterMat.envMapIntensity = .03 + .32 * dayK * dayK; }
 const plank = col => canvasTex(128, 128, (g, w, h) => { g.fillStyle = col; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 12) { g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(0, y, w, 2); } ns(g, w, h, 1500, ['#000', '#fff', '#3a2a1a'], .12, 3); });
 const M = {
   red: new THREE.MeshLambertMaterial({ map: plank('#8a2a1e') }), white: new THREE.MeshLambertMaterial({ map: plank('#ded7c4') }), wood: new THREE.MeshLambertMaterial({ map: plank('#7a6044') }),
@@ -377,13 +387,14 @@ function buildFar() {
   const ribbon = (f, from, to, step, w, axis) => {
     const pos = [], idx = []; let k = 0;
     for (let t = from; t <= to; t += step) { const c = f(t); if (axis === 'z') pos.push(c - w, WATER_Y, t, c + w, WATER_Y, t); else pos.push(t, WATER_Y, c - w, t, WATER_Y, c + w); if (k) idx.push(2 * k - 2, 2 * k - 1, 2 * k, 2 * k - 1, 2 * k + 1, 2 * k); k++; }
-    const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.setIndex(idx); gg.computeVertexNormals();
+    const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.setAttribute('uv', new THREE.Float32BufferAttribute(pos.filter((_, i) => i % 3 !== 1).map(v => v / 9), 2)); gg.setIndex(idx); gg.computeVertexNormals();
     const nn = gg.attributes.normal; for (let i = 0; i < nn.count; i++) nn.setXYZ(i, 0, 1, 0);
     const mm = new THREE.Mesh(gg, waterMat); mm.renderOrder = 2; waterGroup.add(mm);
   };
   ribbon(riverX, -WORLD - 200, WORLD + 200, 12, 58, 'z');
   ribbon(creekZ, -WORLD - 200, -880, 8, 13, 'x');
-  const lk = new THREE.Mesh(new THREE.CircleGeometry(LAKE.r + 30, 64).rotateX(-Math.PI / 2), waterMat); lk.position.set(LAKE.x, WATER_Y, LAKE.z); lk.renderOrder = 2; waterGroup.add(lk);
+  const lg = new THREE.CircleGeometry(LAKE.r + 30, 64).rotateX(-Math.PI / 2); { const P = lg.attributes.position, U = lg.attributes.uv; for (let i = 0; i < P.count; i++) U.setXY(i, P.getX(i) / 9, P.getZ(i) / 9); }
+  const lk = new THREE.Mesh(lg, waterMat); lk.position.set(LAKE.x, WATER_Y, LAKE.z); lk.renderOrder = 2; waterGroup.add(lk);
 }
 // silueta de la ciudad cuando estás lejos
 export function buildCitySilhouette(blocks) {
@@ -586,7 +597,8 @@ function bridge(ch) {
   const dx = (s.bx - s.ax) / s.len, dz = (s.bz - s.az) / s.len; const ry = Math.atan2(dx, dz); const t = ((x - s.ax) * dx + (z - s.az) * dz); const cx = s.ax + dx * t, cz = s.az + dz * t;
   add(ch, new THREE.BoxGeometry(s.r.w + 1, .7, 128), M.conc, cx, DECK - .05, cz, ry);
   add(ch, new THREE.BoxGeometry(s.r.w - .4, .02, 128), roadMat, cx, DECK + .31, cz, ry, false);
-  for (const o of [-1, 1]) { const [rx, rz] = [cx + dz * o * (s.r.w / 2 + .3), cz - dx * o * (s.r.w / 2 + .3)]; add(ch, new THREE.BoxGeometry(.3, 1, 128), M.conc, rx, DECK + .8, rz, ry); ch.boxes.push(addBoxDyn(rx - .3, rx + .3, rz - 64, rz + 64, DECK + 1.3, DECK)); }
+  for (const o of [-1, 1]) { const [rx, rz] = [cx + dz * o * (s.r.w / 2 + .3), cz - dx * o * (s.r.w / 2 + .3)]; add(ch, new THREE.BoxGeometry(.3, 1, 128), M.conc, rx, DECK + .8, rz, ry); // la baranda sigue la dirección de la carretera: tramos cortos para que el choque quede junto a la baranda y no atraviese el camino
+    for (let k = -63.25; k <= 63.3; k += 1.5) { const bx = rx + dx * k, bz = rz + dz * k, hx = Math.abs(dx) * .75 + .3, hz = Math.abs(dz) * .75 + .3; ch.boxes.push(addBoxDyn(bx - hx, bx + hx, bz - hz, bz + hz, DECK + 1.3, DECK)); } }
   for (const k of [-40, 0, 40]) add(ch, new THREE.BoxGeometry(3, DECK + 4, 3), M.conc, cx + dx * k, (DECK - 4) / 2 - .5, cz + dz * k, ry);
 }
 // ---------------------------------------------------------------- gasolinera completa

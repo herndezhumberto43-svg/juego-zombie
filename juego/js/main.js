@@ -1461,7 +1461,7 @@ function frame() {
   su.sunPosition.value.copy(sunDir);
   sun.position.copy(player.pos).addScaledVector(sunDir, 120); sun.target.position.copy(player.pos);
   sun.intensity = .15 + 2.5 * dayK; sun.color.setHSL(.09, .5 + .4 * (1 - dayK), .55 + .35 * dayK);
-  hemi.intensity = .12 + .45 * dayK; scene.environmentIntensity = .2 + .8 * dayK;
+  hemi.intensity = .12 + .45 * dayK; scene.environmentIntensity = .2 + .8 * dayK; T.waterTick(dt, scene.environment, dayK);
   const fogC = new THREE.Color(0x1a2230).lerp(FOG, dayK); scene.fog.color.copy(fogC); scene.background.copy(fogC);
   sky.visible = dayK > .05; renderer.toneMappingExposure = .9 + .2 * dayK;
   { const dusk = clamp(1 - Math.abs(sunDir.y - .2) * 4, 0, 1) * dayK, cm = clouds.material; clouds.position.copy(camera.position); clouds.rotation.y += dt * .0015;
