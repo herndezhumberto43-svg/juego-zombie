@@ -35,11 +35,14 @@ rescata sobrevivientes y defiéndete de las hordas que atacan de noche. Maneja c
 sube de habilidad y ten cuidado: algunos infectados corren sin avisar.
 
 **Controles (computadora):**
-- WASD: moverte · Arrastra con el mouse en la mitad derecha de la pantalla: mirar
-- F (o el botón DISPARAR): disparar / golpear · Botón APUNTAR: apuntar
-- Shift: correr · Espacio: brincar · C: agacharte · Z: acostarte · E: usar / recoger / subir al carro
-- R: recargar · Q: cambiar de arma · M: mapa · 1, 2, 3: comer, beber, curarte · Esc: pausa
+- Clic para jugar con el mouse · WASD: moverte · Mouse: mirar · Clic izquierdo: disparar / golpear · Clic derecho: apuntar
+- Rueda o Q: cambiar de arma · Shift: correr · Espacio: brincar · C: agacharte · Z: acostarte · E: usar / recoger / subir al carro
+- R: recargar · M: mapa · 1, 2, 3: comer, beber, curarte · Esc: pausa
+
+**Control (Xbox / PlayStation):** stick izquierdo moverte, stick derecho mirar, RT disparar, LT apuntar, A brincar, B agacharte,
+X usar, Y cambiar de arma, RB recargar, LB correr. En el carro: RT acelera y LT frena.
 
 **Controles (celular):** joystick a la izquierda para moverte, arrastra a la derecha para mirar y usa los botones en pantalla.
+El juego cambia solo entre botones en pantalla, teclado/mouse y control según lo que uses.
 
 **Categoría:** Shooting / Survival (Zombie) · **Etiquetas:** zombie, survival, open world, 3d, shooter, crafting

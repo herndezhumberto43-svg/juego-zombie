@@ -371,6 +371,18 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 @media (prefers-reduced-motion:reduce){.sitem.bought{animation:none}}
 @media (prefers-reduced-motion:reduce){.sheet,.dlg,.talk,.sheetov.hide .sheet,.dlgov.hide .dlg,.talk.hide{transform:none!important}.talk.hide{transform:translateX(-50%)!important}}
 @media (max-height:520px){.card{padding:12px 16px;gap:9px}.legal{font-size:11.5px;gap:5px}.tkopts{grid-template-columns:1fr 1fr 1fr}}
+
+/* el juego se adapta a cómo juegas: con teclado/mouse o control no hay botones en pantalla */
+body[data-inp=kb] #hud .btn, body[data-inp=pad] #hud .btn, body[data-inp=kb] #joy, body[data-inp=pad] #joy{display:none}
+body[data-inp=kb] #joyzone, body[data-inp=pad] #joyzone, body[data-inp=pad] #lookzone{pointer-events:none}
+body[data-inp=kb] #lookzone{pointer-events:auto;left:0;width:100%}
+body.locked{cursor:none}
+.slot[data-k]::after{content:attr(data-k);position:absolute;left:4px;top:3px;font-size:10px;font-weight:800;color:rgba(255,255,255,.7);display:none}
+body[data-inp=kb] .slot[data-k]::after, body[data-inp=pad] .slot[data-p]::after{display:block}
+body[data-inp=pad] .slot[data-p]::after{content:attr(data-p)}
+.ctlhelp{max-width:min(720px,92vw);line-height:1.6;color:#b9b1a2}
+:focus-visible{outline:3px solid #ffb066;outline-offset:3px}
+body[data-inp=pad] :focus{outline:3px solid #ffb066;outline-offset:3px}
 </style>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
 </head>
@@ -486,6 +498,7 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
   <button class="shopbtn" id="bShop" aria-label="Abrir la tienda"><svg class="vial" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2.5h6M10 2.5v4.2L5.6 18.4A2.2 2.2 0 0 0 7.6 21.5h8.8a2.2 2.2 0 0 0 2-3.1L14 6.7V2.5"/><path class="liq" d="M7.4 15h9.2l1.4 3.6a1.6 1.6 0 0 1-1.5 2.1H7.5A1.6 1.6 0 0 1 6 18.6z"/></svg><span>TIENDA</span><b id="bShopN">0</b></button>
   <div class="row"><button class="bigbtn" id="bResume">CONTINUAR</button><button class="bigbtn sec" id="bPauseSet">AJUSTES</button><button class="bigbtn sec" id="bQuit">GUARDAR Y SALIR</button></div>
   <p class="note" id="pauseNote"></p>
+  <p class="note ctlhelp" id="ctlHelp"></p>
 </div>
 <div class="screen hide endscr" id="sEnd">
   <small class="kick">BASE NORTE · FIN</small>

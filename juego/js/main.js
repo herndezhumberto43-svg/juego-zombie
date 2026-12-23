@@ -418,7 +418,8 @@ function take(k, n) {
 }
 // lo que gastas sale primero de la mochila
 function syncPack() { for (const k of Object.keys(player.pack)) { const have = store(k)[k] ?? 0; if (player.pack[k] > have) player.pack[k] = have; if (!player.pack[k]) delete player.pack[k]; } }
-$('slots').innerHTML = ['can', 'water', 'med'].map(k => `<div class="slot glass" data-slot="${k}" role="button" aria-label="${ITEM[k].name}">${ICONS[k]}<em></em></div>`).join('');
+const SLOTK = { can: ['1', '←'], water: ['2', '→'], med: ['3', '↑'] }; // tecla y botón de la cruz del control
+$('slots').innerHTML = ['can', 'water', 'med'].map(k => `<div class="slot glass" data-slot="${k}" data-k="${SLOTK[k][0]}" data-p="${SLOTK[k][1]}" role="button" aria-label="${ITEM[k].name}">${ICONS[k]}<em></em></div>`).join('');
 document.querySelectorAll('[data-slot]').forEach(el => el.addEventListener('pointerdown', e => { e.preventDefault(); useItem(el.dataset.slot); }));
 let toastT = 0, objHTML = '';
 function drawObjective() {
@@ -494,15 +495,131 @@ const keys = {};
 addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.repeat) return;
-  if (e.code === 'KeyQ') switchWeapon(); if (e.code.startsWith('Digit') && +e.code[5] >= 1 && +e.code[5] <= 4) switchWeapon(ORDER[+e.code[5] - 1]); if (e.code === 'KeyR') reload(); if (e.code === 'KeyE') use();
+  if (e.code === 'KeyQ') switchWeapon(); if (e.code === 'KeyR') reload(); if (e.code === 'KeyE') use();
   if (e.code === 'Space') { e.preventDefault(); jump(); } if (e.code === 'KeyC') setStance(player.stance === 1 ? 0 : 1); if (e.code === 'KeyZ') setStance(player.stance === 2 ? 0 : 2);
   if (e.code === 'KeyM' && started) setMap(!mapOpen);
   if (e.code === 'Digit1') useItem('can'); if (e.code === 'Digit2') useItem('water'); if (e.code === 'Digit3') useItem('med');
-  if (e.code === 'KeyQ') { input.aim = !input.aim; document.querySelector('[data-b=aim]').classList.toggle('on', input.aim); }
   if (e.code === 'Escape' && started) { if (mapOpen) setMap(false); else setPause(!paused); }
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('contextmenu', e => { if (started) e.preventDefault(); });
+
+// ---------------------------------------------------------------- el juego se adapta solo a cómo juegas
+// 'touch' (celular/tablet: botones en pantalla), 'kb' (teclado y mouse: sin botones, mouse para mirar) o 'pad' (control de Xbox/PlayStation)
+let inMode = isTouch ? 'touch' : 'kb';
+const PROMPT_KEY = { touch: 'USAR · ', kb: 'E · ', pad: 'X · ' };
+function setInMode(m) {
+  if (m === inMode) return; inMode = m; document.body.dataset.inp = m;
+  if (m !== 'touch') { input.mx = input.my = 0; input.fire = false; joyId = null; joyEl.classList.remove('act'); joyRest(); }
+  if (m !== 'kb' && document.pointerLockElement) document.exitPointerLock?.();
+  paintHelp();
+}
+document.body.dataset.inp = inMode;
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || e.pointerType === 'pen') setInMode('touch'); else if (e.pointerType === 'mouse' && inMode === 'pad') setInMode('kb'); }, true);
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && inMode !== 'kb' && (Math.abs(e.movementX) + Math.abs(e.movementY) > 6)) setInMode('kb'); }, true);
+addEventListener('keydown', e => { if (!e.repeat && inMode !== 'kb') setInMode('kb'); }, true);
+
+// ---- mouse (computadora): clic para tomar el mouse; mover = mirar, clic izquierdo = disparar/golpear, clic derecho = apuntar, rueda = cambiar de arma
+const overlayOpen = () => paused || mapOpen || !player.alive || UIX.talkOpen() || SHOP.isOpen() || !$('dlg').classList.contains('hide') || !$('sSet').classList.contains('hide') || !$('sEnd').classList.contains('hide');
+const wantLock = () => started && inMode === 'kb' && !overlayOpen();
+const lockMouse = () => { if (!document.pointerLockElement) { try { const r = canvas.requestPointerLock?.(); r?.catch?.(() => {}); } catch (e) { } } };
+let lockLost = 0;
+document.addEventListener('pointerlockchange', () => {
+  const on = document.pointerLockElement === canvas; document.body.classList.toggle('locked', on);
+  if (!on) { input.fire = false; if (aimByMouse) { input.aim = false; aimByMouse = false; } if (wantLock()) { lockLost = performance.now(); setPause(true); } } // Esc suelta el mouse: pausa
+});
+let aimByMouse = false;
+addEventListener('mousedown', e => {
+  if (inMode !== 'kb' || !started) return;
+  if (!document.pointerLockElement) { if (wantLock() && (e.target === canvas || e.target.closest?.('#hud')) && !e.target.closest?.('.ib,.ammo,.slot,.mini')) { e.preventDefault(); lockMouse(); } return; }
+  if (e.button === 0) input.fire = true;
+  if (e.button === 2) { input.aim = true; aimByMouse = true; }
+});
+addEventListener('mouseup', e => { if (e.button === 0) input.fire = false; if (e.button === 2 && aimByMouse) { input.aim = false; aimByMouse = false; } });
+addEventListener('mousemove', e => { if (document.pointerLockElement !== canvas) return; input.lookX += e.movementX * .6; input.lookY += e.movementY * .6; });
+let wheelT = 0;
+addEventListener('wheel', e => { if (document.pointerLockElement !== canvas) return; const n = performance.now(); if (n - wheelT < 180) return; wheelT = n; switchWeapon(); }, { passive: true });
+
+// ---- control de mando (Xbox, PlayStation y genéricos, en computadora, celular o consola)
+// Xbox (Edge): que el control llegue como control y no como cursor
+try { if ('gamepadInputEmulation' in navigator) navigator.gamepadInputEmulation = 'gamepad'; } catch (e) { }
+const PAD = { prev: [], move: [0, 0], look: [0, 0], rt: 0, lt: 0, navT: 0, has: false };
+const dz = (v, d = .18) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d);
+function padButtons(gp) { return gp.buttons.map(b => typeof b === 'object' ? b.value > .5 || b.pressed : b > .5); }
+// navegar menús con el control: cruz/stick mueven, A acepta, B regresa
+function menuRoot() {
+  for (const id of ['dlg', 'sSet', 'sShop', 'talk', 'bigmap']) { const el = $(id); if (el && !el.classList.contains('hide')) return el; }
+  for (const el of document.querySelectorAll('.screen:not(.hide)')) return el;
+  return null;
+}
+function menuItems(root) { return [...root.querySelectorAll('button, [role=button], input[type=checkbox], input[type=range], input[type=text], input[type=email], input[type=password], a[href]')].filter(el => el.offsetParent !== null && !el.disabled && !el.classList.contains('hide2')); }
+function menuMove(dx, dy) {
+  const root = menuRoot(); if (!root) return; const items = menuItems(root); if (!items.length) return;
+  const cur = items.includes(document.activeElement) ? document.activeElement : null;
+  if (!cur) { const pri = items.find(el => el.matches('#dlgYes, #bPlay, #bResume, #bWake, .bigbtn:not(.sec)')) || items[0]; pri.focus(); return; }
+  if (cur.type === 'range' && dx) { cur.value = +cur.value + Math.sign(dx) * (+cur.step || 1) * 5; cur.dispatchEvent(new Event('input', { bubbles: true })); cur.dispatchEvent(new Event('change', { bubbles: true })); return; }
+  const r0 = cur.getBoundingClientRect(), c0 = [r0.left + r0.width / 2, r0.top + r0.height / 2]; let best = null, bs = 1e9;
+  for (const el of items) { if (el === cur) continue; const r = el.getBoundingClientRect(), c = [r.left + r.width / 2, r.top + r.height / 2], vx = c[0] - c0[0], vy = c[1] - c0[1];
+    const along = dx ? vx * dx : vy * dy; if (along <= 4) continue; const side = Math.abs(dx ? vy : vx); const sc = along + side * 2.2; if (sc < bs) { bs = sc; best = el; } }
+  if (!best) { const i = items.indexOf(cur); best = items[(i + (dx || dy) + items.length) % items.length]; }
+  best.focus(); best.scrollIntoView?.({ block: 'nearest' });
+}
+function menuOk() { const root = menuRoot(); if (!root) return; const el = menuItems(root).includes(document.activeElement) ? document.activeElement : null; if (el) { if (el.matches('input[type=text],input[type=email],input[type=password]')) el.focus(); else el.click(); } else menuMove(0, 1); }
+function menuBack() {
+  if (!$('dlg').classList.contains('hide')) { const no = $('dlgNo'); if (no && no.offsetParent !== null) no.click(); return; }
+  if (mapOpen) return setMap(false);
+  if (SHOP.isOpen()) return SHOP.closeShop();
+  if (!$('sSet').classList.contains('hide')) { $('bSetClose')?.click(); return; }
+  if (paused) setPause(false);
+}
+function pollPad(dt) {
+  const gps = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; const gp = gps.find(g => g.connected) || null;
+  PAD.has = !!gp; if (!gp) { PAD.move = [0, 0]; PAD.look = [0, 0]; PAD.rt = PAD.lt = 0; return; }
+  const b = padButtons(gp), pv = PAD.prev, hit = i => b[i] && !pv[i]; PAD.prev = b;
+  const ax = gp.axes, lx = dz(ax[0] || 0), ly = dz(ax[1] || 0), rx = dz(ax[2] || 0, .15), ry = dz(ax[3] || 0, .15);
+  const val = i => { const x = gp.buttons[i]; return x ? (typeof x === 'object' ? x.value : x) : 0; };
+  const active = b.some(Boolean) || Math.abs(lx) + Math.abs(ly) + Math.abs(rx) + Math.abs(ry) > 0;
+  if (active && inMode !== 'pad') setInMode('pad');
+  if (inMode !== 'pad') return;
+  const menu = !started || overlayOpen();
+  if (menu) {
+    PAD.move = [0, 0]; PAD.look = [0, 0]; input.fire = false;
+    // al abrir un menú con el control, el botón principal queda seleccionado
+    const root = menuRoot(); if (root && root !== PAD.root) { PAD.root = root; const it = menuItems(root); if (!it.includes(document.activeElement)) { const pri = it.find(el => el.matches('#dlgYes, #bPlay, #bResume, #bWake, .bigbtn:not(.sec)')); pri?.focus(); } }
+    PAD.navT -= dt; const nx = b[14] ? -1 : b[15] ? 1 : Math.abs(lx) > .5 ? Math.sign(lx) : 0, ny = b[12] ? -1 : b[13] ? 1 : Math.abs(ly) > .5 ? Math.sign(ly) : 0;
+    if ((nx || ny) && PAD.navT <= 0) { menuMove(nx, nx ? 0 : ny); PAD.navT = .22; } else if (!nx && !ny) PAD.navT = 0;
+    if (hit(0)) menuOk(); if (hit(1)) menuBack();
+    if (hit(9) && started && player.alive) { if (mapOpen) setMap(false); else setPause(!paused); }
+    if (mapOpen && hit(8)) setMap(false);
+    return;
+  }
+  // jugando
+  PAD.root = null; PAD.move = [lx, ly]; PAD.look = [rx, ry]; PAD.rt = val(7); PAD.lt = val(6);
+  if (D.cur) { PAD.move = [lx, Math.max(-1, Math.min(1, -PAD.rt + PAD.lt)) || ly]; } // manejando: RT acelera, LT frena/reversa
+  input.fire = !D.cur && PAD.rt > .35;
+  if (!aimByMouse) input.aim = !D.cur && PAD.lt > .35;
+  if (hit(0)) jump();                                   // A: brincar (claxon en el carro)
+  if (hit(1)) setStance(player.stance === 1 ? 0 : 1);  // B: agacharte
+  if (hit(2)) use();                                    // X: usar / recoger / subir y bajar del carro
+  if (hit(3)) switchWeapon();                           // Y: cambiar de arma
+  if (hit(5)) reload();                                 // RB: recargar
+  if (hit(4) || hit(10)) { input.run = !input.run; document.querySelector('[data-b=run]')?.classList.toggle('on', input.run); } // LB o L3: correr
+  if (hit(11)) setStance(player.stance === 2 ? 0 : 2);  // R3: acostarte
+  if (hit(12)) useItem('med'); if (hit(14)) useItem('can'); if (hit(15)) useItem('water'); // cruz: botiquín, comida, agua
+  if (hit(13)) setStance(player.stance === 2 ? 0 : 2);  // cruz abajo: acostarte
+  if (hit(8)) setMap(!mapOpen);                         // Vista/Select: mapa
+  if (hit(9)) setPause(true);                           // Menú/Start: pausa
+  if (input.run && Math.hypot(lx, ly) < .15) { input.run = false; document.querySelector('[data-b=run]')?.classList.remove('on'); } // al soltar el stick deja de correr
+}
+
+// ---- ayuda de controles en la pausa (según cómo juegas)
+const HELP = {
+  touch: '',
+  kb: 'WASD moverte · Mouse mirar · Clic izq. disparar/golpear · Clic der. apuntar · Rueda o Q cambiar de arma · Shift correr · Espacio brincar · C agacharte · Z acostarte · E usar · R recargar · M mapa · 1 2 3 comer, beber, curarte · Esc pausa',
+  pad: 'Stick izq. moverte · Stick der. mirar · RT disparar · LT apuntar · A brincar · B agacharte · X usar · Y cambiar de arma · RB recargar · LB/L3 correr · R3 acostarte · Cruz: ↑ botiquín ← comida → agua ↓ acostarte · Vista mapa · Menú pausa · En el carro: RT acelera, LT frena',
+};
+function paintHelp() { const el = $('ctlHelp'); if (el) { el.textContent = HELP[inMode]; el.style.display = HELP[inMode] ? '' : 'none'; } }
 
 // ---------------------------------------------------------------- posturas: de pie, agachado, acostado y salto
 function setStance(st) {
@@ -605,7 +722,7 @@ function ray(w, trace) {
     if (trace) { const g = new THREE.BufferGeometry().setFromPoints([_mz.clone(), rh.p]); const l = new THREE.Line(g, tracerMat.clone()); scene.add(l); tracers.push({ l, t: .06 }); }
     return;
   }
-  if (!hit.z && isTouch && aimBlend > .5 && w.pellets === 1) { const h2 = rayZombies(_o, _d, Math.min(wall, 35), 2.0); if (h2.z) hit = { ...h2, head: false }; } // ayuda de puntería táctil
+  if (!hit.z && (isTouch || inMode === 'pad') && aimBlend > .5 && w.pellets === 1) { const h2 = rayZombies(_o, _d, Math.min(wall, 35), 2.0); if (h2.z) hit = { ...h2, head: false }; } // ayuda de puntería táctil
   let end;
   const ah = T.rayAnimals(_o, _d, Math.min(wall, hit.z ? hit.t : MX));
   if (ah && ah.t > skip) {
@@ -931,7 +1048,7 @@ const curFacts = () => UIX.factsOf(started ? saveBody() : loaded.save?.body);
 function paintSkills() {
   $('skills').innerHTML = Object.entries(SKL.SK).map(([k, d]) => { const l = lv(k); return `<div class="sk"><div><b>${d.name}</b><span>${l >= SKL.MAXL ? 'NIVEL MÁX.' : 'NIVEL ' + l}</span></div><i style="--p:${(SKL.progress(player.sk[k]) * 100).toFixed(0)}%"></i><small>${d.how}</small></div>`; }).join('');
 }
-function setPause(p) { if (mapOpen && !p) return; if (UIX.talkOpen()) return; if (!p && SHOP.isOpen()) SHOP.closeShop(); paused = p; if (p) { paintSkills(); paintBag(); $('bShopN').textContent = SHOP.SHOP.v.toLocaleString('es-MX'); } $('sPause').classList.toggle('hide', !p); A.suspend(p); portalPlay(!p); if (p) { writeSave(true); $('pauseNote').textContent = UIX.syncText(); } }
+function setPause(p) { if (mapOpen && !p) return; if (UIX.talkOpen()) return; if (!p && SHOP.isOpen()) SHOP.closeShop(); paused = p; if (p) { paintSkills(); paintBag(); $('bShopN').textContent = SHOP.SHOP.v.toLocaleString('es-MX'); } $('sPause').classList.toggle('hide', !p); A.suspend(p); portalPlay(!p); if (p) { writeSave(true); $('pauseNote').textContent = UIX.syncText(); paintHelp(); } else if (inMode === 'kb' && started && player.alive) lockMouse(); }
 // ---------------------------------------------------------------- tienda, perro y recursos que vuelven
 let regenDay = 0, vgainT = 0;
 function applyShop() {
@@ -1200,6 +1317,7 @@ function aimBone(bone, child, dir, w) {
 function frame() {
   requestAnimationFrame(frame);
   let dt = Math.min(clock.getDelta(), .05);
+  pollPad(dt); if (document.pointerLockElement && !wantLock()) document.exitPointerLock?.(); // control de mando (también en menús) y soltar el mouse en menús
   if (!started || paused) { if (!started) { t += dt; const a = t * .05; camera.position.set(SAFE.x + Math.sin(a) * 40, 22, SAFE.z + Math.cos(a) * 40); camera.lookAt(SAFE.x, 2, SAFE.z); updateWorld(t, camera.position); T.updateTerrain(camera.position, dt, t); sky.position.copy(camera.position); renderer.render(scene, camera); } return; }
   t += dt;
   const alive = player.alive;
@@ -1208,9 +1326,10 @@ function frame() {
 
   // ---- entrada
   let mx = input.mx, my = input.my;
+  if (inMode === 'pad') { mx = PAD.move[0]; my = PAD.move[1]; const k = (input.aim ? 520 : 900) * dt; input.lookX += PAD.look[0] * Math.abs(PAD.look[0]) * k * 1.4; input.lookY += PAD.look[1] * Math.abs(PAD.look[1]) * k; }
   if (keys.KeyW) my = -1; if (keys.KeyS) my = 1; if (keys.KeyA) mx = -1; if (keys.KeyD) mx = 1;
   const kRun = keys.ShiftLeft || keys.ShiftRight, kFire = keys.KeyF;
-  const sens = (isTouch ? .0055 : .004) * PREFS.sens;
+  const sens = (inMode === 'touch' ? .0055 : .004) * PREFS.sens;
   lookIdle = input.lookX || input.lookY ? 0 : lookIdle + dt;
   yaw -= input.lookX * sens * (input.aim ? .55 : 1); pitch = clamp(pitch - input.lookY * sens * (input.aim ? .55 : 1), -1.0, .7); input.lookX = input.lookY = 0;
   const mag = Math.min(1, Math.hypot(mx, my));
@@ -1494,7 +1613,7 @@ function frame() {
     if ((work.kind === 'dig' || work.kind === 'tend' || work.kind === 'search') && Math.floor(work.t / 1.1) !== Math.floor((work.t - dt) / 1.1)) A.scrape();
     pr.textContent = work.label.replace(/ \(.*\)$/, '') + '…  ' + Math.round(k * 100) + '%'; pr.style.setProperty('--p', (k * 100).toFixed(1) + '%'); pr.classList.add('show', 'work');
     if (k >= 1) { const w = work; work = null; w.done(); if (w.kind === 'chop') xp('fue', 12); else if (w.kind === 'build' || w.kind === 'dig') xp('fue', 5); updateHUD(); }
-  } else if (nearest) { pr.textContent = (isTouch ? 'USAR · ' : 'E · ') + nearest.label; pr.classList.add('show'); pr.classList.remove('work'); } else pr.classList.remove('show', 'work');
+  } else if (nearest) { pr.textContent = PROMPT_KEY[inMode] + nearest.label; pr.classList.add('show'); pr.classList.remove('work'); } else pr.classList.remove('show', 'work');
   document.querySelector('[data-b=use]').classList.toggle('on', !!nearest);
 
   // ---- día y noche
