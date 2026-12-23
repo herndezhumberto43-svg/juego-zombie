@@ -809,7 +809,7 @@ function showEnding() {
   $('sEnd').classList.remove('hide'); $('hud').classList.remove('on'); writeSave(true);
 }
 $('bEndGo').addEventListener('click', () => { $('sEnd').classList.add('hide'); $('hud').classList.add('on'); RS.cleanup(); paused = false; clock.getDelta(); toast('Puedes seguir explorando el mundo.', 4); });
-$('bEndMenu').addEventListener('click', async () => { await writeSave(true); location.hash = ''; location.reload(); });
+$('bEndMenu').addEventListener('click', async () => { await writeSave('exit'); location.hash = ''; location.reload(); });
 function die(why) {
   if (D.cur) { D.forceExit(); pg.visible = true; A.engine(-1); }
   player.alive = false; player.hp = 0; work = null; updateHUD(); deathAt = player.pos.clone();
@@ -863,8 +863,8 @@ async function writeSave(force = false) {
   if (!started || !player.alive) return false;
   const ok = await ACCT.saveGame(saveBody(), force); if (force || ok) UIX.savedFlash(); return ok;
 }
-addEventListener('pagehide', () => writeSave(true));
-document.addEventListener('visibilitychange', () => { if (document.hidden) writeSave(true); });
+addEventListener('pagehide', () => writeSave('exit'));
+document.addEventListener('visibilitychange', () => { if (document.hidden) writeSave('exit'); });
 function applyPrefs() {
   A.setVolume(PREFS.vol);
   const q = PREFS.quality >= 0 ? PREFS.quality : q0; if (q !== quality) applyQuality(q);
@@ -987,7 +987,7 @@ UIX.initUI({
   },
   askLogout: async () => {
     const ok = await UIX.confirmDlg({ title: '¿Cerrar sesión?', body: `Tu partida queda guardada en la cuenta de ${ACCT.ACC.name || 'este jugador'}. En este dispositivo se cerrará la sesión y podrá entrar otra persona.`, facts: curFacts(), yes: 'CERRAR SESIÓN',
-      work: async () => { await writeSave(true); await ACCT.logout(); } });
+      work: async () => { await writeSave('exit'); await ACCT.logout(); } });
     if (ok) { location.hash = 'cuenta'; location.reload(); }
   },
   askDelAcc: async () => {

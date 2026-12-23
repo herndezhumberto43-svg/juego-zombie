@@ -239,7 +239,10 @@ export async function saveGame(body, force = false) {
   const rec = wrap(body, ++rev);
   const okLocal = lset(lkey('save'), rec);
   if (ACC.mode !== 'cloud') { ACC.status = okLocal ? 'local' : 'nolocal'; emit(); return okLocal; }
-  if (!force && Date.now() - lastTry < 40000) return okLocal;
+  // en el dispositivo se guarda siempre; en la nube cada 3 minutos (para no pasar el límite gratis de Firebase).
+  // Al pausar, dormir, etc. ('force') como máximo cada 20 s; al cerrar o salir del juego ('exit') casi siempre.
+  const gap = force === 'exit' ? 5000 : force ? 20000 : 180000;
+  if (Date.now() - lastTry < gap) return okLocal;
   lastTry = Date.now();
   if (!(await ensureCloudRead())) { ACC.status = 'offline'; emit(); return okLocal; }
   // respaldo: la partida tal como estaba al abrir el juego (una vez por sesión)
