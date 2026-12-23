@@ -1,7 +1,7 @@
 import { buildHuman, makeAnim, gameBones } from './human.js';
 import * as THREE from 'three';
 import * as SU from 'three/addons/utils/SkeletonUtils.js';
-import { R, rnd, pick, collide, pointBlocked, groundAt } from './util.js';
+import { R, rnd, pick, collide, pointBlocked, groundAt, rayBoxes } from './util.js';
 import { SAFE, rampAt } from './world.js';
 import { walkHeight, WORLD, inWater } from './terrain.js';
 import * as A from './audio.js';
@@ -225,7 +225,9 @@ const inSafe = (x, z, m = 0) => Math.abs(x - SAFE.x) < SAFE.r + m && Math.abs(z 
 // SAFE.active: fogata encendida (ya no aparecen zombies dentro); SAFE.fenced: cerca completa (no pueden entrar)
 export function validSpawn(x, z) { return Math.abs(x) < WORLD - 20 && Math.abs(z) < WORLD - 20 && !(SAFE.active && inSafe(x, z, 12)) && !inWater(x, z) && !pointBlocked(x, walkHeight(x, z) + 1, z); }
 
-const _q = new THREE.Quaternion(), _ax = new THREE.Vector3();
+const _q = new THREE.Quaternion(), _ax = new THREE.Vector3(), _lo = new THREE.Vector3(), _ld = new THREE.Vector3();
+// ¿hay una pared entre el zombie y el jugador? (para que no te peguen a través de muros)
+function wallBetween(zp, pp, d) { if (d < .45) return false; _lo.set(zp.x, zp.y + 1.2, zp.z); _ld.set(pp.x - zp.x, 0, pp.z - zp.z).normalize(); return rayBoxes(_lo, _ld, d) < d - .3; }
 export function updateZombies(dt, player, t, onHitPlayer) {
   const pp = player.pos; const pSafe = SAFE.fenced && inSafe(pp.x, pp.z, -1); screamCD -= dt;
   const pinG = roomAt(pp.x, pp.z, pp.y); // dónde estás tú (cuarto y piso)
@@ -273,13 +275,13 @@ export function updateZombies(dt, player, t, onHitPlayer) {
     }
     else { z.wanderT -= dt; if (z.wanderT < 0) { z.wanderT = R(3, 8); z.heading += R(-1.5, 1.5); z.idle = rnd() < .3; } target = z.heading; want = z.idle || still ? 0 : z.walkSpeed * .55; }
     // ---- ataque
-    if (z.state === 'chase' && d < 1.25 && Math.abs(dy) < 1.5) {
+    if (z.state === 'chase' && d < 1.25 && Math.abs(dy) < 1.5 && !wallBetween(zp, pp, d)) {
       want = 0; z.atkT -= dt;
       if (z.atkT <= 0 && z.atkPhase < 0) { z.atkPhase = 0; A.zombieAttack(zp); }
     }
     if (z.atkPhase >= 0) {
       z.atkPhase += dt;
-      if (z.atkPhase > .45 && !z.atkDone) { z.atkDone = true; if (d < 1.6 && Math.abs(dy) < 1.5 && !ps) onHitPlayer(z.mil ? 17 : z.kind === 'soldier' ? 12 : z.runner ? 8 : 10, z); else if (z.fenceAtk) A.fenceHit(zp); }
+      if (z.atkPhase > .45 && !z.atkDone) { z.atkDone = true; if (d < 1.6 && Math.abs(dy) < 1.5 && !ps && !wallBetween(zp, pp, d)) onHitPlayer(z.mil ? 17 : z.kind === 'soldier' ? 12 : z.runner ? 8 : 10, z); else if (z.fenceAtk) A.fenceHit(zp); }
       if (z.atkPhase > 1.0) { z.atkPhase = -1; z.atkDone = false; z.atkT = z.mil ? R(.25, .5) : R(.4, .8); }
     }
     if (z.flinch > 0) { z.flinch -= dt; want *= .2; }

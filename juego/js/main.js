@@ -318,7 +318,7 @@ T.initTerrain(scene, { quality: q0, models: gAnimals, hooks: {
   spawn: (x, z, mil) => { if (!dormant.some(d => Math.abs(d.x - x) < 1 && Math.abs(d.z - z) < 1)) dormant.push({ x, z, mil }); },
 } });
 // edificios del centro: infectados encerrados y la escotilla de la azotea
-const teleportTo = (x, y, z, msg) => { player.pos.set(x, y, z); player.vy = 0; player.vel.set(0, 0, 0); A.step(false, true); if (msg) toast(msg, 3.5); };
+const teleportTo = (x, y, z, msg) => { player.pos.set(x, y, z); player.vy = 0; fallTop = null; player.vel.set(0, 0, 0); A.step(false, true); if (msg) toast(msg, 3.5); };
 setBuildingHooks({
   spawn: (x, z) => { if (!dormant.some(d => Math.abs(d.x - x) < 1 && Math.abs(d.z - z) < 1)) dormant.push({ x, z }); },
   teleport: teleportTo,
@@ -517,9 +517,12 @@ function jump() {
   if (!player.alive || paused) return;
   if (D.cur) { D.horn(); return; }
   if (player.stance > 0) { setStance(0); return; }
-  if (player.pos.y > player.ground + .05) return;
-  player.vy = 4.6; A.step(false, !!indoorNow);
+  // si estás en el aire (o acabas de salir de una orilla) el salto queda guardado un instante y sale al tocar el suelo
+  if (player.pos.y > player.ground + .05 && coyote <= 0) { jumpBuf = .16; return; }
+  doJump();
 }
+let coyote = 0, jumpBuf = 0, fallTop = null;
+function doJump() { player.vy = 5.2; coyote = 0; jumpBuf = 0; fallTop = player.pos.y; A.step(false, !!indoorNow); }
 
 // ---------------------------------------------------------------- arma
 let reloading = 0, fireCD = 0, aimBlend = 0, recoil = 0, fireHold = 0, hitmT = 0;
@@ -636,23 +639,46 @@ function wearOut(k) {
   if (before >= 25 && player.dur[k] < 25) toast(`Tu ${w.name.toLowerCase()} está muy gastada. Repárala pronto con un kit.`, 3);
   if (player.dur[k] <= 0 && before > 0) toast(`¡Se rompió tu ${w.name.toLowerCase()}!`, 3);
 }
+// busca a quién pegarle: lo más cerca y más al frente de la cámara/personaje, al mismo nivel y sin pared de por medio
+const _mo = new THREE.Vector3(), _md = new THREE.Vector3();
+function meleeTarget(dirX, dirZ, range, cosMin) {
+  let best = null, bs = 1e9, raider = false;
+  const test = (p, r, isR) => {
+    const dx = p.x - player.pos.x, dz = p.z - player.pos.z, d = Math.hypot(dx, dz); if (d > range || Math.abs(p.y - player.pos.y) > 1.6) return;
+    const c = d < .5 ? 1 : (dx * dirX + dz * dirZ) / d; if (c < cosMin) return;
+    const sc = d * (1.6 - c); if (sc >= bs) return;
+    if (d > .6) { _mo.set(player.pos.x, player.pos.y + 1.15, player.pos.z); _md.set(dx / d, 0, dz / d); if (rayBoxes(_mo, _md, d) < d - .45) return; } // pared en medio
+    bs = sc; best = r; raider = isR;
+  };
+  for (const z of zombies) if (z.alive) test(z.obj.position, z, false);
+  for (const r of RA.raiders) if (r.alive) test(r.obj.position, r, true);
+  return best ? { t: best, raider } : null;
+}
+let swingTgt = null, swingDone = true;
 function swing() {
-  const w = WPN[player.weapon]; fireCD = w.cd; swingT = 0; A.swish();
-  setTimeout(() => {
-    if (!player.alive) return;
-    const f = new THREE.Vector3(Math.sin(player.heading), 0, Math.cos(player.heading)); let best = null, bd = 2.3, raider = false;
-    const test = (p, r, isR) => { const dx = p.x - player.pos.x, dz = p.z - player.pos.z, d = Math.hypot(dx, dz); if (d < bd && (dx * f.x + dz * f.z) / (d || 1) > .55) { bd = d; best = r; raider = isR; } };
-    for (const z of zombies) if (z.alive) test(z.obj.position, z, false);
-    for (const r of RA.raiders) if (r.alive) test(r.obj.position, r, true);
-    if (!best) return;
-    const head = Math.random() < (player.stance ? .2 : .35), p = best.obj.position.clone().setY(best.obj.position.y + (head ? 1.6 : 1.2));
-    A.slash(p); puff(p, 0x7a0a06, head ? 12 : 8, .2, 1.8, 6); hitmT = .25; $('hitm').classList.add('show'); noise(player.pos, 8);
-    groundSplat.add(new THREE.Vector3(p.x + f.x * .6, T.heightAt(p.x, p.z) + .05, p.z + f.z * .6), UPV, R(.5, 1));
-    const md = R(w.dmg[0], w.dmg[1]) * SKL.fx.melee(lv('fue')) * (dur(w.id) < 25 ? .75 : 1); xp('fue', 4); wearOut(w.id);
-    const killed = raider ? RA.hurtRaider(best, md, head, f) : damage(best, md, head, f);
-    if (killed) { addKill(); if (!raider) bloodDecal(best.obj.position.x + f.x * .8, best.obj.position.z + f.z * .8); }
-    updateHUD();
-  }, 170);
+  const w = WPN[player.weapon]; fireCD = w.cd; swingT = 0; swingDone = false; A.swish();
+  // ayuda al apuntar: si hay alguien cerca al frente de la cámara (o del personaje), el golpe gira hacia él
+  const cx = Math.sin(yaw), cz = Math.cos(yaw), hx = Math.sin(player.heading), hz = Math.cos(player.heading);
+  swingTgt = meleeTarget(cx, cz, 2.9, .2) || meleeTarget(hx, hz, 2.6, .35);
+  if (swingTgt) { const p = swingTgt.t.obj.position; player.heading = Math.atan2(p.x - player.pos.x, p.z - player.pos.z); }
+}
+// el golpe conecta a los 0.17 s del movimiento (en tiempo de juego: no pega con el juego en pausa)
+function swingHit() {
+  swingDone = true; if (!player.alive) return;
+  const w = WPN[player.weapon]; if (!w.melee) return;
+  const f = new THREE.Vector3(Math.sin(player.heading), 0, Math.cos(player.heading));
+  let tg = swingTgt && swingTgt.t.alive ? swingTgt : null;
+  if (tg) { const p = tg.t.obj.position, d = Math.hypot(p.x - player.pos.x, p.z - player.pos.z); if (d > 3.1) tg = null; } // se alejó demasiado
+  if (!tg) tg = meleeTarget(f.x, f.z, 2.4, .5);
+  swingTgt = null; if (!tg) return;
+  const best = tg.t, raider = tg.raider;
+  const head = Math.random() < (player.stance ? .2 : .35), p = best.obj.position.clone().setY(best.obj.position.y + (head ? 1.6 : 1.2));
+  A.slash(p); puff(p, 0x7a0a06, head ? 12 : 8, .2, 1.8, 6); hitmT = .25; $('hitm').classList.add('show'); noise(player.pos, 8);
+  groundSplat.add(new THREE.Vector3(p.x + f.x * .6, T.heightAt(p.x, p.z) + .05, p.z + f.z * .6), UPV, R(.5, 1));
+  const md = R(w.dmg[0], w.dmg[1]) * SKL.fx.melee(lv('fue')) * (dur(w.id) < 25 ? .75 : 1); xp('fue', 4); wearOut(w.id);
+  const killed = raider ? RA.hurtRaider(best, md, head, f) : damage(best, md, head, f);
+  if (killed) { addKill(); if (!raider) bloodDecal(best.obj.position.x + f.x * .8, best.obj.position.z + f.z * .8); }
+  updateHUD();
 }
 function addKill() { player.kills++; SHOP.kills(player.kills); }
 // cambiar de arma (solo las que ya tienes)
@@ -721,7 +747,7 @@ function use() {
     if (!player._drove) { player._drove = true; toast('Joystick: arriba acelera, abajo frena o reversa, a los lados giras. SALTAR toca el claxon (atrae zombies). USAR para bajarte. El motor hace ruido.', 6); }
   } else if (nearest.type === 'vexit') {
     const o = D.exit(); if (!o) { toast('No hay por dónde bajarte'); return; }
-    player.pos.set(o.x, Math.max(T.walkHeight(o.x, o.z), groundAt(o.x, o.z, player.pos.y + .5)), o.z); player.vy = 0; pg.visible = true; A.engine(-1);
+    player.pos.set(o.x, Math.max(T.walkHeight(o.x, o.z), groundAt(o.x, o.z, player.pos.y + .5)), o.z); player.vy = 0; fallTop = null; pg.visible = true; A.engine(-1);
   } else if (nearest.type === 'vfuel') {
     if (work) return; const v = nearest.v; if (player.stance) setStance(0);
     work = { kind: 'tend', dur: 2.5, t: 0, label: 'Echando gasolina', x: v.x, z: v.z, snd: 0, done: () => { const n = Math.min(player.mat.gasolina, Math.ceil((1 - v.fuel) / .25 - .01)); player.mat.gasolina -= n; D.refuel(v, n); toast(`Le echaste ${n} ${n === 1 ? 'bidón' : 'bidones'} de gasolina: ahora tiene ${Math.round(v.fuel * 100)}%.`, 3); } };
@@ -835,7 +861,7 @@ function wakeAtRefuge() {
   player.pack = {};
   if (Object.keys(lost).length && deathAt) setDrop({ x: deathAt.x, y: deathAt.y, z: deathAt.z, it: lost }); 
   gameMin += 6 * 60; player.alive = true; player.hp = 60; player.food = Math.max(player.food, 40); player.water = Math.max(player.water, 40); player.energy = Math.max(player.energy, 50); invulT = 5;
-  player.pos.set(SAFE.x + 3, 0, SAFE.z + 8); player.pos.y = T.walkHeight(player.pos.x, player.pos.z); player.vy = 0; T.updateTerrain(player.pos, 0, 0, true); updateBuildings(player.pos);
+  player.pos.set(SAFE.x + 3, 0, SAFE.z + 8); player.pos.y = T.walkHeight(player.pos.x, player.pos.z); player.vy = 0; fallTop = null; T.updateTerrain(player.pos, 0, 0, true); updateBuildings(player.pos);
   for (const z of zombies) if (z.alive && z.obj.position.distanceTo(player.pos) < 30) { z.alive = false; z.obj.visible = false; }
   $('sDead').classList.add('hide'); $('hud').classList.add('on'); clock.getDelta();
   toast(Object.keys(lost).length ? 'Otros sobrevivientes te trajeron al refugio. Tu mochila quedó donde caíste: está marcada en el mapa.' : 'Otros sobrevivientes te trajeron al refugio.', 5);
@@ -883,7 +909,7 @@ function continueGame(sv) {
   if (d.p.owned) { Object.assign(player.owned, d.p.owned); Object.assign(player.mags, d.p.mags); Object.assign(player.ammo, d.p.ammo); player.weapon = player.owned[d.p.weapon] ? d.p.weapon : 'pistol'; }
   else { player.owned.rifle = true; player.weapon = 'rifle'; player.mags.rifle = d.p.mag; player.ammo.rifle = d.p.reserve; } // partida de antes de las armas nuevas
   muzzleTip = gunMesh[player.weapon].userData.tip;
-  player.pos.set(d.p.x, Math.max(T.walkHeight(d.p.x, d.p.z), d.p.y || 0), d.p.z); player.vy = 0; T.updateTerrain(player.pos, 0, 0, true); updateBuildings(player.pos);
+  player.pos.set(d.p.x, Math.max(T.walkHeight(d.p.x, d.p.z), d.p.y || 0), d.p.z); player.vy = 0; fallTop = null; T.updateTerrain(player.pos, 0, 0, true); updateBuildings(player.pos);
   player.mat = SR.cleanMat(d.p.mat); SR.load(d.srch); D.load(d.veh); BS.load(d.base); RS.load(d.rescue); pg.visible = true; player.inv = { meat: 0, cooked: 0, ...player.inv };
   for (const i of d.taken) { const it = items[i]; if (it && i < NCITY && !it.taken) { it.taken = true; scene.remove(it.mesh); } }
   player.dur = { ...(d.p.dur || {}) }; player.pack = { ...(d.p.pack || {}) }; player.inv = { kit: 0, ...player.inv };
@@ -1207,10 +1233,22 @@ function frame() {
   // salto y gravedad; terreno, puente y cosas bajas (bancas, cajas, barreras)
   player.ground = Math.max(groundAt(player.pos.x, player.pos.z, player.pos.y + stepH - .05), T.walkHeight(player.pos.x, player.pos.z), rampAt(player.pos.x, player.pos.z, player.pos.y));
   if (player.vy === 0 && player.pos.y > player.ground && player.pos.y - player.ground < .45) player.pos.y = player.ground; // bajando una pendiente
-  if (player.vy !== 0 || player.pos.y > player.ground) { player.vy -= 12 * dt; player.pos.y += player.vy * dt; if (player.pos.y <= player.ground) { if (player.vy < -3) A.step(true, !!indoorNow); if (player.vy < -11.5) hitPlayer(Math.round((-player.vy - 10.5) * 7), 'fall'); player.pos.y = player.ground; player.vy = 0; } }
-  else player.pos.y = player.ground;
+  // gravedad firme: sube rápido y cae más rápido (salto de la misma altura que antes, ~0.9 m, pero menos 'flotado')
+  if (player.vy !== 0 || player.pos.y > player.ground) {
+    if (fallTop === null || player.pos.y > fallTop) fallTop = player.pos.y;
+    player.vy -= (player.vy > 0 ? 15 : 21) * dt; if (player.vy < -30) player.vy = -30; player.pos.y += player.vy * dt;
+    if (player.pos.y <= player.ground) {
+      // golpe al caer según la altura de la caída (mismas alturas que antes: duele desde ~5.5 m)
+      const h = Math.max(0, fallTop - player.ground), vEq = Math.sqrt(24 * h);
+      if (vEq > 3) A.step(true, !!indoorNow); if (vEq > 11.5) hitPlayer(Math.round((vEq - 10.5) * 7), 'fall');
+      player.pos.y = player.ground; player.vy = 0; fallTop = null; coyote = .12;
+      if (jumpBuf > 0 && alive && !D.cur && player.stance === 0) doJump();
+    }
+  }
+  else { player.pos.y = player.ground; fallTop = null; coyote = .12; }
+  coyote = Math.max(0, coyote - dt); jumpBuf = Math.max(0, jumpBuf - dt);
   // manejando: el carro se mueve con el joystick y el jugador va sentado adentro
-  if (D.cur) { D.drive(dt, alive ? -my : 0, alive ? mx : 0); D.seat(player.pos); player.vel.set(0, 0, 0); player.vy = 0; player.ground = player.pos.y; }
+  if (D.cur) { D.drive(dt, alive ? -my : 0, alive ? mx : 0); D.seat(player.pos); player.vel.set(0, 0, 0); player.vy = 0; player.ground = player.pos.y; fallTop = null; }
   D.update(player.pos.x, player.pos.z);
   if ((vhudT -= dt) <= 0) { vhudT = .15; const v = D.cur, hud = $('hud'); if (!!v !== hud.classList.contains('driving')) { hud.classList.toggle('driving', !!v); const jb = document.querySelector('[data-b=jump]'); if (jb) jb.lastChild.textContent = v ? 'CLAXON' : 'BRINCAR'; }
     if (v) { $('vSpd').textContent = Math.round(Math.abs(v.speed) * 3.6); const f = $('vFuel'); f.querySelector('i').style.setProperty('--f', Math.round(v.fuel * 100) + '%'); f.classList.toggle('low', v.fuel < .15); const e = $('vEng'); e.textContent = v.hp <= 0 ? 'DESCOMPUESTO' : 'MOTOR ' + Math.round(v.hp) + '%'; e.classList.toggle('bad', v.hp < 35); } }
@@ -1219,6 +1257,7 @@ function frame() {
   // orientación del personaje
   let targetH = player.heading;
   if (aiming) targetH = yaw; else if (hs > .3) targetH = Math.atan2(player.vel.x, player.vel.z);
+  if (swingT >= 0 && swingT < .3) targetH = player.heading; // durante el golpe mantiene la dirección del machetazo
   if (work && work.x !== null) targetH = Math.atan2(work.x - player.pos.x, work.z - player.pos.z);
   let dh = ((targetH - player.heading + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
   if (alive) player.heading += dh * Math.min(1, dt * (aiming ? 18 : 10));
@@ -1362,7 +1401,7 @@ function frame() {
   // ---- disparo
   fireCD -= dt; fireHold -= dt;
   if (alive && !D.cur && (input.fire || kFire) && fireCD <= 0 && (aimBlend > .55 || WPN[player.weapon].melee)) shoot();
-  if (swingT >= 0) { swingT += dt; if (swingT > .45) swingT = -1; }
+  if (swingT >= 0) { swingT += dt; if (!swingDone && swingT >= .17) swingHit(); if (swingT > .45) swingT = -1; }
   if (reloading > 0) { reloading -= dt; if (reloading <= 0) { const n = Math.min(WPN[player.weapon].mag - player.mag, player.reserve); player.mag += n; player.reserve -= n; updateHUD(); } }
   muzzleLight.intensity = damp(muzzleLight.intensity, 0, 40, dt); if (muzzleLight.intensity < 2) flashSpr.visible = false;
   for (let i = tracers.length - 1; i >= 0; i--) { const tr = tracers[i]; tr.t -= dt; tr.l.material.opacity = Math.max(0, tr.t / .06); if (tr.t <= 0) { scene.remove(tr.l); tr.l.geometry.dispose(); tr.l.material.dispose(); tracers.splice(i, 1); } }
@@ -1507,7 +1546,7 @@ resize();
 function devGo(x, z, tx, tz, msg) {
   if (!started || !player.alive) { toast('Primero entra a tu partida y luego abre el menú de pruebas.', 3); return; }
   paused && setPause(false); if (D.cur) { D.forceExit(); pg.visible = true; A.engine(-1); }
-  player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; T.updateTerrain(player.pos, 0, 0, true); updateBuildings(player.pos);
+  player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; fallTop = null; T.updateTerrain(player.pos, 0, 0, true); updateBuildings(player.pos);
   if (tx !== undefined) yaw = Math.atan2(tx - x, tz - z); pitch = -.08; if (msg) toast(msg, 4);
 }
 function devNear(c, d = 9, msg) { // aparece a unos metros de un carro, mirándolo
@@ -1612,6 +1651,6 @@ function devActions() {
     ]],
   ].map(([t, l]) => [t, l.map(([n, f]) => [n, unpause(f)])]);
 }
-window.GAME = { D, RS, BS, SHOP, DOG, setOutfit, regenWorld, devActions, setAge: d => { devAge = d; setWorldAge(d); }, W, setRain, ZMOD, T, RA, WPN, switchWeapon, giveWeapon, swing, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys, PB, C, SZ, setGameMin: m => gameMin = m, getWork: () => work, use, nearest: () => nearest, SR, writeSave, ACCT, UIX, saveBody, loaded: () => loaded, prefs: () => PREFS, v25: { die, take, packW, packCap, atRefuge, drop: () => drop, setDrop, placeCache, cache: () => cacheMesh, shopMarks, paintBag, lastCar: c => lastCar = c, flash } };
+window.GAME = { D, RS, BS, SHOP, DOG, setOutfit, regenWorld, devActions, setAge: d => { devAge = d; setWorldAge(d); }, W, setRain, ZMOD, T, RA, WPN, switchWeapon, giveWeapon, swing, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; fallTop = null; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys, PB, C, SZ, setGameMin: m => gameMin = m, getWork: () => work, use, nearest: () => nearest, SR, writeSave, ACCT, UIX, saveBody, loaded: () => loaded, prefs: () => PREFS, v25: { die, take, packW, packCap, atRefuge, drop: () => drop, setDrop, placeCache, cache: () => cacheMesh, shopMarks, paintBag, lastCar: c => lastCar = c, flash } };
 window.READY = true;
 frame();
