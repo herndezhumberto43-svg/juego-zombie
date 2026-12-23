@@ -1149,23 +1149,31 @@ function updateAnimal(a, pp, dt) {
 }
 
 // ---------------------------------------------------------------- mapa del mundo (para el mapa completo y el minimapa)
-export function worldMapCanvas(N = 384) {
-  const cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d'); const img = g.createImageData(N, N); const S = 2 * WORLD;
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const x = (i + .5) / N * S - WORLD, z = (j + .5) / N * S - WORLD; const h = heightAt(x, z); groundColor(x, z, h, _c);
+// colores del mapa para un rectángulo del mundo (x0,z0 esquina, span de lado), filas j0..j1
+function mapRows(img, N, x0, z0, span, j0, j1) {
+  for (let j = j0; j < j1; j++) for (let i = 0; i < N; i++) {
+    const x = x0 + (i + .5) / N * span, z = z0 + (j + .5) / N * span; const h = heightAt(x, z); groundColor(x, z, h, _c);
     const sh = (heightAt(x + 12, z - 12) - h) * .015; let r = _c.r * .9 - sh, gg = _c.g * .9 - sh, b = _c.b * .9 - sh;
     if (forestDensity(x, z) > .6) { r *= .7; gg *= .78; b *= .7; }
     if (h < WATER_Y - .05) { r = .2; gg = .36; b = .45; }
     if (inCity(x, z, 9)) { r = .3; gg = .31; b = .3; }
     const k = (j * N + i) * 4; img.data[k] = Math.max(0, Math.min(255, r * 255)); img.data[k + 1] = Math.max(0, Math.min(255, gg * 255)); img.data[k + 2] = Math.max(0, Math.min(255, b * 255)); img.data[k + 3] = 255;
   }
-  g.putImageData(img, 0, 0);
-  const P2 = (x, z) => [(x + WORLD) / S * N, (z + WORLD) / S * N];
-  for (const r of ROADS) { g.strokeStyle = r.dirt ? '#8a7458' : '#2e2f30'; g.lineWidth = r.dirt ? 1.2 : 2.2; g.beginPath(); r.pts.forEach((p, i) => i ? g.lineTo(...P2(...p)) : g.moveTo(...P2(...p))); g.stroke(); }
-  g.fillStyle = '#3a3b3c'; { const [a, b] = P2(AIR.x - AIR.len / 2, AIR.z - AIR.w / 2); g.fillRect(a, b, AIR.len / S * N, Math.max(2, AIR.w / S * N)); }
-  g.strokeStyle = '#c9c49a'; g.lineWidth = 1; { const [a, b] = P2(BASE.x - BASE.w / 2, BASE.z - BASE.d / 2); g.strokeRect(a, b, BASE.w / S * N, BASE.d / S * N); }
-  for (const p of POIS) if (p.type === 'farm') { const [a, b] = P2(p.x, p.z); g.fillStyle = '#8a2a1e'; g.fillRect(a - 2, b - 2, 4, 4); }
-  return cv;
+}
+// mapa en partes: se pinta unas filas por cuadro para no trabar el juego. Las carreteras se dibujan aparte, en vector, para que se vean nítidas.
+export function mapPainter(N, x0, z0, span) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d'); const img = g.createImageData(N, N); let j = 0;
+  return { canvas: cv, x0, z0, span, get done() { return j >= N; },
+    step(rows) { if (j >= N) return true; const j1 = Math.min(N, j + rows); mapRows(img, N, x0, z0, span, j, j1); j = j1; if (j >= N) g.putImageData(img, 0, 0); return j >= N; } };
+}
+export function worldMapCanvas(N = 384) { const p = mapPainter(N, -WORLD, -WORLD, 2 * WORLD); p.step(N); return p.canvas; }
+// carreteras, aeropuerto, base y granjas en vector (g ya trae la transformación del mundo; u = unidades del mundo por pixel)
+export function drawMapVectors(g, u) {
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const r of ROADS) { g.strokeStyle = r.dirt ? '#8a7458' : '#2e2f30'; g.lineWidth = Math.max((r.w || 8) * (r.dirt ? .8 : 1), (r.dirt ? 1.3 : 2.2) * u); g.beginPath(); r.pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); }
+  g.fillStyle = '#3a3b3c'; g.fillRect(AIR.x - AIR.len / 2, AIR.z - AIR.w / 2, AIR.len, Math.max(AIR.w, 2 * u));
+  g.strokeStyle = '#c9c49a'; g.lineWidth = 1.2 * u; g.strokeRect(BASE.x - BASE.w / 2, BASE.z - BASE.d / 2, BASE.w, BASE.d);
+  g.fillStyle = '#8a2a1e'; for (const p of POIS) if (p.type === 'farm') g.fillRect(p.x - Math.max(10, 2 * u), p.z - Math.max(10, 2 * u), Math.max(20, 4 * u), Math.max(20, 4 * u));
 }
 export const LABELS = [
   ['Ciudad', 0, 0], ['Granjas del Sur', 100, 1900], ['Bosque Viejo', -2100, -250], ['Lago Azul', LAKE.x, LAKE.z], ['Río Claro', 1330, 1300],

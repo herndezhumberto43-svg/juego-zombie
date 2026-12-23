@@ -324,7 +324,29 @@ setBuildingHooks({
   teleport: teleportTo,
 });
 T.buildCitySilhouette(blocks);
-const worldMap = T.worldMapCanvas(isTouch ? 320 : 400);
+const worldMap = T.worldMapCanvas(isTouch ? 256 : 320); // mapa rápido para arrancar
+// mapa nítido: uno grande de todo el mundo y uno de detalle alrededor del jugador, pintados poco a poco
+const mapHi = T.mapPainter(isTouch ? 640 : 900, -T.WORLD, -T.WORLD, 2 * T.WORLD);
+let mapLoc = null, mapLocNext = null, mapView = null, mapViewNext = null; const LOC_SPAN = 700, LOC_N = isTouch ? 320 : 420;
+function stepFor(pt, ms) { const t0 = performance.now(); let done = false; do done = pt.step(4); while (!done && performance.now() - t0 < ms); return done; } // pinta filas hasta gastar ms milisegundos
+function mapTick() {
+  const px = player.pos.x, pz = player.pos.z;
+  if (!mapLocNext && (!mapLoc || Math.abs(px - (mapLoc.x0 + LOC_SPAN / 2)) > LOC_SPAN * .28 || Math.abs(pz - (mapLoc.z0 + LOC_SPAN / 2)) > LOC_SPAN * .28)) mapLocNext = T.mapPainter(LOC_N, Math.round(px - LOC_SPAN / 2), Math.round(pz - LOC_SPAN / 2), LOC_SPAN);
+  if (mapOpen && mapMode === 'world') { // al acercar el mapa grande, pinta en detalle lo que estás viendo
+    const G = mapGeom(), span = Math.max(G.w, G.h) * G.dpr / G.k * 1.3, need = span / (isTouch ? 420 : 560);
+    const ok = t => t && t.span / t.canvas.width <= need * 1.6 && Math.abs(G.v.cx - (t.x0 + t.span / 2)) < t.span * .2 && Math.abs(G.v.cz - (t.z0 + t.span / 2)) < t.span * .2;
+    if (2 * T.WORLD / mapHi.canvas.width > need * 1.6 && !ok(mapView) && !ok(mapLoc) && !(mapViewNext && ok(mapViewNext))) mapViewNext = T.mapPainter(isTouch ? 420 : 560, Math.round(G.v.cx - span / 2), Math.round(G.v.cz - span / 2), Math.round(span));
+    if (mapViewNext) { if (stepFor(mapViewNext, 14)) { mapView = mapViewNext; mapViewNext = null; mapRedraw(); } return; }
+  }
+  if (mapLocNext) { if (stepFor(mapLocNext, mapOpen || !mapLoc ? 14 : 5)) { mapLoc = mapLocNext; mapLocNext = null; mapRedraw(); } }
+  else if (!mapHi.done && stepFor(mapHi, mapOpen ? 10 : 2.5)) mapRedraw();
+}
+window.__mapFlush = () => { for (let i = 0; i < 2; i++) { mapTick(); if (mapLocNext) { mapLocNext.step(1e9); mapLoc = mapLocNext; mapLocNext = null; } } mapHi.step(1e9); }; // solo pruebas
+function mapBase(g) {
+  g.drawImage(mapHi.done ? mapHi.canvas : worldMap, -T.WORLD, -T.WORLD, 2 * T.WORLD, 2 * T.WORLD);
+  const tiles = [mapLoc, mapView].filter(Boolean).sort((a, b) => b.span / b.canvas.width - a.span / a.canvas.width); // el más detallado encima
+  for (const q of tiles) g.drawImage(q.canvas, q.x0, q.z0, q.span, q.span);
+}
 T.updateTerrain(new THREE.Vector3(SAFE.x, 0, SAFE.z), 0, 0, true);
 let zoneNow = null;
 // colonia: misión de la zona segura y sobrevivientes
@@ -592,6 +614,7 @@ function pollPad(dt) {
     if (hit(0)) menuOk(); if (hit(1)) menuBack();
     if (hit(9) && started && player.alive) { if (mapOpen) setMap(false); else setPause(!paused); }
     if (mapOpen && hit(8)) setMap(false);
+    if (mapOpen && (rx || ry || val(7) > .1 || val(6) > .1)) { if (rx || ry) mapPan(-rx * dt * 700, -ry * dt * 700); const zf = val(7) - val(6); if (Math.abs(zf) > .1) { const G = mapGeom(); mapZoomAt(Math.exp(zf * dt * 2.2), G.w / 2, G.h / 2); } }
     return;
   }
   // jugando
@@ -1189,8 +1212,8 @@ if ('serviceWorker' in navigator && (location.hostname.endsWith('github.io') || 
 // mapa completo: tocar el minimapa
 let mapOpen = false;
 let mapMode = 'city';
-function setMapMode(m) { mapMode = m; $('bigmap').classList.toggle('world', m === 'world'); $('bMapWorld').classList.toggle('on', m === 'world'); $('bMapCity').classList.toggle('on', m === 'city'); $('mapTitle').textContent = m === 'world' ? 'MAPA DEL MUNDO' : 'MAPA DE LA CIUDAD'; if (mapOpen) drawBigMap(); }
-function setMap(o) { if (!player.alive) return; mapOpen = o; paused = o; if (o) setMapMode(T.inCity(player.pos.x, player.pos.z, 20) ? 'city' : 'world'); $('bigmap').classList.toggle('hide', !o); if (o) drawBigMap(); }
+function setMapMode(m) { mapMode = m; $('bigmap').classList.toggle('world', m === 'world'); $('bMapWorld').classList.toggle('on', m === 'world'); $('bMapCity').classList.toggle('on', m === 'city'); $('mapTitle').textContent = m === 'world' ? 'MAPA DEL MUNDO' : 'MAPA DE LA CIUDAD'; mapClamp(); if (mapOpen) drawBigMap(); }
+function setMap(o) { if (!player.alive) return; mapOpen = o; paused = o; if (o) { for (const m of ['world', 'city']) { const v = MAPV[m]; v.z = m === 'world' ? 2 : 1.4; v.cx = player.pos.x; v.cz = player.pos.z; } setMapMode(T.inCity(player.pos.x, player.pos.z, 20) ? 'city' : 'world'); mapClamp(); } $('bigmap').classList.toggle('hide', !o); if (o) { drawBigMap(); requestAnimationFrame(drawBigMap); } }
 $('bMapWorld').addEventListener('click', () => setMapMode('world'));
 $('bMapCity').addEventListener('click', () => setMapMode('city'));
 $('mmBtn').addEventListener('click', () => started && setMap(true));
@@ -1206,7 +1229,7 @@ const mm = $('mm'), mg = mm.getContext('2d');
 function drawMinimap() {
   const W = 300, s = 1.6; mg.save(); mg.fillStyle = '#2a2f2a'; mg.fillRect(0, 0, W, W);
   mg.translate(W / 2, W / 2); mg.rotate(yaw - Math.PI); mg.scale(s, s); mg.translate(-player.pos.x, -player.pos.z);
-  mg.drawImage(worldMap, -T.WORLD, -T.WORLD, 2 * T.WORLD, 2 * T.WORLD);
+  mg.imageSmoothingEnabled = true; mapBase(mg); T.drawMapVectors(mg, 1 / s);
   mg.fillStyle = '#5c5e5c';
   for (let i = -HALF; i <= HALF; i += GRID) { mg.fillRect(-HALF - 9, i - ROAD / 2, 2 * HALF + 18, ROAD); mg.fillRect(i - ROAD / 2, -HALF - 9, ROAD, 2 * HALF + 18); }
   mg.fillStyle = SAFE.active ? 'rgba(120,200,110,.55)' : 'rgba(255,190,90,.28)'; mg.fillRect(SAFE.x - SAFE.r, SAFE.z - SAFE.r, SAFE.r * 2, SAFE.r * 2);
@@ -1236,47 +1259,86 @@ function shopMarks() {
 }
 function markX(g, m, r, w) { g.strokeStyle = m.c; g.lineWidth = w; g.beginPath(); g.moveTo(m.x - r, m.z - r); g.lineTo(m.x + r, m.z + r); g.moveTo(m.x + r, m.z - r); g.lineTo(m.x - r, m.z + r); g.stroke(); }
 const bm = $('bm'), bg = bm.getContext('2d');
-function drawBigMap() {
-  const box = bm.parentElement.getBoundingClientRect(); const S = Math.floor(Math.min(box.width, box.height)); const dpr = Math.min(2, devicePixelRatio || 1);
-  bm.width = bm.height = S * dpr; bm.style.width = bm.style.height = S + 'px';
-  if (mapMode === 'world') return drawWorldMap(S * dpr, dpr);
-  const E = HALF + 30, k = S * dpr / (2 * E); bg.setTransform(k, 0, 0, k, E * k, E * k);
-  bg.fillStyle = '#3d4a36'; bg.fillRect(-E, -E, 2 * E, 2 * E);
-  bg.fillStyle = '#5a5c5a'; for (let i = -HALF; i <= HALF; i += GRID) { bg.fillRect(-HALF - 9, i - ROAD / 2, 2 * HALF + 18, ROAD); bg.fillRect(i - ROAD / 2, -HALF - 9, ROAD, 2 * HALF + 18); }
-  bg.fillStyle = '#6a8a4a'; bg.fillRect(PARK.x - 46, PARK.z - 46, 92, 92);
-  const colB = { b: '#86817a', o: '#c9b37a', h: '#a8906e', s: '#c98a5a' };
-  for (const b of blocks) { bg.fillStyle = colB[b.t]; bg.fillRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d); }
-  bg.fillStyle = SAFE.active ? 'rgba(120,210,110,.55)' : 'rgba(255,190,90,.3)'; bg.fillRect(SAFE.x - SAFE.r, SAFE.z - SAFE.r, SAFE.r * 2, SAFE.r * 2);
-  bg.strokeStyle = SAFE.active ? '#9ae08a' : '#ffbe5a'; bg.lineWidth = 2; if (!SAFE.fenced) bg.setLineDash([6, 5]); bg.strokeRect(SAFE.x - SAFE.r, SAFE.z - SAFE.r, SAFE.r * 2, SAFE.r * 2); bg.setLineDash([]);
-  for (const s of C.survivors) if (!s.hidden) { bg.fillStyle = s.state === 'pending' ? '#ffd23a' : '#9ae08a'; bg.beginPath(); bg.arc(s.obj.position.x, s.obj.position.z, s.state === 'pending' ? 7 : 3.5, 0, 7); bg.fill(); if (s.state === 'pending') { bg.fillStyle = '#1a1208'; bg.font = '900 10px system-ui'; bg.textAlign = 'center'; bg.fillText('!', s.obj.position.x, s.obj.position.z + 3.5); } }
-  bg.fillStyle = '#ff9a3a'; for (const f of fires) { bg.beginPath(); bg.arc(f.x, f.z, 5, 0, 7); bg.fill(); }
-  bg.fillStyle = '#ffd36a'; for (const it of items) if (!it.taken && Math.hypot(it.x - player.pos.x, it.z - player.pos.z) < 90) bg.fillRect(it.x - 2, it.z - 2, 4, 4);
-  bg.fillStyle = '#ff4a3a'; for (const z of zombies) if (z.alive && z.obj.position.distanceTo(player.pos) < 80) { bg.beginPath(); bg.arc(z.obj.position.x, z.obj.position.z, 2.6, 0, 7); bg.fill(); }
-  for (const m of shopMarks()) { bg.fillStyle = m.c; if (m.k === 'nose') bg.fillRect(m.x - 2, m.z - 2, 4, 4); else markX(bg, m, 6, 2.4); }
-  // jugador: flecha hacia donde mira la cámara
-  bg.save(); bg.translate(player.pos.x, player.pos.z); bg.rotate(Math.PI - yaw); bg.fillStyle = '#fff'; bg.strokeStyle = '#000'; bg.lineWidth = 1.5;
-  bg.beginPath(); bg.moveTo(0, -11); bg.lineTo(-7, 8); bg.lineTo(0, 4); bg.lineTo(7, 8); bg.closePath(); bg.fill(); bg.stroke(); bg.restore();
-  bg.setTransform(1, 0, 0, 1, 0, 0);
+// vista del mapa grande: centro (cx,cz) y acercamiento z por modo; se mueve con el dedo, se acerca con dos dedos, rueda o botones
+const MAPV = { world: { cx: 0, cz: 0, z: 1, E: () => T.WORLD, zmax: 12 }, city: { cx: 0, cz: 0, z: 1, E: () => HALF + 30, zmax: 6 } };
+let mapDraw = 0, mapFling = null;
+function mapGeom() {
+  const box = bm.parentElement.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1), w = Math.max(50, Math.floor(box.width)), h = Math.max(50, Math.floor(box.height));
+  const v = MAPV[mapMode], E = v.E(), k0 = Math.min(w, h) * dpr / (2 * E); return { w, h, dpr, v, E, k: k0 * v.z, k0 };
 }
-
-function drawWorldMap(S, dpr) {
-  const W = T.WORLD, k = S / (2 * W), P = (x, z) => [(x + W) * k, (z + W) * k];
-  bg.setTransform(1, 0, 0, 1, 0, 0); bg.imageSmoothingEnabled = true; bg.drawImage(worldMap, 0, 0, S, S);
-  // la ciudad con sus calles
-  bg.fillStyle = '#5a5c5a'; for (let i = -HALF; i <= HALF; i += GRID) { const [a, b] = P(-HALF - 9, i - ROAD / 2); bg.fillRect(a, b, (2 * HALF + 18) * k, Math.max(1, ROAD * k)); const [c, d] = P(i - ROAD / 2, -HALF - 9); bg.fillRect(c, d, Math.max(1, ROAD * k), (2 * HALF + 18) * k); }
-  { const [a, b] = P(SAFE.x - SAFE.r, SAFE.z - SAFE.r); bg.fillStyle = SAFE.active ? 'rgba(120,210,110,.8)' : 'rgba(255,190,90,.8)'; bg.fillRect(a, b, SAFE.r * 2 * k, SAFE.r * 2 * k); }
-  for (const m of [...C.markers(), ...RS.markers()]) if (m.kind === 'help') { const [a, b] = P(m.x, m.z); bg.fillStyle = '#ffd23a'; bg.beginPath(); bg.arc(a, b, 5 * dpr, 0, 7); bg.fill(); }
-  // peligro
-  { const [a, b] = P(T.BASE.x, T.BASE.z); bg.strokeStyle = 'rgba(224,80,64,.9)'; bg.lineWidth = 2 * dpr; bg.beginPath(); bg.arc(a, b, 200 * k, 0, 7); bg.stroke(); }
-  bg.fillStyle = '#ff9a3a'; for (const f of fires) { const [a, b] = P(f.x, f.z); bg.beginPath(); bg.arc(a, b, 2.2 * dpr, 0, 7); bg.fill(); }
-  bg.fillStyle = '#ff4a3a'; for (const z of zombies) if (z.alive) { const [a, b] = P(z.obj.position.x, z.obj.position.z); bg.beginPath(); bg.arc(a, b, 1.6 * dpr, 0, 7); bg.fill(); }
-  for (const m of shopMarks()) if (m.k !== 'nose') { const [a, b] = P(m.x, m.z); bg.fillStyle = m.c; markX(bg, { x: a, z: b, c: m.c }, 5 * dpr, 2 * dpr); }
+function mapClamp() { const v = MAPV[mapMode], E = v.E(); v.z = clamp(v.z, 1, v.zmax); v.cx = clamp(v.cx, -E, E); v.cz = clamp(v.cz, -E, E); }
+function mapRedraw() { if (!mapOpen || mapDraw) return; mapDraw = requestAnimationFrame(() => { mapDraw = 0; drawBigMap(); }); }
+// acercar o alejar dejando fijo el punto bajo (sx,sy) (pixeles CSS dentro del canvas)
+function mapZoomAt(f, sx, sy) {
+  const G = mapGeom(), v = G.v, wx = v.cx + (sx - G.w / 2) * G.dpr / G.k, wz = v.cz + (sy - G.h / 2) * G.dpr / G.k;
+  v.z = clamp(v.z * f, 1, v.zmax); const k = G.k0 * v.z; v.cx = wx - (sx - G.w / 2) * G.dpr / k; v.cz = wz - (sy - G.h / 2) * G.dpr / k; mapClamp(); mapRedraw();
+}
+function mapPan(dx, dy) { const G = mapGeom(); G.v.cx -= dx * G.dpr / G.k; G.v.cz -= dy * G.dpr / G.k; mapClamp(); mapRedraw(); }
+function mapCenter() { const v = MAPV[mapMode]; v.cx = player.pos.x; v.cz = player.pos.z; if (v.z < 2.5) v.z = mapMode === 'world' ? 4 : 2.5; mapClamp(); mapRedraw(); }
+{ // gestos: 1 dedo mueve (1:1, con inercia al soltar), 2 dedos acercan, doble toque acerca
+  const pts = new Map(); let last = null, vel = [0, 0], lastT = 0, tapT = 0;
+  const rel = e => { const r = bm.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const pair = () => { const [a, b] = [...pts.values()]; return { m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1 }; };
+  bm.addEventListener('pointerdown', e => {
+    e.preventDefault(); bm.setPointerCapture?.(e.pointerId); if (mapFling) { cancelAnimationFrame(mapFling); mapFling = null; }
+    pts.set(e.pointerId, rel(e)); vel = [0, 0]; lastT = performance.now();
+    if (pts.size === 1) { const now = performance.now(); if (now - tapT < 300) { const [x, y] = rel(e); mapZoomAt(2, x, y); tapT = 0; } else tapT = now; last = rel(e); }
+    else if (pts.size === 2) last = pair();
+  });
+  bm.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, rel(e)); const now = performance.now(), dt = Math.max(1, now - lastT); lastT = now;
+    if (pts.size === 1 && last && !last.m) { const p = rel(e), dx = p[0] - last[0], dy = p[1] - last[1]; if (Math.abs(dx) + Math.abs(dy) > 3) tapT = 0; mapPan(dx, dy); vel = [dx / dt * .6 + vel[0] * .4, dy / dt * .6 + vel[1] * .4]; last = p; }
+    else if (pts.size >= 2 && last && last.m) { const q = pair(); mapPan(q.m[0] - last.m[0], q.m[1] - last.m[1]); mapZoomAt(q.d / last.d, q.m[0], q.m[1]); last = q; vel = [0, 0]; }
+  });
+  const up = e => {
+    if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId);
+    if (pts.size === 1) { last = [...pts.values()][0]; vel = [0, 0]; return; }
+    if (pts.size) return; last = null;
+    if (performance.now() - lastT > 80 || Math.hypot(vel[0], vel[1]) < .15 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let pt = performance.now(); const go = now => { const d = Math.min(40, now - pt); pt = now; vel = vel.map(x => x * Math.exp(-d / 220)); mapPan(vel[0] * d, vel[1] * d); mapFling = Math.hypot(vel[0], vel[1]) > .02 ? requestAnimationFrame(go) : null; };
+    mapFling = requestAnimationFrame(go);
+  };
+  bm.addEventListener('pointerup', up); bm.addEventListener('pointercancel', up);
+  bm.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = rel(e); mapZoomAt(Math.exp(-e.deltaY * (e.deltaMode ? .05 : .0016)), x, y); }, { passive: false });
+  $('bMapIn').addEventListener('click', () => { const G = mapGeom(); mapZoomAt(1.6, G.w / 2, G.h / 2); });
+  $('bMapOut').addEventListener('click', () => { const G = mapGeom(); mapZoomAt(1 / 1.6, G.w / 2, G.h / 2); });
+  $('bMapMe').addEventListener('click', mapCenter);
+  addEventListener('resize', mapRedraw);
+}
+function drawBigMap() {
+  const G = mapGeom(), { w, h, dpr, v, k } = G, CW = w * dpr, CH = h * dpr;
+  if (bm.width !== CW || bm.height !== CH) { bm.width = CW; bm.height = CH; bm.style.width = w + 'px'; bm.style.height = h + 'px'; }
+  const ox = CW / 2 - v.cx * k, oz = CH / 2 - v.cz * k, P = (x, z) => [x * k + ox, z * k + oz], u = dpr / k; // u: unidades del mundo por pixel CSS
+  bg.setTransform(1, 0, 0, 1, 0, 0); bg.fillStyle = '#1d211c'; bg.fillRect(0, 0, CW, CH);
+  bg.setTransform(k, 0, 0, k, ox, oz); bg.imageSmoothingEnabled = true; bg.imageSmoothingQuality = 'high';
+  mapBase(bg); T.drawMapVectors(bg, u);
+  // la ciudad: calles y manzanas (se ven al acercar)
+  bg.fillStyle = '#5a5c5a'; for (let i = -HALF; i <= HALF; i += GRID) { bg.fillRect(-HALF - 9, i - ROAD / 2, 2 * HALF + 18, Math.max(ROAD, u)); bg.fillRect(i - ROAD / 2, -HALF - 9, Math.max(ROAD, u), 2 * HALF + 18); }
+  if (mapMode === 'city' || k > .5 * dpr) {
+    bg.fillStyle = '#6a8a4a'; bg.fillRect(PARK.x - 46, PARK.z - 46, 92, 92);
+    const colB = { b: '#86817a', o: '#c9b37a', h: '#a8906e', s: '#c98a5a' }; for (const b of blocks) { bg.fillStyle = colB[b.t]; bg.fillRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d); }
+  }
+  bg.fillStyle = SAFE.active ? 'rgba(120,210,110,.55)' : 'rgba(255,190,90,.35)'; bg.fillRect(SAFE.x - SAFE.r, SAFE.z - SAFE.r, SAFE.r * 2, SAFE.r * 2);
+  bg.strokeStyle = SAFE.active ? '#9ae08a' : '#ffbe5a'; bg.lineWidth = 2 * u; if (!SAFE.fenced) bg.setLineDash([6 * u, 5 * u]); bg.strokeRect(SAFE.x - SAFE.r, SAFE.z - SAFE.r, SAFE.r * 2, SAFE.r * 2); bg.setLineDash([]);
+  if (mapMode === 'world') { bg.strokeStyle = 'rgba(224,80,64,.9)'; bg.lineWidth = 2 * u; bg.beginPath(); bg.arc(T.BASE.x, T.BASE.z, 200, 0, 7); bg.stroke(); }
+  // marcas: siempre del mismo tamaño en pantalla
+  bg.setTransform(1, 0, 0, 1, 0, 0); const r = q => q * dpr, dot = (x, z, rad, c) => { const [a, b] = P(x, z); if (a < -20 || b < -20 || a > CW + 20 || b > CH + 20) return; bg.fillStyle = c; bg.beginPath(); bg.arc(a, b, r(rad), 0, 7); bg.fill(); };
+  if (k > .9 * dpr) for (const it of items) if (!it.taken && Math.hypot(it.x - player.pos.x, it.z - player.pos.z) < 90) dot(it.x, it.z, 2, '#ffd36a');
+  for (const f of fires) dot(f.x, f.z, 3, '#ff9a3a');
+  for (const z of zombies) if (z.alive && (mapMode === 'world' || z.obj.position.distanceTo(player.pos) < 80)) dot(z.obj.position.x, z.obj.position.z, 2.2, '#ff4a3a');
+  for (const s of C.survivors) if (!s.hidden && s.state !== 'pending') dot(s.obj.position.x, s.obj.position.z, 3, '#9ae08a');
+  const help = [...C.markers(), ...RS.markers()].filter(m => m.kind === 'help'); for (const s of C.survivors) if (!s.hidden && s.state === 'pending' && !help.some(m => Math.hypot(m.x - s.obj.position.x, m.z - s.obj.position.z) < 4)) help.push({ x: s.obj.position.x, z: s.obj.position.z });
+  for (const m of help) { dot(m.x, m.z, 7, '#ffd23a'); const [a, b] = P(m.x, m.z); bg.fillStyle = '#1a1208'; bg.font = `900 ${r(10)}px system-ui`; bg.textAlign = 'center'; bg.fillText('!', a, b + r(3.5)); }
+  for (const m of shopMarks()) { const [a, b] = P(m.x, m.z); if (m.k === 'nose') { if (k > .9 * dpr) { bg.fillStyle = m.c; bg.fillRect(a - r(2), b - r(2), r(4), r(4)); } } else markX(bg, { x: a, z: b, c: m.c }, r(6), r(2.4)); }
   // nombres
-  bg.font = `800 ${Math.round(11 * dpr)}px system-ui,sans-serif`; bg.textAlign = 'center'; bg.lineWidth = 3 * dpr; bg.strokeStyle = 'rgba(0,0,0,.65)'; bg.fillStyle = '#f3efe6';
-  for (const [n, x, z] of T.LABELS) { const [a, b] = P(x, z); bg.strokeText(n.toUpperCase(), a, b); bg.fillText(n.toUpperCase(), a, b); }
-  bg.font = `700 ${Math.round(9 * dpr)}px system-ui,sans-serif`; bg.fillStyle = '#e8dcc0';
-  for (const p of T.POIS) if (p.type !== 'field' && p.type !== 'farm' && p.type !== 'base' && p.type !== 'air') { const [a, b] = P(p.x, p.z); bg.beginPath(); bg.arc(a, b, 2.5 * dpr, 0, 7); bg.fill(); bg.strokeText(p.name, a, b - 6 * dpr); bg.fillText(p.name, a, b - 6 * dpr); }
-  // jugador
+  bg.textAlign = 'center'; bg.lineWidth = r(3); bg.strokeStyle = 'rgba(0,0,0,.7)'; bg.lineJoin = 'round';
+  if (mapMode === 'world') {
+    bg.font = `800 ${r(12)}px system-ui,sans-serif`; bg.fillStyle = '#f3efe6';
+    for (const [n, x, z] of T.LABELS) { const [a, b] = P(x, z); bg.strokeText(n.toUpperCase(), a, b); bg.fillText(n.toUpperCase(), a, b); }
+    bg.font = `700 ${r(10)}px system-ui,sans-serif`;
+    for (const p of T.POIS) if (p.type !== 'field' && p.type !== 'farm' && p.type !== 'base' && p.type !== 'air') { const [a, b] = P(p.x, p.z); if (a < -60 || b < -20 || a > CW + 60 || b > CH + 20) continue; bg.fillStyle = '#e8dcc0'; bg.beginPath(); bg.arc(a, b, r(2.8), 0, 7); bg.fill(); if (v.z >= 2 || p.type === 'gas' || p.type === 'camp') { bg.strokeText(p.name, a, b - r(7)); bg.fillText(p.name, a, b - r(7)); } }
+  }
+  // jugador: flecha hacia donde mira la cámara
   const [px, pz] = P(player.pos.x, player.pos.z); bg.save(); bg.translate(px, pz); bg.rotate(Math.PI - yaw); bg.scale(dpr * 1.2, dpr * 1.2); bg.fillStyle = '#fff'; bg.strokeStyle = '#000'; bg.lineWidth = 1.5;
   bg.beginPath(); bg.moveTo(0, -11); bg.lineTo(-7, 8); bg.lineTo(0, 4); bg.lineTo(7, 8); bg.closePath(); bg.fill(); bg.stroke(); bg.restore();
 }
@@ -1317,7 +1379,7 @@ function aimBone(bone, child, dir, w) {
 function frame() {
   requestAnimationFrame(frame);
   let dt = Math.min(clock.getDelta(), .05);
-  pollPad(dt); if (document.pointerLockElement && !wantLock()) document.exitPointerLock?.(); // control de mando (también en menús) y soltar el mouse en menús
+  pollPad(dt); if (started) mapTick(); if (document.pointerLockElement && !wantLock()) document.exitPointerLock?.(); // control de mando (también en menús) y soltar el mouse en menús
   if (!started || paused) { if (!started) { t += dt; const a = t * .05; camera.position.set(SAFE.x + Math.sin(a) * 40, 22, SAFE.z + Math.cos(a) * 40); camera.lookAt(SAFE.x, 2, SAFE.z); updateWorld(t, camera.position); T.updateTerrain(camera.position, dt, t); sky.position.copy(camera.position); renderer.render(scene, camera); } return; }
   t += dt;
   const alive = player.alive;
