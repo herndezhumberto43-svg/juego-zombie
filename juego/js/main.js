@@ -62,7 +62,7 @@ setSeed(20261219);
 let gSoldier, gMich, gRpm, hdr, gAnimals = {};
 // en claude.ai los modelos van como texto base64 (.b64.txt); en local, el .glb directo
 // en GitHub Pages también están los .glb: se cargan directo (más rápido)
-const LOCAL = (/^(localhost|127\.|192\.168\.)/.test(location.hostname) || location.hostname.endsWith('github.io')) && !location.search.includes('b64');
+const LOCAL = (/^(localhost|127\.|192\.168\.)/.test(location.hostname) || location.hostname.endsWith('github.io') || !!window.PORTAL) && !location.search.includes('b64');
 let loadedN = 0;
 async function model(n) {
   let g;
@@ -844,7 +844,7 @@ function die(why) {
   const w = packW(); $('deadPack').textContent = w > 0 ? 'Si despiertas en el refugio, lo que traías en la mochila se queda tirado aquí. Puedes volver por ello.' : 'Tu mochila estaba vacía: no pierdes nada.';
   const rb = $('bRevive'), canBuy = SHOP.SHOP.v >= 300; rb.classList.toggle('hide2', !SHOP.SHOP.rev && !canBuy);
   rb.innerHTML = SHOP.SHOP.rev ? `SEGUNDA OPORTUNIDAD <small>(te quedan ${SHOP.SHOP.rev})</small>` : `SEGUNDA OPORTUNIDAD <small>· 300 Viales</small>`;
-  setTimeout(() => { $('sDead').classList.remove('hide'); $('hud').classList.remove('on'); }, 1800);
+  setTimeout(() => { $('sDead').classList.remove('hide'); $('hud').classList.remove('on'); }, 1800); portalPlay(false);
 }
 // ---- después de morir
 let deathAt = null, invulT = 0, dropMesh = null, drop = null;
@@ -852,7 +852,7 @@ function revive() {
   if (SHOP.SHOP.rev > 0) SHOP.SHOP.rev--; else if (SHOP.SHOP.v >= 300) SHOP.SHOP.v -= 300; else return;
   player.alive = true; player.hp = 100; invulT = 6; $('sDead').classList.add('hide'); $('hud').classList.add('on');
   for (const z of zombies) if (z.alive && z.obj.position.distanceTo(player.pos) < 4) { const d = z.obj.position.clone().sub(player.pos).setY(0).normalize(); z.obj.position.addScaledVector(d, 3); z.flinch = .6; z.flinchDir = d; }
-  clock.getDelta(); toast('Te levantaste. Tienes unos segundos para escapar.', 4); updateHUD(); writeSave(true);
+  clock.getDelta(); toast('Te levantaste. Tienes unos segundos para escapar.', 4); updateHUD(); writeSave(true); portalPlay(true);
 }
 function wakeAtRefuge() {
   // lo de la mochila se queda donde caíste
@@ -875,7 +875,10 @@ function setDrop(d) {
   g.position.set(d.x, Math.max(T.walkHeight(d.x, d.z), d.y), d.z); scene.add(g); dropMesh = g;
 }
 $('bRevive').addEventListener('click', revive);
-$('bWake').addEventListener('click', wakeAtRefuge);
+// portales de juegos (versión para CrazyGames): avisos de "jugando/en pausa" y un anuncio al despertar. En el sitio oficial no hace nada.
+const PORTAL = () => window.PORTAL_API || null;
+function portalPlay(on) { try { PORTAL()?.gameplay(on); } catch (e) { } }
+$('bWake').addEventListener('click', () => { const P = PORTAL(); if (!P) return wakeAtRefuge(); P.ad(() => { wakeAtRefuge(); portalPlay(true); }, () => A.suspend(true), () => A.suspend(false)); });
 
 // ---------------------------------------------------------------- pantallas, cuenta y guardado
 let devAge = null; // menú de pruebas: ver el mundo en otro día
@@ -896,7 +899,7 @@ function applyPrefs() {
   const q = PREFS.quality >= 0 ? PREFS.quality : q0; if (q !== quality) applyQuality(q);
 }
 function startGame(msg) {
-  A.initAudio(); A.setVolume(PREFS.vol); started = true; window.__started = true; $('sStart').classList.add('hide'); $('hud').classList.add('on');
+  A.initAudio(); A.setVolume(PREFS.vol); started = true; portalPlay(true); window.__started = true; $('sStart').classList.add('hide'); $('hud').classList.add('on');
   toast(msg, 6); drawObjective(); updateHUD();
   if (document.documentElement.requestFullscreen && isTouch) document.documentElement.requestFullscreen().catch(() => {});
   setTimeout(() => writeSave(true), 4000);
@@ -928,7 +931,7 @@ const curFacts = () => UIX.factsOf(started ? saveBody() : loaded.save?.body);
 function paintSkills() {
   $('skills').innerHTML = Object.entries(SKL.SK).map(([k, d]) => { const l = lv(k); return `<div class="sk"><div><b>${d.name}</b><span>${l >= SKL.MAXL ? 'NIVEL MÁX.' : 'NIVEL ' + l}</span></div><i style="--p:${(SKL.progress(player.sk[k]) * 100).toFixed(0)}%"></i><small>${d.how}</small></div>`; }).join('');
 }
-function setPause(p) { if (mapOpen && !p) return; if (UIX.talkOpen()) return; if (!p && SHOP.isOpen()) SHOP.closeShop(); paused = p; if (p) { paintSkills(); paintBag(); $('bShopN').textContent = SHOP.SHOP.v.toLocaleString('es-MX'); } $('sPause').classList.toggle('hide', !p); A.suspend(p); if (p) { writeSave(true); $('pauseNote').textContent = UIX.syncText(); } }
+function setPause(p) { if (mapOpen && !p) return; if (UIX.talkOpen()) return; if (!p && SHOP.isOpen()) SHOP.closeShop(); paused = p; if (p) { paintSkills(); paintBag(); $('bShopN').textContent = SHOP.SHOP.v.toLocaleString('es-MX'); } $('sPause').classList.toggle('hide', !p); A.suspend(p); portalPlay(!p); if (p) { writeSave(true); $('pauseNote').textContent = UIX.syncText(); } }
 // ---------------------------------------------------------------- tienda, perro y recursos que vuelven
 let regenDay = 0, vgainT = 0;
 function applyShop() {
@@ -1047,7 +1050,7 @@ $('sLoad').classList.add('hide');
   paintMenu();
   await showNews();
   if (location.hash === '#nueva') { history.replaceState(null, '', location.pathname + location.search); newGame(); return; }
-  $('sStart').classList.remove('hide');
+  $('sStart').classList.remove('hide'); try { window.PORTAL_API?.loaded(); } catch (e) { }
 })();
 // novedades de la versión (una vez por versión) y aviso si la app de Android es vieja
 async function showNews() {
