@@ -1336,7 +1336,7 @@ function drawBigMap() {
     bg.font = `800 ${r(12)}px system-ui,sans-serif`; bg.fillStyle = '#f3efe6';
     for (const [n, x, z] of T.LABELS) { const [a, b] = P(x, z); bg.strokeText(n.toUpperCase(), a, b); bg.fillText(n.toUpperCase(), a, b); }
     bg.font = `700 ${r(10)}px system-ui,sans-serif`;
-    for (const p of T.POIS) if (p.type !== 'field' && p.type !== 'farm' && p.type !== 'base' && p.type !== 'air') { const [a, b] = P(p.x, p.z); if (a < -60 || b < -20 || a > CW + 60 || b > CH + 20) continue; bg.fillStyle = '#e8dcc0'; bg.beginPath(); bg.arc(a, b, r(2.8), 0, 7); bg.fill(); if (v.z >= 2 || p.type === 'gas' || p.type === 'camp') { bg.strokeText(p.name, a, b - r(7)); bg.fillText(p.name, a, b - r(7)); } }
+    for (const p of T.POIS) if (p.type !== 'field' && p.type !== 'farm' && p.type !== 'base' && p.type !== 'air' && p.type !== 'town') { const [a, b] = P(p.x, p.z); if (a < -60 || b < -20 || a > CW + 60 || b > CH + 20) continue; bg.fillStyle = '#e8dcc0'; bg.beginPath(); bg.arc(a, b, r(2.8), 0, 7); bg.fill(); if (v.z >= 2 || p.type === 'gas' || p.type === 'camp') { bg.strokeText(p.name, a, b - r(7)); bg.fillText(p.name, a, b - r(7)); } }
   }
   // jugador: flecha hacia donde mira la cámara
   const [px, pz] = P(player.pos.x, player.pos.z); bg.save(); bg.translate(px, pz); bg.rotate(Math.PI - yaw); bg.scale(dpr * 1.2, dpr * 1.2); bg.fillStyle = '#fff'; bg.strokeStyle = '#000'; bg.lineWidth = 1.5;
@@ -1376,9 +1376,24 @@ function aimBone(bone, child, dir, w) {
   bone.quaternion.copy(pq.invert().multiply(dq.multiply(q))); bone.updateMatrixWorld(true);
 }
 
+// medidor de rendimiento (menú de pruebas): cuadros por segundo, el peor momento, lo que se dibuja y la memoria
+const PERF = { on: localStorage.getItem('ur:perf') === '1', n: 0, acc: 0, worst: 0, worstT: 0, last: performance.now(), el: null };
+function perfShow(on) { PERF.on = on; try { localStorage.setItem('ur:perf', on ? '1' : '0'); } catch (e) { } if (!PERF.el) { PERF.el = document.createElement('div'); PERF.el.id = 'perf'; document.body.appendChild(PERF.el); } PERF.el.classList.toggle('hide', !on); }
+function perfTick() {
+  const now = performance.now(), ms = now - PERF.last; PERF.last = now; if (!PERF.on) return;
+  PERF.n++; PERF.acc += ms; if (ms > PERF.worst) PERF.worst = ms;
+  if (PERF.acc < 500) return;
+  const fps = Math.round(PERF.n * 1000 / PERF.acc), low = Math.round(1000 / PERF.worst); PERF.n = PERF.acc = 0; if (now - PERF.worstT > 4000) { PERF.worstT = now; PERF.worst = 0; }
+  const I = renderer.info, mem = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + ' MB' : '—';
+  const est = Math.round((I.memory.geometries * .09 + I.memory.textures * 1.1)); // estimado de memoria de video (MB)
+  const col = fps >= 50 ? '#9ae08a' : fps >= 30 ? '#ffd23a' : '#ff6a5a';
+  PERF.el.innerHTML = `<b style="color:${col}">${fps} FPS</b> <small>peor ${low}</small><br>Dibujos ${I.render.calls} · Triáng. ${(I.render.triangles / 1000).toFixed(0)}k<br>Geo ${I.memory.geometries} · Text ${I.memory.textures}<br>Memoria JS ${mem} · Video ~${est} MB<br><small>${Math.round(player.pos.x)}, ${Math.round(player.pos.z)} · calidad ${['baja', 'media', 'alta'][quality] || quality}</small>`;
+}
+if (PERF.on) perfShow(true);
+
 function frame() {
   requestAnimationFrame(frame);
-  let dt = Math.min(clock.getDelta(), .05);
+  let dt = Math.min(clock.getDelta(), .05); perfTick();
   pollPad(dt); if (started) mapTick(); if (document.pointerLockElement && !wantLock()) document.exitPointerLock?.(); // control de mando (también en menús) y soltar el mouse en menús
   if (!started || paused) { if (!started) { t += dt; const a = t * .05; camera.position.set(SAFE.x + Math.sin(a) * 40, 22, SAFE.z + Math.cos(a) * 40); camera.lookAt(SAFE.x, 2, SAFE.z); updateWorld(t, camera.position); T.updateTerrain(camera.position, dt, t); sky.position.copy(camera.position); renderer.render(scene, camera); } return; }
   t += dt;
@@ -1821,6 +1836,18 @@ function devActions() {
       ['Edificio con escalera', () => { const B = BLD.slice().sort((a, b) => Math.hypot(a.x - player.pos.x, a.z - player.pos.z) - Math.hypot(b.x - player.pos.x, b.z - player.pos.z))[0]; const r = interiors.find(i => i.kind === 'bld' && i.bld === B && !i.below); r ? devGo(r.door.out.x, r.door.out.z, r.door.in.x, r.door.in.z, 'Entra por la puerta: escalera al primer piso y escotilla a la azotea.') : toast('Sin edificio', 2); }],
       ['Aeropuerto', () => devGo(T.AIR.x, T.AIR.z + 80, T.AIR.x, T.AIR.z)],
       ['Base militar', () => devGo(T.BASE.x - T.BASE.w / 2 - 20, T.BASE.z, T.BASE.x, T.BASE.z)],
+    ]],
+    ['PAQUETE 1 (VERSIÓN 2.7)', [
+      ['Pueblo San Isidro (plaza)', () => devGo(2302, 1835, 2340, 1865, 'La plaza con el kiosco, la iglesia al fondo y el tianguis.')],
+      ['Iglesia', () => devGo(2362, 1865, 2388, 1865, 'Entra por la puerta grande: bancas, altar y campanarios.')],
+      ['Farmacia y abarrotes', () => devGo(2300, 1850, 2283, 1840, 'Farmacia a la izquierda y la tienda de abarrotes a la derecha.')],
+      ['Hospital General', () => devGo(2160, 1395, 2105, 1395, 'Ambulancias, carpas de triage y urgencias. Adentro hay muchos infectados.')],
+      ['Caseta de cobro', () => devGo(1866, 448, 1879, 487, 'La caseta en la carretera del sureste.')],
+      ['Tráiler volcado', () => devGo(1990, 850, 2000, 883, 'La caja quedó atravesada y la carga regada.')],
+      ['Desierto', () => devGo(2500, 1300, 2560, 1350, 'Arena, sahuaros, nopales y magueyes.')],
+    ]],
+    ['RENDIMIENTO', [
+      ['Mostrar / ocultar el medidor', () => { perfShow(!PERF.on); toast(PERF.on ? 'Medidor activado: arriba a la izquierda. Verde = fluido, amarillo = aceptable, rojo = trabado.' : 'Medidor oculto', 4); }],
     ]],
     ['HORA Y CLIMA', [
       ['Mañana (7:00)', () => { gameMin = day() + 7 * 60; }], ['Mediodía (12:00)', () => { gameMin = day() + 12 * 60; }],
