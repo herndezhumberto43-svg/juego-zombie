@@ -393,7 +393,7 @@ RS.initRescue(scene, { talk: menu => { paused = true; UIX.openTalk(menu, () => {
 MS.initMissions(scene, { heightAt: (x, z) => T.walkHeight(x, z), toast: (m, s) => toast(m, s), hud: () => updateHUD(), save: () => writeSave(true), noise: (p, r) => noise(new THREE.Vector3(p.x, 0, p.z), r),
   spawn: (x, z, o = {}) => { if (!validSpawn(x, z)) return null; const zz = spawnZombie(x, z, o.run ? 'mich' : undefined, { mil: !!o.mil }); if (zz) { zz.state = 'chase'; zz.lastSeen = 0; } return zz; },
   viales: (n, why) => SHOP.give(n, why), giveWeapon: k => giveWeapon(k), weaponName: k => (WPN[k]?.name || k).toLowerCase(), matName: k => SR.MAT[k]?.name || k,
-  rain: on => setRain(on), callNext: () => C.callNext(), banner: o => missionBanner(o) });
+  rain: on => setRain(on), callNext: () => C.callNext(), banner: o => missionBanner(o), ctx: () => msCtx() });
 CN.initCine({ scene, camera, heightAt: (x, z) => T.walkHeight(x, z), spawnZombie, zombies, validSpawn, A, $ });
 RA.initRaiders(scene, { toast: (m, s) => toast(m, s), item: (kind, x, y, z) => items.push(makeItem({ kind, x, y, z })) });
 let shotAt = null;
@@ -783,7 +783,7 @@ function ray(w, trace) {
     const wb = rayBoxes(hit.p, _d, 3.2);
     if (wb < 3.2) { const wp2 = hit.p.clone().addScaledVector(_d, wb); const n = new THREE.Vector3(rayHit.n.x, rayHit.n.y, rayHit.n.z); wallBlood.add(wp2, n, R(.7, 1.3)); if (rnd2() < .5 && wp2.y > .9) drips.add(wp2.clone().add(new THREE.Vector3(0, -.45, 0)), n, R(.8, 1.1), 0); }
     else { const gx = hit.p.x + _d.x * R(.6, 1.8), gz = hit.p.z + _d.z * R(.6, 1.8); groundSplat.add(new THREE.Vector3(gx, Math.max(0, T.heightAt(gx, gz)) + .05, gz), UPV, R(.6, 1.2)); }
-    if (killed) { addKill(hit.z); bloodDecal(hit.z.obj.position.x + _d.x * .8, hit.z.obj.position.z + _d.z * .8); updateHUD(); }
+    if (killed) { addKill(hit.z, { head: hit.head }); bloodDecal(hit.z.obj.position.x + _d.x * .8, hit.z.obj.position.z + _d.z * .8); updateHUD(); }
   } else {
     const dist = Math.min(wall, MX);
     end = _o.clone().addScaledVector(_d, dist);
@@ -841,10 +841,10 @@ function swingHit() {
   groundSplat.add(new THREE.Vector3(p.x + f.x * .6, T.heightAt(p.x, p.z) + .05, p.z + f.z * .6), UPV, R(.5, 1));
   const md = R(w.dmg[0], w.dmg[1]) * SKL.fx.melee(lv('fue')) * (dur(w.id) < 25 ? .75 : 1); xp('fue', 4); wearOut(w.id);
   const killed = raider ? RA.hurtRaider(best, md, head, f) : damage(best, md, head, f);
-  if (killed) { addKill(raider ? null : best); if (!raider) bloodDecal(best.obj.position.x + f.x * .8, best.obj.position.z + f.z * .8); }
+  if (killed) { addKill(raider ? null : best, { melee: true, head }); if (!raider) bloodDecal(best.obj.position.x + f.x * .8, best.obj.position.z + f.z * .8); }
   updateHUD();
 }
-function addKill(z) { player.kills++; SHOP.kills(player.kills); const p = z?.obj?.position || player.pos; MS.ev('kill', { x: p.x, z: p.z, mil: !!z?.mil }); }
+function addKill(z, how = {}) { player.kills++; SHOP.kills(player.kills); const p = z?.obj?.position || player.pos; MS.ev('kill', { x: p.x, z: p.z, mil: !!z?.mil, melee: !!how.melee, head: !!how.head, w: player.weapon }); }
 // cambiar de arma (solo las que ya tienes)
 function switchWeapon(to) {
   if (!player.alive || work) return;
@@ -922,7 +922,7 @@ function use() {
   } else if (nearest.type === 'butcher') {
     if (work) return; const a = nearest.a; if (player.stance) setStance(0);
     work = { kind: 'tend', dur: a.proc ? Math.min(5, 2 + a.S.meat * .4) : 4, t: 0, label: nearest.label, x: a.obj.position.x, z: a.obj.position.z, snd: 0, done: () => {
-      a.butchered = true; MS.ev('butcher'); const meat = a.proc ? a.S.meat : a.name === 'Horse' ? 6 : 1, hide = a.proc ? a.S.hide : 1;
+      a.butchered = true; MS.ev('butcher', { kind: a.proc ? a.S.label : a.name }); const meat = a.proc ? a.S.meat : a.name === 'Horse' ? 6 : 1, hide = a.proc ? a.S.hide : 1;
       const gotM = take('meat', meat), gotH = take('piel', hide); if (gotM < meat || gotH < hide) setTimeout(() => toast('No cupo todo en la mochila: regresa a la plaza a guardar.', 3), 4200); a.obj.visible = false; groundSplat.add(new THREE.Vector3(a.obj.position.x, a.obj.position.y + .05, a.obj.position.z), UPV, R(.8, 1.3));
       A.splat?.(a.obj.position); toast(`Obtuviste ${gotM} ${gotM === 1 ? 'pieza' : 'piezas'} de carne cruda${gotH ? ` y ${gotH} ${gotH === 1 ? 'piel' : 'pieles'}` : ''}. Ásala en una fogata antes de comerla.`, 4); } };
   } else if (nearest.type === 'cook') {
@@ -998,15 +998,16 @@ function sleepTillMorning() {
 function msCtx() {
   const pp = player.pos;
   return { player, pos: pp, alive: player.alive, cine: CN.active(), hour: (gameMin / 60) % 24, stage: C.state.stage, built: k => !!BS.state.built[k], away: C.survivors.filter(s => s.state === 'away').length,
-    driving: !!D.cur, radio: BS.state.radio | 0, rescue: RS.state.phase, home: C.homeCount(), pendingNow: !!C.state.pending, water: player.water, zlist: zombies,
+    driving: !!D.cur, hasDog: DOG.has(), hp: player.hp, zone: T.zoneName(pp.x, pp.z), minutes: gameMin, light: flash.intensity > 1, sideDone: names => names.every(n => MS.sideList().some(m => m.name === n && m.state === 'done')), carHp: D.cur ? D.cur.hp : 100, radio: BS.state.radio | 0, rescue: RS.state.phase, home: C.homeCount(), pendingNow: !!C.state.pending, water: player.water, zlist: zombies,
     seen: zombies.some(z => z.alive && z.state === 'chase' && z.obj.position.distanceTo(pp) < 40),
     zombiesNear: (p, r) => zombies.some(z => z.alive && Math.hypot(z.obj.position.x - p.x, z.obj.position.z - p.z) < r) };
 }
-let banT = 0;
+let banT = 0, banQ = [], banOn = false;
 function missionBanner(o) {
+  if (banOn) { banQ.push(o); return; } banOn = true;
   const b = $('mban'); b.querySelector('small').textContent = o.kick; b.querySelector('b').textContent = o.title; b.querySelector('span').textContent = o.sub || '';
   b.classList.toggle('good', !!o.good); b.classList.toggle('bad', !!o.bad); b.classList.remove('on'); void b.offsetWidth; b.classList.add('on');
-  clearTimeout(banT); banT = setTimeout(() => b.classList.remove('on'), o.good || o.bad ? 4200 : 5600); if (o.good) A.pickup?.(); objHTML = '';
+  clearTimeout(banT); banT = setTimeout(() => { b.classList.remove('on'); setTimeout(() => { banOn = false; const n = banQ.shift(); if (n) missionBanner(n); }, 350); }, o.good || o.bad ? 4200 : 5600); if (o.good) A.pickup?.(); objHTML = '';
 }
 // la escena de película al subir al helicóptero; al terminar, la pantalla de fin
 let cineBack = null, cineMin0 = 0, cineBld = 0;
@@ -1246,14 +1247,35 @@ $('bContinue').addEventListener('click', () => { if (loaded.save) continueGame(l
 $('bSettings').addEventListener('click', UIX.openSettings);
 $('bPauseSet').addEventListener('click', UIX.openSettings);
 // lista de misiones (desde la pausa)
+let misTab = 'h';
+const escH = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function paintMis() {
+  $('tabHist').classList.toggle('on', misTab === 'h'); $('tabSide').classList.toggle('on', misTab === 's');
+  $('tabHist').setAttribute('aria-selected', misTab === 'h'); $('tabSide').setAttribute('aria-selected', misTab === 's');
+  let h = '';
+  if (misTab === 'h') {
+    const L = MS.list(), done = L.filter(m => m.state === 'done').length; let ch = 0;
+    $('misSum').textContent = `Historia: ${done} de ${L.length} misiones completadas`;
+    for (const m of L) { if (m.ch !== ch) { ch = m.ch; h += `<h3>CAPÍTULO ${ch} · ${MS.CHAPTERS[ch].toUpperCase()}</h3>`; }
+      const shown = m.state !== 'locked' || L[m.i - 1]?.state === 'cur';
+      h += `<div class="misrow ${m.state}"><i>${m.state === 'done' ? '✓' : m.state === 'cur' ? '➜' : '·'}</i><span>${m.i + 1}. ${shown ? escH(m.name) : '???'}</span><em>${'★'.repeat(m.stars)}</em>${m.state === 'cur' ? `<p>${escH(m.desc)}</p>` : ''}</div>`; }
+  } else {
+    const L0 = MS.sideList(), done = L0.filter(m => m.state === 'done').length; let cat = '';
+    const reqOf = c => Math.min(...L0.filter(m => m.cat === c).map(m => m.req || 1)), L = [...L0].sort((a, b) => reqOf(a.cat) - reqOf(b.cat) || a.i - b.i);
+    $('misSum').textContent = `Secundarias: ${done} de ${L.length} · juega una a la vez, junto con la historia`;
+    for (const m of L) { if (m.cat !== cat) { cat = m.cat; h += `<h3>${MS.CATS[cat].toUpperCase()}</h3>`; }
+      const btn = m.state === 'open' ? `<button class="go" data-s="${m.i}">JUGAR</button>` : m.state === 'cur' ? `<button class="go drop" data-d="1">DEJAR</button>` : '';
+      h += `<div class="misrow ${m.state} sd"><i>${m.state === 'done' ? '✓' : m.state === 'cur' ? '➜' : m.state === 'open' ? '◆' : '·'}</i><span>${m.state === 'locked' ? `${escH(m.name)} · se abre en el capítulo ${m.req}` : escH(m.name)}</span><em>${'★'.repeat(m.stars)}</em>${btn}${m.state === 'cur' || m.state === 'open' ? `<p>${escH(m.desc)}</p>` : ''}</div>`; }
+  }
+  $('misList').innerHTML = h;
+}
+$('misList').addEventListener('click', e => { const b = e.target.closest('.go'); if (!b) return;
+  if (b.dataset.d) { MS.dropSide(); toast('Dejaste la misión secundaria'); } else if (MS.startSide(+b.dataset.s)) { $('sMis').classList.add('hide'); setPause(false); return; }
+  paintMis(); });
+$('tabHist').addEventListener('click', () => { misTab = 'h'; paintMis(); $('misList').scrollTop = 0; });
+$('tabSide').addEventListener('click', () => { misTab = 's'; paintMis(); $('misList').scrollTop = 0; });
 $('bMis').addEventListener('click', () => {
-  const L = MS.list(), done = L.filter(m => m.state === 'done').length, esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
-  $('misSum').textContent = `Historia: ${done} de ${L.length} misiones completadas`;
-  let h = '', ch = 0;
-  for (const m of L) { if (m.ch !== ch) { ch = m.ch; h += `<h3>CAPÍTULO ${ch} · ${MS.CHAPTERS[ch].toUpperCase()}</h3>`; }
-    const shown = m.state !== 'locked' || L[m.i - 1]?.state === 'cur';
-    h += `<div class="misrow ${m.state}"><i>${m.state === 'done' ? '✓' : m.state === 'cur' ? '➜' : '·'}</i><span>${m.i + 1}. ${shown ? esc(m.name) : '???'}</span><em>${'★'.repeat(m.stars)}</em>${m.state === 'cur' ? `<p>${esc(m.desc)}</p>` : ''}</div>`; }
-  $('misList').innerHTML = h; $('sMis').classList.remove('hide');
+  paintMis(); $('sMis').classList.remove('hide');
   requestAnimationFrame(() => $('misList').querySelector('.cur')?.scrollIntoView({ block: 'center' }));
 });
 $('bMisBack').addEventListener('click', () => $('sMis').classList.add('hide'));
@@ -1791,7 +1813,7 @@ function frame() {
     if (work.kind === 'build' && Math.floor(work.t * 9 / Math.PI / 2 + .25) !== Math.floor((work.t - dt) * 9 / Math.PI / 2 + .25)) A.hammer();
     if ((work.kind === 'dig' || work.kind === 'tend' || work.kind === 'search') && Math.floor(work.t / 1.1) !== Math.floor((work.t - dt) / 1.1)) A.scrape();
     pr.textContent = work.label.replace(/ \(.*\)$/, '') + '…  ' + Math.round(k * 100) + '%'; pr.style.setProperty('--p', (k * 100).toFixed(1) + '%'); pr.classList.add('show', 'work');
-    if (k >= 1) { const w = work; work = null; w.done(); if (w.kind === 'chop') xp('fue', 12); else if (w.kind === 'build' || w.kind === 'dig') xp('fue', 5); updateHUD(); }
+    if (k >= 1) { const w = work; work = null; w.done(); if (w.kind === 'chop') { xp('fue', 12); MS.ev('chop'); } else if (w.kind === 'build' || w.kind === 'dig') xp('fue', 5); updateHUD(); }
   } else if (nearest) { pr.textContent = PROMPT_KEY[inMode] + nearest.label; pr.classList.add('show'); pr.classList.remove('work'); } else pr.classList.remove('show', 'work');
   document.querySelector('[data-b=use]').classList.toggle('on', !!nearest);
 

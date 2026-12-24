@@ -8,7 +8,7 @@ import { SAFE } from './world.js';
 import { pointBlocked } from './util.js';
 
 let scene = null, api = null;
-const st = { cur: 0, step: 0, done: [], t: 0, stepT: 0, base: {}, fails: 0, started: false, pauseT: 0 };
+const st = { done: [], fails: 0 };
 export const state = st;
 
 // ---------------------------------------------------------------- lugares
@@ -22,6 +22,11 @@ const L = {
   town: () => TOWNK('entrada'), church: () => TOWNK('iglesia'), tplaza: () => TOWNK('plaza'), tpharm: () => TOWNK('farmacia'), hosp: T.HOSP, station: T.STATION, light: () => POI('Faro'),
   naGate: { x: -1560, z: 1500 }, park: { x: (MT.PK.x0 + MT.PK.x1) / 2, z: (MT.PK.z0 + MT.PK.z1) / 2 }, bastion: () => NA('bastion'), police: () => NA('police'), fire: () => NA('fire'), school: () => NA('school'),
   museum: () => NA('museum'), metro: () => NA('hospital'), cathedral: () => NA('cathedral'), tower: () => NA('tower'), bottler: T.BOTTLER,
+  lake: () => POI('Cabaña del lago'), hunters: () => POI('Cabaña de cazadores'), dock: () => POI('Muelle'), palapa: () => POI('Palapa'), bay: { x: 2736, z: 1960 }, peak: { x: 300, z: -2350 },
+  ranch2: { x: -1202, z: 196 }, ranch3: { x: 1545, z: 133 }, gas2: { x: 678, z: -41 }, gas3: { x: -1064, z: 12 }, peri: { x: 1904, z: 2925 }, bridge: () => ({ x: T.riverX(-50), z: -50 }), watch: () => POI('Torre de vigilancia'),
+  n1: { x: -150, z: 40 }, n2: { x: 150, z: -200 }, n3: { x: -200, z: -300 }, n4: { x: 300, z: 100 }, n5: { x: 60, z: 300 },
+  na1: { x: -2400, z: 1200 }, na2: { x: -1800, z: 2400 }, na3: { x: -2600, z: 2000 }, na4: { x: -1700, z: 1100 }, naStation: () => NA('station'), market: () => NA('market'), aurora: { x: MT.AUR.x, z: MT.AUR.z },
+  bill1: { x: -2876, z: 600 }, bill2: { x: -1500, z: -1108 }, bill3: { x: 600, z: -1108 }, bill4: { x: 2692, z: 300 }, bill5: { x: 900, z: 2977 },
   base: T.BASE, hangar: { x: T.AIR.x + 160, z: T.AIR.z + 60 }, ctower: { x: T.AIR.x - 40, z: T.AIR.z + 70 }, ranger: () => POI('Torre de guardabosques'), lz: { x: T.AIR.x - 120, z: T.AIR.z },
 };
 const at = k => { const v = L[k]; return typeof v === 'function' ? v() : v; };
@@ -114,138 +119,180 @@ export const STORY = [
 export const CHAPTERS = ['', 'Despertar', 'Raíces', 'Carretera', 'San Isidro', 'Nueva Aurora', 'La señal'];
 STORY.forEach((m, i) => { m.i = i; m.id = 'h' + (i + 1); });
 
-// ---------------------------------------------------------------- estado de cada cuadro
+export { SIDE } from './side.js';
+import { SIDE } from './side.js';
+SIDE.forEach((m, i) => { m.i = i; m.id = 's' + (i + 1); });
+export const CATS = { bas: 'Los del Bastión', ref: 'Tu refugio', saq: 'Saqueadores', cam: 'Campo, caza y naturaleza', dog: 'Tu perro', cv: 'Rastros de Chispa Verde', des: 'Desafíos' };
+
+// ---------------------------------------------------------------- dos pistas: la historia y una misión secundaria a la vez
 const evs = {}; // contadores de eventos (zombies eliminados, cosas revisadas, etc.)
-let prop = null, spawned = [], hold = null, waveT = 0, nextT = 0, msgT = 0, lastTxt = '';
+let msgT = 0;
+const side = { done: [], act: -1 }; // secundarias: hechas y la activa
+const mk = (list, isSide) => ({ list, isSide, cur: 0, step: 0, started: false, t: 0, stepT: 0, base: {}, prop: null, spawned: [], hold: null, nextT: 0, near: 0, hp0: 100, zones: null, k0: 0 });
+const TR = [mk(STORY, false), mk(SIDE, true)];
+const H = TR[0], SD = TR[1];
+Object.defineProperty(st, 'cur', { get: () => H.cur, set: v => H.cur = v }); Object.defineProperty(st, 'step', { get: () => H.step, set: v => H.step = v }); Object.defineProperty(st, 'started', { get: () => H.started, set: v => H.started = v });
 export function initMissions(sc, a) { scene = sc; api = a; }
+const curOf = tr => tr.isSide ? (side.act >= 0 ? SIDE[side.act] : null) : STORY[tr.cur] || null;
+const storyCh = () => (STORY[H.cur] || STORY[STORY.length - 1]).ch + (H.cur >= STORY.length ? 1 : 0);
 export function ev(kind, d = {}) {
-  evs[kind] = (evs[kind] || 0) + 1;
-  if (kind === 'kill') { if (d.mil) evs.killMil = (evs.killMil || 0) + 1; const m = cur(); const s = m && m.steps[st.step]; if (s && s.k === 'kill' && s.at) { const p = at(s.at); if (Math.hypot(d.x - p.x, d.z - p.z) < (s.r || 60)) evs.killNear = (evs.killNear || 0) + 1; } }
-  if (kind === 'use' && d.label) { lastTxt = d.label; evs['talk:' + d.label] = 1; }
+  evs[kind] = (evs[kind] || 0) + 1; if (d.kind) evs[kind + ':' + d.kind] = (evs[kind + ':' + d.kind] || 0) + 1;
+  if (kind === 'kill') {
+    if (d.mil) evs.killMil = (evs.killMil || 0) + 1; if (d.melee) evs.killMelee = (evs.killMelee || 0) + 1; if (d.head) evs.killHead = (evs.killHead || 0) + 1;
+    for (const tr of TR) { const m = curOf(tr), s = m && m.steps[tr.step]; if (!m || !tr.started) continue; if (m.nokill) tr.killed = true;
+      if (s && s.k === 'kill' && s.at) { const p = at(s.at); if (Math.hypot(d.x - p.x, d.z - p.z) < (s.r || 60)) tr.near++; } }
+  }
+  if (kind === 'use' && d.label) evs['talk:' + d.label] = 1;
 }
-const cur = () => STORY[st.cur] || null;
 const count = (c, what) => { if (what.startsWith('mat.')) return c.player.mat[what.slice(4)] | 0; if (what === 'can') return (c.player.inv.can | 0) + (c.player.inv.cooked | 0); return c.player.inv[what] | 0; };
+const killsOf = (tr, s) => s.at ? tr.near : (evs[s.melee ? 'killMelee' : s.head ? 'killHead' : s.mil ? 'killMil' : 'kill'] || 0) - (tr.base[s.melee ? 'killMelee' : s.head ? 'killHead' : s.mil ? 'killMil' : 'kill'] || 0);
 
 function freeSpot(x, z) { // un punto cerca que no esté dentro de una pared
   for (let r = 0; r < 34; r += 2.5) for (let k = 0; k < (r ? 10 : 1); k++) { const a = k / 10 * 6.283 + r, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, y = api.heightAt(px, pz); if (!T.inWater(px, pz) && !pointBlocked(px, y + 1, pz) && !pointBlocked(px, y + .4, pz)) return { x: px, z: pz, y }; }
   return { x, z, y: api.heightAt(x, z) };
 }
-function makeProp(x, z) {
+function makeProp(x, z, col) {
   const g = new THREE.Group(), y = api.heightAt(x, z);
   const box = new THREE.Mesh(new THREE.BoxGeometry(.7, .5, .5), new THREE.MeshStandardMaterial({ color: 0x6b5a3a, roughness: .8 })); box.position.y = .25; box.castShadow = true; g.add(box);
-  const lid = new THREE.Mesh(new THREE.BoxGeometry(.74, .06, .54), new THREE.MeshStandardMaterial({ color: 0xd8b13a, emissive: 0x4a3600, roughness: .5 })); lid.position.y = .53; g.add(lid);
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(.18, .35, 60, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: .16, depthWrite: false, side: THREE.DoubleSide })); beam.position.y = 30; g.add(beam);
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(.74, .06, .54), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: .25, roughness: .5 })); lid.position.y = .53; g.add(lid);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(.18, .35, 60, 10, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .16, depthWrite: false, side: THREE.DoubleSide })); beam.position.y = 30; g.add(beam);
   g.position.set(x, y, z); scene.add(g); return g;
 }
-function clearProp() { if (prop) { scene.remove(prop.g); prop = null; } }
-function spawnAround(p, n, r0 = 30, r1 = 50, run = false, mil = false) {
-  for (let i = 0; i < n; i++) for (let k = 0; k < 6; k++) { const a = Math.random() * 6.283, r = r0 + Math.random() * (r1 - r0); const z = api.spawn(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, { run, mil }); if (z) { spawned.push(z); break; } }
+function clearProp(tr) { if (tr.prop) { scene.remove(tr.prop.g); tr.prop = null; } }
+function spawnAround(tr, p, n, r0 = 30, r1 = 50, run = false, mil = false) {
+  for (let i = 0; i < n; i++) for (let k = 0; k < 6; k++) { const a = Math.random() * 6.283, r = r0 + Math.random() * (r1 - r0); const z = api.spawn(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, { run, mil }); if (z) { tr.spawned.push(z); break; } }
 }
-
-function startStep(c) {
-  const m = cur(); if (!m) return; const s = m.steps[st.step]; if (!s) return;
-  st.stepT = 0; clearProp(); spawned = []; hold = null;
-  st.base = { kill: evs.kill || 0, killMil: evs.killMil || 0, killNear: evs.killNear || 0, search: evs.search || 0, butcher: evs.butcher || 0, cook: evs.cook || 0, home: c.home };
-  evs.killNear = 0; st.base.killNear = 0;
-  if (s.k === 'talk') delete evs['talk:' + s.who];
+function startStep(tr, c) {
+  const m = curOf(tr); if (!m) return; const s = m.steps[tr.step]; if (!s) return;
+  tr.stepT = 0; clearProp(tr); tr.spawned = []; tr.hold = null; tr.near = 0; tr.sp = false; tr.spawnPending = s.spawnAt || null;
+  tr.base = { kill: evs.kill || 0, killMil: evs.killMil || 0, killMelee: evs.killMelee || 0, killHead: evs.killHead || 0, home: c.home, min: c.minutes }; for (const k in evs) if (!k.startsWith('kill')) tr.base[k] = evs[k];
+  if (s.k === 'talk') for (const k in evs) if (k.startsWith('talk:') && k.includes(s.who)) delete evs[k];
+  if (s.k === 'zones') tr.zones = new Set();
   if (s.k === 'rescue' && !c.pendingNow) api.callNext?.();
-  if (s.k === 'use') { const p = at(s.at), f = freeSpot(p.x, p.z); prop = { g: makeProp(f.x, f.z), x: f.x, z: f.z, s }; }
-  if (s.spawnAt) { st.spawnPending = s.spawnAt; }
+  if (s.k === 'use') { const p = at(s.at), f = freeSpot(p.x, p.z); tr.prop = { g: makeProp(f.x, f.z, tr.isSide ? 0x5fd3a8 : 0xffc83a), x: f.x, z: f.z, s }; }
 }
-function complete(c) {
-  const m = cur(); clearProp(); st.done.push(m.id); const rw = m.rw || {}, got = [];
-  if (rw.v) { api.viales(rw.v, `Misión: ${m.name}`); }
+function reward(m, c) {
+  const rw = m.rw || {}, got = [];
+  if (rw.v) api.viales(rw.v, `Misión: ${m.name}`);
   if (rw.med) { c.player.inv.med += rw.med; got.push(`${rw.med} botiquín${rw.med > 1 ? 'es' : ''}`); }
   if (rw.can) { c.player.inv.can += rw.can; got.push(`${rw.can} lata${rw.can > 1 ? 's' : ''}`); }
   if (rw.water) { c.player.inv.water += rw.water; got.push(`${rw.water} agua`); }
   if (rw.ammo) for (const k in rw.ammo) { c.player.ammo[k] = (c.player.ammo[k] | 0) + rw.ammo[k]; got.push(`${rw.ammo[k]} ${k === 'shells' ? 'cartuchos' : k === 'bolts' ? 'virotes' : 'balas'}`); }
   if (rw.mat) for (const k in rw.mat) { c.player.mat[k] = (c.player.mat[k] | 0) + rw.mat[k]; got.push(`${rw.mat[k]} ${api.matName(k)}`); }
   if (rw.weapon) { api.giveWeapon(rw.weapon); got.push(api.weaponName(rw.weapon)); }
-  api.banner({ kick: 'MISIÓN COMPLETADA', title: m.name, sub: [rw.v ? `+${rw.v} Viales` : '', ...got].filter(Boolean).join(' · '), good: true });
-  api.hud(); st.cur++; st.step = 0; st.started = false; nextT = 4.5; api.save();
+  return [rw.v ? `+${rw.v} Viales` : '', ...got].filter(Boolean).join(' · ');
 }
-function fail(why) {
-  const m = cur(); clearProp(); hold = null; api.rain?.(false);
-  api.banner({ kick: 'MISIÓN FALLIDA', title: m.name, sub: `${why} Vuelve a intentarlo.`, bad: true });
-  st.fails++; st.step = 0; st.started = false; nextT = 5;
+function complete(tr, c) {
+  const m = curOf(tr); clearProp(tr); const sub = reward(m, c);
+  api.banner({ kick: tr.isSide ? 'SECUNDARIA COMPLETADA' : 'MISIÓN COMPLETADA', title: m.name, sub, good: true });
+  if (tr.isSide) { side.done.push(m.id); side.act = -1; } else { st.done.push(m.id); tr.cur++; }
+  api.hud(); tr.step = 0; tr.started = false; tr.nextT = 4.5; api.save();
 }
-
-export function update(dt, c) {
-  if (nextT > 0) { nextT -= dt; return; }
-  const m = cur(); if (!m || c.cine) return;
-  if (!st.started) { st.started = true; st.t = 0; api.banner({ kick: `CAPÍTULO ${m.ch} · MISIÓN ${m.i + 1} · ${'★'.repeat(m.stars)}`, title: m.name, sub: m.desc }); startStep(c); }
-  st.t += dt; st.stepT += dt;
-  const s = m.steps[st.step]; if (!s) return;
-  if (st.spawnPending) { const p = at(st.spawnPending); if (Math.hypot(c.pos.x - p.x, c.pos.z - p.z) < 70) { spawnAround(p, s.spawnN || 6, 15, 40); st.spawnPending = null; } }
+function fail(tr, why) {
+  const m = curOf(tr); clearProp(tr); tr.hold = null; api.rain?.(false);
+  api.banner({ kick: tr.isSide ? 'SECUNDARIA FALLIDA' : 'MISIÓN FALLIDA', title: m.name, sub: `${why} Vuelve a intentarlo.`, bad: true });
+  st.fails++; tr.step = 0; tr.started = false; tr.nextT = 5;
+}
+function tick(tr, dt, c) {
+  if (tr.nextT > 0) { tr.nextT -= dt; return; }
+  const m = curOf(tr); if (!m) return;
+  if (!tr.started) { tr.started = true; tr.t = 0; tr.killed = false; tr.hp0 = c.hp; tr.k0 = evs.kill || 0;
+    api.banner({ kick: tr.isSide ? `SECUNDARIA · ${CATS[m.cat].toUpperCase()} · ${'★'.repeat(m.stars)}` : `CAPÍTULO ${m.ch} · MISIÓN ${m.i + 1} · ${'★'.repeat(m.stars)}`, title: m.name, sub: m.desc }); startStep(tr, c); }
+  tr.t += dt; tr.stepT += dt;
+  const s = m.steps[tr.step]; if (!s) return;
+  if (tr.spawnPending) { const p = at(tr.spawnPending); if (Math.hypot(c.pos.x - p.x, c.pos.z - p.z) < 70) { spawnAround(tr, p, s.spawnN || 6, 15, 40); tr.spawnPending = null; } }
   // reglas de la misión
-  if (m.limit && st.t > m.limit) return fail('Se acabó el tiempo.');
-  if (m.stealth && c.seen) return fail('Te vieron.');
-  if (s.keep && !s.keep(c)) return fail(s.fail || '');
-  if (s.before != null && c.hour >= s.before && c.hour < s.before + 1 && st.stepT > 5) return fail('Oscureció.');
-  if (!c.alive) return fail('Moriste.');
+  if (m.limit && tr.t > m.limit) return fail(tr, 'Se acabó el tiempo.');
+  if (m.stealth && c.seen) return fail(tr, 'Te vieron.');
+  if (m.nohit && c.hp < tr.hp0 - .5) return fail(tr, 'Te hirieron.');
+  if (m.nokill && tr.killed) return fail(tr, 'Eliminaste a alguien.');
+  if (m.nolight && c.light) return fail(tr, 'Prendiste la linterna.');
+  if (m.nocrash && c.driving && c.carHp < tr.carHp0 - 1) return fail(tr, 'Chocaste.');
+  if (m.nocrash && c.driving && tr.carHp0 == null) tr.carHp0 = c.carHp;
+  if (s.keep && !s.keep(c)) return fail(tr, s.fail || '');
+  if (s.before != null && c.hour >= s.before && c.hour < s.before + 1 && tr.stepT > 5) return fail(tr, 'Oscureció.');
+  if (!c.alive) return fail(tr, 'Moriste.');
   let ok = false; const p = s.at ? at(s.at) : null, d = p ? Math.hypot(c.pos.x - p.x, c.pos.z - p.z) : 0;
   switch (s.k) {
-    case 'go': ok = d < (s.r || 15); if (s.run && st.stepT < 1.2 && !s._sp) { s._sp = true; spawnAround(c.pos, s.run, 25, 40, true); } if (st.stepT > 1.2) s._sp = false; break;
-    case 'kill': ok = (s.mil ? (evs.killMil || 0) - st.base.killMil : s.at ? (evs.killNear || 0) : (evs.kill || 0) - st.base.kill) >= s.n; break;
-    case 'clear': { if (d < (s.r || 30) + 45 && !spawned.length) spawnAround(p, s.n, 8, (s.r || 30) * .8, false, !!s.mil);
-      if (spawned.length && spawned.some(z => z.alive) && !spawned.some(z => z.alive && c.zlist.includes(z))) spawned = []; // te fuiste y desaparecieron: vuelven a salir cuando regreses
-      ok = spawned.length > 0 && spawned.every(z => !z.alive) && !c.zombiesNear(p, s.r || 30); break; }
-    case 'use': ok = prop && prop.used; if (prop && s.spawnN && !prop.sp && Math.hypot(c.pos.x - prop.x, c.pos.z - prop.z) < 45) { prop.sp = true; spawnAround(prop, s.spawnN, 18, 35); } break;
+    case 'go': ok = d < (s.r || 15) && (!s.drive || c.driving); if (s.run && !tr.sp) { tr.sp = true; spawnAround(tr, c.pos, s.run, 25, 40, true); } break;
+    case 'kill': ok = killsOf(tr, s) >= s.n && (!s.dog || c.hasDog); break;
+    case 'clear': { if (d < (s.r || 30) + 45 && !tr.spawned.length) spawnAround(tr, p, s.n, 8, (s.r || 30) * .8, false, !!s.mil);
+      if (tr.spawned.length && tr.spawned.some(z => z.alive) && !tr.spawned.some(z => z.alive && c.zlist.includes(z))) tr.spawned = []; // te fuiste y desaparecieron: vuelven a salir cuando regreses
+      ok = tr.spawned.length > 0 && tr.spawned.every(z => !z.alive) && !c.zombiesNear(p, s.r || 30); break; }
+    case 'use': { const pr = tr.prop; ok = pr && pr.used; if (pr && s.spawnN && !pr.sp && Math.hypot(c.pos.x - pr.x, c.pos.z - pr.z) < 45) { pr.sp = true; spawnAround(tr, pr, s.spawnN, 18, 35); } break; }
     case 'hold': {
-      if (!hold) { hold = { left: s.sec, wave: 0 }; if (s.rain) api.rain?.(true); }
-      if (d < (s.r || 40)) hold.left -= dt; else if ((msgT -= dt) <= 0) { msgT = 4; api.toast('Regresa: tienes que aguantar ahí.'); }
-      if ((hold.wave -= dt) <= 0) { hold.wave = s.every || 10; spawnAround(p, s.n || 3, 40, 60, true); api.noise(p, 120); }
-      ok = hold.left <= 0; if (ok) api.rain?.(false); break; }
+      if (!tr.hold) { tr.hold = { left: s.sec, wave: 0 }; if (s.rain) api.rain?.(true); }
+      if (d < (s.r || 40)) tr.hold.left -= dt; else if ((msgT -= dt) <= 0) { msgT = 4; api.toast('Regresa: tienes que aguantar ahí.'); }
+      if ((tr.hold.wave -= dt) <= 0) { tr.hold.wave = s.every || 10; spawnAround(tr, p, s.n || 3, 40, 60, true); api.noise(p, 120); }
+      ok = tr.hold.left <= 0; if (ok) api.rain?.(false); break; }
     case 'until': ok = !!s.f(c); break;
-    case 'search': ok = (evs.search || 0) - st.base.search >= s.n; break;
+    case 'search': ok = (evs.search || 0) - (tr.base.search || 0) >= s.n; break;
     case 'have': ok = count(c, s.what) >= s.n; break;
-    case 'ev': ok = (evs[s.e] || 0) - st.base[s.e] >= s.n; break;
+    case 'ev': ok = (evs[s.e] || 0) - (tr.base[s.e] || 0) >= s.n; break;
     case 'talk': ok = Object.keys(evs).some(k => k.startsWith('talk:') && k.includes(s.who)); break;
-    case 'rescue': ok = c.home - st.base.home >= s.n; break;
+    case 'rescue': ok = c.home - tr.base.home >= s.n; break;
+    case 'wait': ok = c.minutes - tr.base.min >= s.min; break;
+    case 'zones': if (c.zone) tr.zones.add(c.zone); ok = tr.zones.size >= s.n; break;
   }
-  if (ok) { if (s.after) api.toast(s.after, 7); st.step++; if (st.step >= m.steps.length) complete(c); else startStep(c); }
+  if (ok) { if (s.after) api.toast(s.after, 7); tr.step++; if (tr.step >= m.steps.length) complete(tr, c); else startStep(tr, c); }
 }
-// lo que se ve en el recuadro de objetivo
-export function objective(c) {
-  const m = cur(); if (!m || nextT > 0 || !st.started) return null; const s = m.steps[st.step]; if (!s) return null;
+export function update(dt, c) { if (c.cine) return; for (const tr of TR) tick(tr, dt, c); }
+function objOf(tr, c) {
+  const m = curOf(tr); if (!m || tr.nextT > 0 || !tr.started) return null; const s = m.steps[tr.step]; if (!s) return null;
   const lines = [];
-  m.steps.forEach((q, i) => { if (i > st.step) return; let t = q.txt;
-    if (i === st.step) {
-      if (q.k === 'kill') t += ` (${Math.min(q.n, q.mil ? (evs.killMil || 0) - st.base.killMil : q.at ? (evs.killNear || 0) : (evs.kill || 0) - st.base.kill)}/${q.n})`;
-      if (q.k === 'search') t += ` (${Math.min(q.n, (evs.search || 0) - st.base.search)}/${q.n})`;
+  m.steps.forEach((q, i) => { if (i > tr.step) return; let t = q.txt;
+    if (i === tr.step) {
+      if (q.k === 'kill') t += ` (${Math.min(q.n, killsOf(tr, q))}/${q.n})`;
+      if (q.k === 'search') t += ` (${Math.min(q.n, (evs.search || 0) - (tr.base.search || 0))}/${q.n})`;
+      if (q.k === 'ev' && q.n > 1) t += ` (${Math.min(q.n, (evs[q.e] || 0) - (tr.base[q.e] || 0))}/${q.n})`;
       if (q.k === 'have') t += ` (${Math.min(q.n, count(c, q.what))}/${q.n})`;
-      if (q.k === 'clear' && spawned.length) t += ` (quedan ${spawned.filter(z => z.alive).length})`;
-      if (q.k === 'hold' && hold) t += ` · ${Math.max(0, Math.ceil(hold.left))} s`;
+      if (q.k === 'zones' && tr.zones) t += ` (${tr.zones.size}/${q.n})`;
+      if (q.k === 'wait') t += ` · ${Math.max(0, Math.ceil((q.min - (c.minutes - tr.base.min)) / 60))} h`;
+      if (q.k === 'clear' && tr.spawned.length) t += ` (quedan ${tr.spawned.filter(z => z.alive).length})`;
+      if (q.k === 'hold' && tr.hold) t += ` · ${Math.max(0, Math.ceil(tr.hold.left))} s`;
       if (q.k === 'go' || q.k === 'use' || q.k === 'clear') { const p = at(q.at || 'plaza'), d = Math.hypot(c.pos.x - p.x, c.pos.z - p.z); if (d > 40) t += ` · ${d > 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m'}`; }
     }
-    lines.push(`${i < st.step ? '☑' : '◻'} ${t}`); });
-  if (m.limit) lines.push(`⏱ ${Math.max(0, Math.ceil(m.limit - st.t))} s`);
+    lines.push(`${i < tr.step ? '☑' : '◻'} ${t}`); });
+  if (m.limit) lines.push(`⏱ ${Math.max(0, Math.ceil(m.limit - tr.t))} s`);
   if (m.stealth) lines.push('👁 Que no te vean');
-  return { title: `${m.i + 1} · ${m.name.toUpperCase()}`, lines };
+  if (m.nohit) lines.push('♥ Sin recibir daño'); if (m.nokill) lines.push('☮ Sin eliminar a nadie'); if (m.nolight) lines.push('🔦 Sin linterna'); if (m.nocrash) lines.push('🚗 Sin chocar');
+  return { title: tr.isSide ? `◆ ${m.name.toUpperCase()}` : `${m.i + 1} · ${m.name.toUpperCase()}`, lines };
 }
-export function markers() {
-  const m = cur(); if (!m || !st.started || nextT > 0) return []; const s = m.steps[st.step]; if (!s) return [];
-  if (prop && !prop.used) return [{ x: prop.x, z: prop.z, kind: 'help' }];
+// lo que se ve en el recuadro de objetivo (la historia arriba, la secundaria abajo)
+export function objective(c) {
+  const a = objOf(H, c), b = objOf(SD, c); if (!a && !b) return null; if (!b) return a; if (!a) return b;
+  return { title: a.title, lines: [...a.lines, `<b class="side">${b.title}</b>`, ...b.lines] };
+}
+function markOf(tr) {
+  const m = curOf(tr); if (!m || !tr.started || tr.nextT > 0) return []; const s = m.steps[tr.step]; if (!s) return [];
+  if (tr.prop && !tr.prop.used) return [{ x: tr.prop.x, z: tr.prop.z, kind: 'help' }];
   if (s.at && (s.k === 'go' || s.k === 'clear' || s.k === 'hold' || s.k === 'kill')) { const p = at(s.at); return [{ x: p.x, z: p.z, kind: 'help' }]; }
   if (s.k === 'talk' && s.near) { const p = at(s.near); return [{ x: p.x, z: p.z, kind: 'help' }]; }
   return [];
 }
+export function markers() { return [...markOf(H), ...markOf(SD)]; }
 export function usable(p) {
-  if (!prop || prop.used) return null; if (Math.hypot(p.x - prop.x, p.z - prop.z) > 2.2) return null;
-  return { label: prop.s.label, work: { kind: 'search', dur: prop.s.dur || 2, done: () => { if (prop) { prop.used = true; scene.remove(prop.g); } } } };
+  for (const tr of TR) { const pr = tr.prop; if (!pr || pr.used || Math.hypot(p.x - pr.x, p.z - pr.z) > 2.2) continue;
+    return { label: pr.s.label, work: { kind: 'search', dur: pr.s.dur || 2, done: () => { if (tr.prop) { tr.prop.used = true; scene.remove(tr.prop.g); } } } }; }
+  return null;
 }
 // lista para el menú
-export function list() { return STORY.map((m, i) => ({ ...m, state: st.done.includes(m.id) ? 'done' : i === st.cur ? 'cur' : i < st.cur ? 'done' : 'locked' })); }
-export const total = () => STORY.length;
-export function serialize() { return { c: st.cur, d: st.done, f: st.fails }; }
+export function list() { return STORY.map((m, i) => ({ ...m, state: st.done.includes(m.id) || i < H.cur ? 'done' : i === H.cur ? 'cur' : 'locked' })); }
+export function sideList() { const ch = storyCh(); return SIDE.map((m, i) => ({ ...m, state: side.done.includes(m.id) ? 'done' : side.act === i ? 'cur' : (m.req || 1) <= ch ? 'open' : 'locked' })); }
+export function startSide(i) { const m = SIDE[i]; if (!m || side.done.includes(m.id) || (m.req || 1) > storyCh()) return false; clearProp(SD); SD.started = false; SD.step = 0; SD.nextT = .3; side.act = i; return true; }
+export function dropSide() { clearProp(SD); side.act = -1; SD.started = false; SD.step = 0; }
+export const sideActive = () => side.act;
+export const total = () => STORY.length + SIDE.length;
+export function serialize() { return { c: H.cur, d: st.done, f: st.fails, sd: side.done, sa: side.act }; }
 export function load(d, c) {
-  clearProp(); st.started = false; st.step = 0; nextT = 2;
-  if (d) { st.cur = d.c | 0; st.done = Array.isArray(d.d) ? d.d : []; st.fails = d.f | 0; return; }
+  for (const tr of TR) { clearProp(tr); tr.started = false; tr.step = 0; tr.nextT = 2; }
+  side.done = Array.isArray(d?.sd) ? d.sd : []; side.act = typeof d?.sa === 'number' ? d.sa : -1;
+  if (d) { H.cur = d.c | 0; st.done = Array.isArray(d.d) ? d.d : []; st.fails = d.f | 0; return; }
   // partida que ya existía: se saltan (sin premio) las misiones que ya estaban cumplidas
-  st.cur = 0; st.done = [];
-  while (STORY[st.cur] && STORY[st.cur].steps.every(s => s.k === 'until' && s.f(c))) { st.done.push(STORY[st.cur].id); st.cur++; }
+  H.cur = 0; st.done = [];
+  while (STORY[H.cur] && STORY[H.cur].steps.every(s => s.k === 'until' && s.f(c))) { st.done.push(STORY[H.cur].id); H.cur++; }
 }
 // menú de pruebas
-export function devSkip() { const m = cur(); if (!m) return; clearProp(); st.done.push(m.id); st.cur++; st.step = 0; st.started = false; nextT = .5; }
-export function devStep() { const m = cur(); if (!m) return; clearProp(); st.step++; if (st.step >= m.steps.length) { st.step = 0; st.cur++; st.started = false; } }
-export function _dbg() { return { nextT, prop: !!prop, spawned: spawned.length, at, freeSpot }; }
+export function devSkip() { const tr = side.act >= 0 ? SD : H, m = curOf(tr); if (!m) return; clearProp(tr); if (tr.isSide) { side.done.push(m.id); side.act = -1; } else { st.done.push(m.id); tr.cur++; } tr.step = 0; tr.started = false; tr.nextT = .5; }
+export function devStep() { const tr = side.act >= 0 ? SD : H, m = curOf(tr); if (!m) return; clearProp(tr); tr.step++; if (tr.step >= m.steps.length) { tr.step = 0; tr.started = false; if (tr.isSide) side.act = -1; else tr.cur++; } else startStep(tr, api.ctx()); }
+export function _dbg() { return { H, SD, at, freeSpot, evs }; }

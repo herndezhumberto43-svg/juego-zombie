@@ -414,15 +414,25 @@ body[data-inp=pad] :focus{outline:3px solid #ffb066;outline-offset:3px}
 .mban span{display:block;font-size:13.5px;line-height:1.35;color:#d8d4c8}
 .mban.good{border-color:rgba(154,224,138,.5)}.mban.good small{color:#9ae08a}
 .mban.bad{border-color:rgba(255,106,90,.5)}.mban.bad small{color:#ff8a7a}
-#sMis{background:rgba(8,10,12,.97)}
+#sMis{background:#0a0c0e}
 .mislist{width:min(92vw,640px);max-height:58vh;overflow-y:auto;overscroll-behavior:contain;text-align:left;margin:4px auto 14px;padding-right:4px}
 .mislist h3{margin:14px 0 6px;font-size:12px;letter-spacing:.16em;color:#ffd23a}
 .misrow{display:flex;gap:10px;align-items:baseline;padding:7px 10px;border-radius:9px;font-size:14px;color:#cfcabd}
 .misrow i{font-style:normal;width:18px;flex:none;text-align:center}
 .misrow em{font-style:normal;margin-left:auto;color:#ffd23a;font-size:12px;letter-spacing:1px;flex:none}
 .misrow.done{color:#7d8a78}.misrow.locked{color:#5d5a54}
-.misrow.cur{background:rgba(255,210,58,.1);color:#fff;flex-wrap:wrap}
-.misrow.cur p{flex-basis:100%;margin:3px 0 0 28px;font-size:12.5px;color:#d8d4c8;line-height:1.35}
+.misrow.cur{background:rgba(255,210,58,.1);color:#fff}
+.misrow{flex-wrap:wrap}.misrow p{flex-basis:100%;margin:3px 0 0 28px;font-size:12.5px;color:#d8d4c8;line-height:1.35}
+.mistabs{display:flex;gap:6px;justify-content:center;margin:2px 0 6px}
+.mistabs button{font:inherit;font-size:12px;font-weight:800;letter-spacing:.12em;padding:8px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:transparent;color:#bdb8ac;touch-action:manipulation;-webkit-user-select:none;user-select:none;transition:transform 120ms cubic-bezier(.23,1,.32,1),background 160ms ease-out,color 160ms ease-out}
+.mistabs button:active{transform:scale(.96)}
+.mistabs button.on{background:#ffd23a;color:#17140c;border-color:#ffd23a}
+.misrow.open{color:#e8e4d8}
+.misrow .go{margin-left:8px;flex:none;font:inherit;font-size:11.5px;font-weight:800;letter-spacing:.08em;padding:5px 11px;border-radius:999px;border:0;background:#5fd3a8;color:#0d1a14;touch-action:manipulation;-webkit-user-select:none;user-select:none;transition:transform 120ms cubic-bezier(.23,1,.32,1)}
+.misrow .go:active{transform:scale(.95)}
+.misrow .go.drop{background:rgba(255,255,255,.12);color:#e8e4d8}
+.misrow.cur.sd{background:rgba(95,211,168,.12)}
+#obj .side{display:block;margin-top:6px;color:#5fd3a8;font-size:11px;letter-spacing:.08em}
 @media (prefers-reduced-motion:reduce){.mban{transition:opacity 150ms}}
 </style>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
@@ -546,6 +556,7 @@ body[data-inp=pad] :focus{outline:3px solid #ffb066;outline-offset:3px}
 <div id="mban" class="mban" role="status" aria-live="polite"><small></small><b></b><span></span></div>
 <div class="screen hide" id="sMis">
   <h1>Misiones</h1>
+  <div class="mistabs" role="tablist"><button id="tabHist" class="on" role="tab">HISTORIA</button><button id="tabSide" role="tab">SECUNDARIAS</button></div>
   <p class="note" id="misSum"></p>
   <div class="mislist" id="misList"></div>
   <div class="row"><button class="bigbtn" id="bMisBack">VOLVER</button></div>
