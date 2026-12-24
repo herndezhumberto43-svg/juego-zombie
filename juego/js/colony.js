@@ -175,7 +175,7 @@ export function holdTool(tool, B, show) {
 
 // ---------------------------------------------------------------- árboles: caen al talarlos y queda el tocón
 let stumps, stumpN = 0; const falling = [];
-function addStump(x, y, z, s) { if (stumpN >= stumps.count) return; const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rnd() * 6, 0)), new THREE.Vector3(s, s, s)); stumps.setMatrixAt(stumpN++, m); stumps.instanceMatrix.needsUpdate = true; stumps.computeBoundingSphere(); }
+function addStump(x, y, z, s) { if (stumpN >= 1500) return; const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rnd() * 6, 0)), new THREE.Vector3(s, s, s)); stumps.setMatrixAt(stumpN++, m); stumps.count = stumpN; stumps.instanceMatrix.needsUpdate = true; stumps.computeBoundingSphere(); }
 export function fellTree(t, fromX, fromZ) {
   if (!t || t.down) return; t.down = true; t.hide();
   addStump(t.x, t.y - .05, t.z, t.s);
@@ -203,7 +203,7 @@ function updateFalling(dt) {
 export function initColony(sc, a) {
   scene = sc; api = a;
   stumps = new THREE.InstancedMesh(new THREE.CylinderGeometry(.24, .32, .45, 7).translate(0, .2, 0), new THREE.MeshStandardMaterial({ color: 0x6a5034, roughness: .9 }), 1500);
-  stumps.count = 1500; for (let i = 0; i < 1500; i++) stumps.setMatrixAt(i, new THREE.Matrix4().makeScale(0, 0, 0)); stumps.castShadow = stumps.receiveShadow = true; stumps.frustumCulled = false; scene.add(stumps);
+  stumps.count = 0; for (let i = 0; i < 1500; i++) stumps.setMatrixAt(i, new THREE.Matrix4().makeScale(0, 0, 0)); stumps.castShadow = stumps.receiveShadow = true; stumps.frustumCulled = false; scene.add(stumps);
   HOOKS.fence = fenceHit;
   syncWorld();
 }

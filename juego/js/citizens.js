@@ -63,7 +63,7 @@ function make() { // uno por cuadro de animación, para no atorar el juego
 export function updateCitizens(dt) {
   if (!api) return; const B = MT.plan(MT.BASTION.i, MT.BASTION.j), d = Math.hypot(P.pos.x - B.cx, P.pos.z - B.cz);
   if (!made) { if (d < 300) make(); if (!S.length) return; }
-  const vis = d < 220;
+  const vis = d < 170; // con la neblina de la ciudad no se ven más lejos
   for (const s of S) { s.obj.visible = vis; if (!vis) continue; s.t += dt;
     const p = s.obj.position, dp = Math.hypot(P.pos.x - p.x, P.pos.z - p.z);
     if (dp < 6) { const want = Math.atan2(P.pos.x - p.x, P.pos.z - p.z); let dr = ((want - s.ry + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; s.ry += dr * Math.min(1, dt * 3); s.obj.rotation.y = s.ry; }

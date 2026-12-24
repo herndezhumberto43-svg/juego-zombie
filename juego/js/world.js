@@ -128,10 +128,14 @@ class Parts {
   build(cast = true) {
     const out = {};
     for (const [k, p] of this.map) {
-      const im = new THREE.InstancedMesh(p.geo, p.mat, p.mats.length);
-      p.mats.forEach((m, i) => { im.setMatrixAt(i, m); if (p.cols[i] !== null) im.setColorAt(i, new THREE.Color(p.cols[i])); });
-      if (p.cols.some(c => c !== null) && !im.instanceColor) { }
-      im.castShadow = (typeof cast === 'function' ? cast(k) : cast) && !k.startsWith('nc:'); im.receiveShadow = true; scene.add(im); out[k] = im;
+      // piezas con muchos triángulos: se parten por zonas de 180 m para que solo se dibuje (y haga sombra) lo que está cerca y a la vista
+      const tri = (p.geo.index ? p.geo.index.count : p.geo.attributes.position.count) / 3, groups = new Map();
+      p.mats.forEach((m, i) => { const key = tri * p.mats.length > 12000 ? Math.floor(m.elements[12] / 180) + ',' + Math.floor(m.elements[14] / 180) : '0'; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(i); });
+      let gi = 0; for (const idx of groups.values()) {
+        const im = new THREE.InstancedMesh(p.geo, p.mat, idx.length);
+        idx.forEach((i, j) => { im.setMatrixAt(j, p.mats[i]); if (p.cols[i] !== null) im.setColorAt(j, new THREE.Color(p.cols[i])); });
+        im.castShadow = (typeof cast === 'function' ? cast(k) : cast) && !k.startsWith('nc:'); im.receiveShadow = true; scene.add(im); out[gi ? k + '#' + gi : k] = im; gi++;
+      }
     }
     return out;
   }

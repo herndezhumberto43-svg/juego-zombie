@@ -35,7 +35,7 @@ let PREFS = { ...ACCT.PREFS_DEF };
 const canvas = $('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.05;
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = matchMedia('(pointer: coarse)').matches ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; // en cel/tablet: sombras más baratas
 const scene = new THREE.Scene();
 const FOG = new THREE.Color(0xb3b8b8);
 scene.fog = new THREE.FogExp2(FOG, .0075); scene.background = FOG.clone();
@@ -43,7 +43,7 @@ const camera = new THREE.PerspectiveCamera(62, 1, .1, 1700);
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize);
 
-const sky = new Sky(); sky.scale.setScalar(2000); scene.add(sky);
+const sky = new Sky(); sky.scale.setScalar(2000); sky.renderOrder = -2; scene.add(sky);
 // nubes: cúpula transparente que gira despacio; su color sigue la hora del día
 const clouds = new THREE.Mesh(new THREE.SphereGeometry(1400, 40, 12, 0, Math.PI * 2, 0, Math.PI * .5), new THREE.MeshBasicMaterial({ map: cloudTex(), transparent: true, depthWrite: false, fog: false, side: THREE.BackSide }));
 clouds.material.map.repeat.set(3, 1); clouds.renderOrder = -1; scene.add(clouds);
@@ -284,9 +284,20 @@ checkpoints.slice(0, 4).forEach(c => items.push(makeItem({ kind: 'shotgun', x: c
 
 // ---------------------------------------------------------------- calidad
 let quality = 1, maxZ = 18;
+// resolución dinámica: si el juego va lento baja un poco la resolución (hasta 70 %) y la sube cuando sobra
+const DRS = { base: 1, s: 1, acc: 0, n: 0, wait: 3 };
+function drsTick(dt) {
+  DRS.acc += dt; DRS.n++; if (DRS.acc < 1.5) return; const fps = DRS.n / DRS.acc; DRS.acc = DRS.n = 0; if ((DRS.wait -= 1.5) > 0) return;
+  let s = DRS.s; if (fps < 42 && s > .7) s = Math.max(.7, s - .1); else if (fps > 56 && s < 1) s = Math.min(1, s + .05);
+  if (s !== DRS.s) { DRS.s = s; renderer.setPixelRatio(DRS.base * s); resize(); DRS.wait = 1.5; }
+}
+// lo que está más allá de la niebla no se dibuja (la cámara corta donde ya no se ve nada)
+let farNow = 1700;
+function fitFar() { const far = Math.round(Math.min(1700, Math.max(320, 2.5 / scene.fog.density)) / 20) * 20; if (far === farNow) return; farNow = far; camera.far = far; camera.updateProjectionMatrix();
+  sky.scale.setScalar(far); clouds.scale.setScalar(far * .85 / 1400); }
 function applyQuality(q) {
   quality = q; const dpr = devicePixelRatio || 1;
-  renderer.setPixelRatio(Math.min(dpr, [0.75, 1, 1.5][q]));
+  DRS.base = Math.min(dpr, [0.75, 1, 1.5][q]); renderer.setPixelRatio(DRS.base * DRS.s);
   sun.shadow.mapSize.set(...[[1024, 1024], [1536, 1536], [2048, 2048]][q]); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
   maxZ = [12, 18, 26][q]; resize(); T.setTerrainQuality?.(q);
 }
@@ -1396,9 +1407,12 @@ function perfTick() {
 }
 if (PERF.on) perfShow(true);
 
+const _fr = new THREE.Frustum(), _pv = new THREE.Matrix4(), _sph = new THREE.Sphere();
+let shadowN = 0; if (isTouch) renderer.shadowMap.autoUpdate = false;
 function frame() {
   requestAnimationFrame(frame);
   let dt = Math.min(clock.getDelta(), .05); perfTick();
+  if (isTouch) renderer.shadowMap.needsUpdate = ++shadowN % 2 === 0 || !!D.cur; // en cel/tablet la sombra se recalcula un cuadro sí y otro no
   pollPad(dt); if (started) mapTick(); if (document.pointerLockElement && !wantLock()) document.exitPointerLock?.(); // control de mando (también en menús) y soltar el mouse en menús
   if (!started || paused) { if (!started) { t += dt; const a = t * .05; camera.position.set(SAFE.x + Math.sin(a) * 40, 22, SAFE.z + Math.cos(a) * 40); camera.lookAt(SAFE.x, 2, SAFE.z); updateWorld(t, camera.position); T.updateTerrain(camera.position, dt, t); sky.position.copy(camera.position); renderer.render(scene, camera); } return; }
   t += dt;
@@ -1723,7 +1737,7 @@ function frame() {
   // mundo grande: cargar lo cercano, niebla según dónde estés, la ciudad solo cuando está cerca
   T.setPlayerStealth(player.stance > 0); T.updateTerrain(player.pos, dt, t); sky.position.copy(camera.position);
   const outK = clamp((Math.max(Math.abs(player.pos.x), Math.abs(player.pos.z)) - 380) / 260, 0, 1);
-  scene.fog.density = .0075 - .0042 * outK + .009 * W.rain;
+  scene.fog.density = .0075 - .0042 * outK + .009 * W.rain; fitFar();
   updateRain(dt, camera.position, indoorNow);
   const showCity = !T.cityHidden(player.pos); if (showCity !== cityShown) { cityShown = showCity; for (const o of cityObjs) o.visible = showCity; cullItems(); }
   const zn = T.zoneName(player.pos.x, player.pos.z); if (zn !== zoneNow) zoneNow = zn;
@@ -1740,10 +1754,13 @@ function frame() {
   toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show');
   hudT -= dt; if (hudT <= 0) { hudT = .5; setWorldAge(devAge ?? gameMin / 1440); updateHUD(); drawObjective(); saveT -= .5; if (saveT <= 0 && alive && !zombies.some(z => z.alive && z.state === 'chase' && z.obj.position.distanceTo(player.pos) < 20)) { saveT = 45; writeSave(); } const day = Math.floor(gameMin / 1440) + 1; const hh = Math.floor(hr), mi = Math.floor(gameMin % 60); $('clock').innerHTML = `<b>DÍA ${day}</b>${String(hh).padStart(2, '0')}:${String(mi).padStart(2, '0')}${$('clock').dataset.w ? `<span class="weather">${$('clock').dataset.w}</span>` : ''}`; }
   mmT -= dt; if (mmT <= 0) { mmT = .1; drawMinimap(); }
-  bldT -= dt; if (bldT <= 0) { bldT = .3; updateBuildings(player.pos); cullItems(); }
+  bldT -= dt; if (bldT <= 0) { bldT = .3; updateBuildings(player.pos); cullItems();
+    for (const z of zombies) { const far = z.obj.position.distanceToSquared(player.pos) > 1100; if (z._shFar !== far) { z._shFar = far; z.obj.traverse(o => { if (o.isMesh) o.castShadow = !far; }); } } } // solo los cercanos hacen sombra
 
   if (window.__cam) { camera.position.copy(window.__cam.p); camera.lookAt(window.__cam.l); sky.position.copy(camera.position); } // cámara libre (solo pruebas y fotos)
-  renderer.render(scene, camera);
+  { camera.updateMatrixWorld(); _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _fr.setFromProjectionMatrix(_pv); // los zombies fuera de cuadro no se dibujan (sus mallas no se recortan solas)
+    for (const z of zombies) { _sph.center.set(z.obj.position.x, z.obj.position.y + .9, z.obj.position.z); _sph.radius = z._shFar ? 1.6 : 4; z.obj.visible = _fr.intersectsSphere(_sph); } }
+  drsTick(dt); renderer.render(scene, camera);
   window.STATS = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, z: zombies.length };
 }
 resize();
@@ -1828,7 +1845,7 @@ function devActions() {
       ['Jauría de perros', () => devAnimal('dog', 'Jauría: algunas te atacan. Dispárales o aléjate.')],
       ['Conejos', () => devAnimal('rabbit', 'Conejos en el pastizal.')],
       ['Cuervos en un sembradío', () => devAnimal('crow', 'Cuervos: si te acercas, salen volando.')],
-      ['Gasolinera en la carretera', () => { const g = T.GAS[2] || T.GAS[0]; const fx = Math.sin(g.ry), fz = Math.cos(g.ry); devGo(g.x + fx * 24, g.z + fz * 24, g.x, g.z, 'Gasolinera: bombas (gasolina), tienda para entrar a revisar y contenedor.'); }],
+      ['Gasolinera en la carretera', () => { const GG = T.GAS.filter(q => q.type === 'gas'), g = GG[2] || GG[0]; const fx = Math.sin(g.ry), fz = Math.cos(g.ry); devGo(g.x + fx * 24, g.z + fz * 24, g.x, g.z, 'Gasolinera: bombas (gasolina), tienda para entrar a revisar y contenedor.'); }],
       ['Darme carne cruda y una fogata', () => { player.inv.meat += 3; const x = player.pos.x + Math.sin(yaw) * 2.2, z = player.pos.z + Math.cos(yaw) * 2.2; addFire(x, z, T.walkHeight(x, z), .7); toast('+3 carnes crudas y una fogata enfrente: acércate y usa "Asar carne".', 4); }],
     ]],
     ['CASAS DEL CAMPO (VERSIÓN 2.2)', [
@@ -1845,10 +1862,10 @@ function devActions() {
     ]],
     ['PAQUETE 3 (VERSIÓN 2.9)', [
       ['Nueva Aurora (centro)', () => devGo(-2070, 2050, -2070, 2400, 'Avenida 6 rumbo al distrito financiero.')],
-      ['Torre Aurora', () => devGo(-2131, 2095, -2131, 2041, 'La más alta de la ciudad.')],
+      ['Torre Aurora', () => devGo(-2131, 2074, -2131, 2041, 'La más alta de la ciudad.')],
       ['Parque Central', () => devGo(-2131, 1500, -2131, 1600, 'La Fuente de los Tres Ríos, El Jinete y el estanque.')],
       ['El Bastión (sobrevivientes)', () => devGo(-2375, 1360, -2375, 1394, 'Habla con Don Aurelio, la Dra. Inés, Bruno, Chava, la Abuela Carmen, Nico, Valeria y El Profe.')],
-      ['Catedral', () => devGo(-2375, 1545, -2375, 1588, 'Entra por la puerta grande.')],
+      ['Catedral', () => devGo(-2440, 1588, -2400, 1588, 'Entra por la puerta grande. Adentro los zombies no te siguen.')],
       ['Estación Central', () => devGo(-1903, 2140, -1903, 2170, 'El gran vestíbulo.')],
       ['Plaza Luminosa', () => devGo(-1790, 2420, -1826, 2380, 'Los anuncios gigantes de la Gran Vía.')],
       ['Plaza de la Aurora', () => devGo(-2131, 2780, -2131, 2835, 'La Dama de la Aurora.')],
@@ -1892,6 +1909,6 @@ function devActions() {
     ]],
   ].map(([t, l]) => [t, l.map(([n, f]) => [n, unpause(f)])]);
 }
-window.GAME = { D, RS, BS, SHOP, DOG, setOutfit, regenWorld, devActions, setAge: d => { devAge = d; setWorldAge(d); }, W, setRain, ZMOD, T, RA, WPN, switchWeapon, giveWeapon, swing, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; fallTop = null; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys, PB, C, SZ, setGameMin: m => gameMin = m, getWork: () => work, use, nearest: () => nearest, SR, writeSave, ACCT, UIX, saveBody, loaded: () => loaded, prefs: () => PREFS, v25: { die, take, packW, packCap, atRefuge, drop: () => drop, setDrop, placeCache, cache: () => cacheMesh, shopMarks, paintBag, lastCar: c => lastCar = c, flash } };
+window.GAME = { zsim: (n, dt = .05) => { for (let i = 0; i < n; i++) updateZombies(dt, player, 0, () => { }); }, THREE, scene, renderer, D, RS, BS, SHOP, DOG, setOutfit, regenWorld, devActions, setAge: d => { devAge = d; setWorldAge(d); }, W, setRain, ZMOD, T, RA, WPN, switchWeapon, giveWeapon, swing, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; fallTop = null; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys, PB, C, SZ, setGameMin: m => gameMin = m, getWork: () => work, use, nearest: () => nearest, SR, writeSave, ACCT, UIX, saveBody, loaded: () => loaded, prefs: () => PREFS, v25: { die, take, packW, packCap, atRefuge, drop: () => drop, setDrop, placeCache, cache: () => cacheMesh, shopMarks, paintBag, lastCar: c => lastCar = c, flash } };
 window.READY = true;
 frame();

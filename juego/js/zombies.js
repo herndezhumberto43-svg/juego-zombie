@@ -15,7 +15,7 @@ export const HOOKS = { fence: null };
 let NAV = [];
 export function setNav(list) { NAV = list; }
 // cuarto (y piso) en el que está un punto: los pisos de arriba no tienen puerta, se llega por la escalera
-const roomAt = (x, z, y = 0) => { for (const r of NAV) if ((r.door || r.below) && x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1 && y >= (r.y0 ?? -50) - .6 && y < r.h) return r; return null; };
+const roomAt = (x, z, y = 0) => { for (const r of NAV) if ((r.door || r.below) && !r.noZ && x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1 && y >= (r.y0 ?? -50) - .6 && y < r.h) return r; return null; };
 // entrar o salir de un cuarto: primero a la puerta, luego al otro lado
 function doorWp(z, zin, pin, dt) {
   const zp = z.obj.position;
@@ -267,7 +267,8 @@ export function updateZombies(dt, player, t, onHitPlayer) {
         else w = doorWp(z, zin, pinG && pinG.below ? pinG.below : pinG, dt);           // entrar o salir por la puerta
       } else { z.nav = null; z.st = null; }
       if (w) { tx = w.x; tz = w.z; }
-      target = Math.atan2(tx - zp.x, tz - zp.z); want = z.runner ? (z.mil ? 4.4 : 4.1) : z.walkSpeed * (z.mil ? 1.55 : 1.25);
+      target = Math.atan2(tx - zp.x, tz - zp.z); if (z.detourT > 0) { z.detourT -= dt; target += z.detourDir * 1.3; } // rodea muebles y esquinas
+      want = z.runner ? (z.mil ? 4.4 : 4.1) : z.walkSpeed * (z.mil ? 1.55 : 1.25);
     } else if (z.raid) { target = Math.atan2(z.raid.x - zp.x, z.raid.z - zp.z); want = z.walkSpeed * 1.1; }
     else if (ZMOD.agit > .5 && d < 90) { // alterados por la lluvia: rondan hacia donde estás, más de prisa
       z.wanderT -= dt; if (z.wanderT < 0) { z.wanderT = R(2, 5); z.heading = Math.atan2(dx, dz) + R(-.9, .9); z.idle = false; }
@@ -296,8 +297,11 @@ export function updateZombies(dt, player, t, onHitPlayer) {
     for (const o of zombies) { if (o === z || !o.alive) continue; const sx = zp.x - o.obj.position.x, sz = zp.z - o.obj.position.z, s2 = sx * sx + sz * sz; if (s2 < .64 && s2 > 1e-6) { const s = Math.sqrt(s2), push = (.8 - s) * .5; zp.x += sx / s * push; zp.z += sz / s * push; } }
     // no se meten al jugador ni a la zona segura
     if (d < .7 && Math.abs(dy) < 1.5) { zp.x = pp.x - dx / d * .7; zp.z = pp.z - dz / d * .7; }
-    collide(zp, .32);
-    zp.y = Math.max(walkHeight(zp.x, zp.z), groundAt(zp.x, zp.z, zp.y + .3), rampAt(zp.x, zp.z, zp.y));
+    collide(zp, .32, .45); // escalones, banquetas y umbrales se suben caminando (como el jugador)
+    for (const r of NAV) if (r.noZ && zp.x > r.x0 - .5 && zp.x < r.x1 + .5 && zp.z > r.z0 - .5 && zp.z < r.z1 + .5 && zp.y < r.h) { // las iglesias son refugio: no entran
+      const l = zp.x - r.x0, rr2 = r.x1 - zp.x, tt = zp.z - r.z0, bb = r.z1 - zp.z, m = Math.min(l, rr2, tt, bb);
+      if (m === l) zp.x = r.x0 - .5; else if (m === rr2) zp.x = r.x1 + .5; else if (m === tt) zp.z = r.z0 - .5; else zp.z = r.z1 + .5; z.stuck += dt; }
+    zp.y = Math.max(walkHeight(zp.x, zp.z), groundAt(zp.x, zp.z, zp.y + .4), rampAt(zp.x, zp.z, zp.y));
     if (SAFE.fenced && inSafe(zp.x, zp.z, 2)) { const ex = zp.x - SAFE.x, ez = zp.z - SAFE.z; if (Math.abs(ex) > Math.abs(ez)) zp.x = SAFE.x + Math.sign(ex) * (SAFE.r + 2); else zp.z = SAFE.z + Math.sign(ez) * (SAFE.r + 2); if (!z.raid) z.heading += Math.PI; }
     // horda: al llegar a la cerca la golpea hasta romperla
     z.fenceAtk = false;
@@ -307,7 +311,7 @@ export function updateZombies(dt, player, t, onHitPlayer) {
     if (z.raid && inSafe(zp.x, zp.z, -6)) z.raid = null; // ya entró
     // atorado contra algo: cambia de rumbo
     const moved = Math.hypot(zp.x - ox, zp.z - oz);
-    if (want > .3 && moved < want * dt * .25 && !z.fenceAtk) { z.stuck += dt; if (z.stuck > .6) { z.heading = z.obj.rotation.y + R(1.2, 2.2) * (rnd() < .5 ? -1 : 1); if (z.state === 'chase') { z.state = 'wander'; z.wanderT = 1.2; setTimeout(() => { if (z.alive) z.state = 'chase'; }, 1200); } z.stuck = 0; } } else z.stuck = 0;
+    if (want > .1 && moved < want * dt * .25 && !z.fenceAtk) { z.stuck += dt; if (z.stuck > .5) { z.heading = z.obj.rotation.y + R(1.2, 2.2) * (rnd() < .5 ? -1 : 1); if (z.state === 'chase') { z.detourDir = z.detourT > -1.5 ? -(z.detourDir || 1) : (rnd() < .5 ? -1 : 1); z.detourT = R(.7, 1.3); } z.stuck = 0; } } else z.stuck = 0;
     // ---- animación (cerca cada cuadro; lejos menos seguido para ahorrar, pero sin congelarse)
     z.animAcc = (z.animAcc || 0) + dt;
     if (d < 75 || z.animAcc >= (d < 105 ? .07 : .14)) {
