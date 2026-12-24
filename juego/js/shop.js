@@ -111,6 +111,7 @@ export function reward(kind) {
   if (kind === 'rescue') add(40, 'Rescataste a un sobreviviente');
   else if (kind === 'horde') add(75, 'Aguantaste la horda');
 }
+export function give(n, why) { add(n, why); } // recompensa de misiones
 export function kills(k) { const n = Math.floor(k / 25); if (n > SHOP.k25) { const d = n - SHOP.k25; SHOP.k25 = n; add(10 * d, `${n * 25} zombies eliminados`); } }
 export function serialize() { return { v: SHOP.v, own: [...SHOP.own], fit: SHOP.fit, skin: SHOP.skin, breed: SHOP.breed, acc: [...SHOP.acc], day: SHOP.day, st: SHOP.st, k25: SHOP.k25, dog: SHOP.dog, rev: SHOP.rev, xp2: SHOP.xp2, tm: SHOP.tm }; }
 export function load(d, killsNow = 0) {

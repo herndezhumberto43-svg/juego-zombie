@@ -21,6 +21,7 @@ import * as D from './drive.js';
 import * as BS from './base.js';
 import * as RS from './rescue.js';
 import * as CN from './cine.js';
+import * as MS from './missions.js';
 import { buildHuman, makeAnim, gameBones, CAST, pose, disposeHuman } from './human.js';
 import * as SHOP from './shop.js';
 import * as DOG from './dog.js';
@@ -389,6 +390,10 @@ BS.initBase(scene, { mat: () => player.mat, talk: menu => { paused = true; UIX.o
 // el final: la radio, la cita en el aeropuerto y el helicóptero
 RS.initRescue(scene, { talk: menu => { paused = true; UIX.openTalk(menu, () => { paused = false; clock.getDelta(); updateHUD(); drawObjective(); }); }, minutes: () => gameMin, toast: (m, s) => toast(m, s),
   save: () => writeSave(true), heightAt: (x, z) => T.walkHeight(x, z), sound: k => { if (k === 'flare') A.fireStart(); }, ending: () => startEnding(), music: k => A.playMusic(k), preload: k => A.loadMusic(k) });
+MS.initMissions(scene, { heightAt: (x, z) => T.walkHeight(x, z), toast: (m, s) => toast(m, s), hud: () => updateHUD(), save: () => writeSave(true), noise: (p, r) => noise(new THREE.Vector3(p.x, 0, p.z), r),
+  spawn: (x, z, o = {}) => { if (!validSpawn(x, z)) return null; const zz = spawnZombie(x, z, o.run ? 'mich' : undefined, { mil: !!o.mil }); if (zz) { zz.state = 'chase'; zz.lastSeen = 0; } return zz; },
+  viales: (n, why) => SHOP.give(n, why), giveWeapon: k => giveWeapon(k), weaponName: k => (WPN[k]?.name || k).toLowerCase(), matName: k => SR.MAT[k]?.name || k,
+  rain: on => setRain(on), callNext: () => C.callNext(), banner: o => missionBanner(o) });
 CN.initCine({ scene, camera, heightAt: (x, z) => T.walkHeight(x, z), spawnZombie, zombies, validSpawn, A, $ });
 RA.initRaiders(scene, { toast: (m, s) => toast(m, s), item: (kind, x, y, z) => items.push(makeItem({ kind, x, y, z })) });
 let shotAt = null;
@@ -463,7 +468,8 @@ $('slots').innerHTML = ['can', 'water', 'med'].map(k => `<div class="slot glass"
 document.querySelectorAll('[data-slot]').forEach(el => el.addEventListener('pointerdown', e => { e.preventDefault(); useItem(el.dataset.slot); }));
 let toastT = 0, objHTML = '';
 function drawObjective() {
-  const o = C.objective(), r = RS.objective(gameMin); if (r) { o.title = r.title; o.lines = r.lines; }
+  const o = C.objective(), r = RS.objective(gameMin), ms = MS.objective(msCtx()); if (r) { o.title = r.title; o.lines = r.lines; }
+  else if (ms) { const warn = o.lines.filter(l => l.startsWith('⚠') || l.startsWith('➜')); o.title = ms.title; o.lines = [...ms.lines, ...warn]; }
   const h = `<b>${o.title}</b>${o.lines.map(l => `<div>${l}</div>`).join('')}<div class="w"><span>LEÑA ${o.wood}/${C.WOOD_MAX}</span>${C.state.lit ? `<span>PILA ${o.pile}</span>` : ''}${o.fuelH ? `<span>🔥 ${o.fuelH} h</span>` : ''}</div>`;
   if (h !== objHTML) { objHTML = h; $('obj').innerHTML = h; }
 }
@@ -777,7 +783,7 @@ function ray(w, trace) {
     const wb = rayBoxes(hit.p, _d, 3.2);
     if (wb < 3.2) { const wp2 = hit.p.clone().addScaledVector(_d, wb); const n = new THREE.Vector3(rayHit.n.x, rayHit.n.y, rayHit.n.z); wallBlood.add(wp2, n, R(.7, 1.3)); if (rnd2() < .5 && wp2.y > .9) drips.add(wp2.clone().add(new THREE.Vector3(0, -.45, 0)), n, R(.8, 1.1), 0); }
     else { const gx = hit.p.x + _d.x * R(.6, 1.8), gz = hit.p.z + _d.z * R(.6, 1.8); groundSplat.add(new THREE.Vector3(gx, Math.max(0, T.heightAt(gx, gz)) + .05, gz), UPV, R(.6, 1.2)); }
-    if (killed) { addKill(); bloodDecal(hit.z.obj.position.x + _d.x * .8, hit.z.obj.position.z + _d.z * .8); updateHUD(); }
+    if (killed) { addKill(hit.z); bloodDecal(hit.z.obj.position.x + _d.x * .8, hit.z.obj.position.z + _d.z * .8); updateHUD(); }
   } else {
     const dist = Math.min(wall, MX);
     end = _o.clone().addScaledVector(_d, dist);
@@ -835,10 +841,10 @@ function swingHit() {
   groundSplat.add(new THREE.Vector3(p.x + f.x * .6, T.heightAt(p.x, p.z) + .05, p.z + f.z * .6), UPV, R(.5, 1));
   const md = R(w.dmg[0], w.dmg[1]) * SKL.fx.melee(lv('fue')) * (dur(w.id) < 25 ? .75 : 1); xp('fue', 4); wearOut(w.id);
   const killed = raider ? RA.hurtRaider(best, md, head, f) : damage(best, md, head, f);
-  if (killed) { addKill(); if (!raider) bloodDecal(best.obj.position.x + f.x * .8, best.obj.position.z + f.z * .8); }
+  if (killed) { addKill(raider ? null : best); if (!raider) bloodDecal(best.obj.position.x + f.x * .8, best.obj.position.z + f.z * .8); }
   updateHUD();
 }
-function addKill() { player.kills++; SHOP.kills(player.kills); }
+function addKill(z) { player.kills++; SHOP.kills(player.kills); const p = z?.obj?.position || player.pos; MS.ev('kill', { x: p.x, z: p.z, mil: !!z?.mil }); }
 // cambiar de arma (solo las que ya tienes)
 function switchWeapon(to) {
   if (!player.alive || work) return;
@@ -861,6 +867,7 @@ function findUsable() {
   if (D.cur) return { type: 'vexit', label: 'Bajarte' };
   if (drop && Math.hypot(drop.x - player.pos.x, drop.z - player.pos.z) < 2.2 && Math.abs(drop.y - player.pos.y) < 2) return { type: 'drop', label: 'Recoger tu mochila' };
   let best = null, bd = 2.0;
+  { const c = MS.usable(player.pos); if (c) return { type: 'colony', c, label: c.label }; }
   for (const it of items) { if (it.taken) continue; const d = Math.hypot(it.x - player.pos.x, it.z - player.pos.z); if (d < bd && Math.abs(it.y - player.pos.y - 1) < 1.3) { bd = d; best = { type: 'item', it, label: 'Recoger ' + ITEM[it.kind].name }; } }
   if (!best) { const v = D.near(player.pos); if (v) { const pct = Math.round(v.fuel * 100), nm = D.NAME[v.t];
     // a los lados (puertas) siempre te puedes subir; atrás (cajuela) echas gasolina; adelante (cofre) reparas el motor
@@ -915,12 +922,12 @@ function use() {
   } else if (nearest.type === 'butcher') {
     if (work) return; const a = nearest.a; if (player.stance) setStance(0);
     work = { kind: 'tend', dur: a.proc ? Math.min(5, 2 + a.S.meat * .4) : 4, t: 0, label: nearest.label, x: a.obj.position.x, z: a.obj.position.z, snd: 0, done: () => {
-      a.butchered = true; const meat = a.proc ? a.S.meat : a.name === 'Horse' ? 6 : 1, hide = a.proc ? a.S.hide : 1;
+      a.butchered = true; MS.ev('butcher'); const meat = a.proc ? a.S.meat : a.name === 'Horse' ? 6 : 1, hide = a.proc ? a.S.hide : 1;
       const gotM = take('meat', meat), gotH = take('piel', hide); if (gotM < meat || gotH < hide) setTimeout(() => toast('No cupo todo en la mochila: regresa a la plaza a guardar.', 3), 4200); a.obj.visible = false; groundSplat.add(new THREE.Vector3(a.obj.position.x, a.obj.position.y + .05, a.obj.position.z), UPV, R(.8, 1.3));
       A.splat?.(a.obj.position); toast(`Obtuviste ${gotM} ${gotM === 1 ? 'pieza' : 'piezas'} de carne cruda${gotH ? ` y ${gotH} ${gotH === 1 ? 'piel' : 'pieles'}` : ''}. Ásala en una fogata antes de comerla.`, 4); } };
   } else if (nearest.type === 'cook') {
     if (work) return; if (player.stance) setStance(0); const f = nearFire();
-    work = { kind: 'fire', dur: 4, t: 0, label: 'Asando carne', x: f.x, z: f.z, snd: 0, done: () => { const n = Math.min(4, player.inv.meat); player.inv.meat -= n; player.inv.cooked += n; const pm = Math.min(n, player.pack.meat || 0); if (pm) { player.pack.meat -= pm; player.pack.cooked = (player.pack.cooked || 0) + pm; } A.fireStart?.(); toast(`Asaste ${n} ${n === 1 ? 'pieza' : 'piezas'} de carne. Se come con el botón de comida.`, 3.5); } };
+    work = { kind: 'fire', dur: 4, t: 0, label: 'Asando carne', x: f.x, z: f.z, snd: 0, done: () => { MS.ev('cook'); const n = Math.min(4, player.inv.meat); player.inv.meat -= n; player.inv.cooked += n; const pm = Math.min(n, player.pack.meat || 0); if (pm) { player.pack.meat -= pm; player.pack.cooked = (player.pack.cooked || 0) + pm; } A.fireStart?.(); toast(`Asaste ${n} ${n === 1 ? 'pieza' : 'piezas'} de carne. Se come con el botón de comida.`, 3.5); } };
   } else if (nearest.type === 'search') {
     if (work) return; const n = nearest, d = SR.KIND[n.kind]; if (player.stance) setStance(0);
     work = { kind: d.low ? 'tend' : 'search', dur: d.dur, t: 0, label: d.label, x: n.x, z: n.z0, snd: 0, done: () => finishSearch(n) };
@@ -928,7 +935,7 @@ function use() {
     if (player.water > 97) return toast('No tienes sed');
     player.water = Math.min(100, player.water + 35); A.drink(); toast('Bebiste agua  +35 sed'); updateHUD();
   } else if (nearest.type === 'colony') {
-    const c = nearest.c;
+    const c = nearest.c; MS.ev('use', { label: c.label });
     if (c.now) { c.now(); updateHUD(); }
     else if (c.info) toast(c.info, 3);
     else if (c.work && !work) { if (player.stance) setStance(0); work = { ...c.work, dur: c.work.dur * (c.work.kind === 'chop' || c.work.kind === 'build' || c.work.kind === 'dig' ? SKL.fx.work(lv('fue')) : 1) * (c.work.kind === 'chop' && player.owned.axe ? .5 : 1), t: 0, label: c.label, x: c.work.tree ? c.work.tree.x : null, z: c.work.tree ? c.work.tree.z : null, snd: 0 }; }
@@ -949,6 +956,7 @@ function regenWorld() {
   return n;
 }
 function finishSearch(n) {
+  MS.ev('search', { kind: n.kind });
   if (n.spot) SR.searched.add(n.spot.key); if (n.z) n.z.searched = true;
   const found = SR.roll(n.kind), shown = {}, left = {};
   for (const [k, v] of Object.entries(found)) {
@@ -986,6 +994,20 @@ function sleepTillMorning() {
   toast('Dormiste hasta las 7 de la mañana. Recuperaste tu energía.', 4); updateHUD(); writeSave(true);
 }
 // final del juego: te rescatan
+// ---- misiones: lo que necesitan saber del juego, y el letrero de inicio/fin
+function msCtx() {
+  const pp = player.pos;
+  return { player, pos: pp, alive: player.alive, cine: CN.active(), hour: (gameMin / 60) % 24, stage: C.state.stage, built: k => !!BS.state.built[k], away: C.survivors.filter(s => s.state === 'away').length,
+    driving: !!D.cur, radio: BS.state.radio | 0, rescue: RS.state.phase, home: C.homeCount(), pendingNow: !!C.state.pending, water: player.water, zlist: zombies,
+    seen: zombies.some(z => z.alive && z.state === 'chase' && z.obj.position.distanceTo(pp) < 40),
+    zombiesNear: (p, r) => zombies.some(z => z.alive && Math.hypot(z.obj.position.x - p.x, z.obj.position.z - p.z) < r) };
+}
+let banT = 0;
+function missionBanner(o) {
+  const b = $('mban'); b.querySelector('small').textContent = o.kick; b.querySelector('b').textContent = o.title; b.querySelector('span').textContent = o.sub || '';
+  b.classList.toggle('good', !!o.good); b.classList.toggle('bad', !!o.bad); b.classList.remove('on'); void b.offsetWidth; b.classList.add('on');
+  clearTimeout(banT); banT = setTimeout(() => b.classList.remove('on'), o.good || o.bad ? 4200 : 5600); if (o.good) A.pickup?.(); objHTML = '';
+}
 // la escena de película al subir al helicóptero; al terminar, la pantalla de fin
 let cineBack = null, cineMin0 = 0, cineBld = 0;
 function startEnding() {
@@ -1072,7 +1094,7 @@ const NCITY = itemSpots.length; // objetos de la ciudad (siempre en el mismo ord
 function saveBody() {
   const P = player;
   return { gameMin: Math.round(gameMin * 10) / 10, p: { x: +P.pos.x.toFixed(2), y: +P.pos.y.toFixed(2), z: +P.pos.z.toFixed(2), hp: Math.round(P.hp), food: Math.round(P.food), water: Math.round(P.water), energy: Math.round(P.energy), mag: P.mag, reserve: P.reserve, inv: { ...P.inv }, mat: { ...P.mat }, kills: P.kills, weapon: P.weapon, owned: { ...P.owned }, mags: { ...P.mags }, ammo: { ...P.ammo }, sk: { ...P.sk }, dur: { ...P.dur }, pack: { ...P.pack } }, drop,
-    col: C.serialize(), taken: items.slice(0, NCITY).map((it, i) => it.taken ? i : -1).filter(i => i >= 0), srch: SR.serialize(), veh: D.serialize(), base: BS.serialize(), rescue: RS.serialize(), shop: SHOP.serialize() };
+    col: C.serialize(), taken: items.slice(0, NCITY).map((it, i) => it.taken ? i : -1).filter(i => i >= 0), srch: SR.serialize(), veh: D.serialize(), base: BS.serialize(), rescue: RS.serialize(), ms: MS.serialize(), shop: SHOP.serialize() };
 }
 async function writeSave(force = false) {
   if (!started || !player.alive) return false;
@@ -1092,7 +1114,7 @@ function startGame(msg) {
   regenDay = Math.floor(gameMin / 1440);
   setTimeout(() => { if (player.alive) SHOP.daily(); }, 6500);
 }
-function newGame() { SHOP.load(loaded.save?.body.shop || loaded.backup?.body.shop || null, 0); BS.load(null); applyShop(); setDrop(null); RS.load(null); C.newGame(); player.mat = SR.freshMat(); SR.load([]); D.reset(); pg.visible = true; startGame('Esta plaza puede ser tu refugio. Despéjala: elimina a los zombies y retira los escombros.'); }
+function newGame() { SHOP.load(loaded.save?.body.shop || loaded.backup?.body.shop || null, 0); BS.load(null); applyShop(); setDrop(null); RS.load(null); C.newGame(); MS.load({ c: 0, d: [] }); player.mat = SR.freshMat(); SR.load([]); D.reset(); pg.visible = true; startGame('Esta plaza puede ser tu refugio. Despéjala: elimina a los zombies y retira los escombros.'); }
 function continueGame(sv) {
   const d = sv.body; gameMin = d.gameMin; Object.assign(player, { hp: d.p.hp, food: d.p.food, water: d.p.water, energy: d.p.energy, inv: d.p.inv, kills: d.p.kills, sk: SKL.clean(d.p.sk) });
   if (d.p.owned) { Object.assign(player.owned, d.p.owned); Object.assign(player.mags, d.p.mags); Object.assign(player.ammo, d.p.ammo); player.weapon = player.owned[d.p.weapon] ? d.p.weapon : 'pistol'; }
@@ -1104,6 +1126,7 @@ function continueGame(sv) {
   player.dur = { ...(d.p.dur || {}) }; player.pack = { ...(d.p.pack || {}) }; player.inv = { kit: 0, ...player.inv };
   SHOP.load(d.shop, player.kills); applyShop(); setDrop(d.drop || null);
   try { C.load(d.col); } catch (e) { console.warn('colonia', e); C.newGame(); }
+  try { MS.load(d.ms, msCtx()); } catch (e) { console.warn('misiones', e); }
   updateHUD(); startGame(`Día ${Math.floor(gameMin / 1440) + 1}. Continúas donde te quedaste.`);
 }
 function paintMenu() {
@@ -1222,6 +1245,18 @@ $('bPlay').addEventListener('click', () => { if (!loaded.save) newGame(); });
 $('bContinue').addEventListener('click', () => { if (loaded.save) continueGame(loaded.save); });
 $('bSettings').addEventListener('click', UIX.openSettings);
 $('bPauseSet').addEventListener('click', UIX.openSettings);
+// lista de misiones (desde la pausa)
+$('bMis').addEventListener('click', () => {
+  const L = MS.list(), done = L.filter(m => m.state === 'done').length, esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  $('misSum').textContent = `Historia: ${done} de ${L.length} misiones completadas`;
+  let h = '', ch = 0;
+  for (const m of L) { if (m.ch !== ch) { ch = m.ch; h += `<h3>CAPÍTULO ${ch} · ${MS.CHAPTERS[ch].toUpperCase()}</h3>`; }
+    const shown = m.state !== 'locked' || L[m.i - 1]?.state === 'cur';
+    h += `<div class="misrow ${m.state}"><i>${m.state === 'done' ? '✓' : m.state === 'cur' ? '➜' : '·'}</i><span>${m.i + 1}. ${shown ? esc(m.name) : '???'}</span><em>${'★'.repeat(m.stars)}</em>${m.state === 'cur' ? `<p>${esc(m.desc)}</p>` : ''}</div>`; }
+  $('misList').innerHTML = h; $('sMis').classList.remove('hide');
+  requestAnimationFrame(() => $('misList').querySelector('.cur')?.scrollIntoView({ block: 'center' }));
+});
+$('bMisBack').addEventListener('click', () => $('sMis').classList.add('hide'));
 $('bQuit').addEventListener('click', async () => { $('bQuit').disabled = true; $('bQuit').textContent = 'GUARDANDO…'; await writeSave(true); location.hash = ''; location.reload(); });
 // arranque: sesión → partida de esa cuenta → menú
 $('sLoad').classList.add('hide');
@@ -1291,7 +1326,7 @@ function drawMinimap() {
   const sx = SAFE.x - player.pos.x, sz = SAFE.z - player.pos.z; const sd = Math.hypot(sx, sz);
   if (sd > 90) { const a = Math.atan2(sx, sz) - yaw; const r = 128; mg.fillStyle = SAFE.active ? '#9ae08a' : '#ffbe5a'; mg.beginPath(); mg.arc(W / 2 - Math.sin(a) * r, W / 2 - Math.cos(a) * r, 7, 0, 7); mg.fill(); }
   // flecha amarilla hacia quien pide ayuda
-  for (const m of [...C.markers(), ...RS.markers()]) if (m.kind === 'help') { const hx = m.x - player.pos.x, hz = m.z - player.pos.z; if (Math.hypot(hx, hz) * 1.6 > 125) { const a = Math.atan2(hx, hz) - yaw; const r = 128; const cx = W / 2 - Math.sin(a) * r, cy = W / 2 - Math.cos(a) * r; mg.fillStyle = '#ffd23a'; mg.beginPath(); mg.arc(cx, cy, 9, 0, 7); mg.fill(); mg.fillStyle = '#1a1208'; mg.font = '900 13px system-ui'; mg.textAlign = 'center'; mg.fillText('!', cx, cy + 5); } }
+  for (const m of [...C.markers(), ...RS.markers(), ...MS.markers()]) if (m.kind === 'help') { const hx = m.x - player.pos.x, hz = m.z - player.pos.z; if (Math.hypot(hx, hz) * 1.6 > 125) { const a = Math.atan2(hx, hz) - yaw; const r = 128; const cx = W / 2 - Math.sin(a) * r, cy = W / 2 - Math.cos(a) * r; mg.fillStyle = '#ffd23a'; mg.beginPath(); mg.arc(cx, cy, 9, 0, 7); mg.fill(); mg.fillStyle = '#1a1208'; mg.font = '900 13px system-ui'; mg.textAlign = 'center'; mg.fillText('!', cx, cy + 5); } }
 }
 
 // marcas de la tienda: tu mochila tirada, el escondite del tesoro y lo que huele tu perro
@@ -1373,7 +1408,7 @@ function drawBigMap() {
   for (const f of fires) dot(f.x, f.z, 3, '#ff9a3a');
   for (const z of zombies) if (z.alive && (mapMode === 'world' || z.obj.position.distanceTo(player.pos) < 80)) dot(z.obj.position.x, z.obj.position.z, 2.2, '#ff4a3a');
   for (const s of C.survivors) if (!s.hidden && s.state !== 'pending') dot(s.obj.position.x, s.obj.position.z, 3, '#9ae08a');
-  const help = [...C.markers(), ...RS.markers()].filter(m => m.kind === 'help'); for (const s of C.survivors) if (!s.hidden && s.state === 'pending' && !help.some(m => Math.hypot(m.x - s.obj.position.x, m.z - s.obj.position.z) < 4)) help.push({ x: s.obj.position.x, z: s.obj.position.z });
+  const help = [...C.markers(), ...RS.markers(), ...MS.markers()].filter(m => m.kind === 'help'); for (const s of C.survivors) if (!s.hidden && s.state === 'pending' && !help.some(m => Math.hypot(m.x - s.obj.position.x, m.z - s.obj.position.z) < 4)) help.push({ x: s.obj.position.x, z: s.obj.position.z });
   for (const m of help) { dot(m.x, m.z, 7, '#ffd23a'); const [a, b] = P(m.x, m.z); bg.fillStyle = '#1a1208'; bg.font = `900 ${r(10)}px system-ui`; bg.textAlign = 'center'; bg.fillText('!', a, b + r(3.5)); }
   for (const m of shopMarks()) { const [a, b] = P(m.x, m.z); if (m.k === 'nose') { if (k > .9 * dpr) { bg.fillStyle = m.c; bg.fillRect(a - r(2), b - r(2), r(4), r(4)); } } else markX(bg, { x: a, z: b, c: m.c }, r(6), r(2.4)); }
   // nombres
@@ -1739,6 +1774,7 @@ function frame() {
   { const day = Math.floor(gameMin / 1440); if (day > regenDay) { regenDay = day; regenWorld(); } }
   // sobrevivientes y misión de la zona segura
   RS.update(dt, { minutes: gameMin, player, noise, spawn: (x, z) => { const zz = spawnZombie(x, z); if (zz) { zz.state = 'chase'; zz.lastSeen = 0; } }, heliSound: (l, d) => A.heli(l, d) });
+  MS.update(dt, msCtx());
   BS.update(dt, gm, { hour: (gameMin / 60) % 24, rain: W.rain, zombies, damage, guards: C.homeCount(), sound: (k, p) => A.npcShot(p) });
   CZ.updateCitizens(dt); SW.updateSewer(dt);
   C.updateColony(dt, { gm, player, minutes: gameMin, hour: (gameMin / 60) % 24, heading: player.heading, camDist: p => p.distanceTo(camera.position) });
@@ -1886,6 +1922,8 @@ function devActions() {
     ['CASAS DEL CAMPO (VERSIÓN 2.2)', [
       ['Cabaña (se puede entrar)', () => { const q = T.POIS.find(p => p.type === 'cabin'); const r = Math.round(q.ry / (Math.PI / 2)) * Math.PI / 2; devGo(q.x + Math.sin(r) * 13, q.z + Math.cos(r) * 13, q.x, q.z, 'Cabaña: sube los escalones del porche y entra. Revisa la cama, el ropero, la cocina y el estante.'); }],
       ['Granja (casa y granero)', () => { const q = T.POIS.find(p => p.type === 'farm'); const [x, z] = [q.x + Math.sin(q.ry) * 30 + Math.cos(q.ry) * 2, q.z + Math.cos(q.ry) * 30 - Math.sin(q.ry) * 2]; devGo(x, z, q.x, q.z, 'Granja: entra a la casa (porche) y al granero por el portón.'); }],
+      ['Misión: saltar la actual', () => { MS.devSkip(); toast('Misión saltada'); }],
+      ['Misión: pasar al siguiente paso', () => { MS.devStep(); toast('Siguiente paso'); }],
       ['Final: esperar el helicóptero', () => { devGo(RS.LZ.x + 4, RS.LZ.z + 30, RS.LZ.x, RS.LZ.z, 'Quédate junto a la marca: en unos segundos se prende la bengala, empieza la música y llega la horda.'); RS.devHold(); }],
       ['Final: escena del helicóptero', () => { devGo(RS.LZ.x + 4, RS.LZ.z + 12, RS.LZ.x + 8, RS.LZ.z + 6, 'Escena final'); RS.devLanded(); A.loadMusic('final').then(() => startEnding()); }],
       ['Campamento', () => { const q = T.POIS.find(p => p.type === 'camp'); devGo(q.x + 14, q.z + 4, q.x, q.z, 'Campamento: revisa las mochilas junto a las casas de campaña, la hielera y la mesa.'); }],
@@ -1946,6 +1984,6 @@ function devActions() {
     ]],
   ].map(([t, l]) => [t, l.map(([n, f]) => [n, unpause(f)])]);
 }
-window.GAME = { cine: () => { RS.devLanded(); startEnding(); }, CN, zsim: (n, dt = .05) => { for (let i = 0; i < n; i++) updateZombies(dt, player, 0, () => { }); }, THREE, scene, renderer, D, RS, BS, SHOP, DOG, setOutfit, regenWorld, devActions, setAge: d => { devAge = d; setWorldAge(d); }, W, setRain, ZMOD, T, RA, WPN, switchWeapon, giveWeapon, swing, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; fallTop = null; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys, PB, C, SZ, setGameMin: m => gameMin = m, getWork: () => work, use, nearest: () => nearest, SR, writeSave, ACCT, UIX, saveBody, loaded: () => loaded, prefs: () => PREFS, v25: { die, take, packW, packCap, atRefuge, drop: () => drop, setDrop, placeCache, cache: () => cacheMesh, shopMarks, paintBag, lastCar: c => lastCar = c, flash } };
+window.GAME = { MS, msCtx: () => msCtx(), cine: () => { RS.devLanded(); startEnding(); }, CN, zsim: (n, dt = .05) => { for (let i = 0; i < n; i++) updateZombies(dt, player, 0, () => { }); }, THREE, scene, renderer, D, RS, BS, SHOP, DOG, setOutfit, regenWorld, devActions, setAge: d => { devAge = d; setWorldAge(d); }, W, setRain, ZMOD, T, RA, WPN, switchWeapon, giveWeapon, swing, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; fallTop = null; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys, PB, C, SZ, setGameMin: m => gameMin = m, getWork: () => work, use, nearest: () => nearest, SR, writeSave, ACCT, UIX, saveBody, loaded: () => loaded, prefs: () => PREFS, v25: { die, take, packW, packCap, atRefuge, drop: () => drop, setDrop, placeCache, cache: () => cacheMesh, shopMarks, paintBag, lastCar: c => lastCar = c, flash } };
 window.READY = true;
 frame();

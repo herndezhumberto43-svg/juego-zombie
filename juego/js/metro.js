@@ -63,6 +63,8 @@ export function danger(x, z) {
 }
 const NAMES = { tower: 'Torre Aurora', station: 'Estación Central', cathedral: 'Catedral de San Gabriel', hospital: 'Hospital Metropolitano', police: 'Comisaría del Distrito 4', fire: 'Estación de Bomberos 12',
   school: 'Escuela Primaria Aurora', museum: 'Museo de la Ciudad', market: 'Supermercado La Canasta', bastion: 'El Bastión (sobrevivientes)' };
+// el centro de la manzana de un lugar especial (para las misiones)
+export function placeOf(kind) { for (const k in SPECIAL) if (SPECIAL[k] === kind) { const [i, j] = k.split(',').map(Number); return { x: (AVE[i] + AVE[i + 1]) / 2, z: (STR[j] + STR[j + 1]) / 2, name: NAMES[kind] }; } return null; }
 function BLD_AT(x, z) {
   if (Math.hypot(x - LUM.x, z - LUM.z) < 50) return { name: 'Plaza Luminosa' };
   if (Math.hypot(x - CIRC.x, z - CIRC.z) < 30) return { name: 'Glorieta de los Fundadores' };

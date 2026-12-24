@@ -537,6 +537,8 @@ function where(x, z) {
   const dir = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'al este' : 'al oeste') : (dz > 0 ? 'al sur' : 'al norte');
   return (zn && zn !== 'Afueras' ? `en ${zn.toLowerCase()}, ` : 'en la ciudad, ') + `${dir} de la plaza`;
 }
+// misiones: pide que llame ya el siguiente sobreviviente (si no hay nadie esperando)
+export function callNext() { if (C.pending || !ROSTER[C.next]) return false; startPending(); return true; }
 function startPending() {
   const def = ROSTER[C.next]; const p = findHelpSpot(); const s = makeSurvivor(def, p.x, p.z);
   C.pending = s; s.state = 'pending'; s.spawnedZ = false;

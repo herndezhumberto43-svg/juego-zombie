@@ -406,6 +406,24 @@ body[data-inp=pad] :focus{outline:3px solid #ffb066;outline-offset:3px}
 .cfade{position:absolute;inset:0;background:#000;opacity:0;transition:opacity 1600ms ease-in}
 .cfade.on{opacity:1}
 @media (prefers-reduced-motion:reduce){.cb,.csub{transition:none}}
+/* misiones: letrero al empezar/terminar y lista */
+.mban{position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top,0px));z-index:55;width:max-content;max-width:min(88vw,560px);padding:12px 20px 13px;border-radius:14px;background:rgba(12,14,16,.82);border:1px solid rgba(255,210,58,.35);color:#f2efe6;text-align:center;pointer-events:none;opacity:0;transform:translate(-50%,-8px) scale(.98);transition:opacity 220ms ease-out,transform 260ms cubic-bezier(.23,1,.32,1);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.mban.on{opacity:1;transform:translate(-50%,0) scale(1)}
+.mban small{display:block;color:#ffd23a;font-weight:800;font-size:11px;letter-spacing:.16em}
+.mban b{display:block;font-size:clamp(18px,3vw,26px);margin:2px 0 3px;letter-spacing:.02em}
+.mban span{display:block;font-size:13.5px;line-height:1.35;color:#d8d4c8}
+.mban.good{border-color:rgba(154,224,138,.5)}.mban.good small{color:#9ae08a}
+.mban.bad{border-color:rgba(255,106,90,.5)}.mban.bad small{color:#ff8a7a}
+#sMis{background:rgba(8,10,12,.97)}
+.mislist{width:min(92vw,640px);max-height:58vh;overflow-y:auto;overscroll-behavior:contain;text-align:left;margin:4px auto 14px;padding-right:4px}
+.mislist h3{margin:14px 0 6px;font-size:12px;letter-spacing:.16em;color:#ffd23a}
+.misrow{display:flex;gap:10px;align-items:baseline;padding:7px 10px;border-radius:9px;font-size:14px;color:#cfcabd}
+.misrow i{font-style:normal;width:18px;flex:none;text-align:center}
+.misrow em{font-style:normal;margin-left:auto;color:#ffd23a;font-size:12px;letter-spacing:1px;flex:none}
+.misrow.done{color:#7d8a78}.misrow.locked{color:#5d5a54}
+.misrow.cur{background:rgba(255,210,58,.1);color:#fff;flex-wrap:wrap}
+.misrow.cur p{flex-basis:100%;margin:3px 0 0 28px;font-size:12.5px;color:#d8d4c8;line-height:1.35}
+@media (prefers-reduced-motion:reduce){.mban{transition:opacity 150ms}}
 </style>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
 </head>
@@ -521,9 +539,16 @@ body[data-inp=pad] :focus{outline:3px solid #ffb066;outline-offset:3px}
   <div class="bag" id="bag" aria-label="Mochila"></div>
   <div class="skills" id="skills" aria-label="Habilidades"></div>
   <button class="shopbtn" id="bShop" aria-label="Abrir la tienda"><svg class="vial" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2.5h6M10 2.5v4.2L5.6 18.4A2.2 2.2 0 0 0 7.6 21.5h8.8a2.2 2.2 0 0 0 2-3.1L14 6.7V2.5"/><path class="liq" d="M7.4 15h9.2l1.4 3.6a1.6 1.6 0 0 1-1.5 2.1H7.5A1.6 1.6 0 0 1 6 18.6z"/></svg><span>TIENDA</span><b id="bShopN">0</b></button>
-  <div class="row"><button class="bigbtn" id="bResume">CONTINUAR</button><button class="bigbtn sec" id="bPauseSet">AJUSTES</button><button class="bigbtn sec" id="bQuit">GUARDAR Y SALIR</button></div>
+  <div class="row"><button class="bigbtn" id="bResume">CONTINUAR</button><button class="bigbtn sec" id="bMis">MISIONES</button><button class="bigbtn sec" id="bPauseSet">AJUSTES</button><button class="bigbtn sec" id="bQuit">GUARDAR Y SALIR</button></div>
   <p class="note" id="pauseNote"></p>
   <p class="note ctlhelp" id="ctlHelp"></p>
+</div>
+<div id="mban" class="mban" role="status" aria-live="polite"><small></small><b></b><span></span></div>
+<div class="screen hide" id="sMis">
+  <h1>Misiones</h1>
+  <p class="note" id="misSum"></p>
+  <div class="mislist" id="misList"></div>
+  <div class="row"><button class="bigbtn" id="bMisBack">VOLVER</button></div>
 </div>
 <div id="cine" class="cine" aria-live="polite"><div class="cb t"></div><div class="cb b"></div><div id="cineSub" class="csub"><b>Ramírez · piloto</b><span></span></div><button id="cineSkip" class="cskip">Saltar ›</button><div id="cineFade" class="cfade"></div></div>
 <div class="screen hide endscr" id="sEnd">
