@@ -1837,6 +1837,16 @@ function devActions() {
       ['Aeropuerto', () => devGo(T.AIR.x, T.AIR.z + 80, T.AIR.x, T.AIR.z)],
       ['Base militar', () => devGo(T.BASE.x - T.BASE.w / 2 - 20, T.BASE.z, T.BASE.x, T.BASE.z)],
     ]],
+    ['PAQUETE 2 (VERSIÓN 2.8)', [
+      ['Plaza Las Fuentes', () => devGo(-40, 690, -87, 690, 'Súper, ropa, electrónica, farmacia y la fuente. El cine está al lado.')],
+      ['Cine', () => devGo(-85, 616, -112, 622, 'Entra por la puerta: pantalla, butacas y dulcería.')],
+      ['Bahía Serena (muelle)', () => devGo(T.coastX(1945) - 30, 1952, T.coastX(1945) + 20, 1945, 'El pueblo pesquero: muelle, lanchas y la palapa.')],
+      ['Faro', () => devGo(T.coastX(1790) - 40, 1800, T.coastX(1790) - 14, 1790, 'El faro y la casa del farero.')],
+      ['Tren detenido', () => devGo(2588, 545, 2600, 600, 'Locomotora y vagones. El de tanque trae gasolina.')],
+      ['Estación del tren', () => devGo(2590, 1915, 2618, 1940, 'La estación de San Isidro con su andén.')],
+      ['Retén militar', () => devGo(1716, -10, 1731, 40, 'Cuidado: soldados infectados.')],
+      ['Helicóptero caído', () => devGo(1680, 1530, 1700, 1550, 'Cajas militares regadas en el desierto.')],
+    ]],
     ['PAQUETE 1 (VERSIÓN 2.7)', [
       ['Pueblo San Isidro (plaza)', () => devGo(2302, 1835, 2340, 1865, 'La plaza con el kiosco, la iglesia al fondo y el tianguis.')],
       ['Iglesia', () => devGo(2362, 1865, 2388, 1865, 'Entra por la puerta grande: bancas, altar y campanarios.')],
