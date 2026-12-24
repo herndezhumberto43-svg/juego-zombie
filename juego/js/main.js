@@ -1408,11 +1408,10 @@ function perfTick() {
 if (PERF.on) perfShow(true);
 
 const _fr = new THREE.Frustum(), _pv = new THREE.Matrix4(), _sph = new THREE.Sphere();
-let shadowN = 0; if (isTouch) renderer.shadowMap.autoUpdate = false;
+
 function frame() {
   requestAnimationFrame(frame);
   let dt = Math.min(clock.getDelta(), .05); perfTick();
-  if (isTouch) renderer.shadowMap.needsUpdate = ++shadowN % 2 === 0 || !!D.cur; // en cel/tablet la sombra se recalcula un cuadro sí y otro no
   pollPad(dt); if (started) mapTick(); if (document.pointerLockElement && !wantLock()) document.exitPointerLock?.(); // control de mando (también en menús) y soltar el mouse en menús
   if (!started || paused) { if (!started) { t += dt; const a = t * .05; camera.position.set(SAFE.x + Math.sin(a) * 40, 22, SAFE.z + Math.cos(a) * 40); camera.lookAt(SAFE.x, 2, SAFE.z); updateWorld(t, camera.position); T.updateTerrain(camera.position, dt, t); sky.position.copy(camera.position); renderer.render(scene, camera); } return; }
   t += dt;
