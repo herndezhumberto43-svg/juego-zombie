@@ -11,18 +11,18 @@ La cámara sale del jugador y la escena se ve como película, con barras negras 
 
 | Tiempo | Qué se ve | Qué dice el piloto |
 |---|---|---|
-| 0:00 | Golpe de música. Subes; los zombies se lanzan contra la puerta. | **"¡Arriba, arriba! ¡Cierren la puerta! No, esa no… esa es la del baño. Bueno, no hay baño. ¡Agárrense!"** |
-| 0:12 | Despega; la horda queda abajo, en la pista. | **"Aquí el capitán Ramírez. Bueno, capitán, capitán… no. Hace un mes repartía gas en camioneta. A volar esto aprendí con un videojuego. Tranquilos: en el juego nunca me estrellé. Casi nunca."** |
-| 0:28 | Vuelo bajo sobre el centro de la ciudad: calles llenas de zombies, autos chocados, humo. | **"Miren abajo. ¿Ven la embotelladora junto al río? Ahí empezó todo. Una bebida de energía, Chispa Verde. Los que la tomaban ya no dormían… y luego, ya no se morían."** |
-| 0:42 | ¡Golpe! Un zombie colgado del patín. El helicóptero se ladea. | **"¿Qué fue eso? ¡Tenemos un pasajero sin boleto colgado del patín! ¡Sosténganse!"** |
-| 0:49 | Maniobra brusca: el zombie sale volando y cae a un tinaco. | **"Listo. Se bajó en la siguiente parada. Qué bueno, no traía para el pasaje."** |
-| 0:57 | Salen de la ciudad: campos, la playa… el mar. La música casi en silencio. | **"Y ahora, la noticia que nadie sabe allá abajo: Base Norte no está en el norte. Está en una plataforma, en medio del mar. Y tienen una cura. Funciona. La probaron con mi suegra… y ahora hasta habla menos."** |
-| 1:12 | Entra el tema de esperanza. Atardecer sobre el mar. | **"Siguiente parada: la plataforma. Duerman si pueden. Yo no, porque voy manejando."** |
-| 1:20 | La cámara se queda quieta sobre el agua y el helicóptero se aleja hacia el horizonte. | — |
-| 1:50 | Pantalla: **ÚLTIMO REFUGIO**, tus estadísticas (días, zombies, sobrevivientes) y créditos. | — |
+| 0:00 | Golpe de música. Subes; los zombies se lanzan contra la puerta. | **"¡Suban, rápido! ¡Cierren la puerta! Agárrense de lo que puedan. ¡Despegamos!"** |
+| 0:13 | Despega; la horda queda abajo, en la pista. | **"Aquí Ramírez, de Base Norte. Respiren. Ya pasó lo peor. Durante semanas creímos que en esta ciudad no quedaba nadie. Ustedes aguantaron más que el ejército."** |
+| 0:26 | Vuelo bajo sobre el centro de la ciudad: calles llenas de zombies, autos chocados, humo. Se ve la embotelladora junto al río. | **"Miren la embotelladora junto al río. Ahí empezó todo. Un aditivo experimental en una bebida de energía, Chispa Verde. Prometía quitar el sueño. Dañaba el cerebro… y no dejaba morir al cuerpo."** |
+| 0:41 | ¡Golpe! Un zombie colgado del patín. El helicóptero se ladea. | **"¡Impacto en el patín! ¡Tenemos uno colgado! ¡Sosténganse, voy a girar!"** |
+| 0:48 | Giro brusco: el zombie se suelta y cae a la calle. | **"Se soltó. Seguimos estables. No miren hacia abajo."** |
+| 0:54 | Salen de la ciudad: campos, la playa… el mar. La música casi en silencio. | **"Base Norte no está en el norte. Está en una plataforma, mar adentro. La doctora Salgado, la química de la embotelladora, escapó con las muestras del lote cero. Descubrió que el agua de mar frena el virus, y con eso hizo una vacuna. Ya la probamos. Funciona."** |
+| 1:12 | Entra el tema de esperanza. Atardecer sobre el mar. | **"Ya no solo estamos sobreviviendo. Ahora vamos a recuperar lo que es nuestro. Siguiente parada: la plataforma."** |
+| 1:22 | La cámara se queda quieta sobre el agua y el helicóptero se aleja hacia el horizonte. | — |
+| 1:52 | Pantalla: **ÚLTIMO REFUGIO**, tus estadísticas (días, zombies, sobrevivientes) y créditos. | — |
 
-**La noticia sorprendente:** el apocalipsis empezó con una bebida de energía de la ciudad (Chispa Verde), y Base Norte en realidad está en una plataforma en el mar, donde ya hay una cura.
-**Lo cómico:** el piloto no es piloto, la puerta del "baño", el pasajero sin boleto y la suegra.
+**Cómo empezó:** un aditivo experimental de la bebida de energía Chispa Verde, hecha en la embotelladora de la ciudad. Quitaba el sueño, dañaba el cerebro y mantenía vivo al cuerpo.
+**Cómo encontraron la cura:** la química de la embotelladora, la doctora Salgado, escapó con las muestras del "lote cero" y descubrió que el agua de mar frena el virus. Con eso hizo una vacuna, que ya funciona en Base Norte, una plataforma en el mar.
 **La acción:** la horda contra la puerta al despegar y el zombie colgado del patín.
 
 ## Notas sobre los audios

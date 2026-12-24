@@ -1,7 +1,7 @@
-p1|¡Arriba, arriba! ¡Cierren la puerta! No, esa no... esa es la del baño. Bueno, no hay baño. ¡Agárrense!
-p2|Aquí el capitán Ramírez. Bueno, capitán, capitán... no. Hace un mes repartía gas en camioneta. A volar esto aprendí con un videojuego. Tranquilos: en el juego nunca me estrellé. Casi nunca.
-p3|Miren abajo. ¿Ven la embotelladora junto al río? Ahí empezó todo. Una bebida de energía, Chispa Verde. Los que la tomaban ya no dormían... y luego, ya no se morían.
-p4|¿Qué fue eso? ¡Tenemos un pasajero sin boleto colgado del patín! ¡Sosténganse!
-p5|Listo. Se bajó en la siguiente parada. Qué bueno, no traía para el pasaje.
-p6|Y ahora, la noticia que nadie sabe allá abajo: Base Norte no está en el norte. Está en una plataforma, en medio del mar. Y tienen una cura. Funciona. La probaron con mi suegra... y ahora hasta habla menos.
-p7|Siguiente parada: la plataforma. Duerman si pueden. Yo no, porque voy manejando.
+p1|¡Suban, rápido! ¡Cierren la puerta! Agárrense de lo que puedan. ¡Despegamos!
+p2|Aquí Ramírez, de Base Norte. Respiren. Ya pasó lo peor. Durante semanas creímos que en esta ciudad no quedaba nadie. Ustedes aguantaron más que el ejército.
+p3|Miren la embotelladora junto al río. Ahí empezó todo. Un aditivo experimental en una bebida de energía, Chispa Verde. Prometía quitar el sueño. Dañaba el cerebro... y no dejaba morir al cuerpo.
+p4|¡Impacto en el patín! ¡Tenemos uno colgado! ¡Sosténganse, voy a girar!
+p5|Se soltó. Seguimos estables. No miren hacia abajo.
+p6|Base Norte no está en el norte. Está en una plataforma, mar adentro. La doctora Salgado, la química de la embotelladora, escapó con las muestras del lote cero. Descubrió que el agua de mar frena el virus, y con eso hizo una vacuna. Ya la probamos. Funciona.
+p7|Ya no solo estamos sobreviviendo. Ahora vamos a recuperar lo que es nuestro. Siguiente parada: la plataforma.

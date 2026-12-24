@@ -115,7 +115,7 @@ if __name__ == '__main__':
     if which in ('despegue', 'both'): save(out + 'despegue.wav', cue_despegue()); print('despegue')
 
 # ---- versión con los tiempos del diálogo del piloto
-TL = {'p1': 1.0, 'p2': 13.0, 'p3': 28.0, 'p4': 42.0, 'p5': 49.5, 'p6': 57.0, 'p7': 72.0}
+TL = {'p1': 1.0, 'p2': 13.0, 'p3': 26.0, 'p4': 41.0, 'p5': 48.0, 'p6': 54.5, 'p7': 74.0}
 def cue_despegue2():
     dur = 128; T = Track(dur)
     # 0-12 abordaje y despegue
@@ -132,12 +132,12 @@ def cue_despegue2():
         c = ['Dm', 'Gm', 'Dm', 'A', 'Dm', 'A'][i]; tt = 40.8 + i * BAR; ostinato(T, tt, 1, CH[c][0], 2, .42, 2000, True); pad(T, tt, BAR, c, 3, .22, 2400)
     drums(T, 40.8, 6, 'full', .85)
     # 55-71 la noticia: casi silencio y luego crece
-    T.put(55.2, boom(), 0, .6)
-    for k, n in enumerate(['D', 'A']): T.put(55.5, strings(hz(n, 2 + k), 9, 2, 2, 900), 0, .25)
-    T.put(64.5, riser(6.5), 0, .35)
-    for k, n in enumerate(['Bb', 'D', 'F']): T.put(65, choir(hz(n, 4), 6, 'a', 3, 1), (k - 1) * .6, .22)
-    # 71 en adelante: el tema de esperanza hasta el mar
-    t2 = 71.0; T.put(t2, boom(), 0, 1.0); T.put(t2, cymbal(6), 0, .8)
+    T.put(53.6, boom(), 0, .6)
+    for k, n in enumerate(['D', 'A']): T.put(53.8, strings(hz(n, 2 + k), 12, 2, 2, 900), 0, .25)
+    T.put(65.1, riser(6.5), 0, .35)
+    for k, n in enumerate(['Bb', 'D', 'F']): T.put(65.6, choir(hz(n, 4), 6, 'a', 3, 1), (k - 1) * .6, .22)
+    # justo después de "Funciona": el tema de esperanza hasta el mar
+    t2 = 71.6; T.put(t2, boom(), 0, 1.0); T.put(t2, cymbal(6), 0, .8)
     P2 = ['Bb', 'F', 'C', 'Dm', 'Bb', 'F', 'C', 'D', 'Bb', 'F', 'C', 'D']
     for i, c in enumerate(P2):
         tt = t2 + i * BAR
