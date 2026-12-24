@@ -102,6 +102,7 @@ ROADS.push({ w: 10, pts: [[-1050, 2550], [-1200, 2530], [-1580, 2526]] }); // ca
 // donde una carretera nueva cruza el arroyo va sobre un terraplén con alcantarilla (no se hunde en el agua)
 const CULV = [{ x: -2850, z: creekZ(-2850) }, { x: -2070, z: creekZ(-2070) }];
 export const MOTEL = { x: 1620, z: 2919 };
+export const BOTTLER = { x: 975, z: -150 }; // la embotelladora, junto al río
 const SEGS = []; // segmentos con caja para buscarlos rápido
 for (const r of ROADS) for (let i = 0; i < r.pts.length - 1; i++) {
   const [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1]; const m = r.w / 2 + 14;
@@ -387,6 +388,7 @@ function makePOIs() {
   POIS.push({ type: 'camp', x: -1640, z: -40, name: 'Campamento abandonado' });
   POIS.push({ type: 'tower', x: 250, z: -1930, name: 'Torre de guardabosques' });
   POIS.push({ type: 'tower', x: 2100, z: 900, name: 'Torre de vigilancia' });
+  POIS.push({ type: 'plant', x: BOTTLER.x, z: BOTTLER.z, name: 'Embotelladora Chispa Verde' }); // donde empezó todo
   let n = 0;
   for (let k = 0; k < 400 && n < 10; k++) {
     const x = -1250 + r() * 2200, z = 980 + r() * 1850;
@@ -396,7 +398,7 @@ function makePOIs() {
   }
   for (const p of POIS) {
     const R2 = Math.round((p.ry || 0) / (Math.PI / 2)) * Math.PI / 2, pad = (lx, lz, hx) => { const [a, b] = rot(p.x, p.z, R2, lx, lz); PADS.push({ x: a, z: b, hx, h: null }); };
-    if (p.type === 'cabin') pad(0, 1.2, 7); else if (p.type === 'farm') { pad(16, 5.3, 8); pad(-18, 0, 12.5); } else if (p.type === 'ranch') pad(0, 9.3, 9.5); else if (p.type === 'camp') pad(0, 0, 11); else if (p.type === 'tower') { pad(0, 0, 4); TOWERS.push({ x: p.x, z: p.z, y: null, gy: null }); }
+    if (p.type === 'cabin') pad(0, 1.2, 7); else if (p.type === 'farm') { pad(16, 5.3, 8); pad(-18, 0, 12.5); } else if (p.type === 'ranch') pad(0, 9.3, 9.5); else if (p.type === 'camp') pad(0, 0, 11); else if (p.type === 'plant') { pad(0, 0, 34); pad(0, 30, 22); } else if (p.type === 'tower') { pad(0, 0, 4); TOWERS.push({ x: p.x, z: p.z, y: null, gy: null }); }
   }
   for (const p of POIS) CLEAR.push({ x: p.x, z: p.z, r: p.type === 'farm' || p.type === 'ranch' ? 70 : p.type === 'cabin' ? 38 : p.type === 'gas' ? 38 : p.type === 'base' || p.type === 'air' ? 10 : 30 });
   CLEAR.push({ x: (-1335 + LAKE.x) / 2, z: (-1330 + LAKE.z) / 2, r: 70 });
@@ -888,6 +890,7 @@ function buildPOI(ch, pi) {
     return;
   }
   if (pi.type === 'camp') { buildCamp(ch, pi, h0); return; }
+  if (pi.type === 'plant') { buildPlant(ch, pi, h0); return; }
   if (pi.type === 'tower') { buildTower(ch, pi, h0); return; }
   if (pi.type === 'base') {
     const y = h0, W = BASE.w, D = BASE.d;
@@ -1068,6 +1071,39 @@ function buildCamp(ch, pi, h0) {
     for (let i = 0; i < 3; i++) { const t = .25 + i * .25; add(ch, new THREE.BoxGeometry(.6, .7, .02), [C.cloth, M.white, C.tentO][i], ax + (bx - ax) * t, ly - .36, az + (bz - az) * t, a + Math.PI / 2, false); } }
   car(ch, x + 12, z + 10, 1.2, false); loot(pi, [['can', x + 1.5, z + 1.5], ['water', x - 2, z + 3.2], ['med', x + 3.2, z - 2]]);
   hooks.corpse?.(x - 5, z + 6);
+}
+// la embotelladora Chispa Verde: nave grande, silos, chimenea, letrero, camiones de reparto
+let plantSign = null;
+function buildPlant(ch, pi, h0) {
+  const { x, z } = pi, y = h0, W = 46, D = 26, H = 11;
+  if (!plantSign) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d');
+    g.fillStyle = '#e9efe4'; g.fillRect(0, 0, 512, 128); g.fillStyle = '#1f8a3a'; g.fillRect(0, 96, 512, 32);
+    g.font = 'bold 64px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#1b6e2f'; g.fillText('CHISPA VERDE', 256, 50);
+    g.font = 'bold 20px sans-serif'; g.fillStyle = '#fff'; g.fillText('EMBOTELLADORA · ENERGÍA SIN DESCANSO', 256, 112);
+    const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+    plantSign = { sign: new THREE.MeshLambertMaterial({ map: tx }), green: new THREE.MeshLambertMaterial({ color: 0x2f7d3e }), wall: new THREE.MeshLambertMaterial({ color: 0xc9c6bc }), roof: new THREE.MeshLambertMaterial({ color: 0x8c9196 }), silo: new THREE.MeshStandardMaterial({ color: 0xbfc4c6, roughness: .45, metalness: .6 }) };
+  }
+  const P = plantSign;
+  add(ch, new THREE.BoxGeometry(W, H, D), P.wall, x, y + H / 2, z); // nave
+  add(ch, new THREE.BoxGeometry(W + .6, .5, D + .6), P.roof, x, y + H + .25, z, 0, false);
+  add(ch, new THREE.BoxGeometry(W + .1, 1.2, D + .1), P.green, x, y + H - 1.6, z, 0, false); // franja verde
+  for (const s of [-1, 1]) for (let i = -2; i <= 2; i++) add(ch, new THREE.BoxGeometry(5, 2.2, .1), M.dark, x + i * 8.5, y + 6.5, z + s * (D / 2 + .03), 0, false); // ventanas altas
+  add(ch, new THREE.BoxGeometry(18, 4.5, .2), P.sign, x - 6, y + H + 2.8, z + D / 2 - 1, 0, false); // letrero en el techo
+  for (const e of [-15, 3]) add(ch, new THREE.BoxGeometry(.25, 3, .25), M.metal, x + e, y + H + 1.2, z + D / 2 - 1.2, 0, false);
+  add(ch, new THREE.BoxGeometry(14, 3.5, .2), P.sign, x - W / 2 + 1.5, y + H + 2.3, z, -Math.PI / 2, false); // otro letrero, hacia la ciudad
+  for (const lx of [-12, 0, 12]) add(ch, new THREE.BoxGeometry(6, 5, .15), M.metal, x + lx, y + 2.5, z + D / 2 + .05, 0, false); // cortinas de los andenes
+  add(ch, new THREE.BoxGeometry(W - 6, 1.1, 3), M.conc, x, y + .55, z + D / 2 + 1.5, 0, false); // andén
+  ch.boxes.push(addBoxDyn(x - W / 2, x + W / 2, z - D / 2, z + D / 2, y + H + .5, y - 2));
+  for (let i = 0; i < 3; i++) { const sx = x + W / 2 + 5, sz = z - 8 + i * 8; add(ch, new THREE.CylinderGeometry(3, 3, 14, 16), P.silo, sx, y + 7, sz); add(ch, new THREE.ConeGeometry(3.1, 2, 16), P.silo, sx, y + 15, sz, 0, false); ch.boxes.push(addBoxDyn(sx - 2.8, sx + 2.8, sz - 2.8, sz + 2.8, y + 14, y - 2)); }
+  add(ch, new THREE.BoxGeometry(1.2, .6, 20), M.metal, x + W / 2 + 2, y + 12, z, 0, false); // tubería hacia los silos
+  add(ch, new THREE.CylinderGeometry(1, 1.4, 24, 12), M.conc, x - W / 2 + 4, y + 12, z - D / 2 + 4); add(ch, new THREE.CylinderGeometry(1.05, 1.05, 1.5, 12), P.green, x - W / 2 + 4, y + 21, z - D / 2 + 4, 0, false); // chimenea
+  // camiones de reparto y montones de cajas con latas verdes
+  car(ch, x - 14, z + D / 2 + 12, Math.PI / 2, false); car(ch, x + 6, z + D / 2 + 14, Math.PI / 2 + .3, true); car(ch, x + 20, z + D / 2 + 9, 1.2, false);
+  for (let i = 0; i < 7; i++) { const bx = x - 20 + i * 2.2 + R(-.3, .3), bz = z + D / 2 + 4 + R(0, 3), by = heightAt(bx, bz); add(ch, new THREE.BoxGeometry(1.1, .9, 1.1).translate(0, .45, 0), i % 2 ? P.green : M.crate, bx, by, bz, R(0, 1)); if (i % 3 === 0) add(ch, new THREE.BoxGeometry(1, .8, 1).translate(0, .4, 0), P.green, bx, by + .9, bz, R(0, 1), false); }
+  spot(ch, 'crate', x - 18, z + D / 2 + 5); spot(ch, 'toolbox', x + 14, z + D / 2 + 4);
+  loot(pi, [['can', x - 10, z + D / 2 + 6], ['water', x + 2, z + D / 2 + 7], ['med', x + 16, z + D / 2 + 6]]);
+  hooks.corpse?.(x - 4, z + D / 2 + 9); hooks.corpse?.(x + 11, z + D / 2 + 11);
 }
 // torre de vigilancia: patas con contravientos, escalera, plataforma con barandal y techo; se sube con "usar"
 export const TOWERS = [];

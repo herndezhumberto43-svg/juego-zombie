@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { AIR } from './terrain.js';
 
-const DAY = 1440;
+const DAY = 1440, HOLD = 97, APPROACH = 50; // la música de la horda dura lo mismo que la espera: el helicóptero se oye a la mitad y aterriza con el golpe final
 // fase: 'off' sin contacto, 'wait' cita acordada, 'hold' aguantando en la pista, 'landed', 'done' rescatado
 const st = { phase: 'off', at: 0, tries: 0, holdT: 0 };
 export const state = st;
@@ -67,7 +67,8 @@ export function update(dt, ctx) {
   const m = ctx.minutes, pp = ctx.player.pos, dLZ = Math.hypot(pp.x - LZ.x, pp.z - LZ.z);
   if (st.phase === 'wait') {
     if (m > st.at + 6 * 60) { st.phase = 'off'; st.tries = 1; api.toast('El helicóptero llegó a la pista y no te encontró. Se fue. Vuelve a llamar por radio de noche.', 6); return; }
-    if (m >= st.at - 40 && dLZ < 70) { st.phase = 'hold'; st.holdT = 100; spawnT = 3; flare = buildFlare(); scene.add(flare); api.toast('¡Se oye un helicóptero a lo lejos! Prendiste la bengala. Aguanta: los zombies vienen hacia la luz y el ruido.', 6); api.sound?.('flare'); }
+    if (m >= st.at - 180 && dLZ < 600 && !st.pre) { st.pre = true; api.preload?.('horda'); api.preload?.('final'); }
+    if (m >= st.at - 40 && dLZ < 70) { st.phase = 'hold'; st.holdT = HOLD; api.music?.('horda'); spawnT = 3; flare = buildFlare(); scene.add(flare); api.toast('¡Se oye un helicóptero a lo lejos! Prendiste la bengala. Aguanta: los zombies vienen hacia la luz y el ruido.', 6); api.sound?.('flare'); }
   }
   if (st.phase === 'hold' || st.phase === 'landed') {
     // humo de la bengala
@@ -79,9 +80,9 @@ export function update(dt, ctx) {
     if ((spawnT -= dt) <= 0 && st.holdT > 12) { spawnT = 5.5; for (let i = 0; i < 2 + (st.holdT < 60 ? 1 : 0); i++) { const a = Math.random() * 6.28, r = 45 + Math.random() * 20; ctx.spawn(LZ.x + Math.cos(a) * r, LZ.z + Math.sin(a) * r); } }
     if ((noiseT -= dt) <= 0) { noiseT = 2; ctx.noise(new THREE.Vector3(LZ.x, 0, LZ.z), 140); }
     // el helicóptero se acerca los últimos 35 segundos
-    if (st.holdT < 35 && !heli) { heli = buildHeli(); scene.add(heli); }
+    if (st.holdT < APPROACH && !heli) { heli = buildHeli(); scene.add(heli); }
     if (heli) {
-      const k = Math.min(1, 1 - st.holdT / 35), e = 1 - Math.pow(1 - k, 3), y0 = api.heightAt(LZ.x + 8, LZ.z + 6);
+      const k = Math.min(1, 1 - st.holdT / APPROACH), e = 1 - Math.pow(1 - k, 3), y0 = api.heightAt(LZ.x + 8, LZ.z + 6);
       const from = new THREE.Vector3(LZ.x + 700, y0 + 140, LZ.z - 300), to = new THREE.Vector3(LZ.x + 8, y0, LZ.z + 6);
       heli.position.lerpVectors(from, to, e); heli.position.y = from.y + (to.y - from.y) * Math.min(1, e * e * 1.1);
       heli.rotation.y = Math.atan2(-(to.z - from.z), to.x - from.x) * (1 - k * .3); heli.rotation.z = (1 - k) * -.12;
@@ -104,6 +105,10 @@ export function objective(minutes) {
 }
 export function markers() { return st.phase === 'wait' || st.phase === 'hold' || st.phase === 'landed' ? [{ x: LZ.x, z: LZ.z, kind: 'help' }] : []; }
 // después del final: el helicóptero se va y puedes seguir explorando
+// menú de pruebas: saltar a la espera en la pista o directo al helicóptero aterrizado
+export function devHold() { cleanup(); st.at = api.minutes() + 10; st.phase = 'wait'; st.pre = false; }
+export function devLanded() { cleanup(); st.phase = 'landed'; heli = buildHeli(); scene.add(heli); const y0 = api.heightAt(LZ.x + 8, LZ.z + 6); heli.position.set(LZ.x + 8, y0, LZ.z + 6); flare = buildFlare(); scene.add(flare); }
+export function heliParts() { return heli ? { heli, rotor, tail } : null; }
 export function cleanup() { if (heli) { scene.remove(heli); heli = null; } if (flare) { scene.remove(flare); flare = null; puffs = []; } }
 export function serialize() { return { p: st.phase === 'hold' || st.phase === 'landed' ? 'wait' : st.phase, a: st.at, t: st.tries }; }
-export function load(d) { cleanup(); st.phase = d?.p || 'off'; st.at = d?.a || 0; st.tries = d?.t || 0; st.holdT = 0; }
+export function load(d) { cleanup(); st.pre = false; st.phase = d?.p || 'off'; st.at = d?.a || 0; st.tries = d?.t || 0; st.holdT = 0; }

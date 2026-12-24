@@ -391,6 +391,21 @@ body[data-inp=pad] .slot[data-p]::after{content:attr(data-p)}
 .ctlhelp{max-width:min(720px,92vw);line-height:1.6;color:#b9b1a2}
 :focus-visible{outline:3px solid #ffb066;outline-offset:3px}
 body[data-inp=pad] :focus{outline:3px solid #ffb066;outline-offset:3px}
+/* escena final: barras de cine, subtítulos, saltar */
+.cine{position:fixed;inset:0;z-index:60;pointer-events:none;display:none}
+.cine.on{display:block}
+.cb{position:absolute;left:0;right:0;height:11vh;background:#000;transform:scaleY(0);transition:transform 900ms cubic-bezier(.23,1,.32,1)}
+.cb.t{top:0;transform-origin:top}.cb.b{bottom:0;transform-origin:bottom}
+.cine.bars .cb{transform:scaleY(1)}
+.csub{position:absolute;left:50%;bottom:calc(11vh + 12px);transform:translate(-50%,4px);width:max-content;max-width:min(90vw,780px);text-align:center;color:#f4f1ea;font:600 clamp(14px,2.2vw,21px)/1.35 system-ui,sans-serif;text-shadow:0 1px 2px #000,0 2px 10px rgba(0,0,0,.85);opacity:0;transition:opacity 200ms ease-out,transform 200ms ease-out}
+.csub.on{opacity:1;transform:translate(-50%,0)}
+.csub b{display:block;margin-bottom:2px;color:#9ae08a;font-size:.68em;letter-spacing:.14em;text-transform:uppercase}
+.cskip{position:absolute;top:calc(11vh + 10px);right:calc(14px + env(safe-area-inset-right,0px));padding:8px 14px;border:1px solid rgba(255,255,255,.35);border-radius:999px;background:rgba(0,0,0,.45);color:#fff;font:600 14px system-ui,sans-serif;opacity:0;pointer-events:none;transition:opacity 300ms ease-out,transform 120ms ease-out;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.cskip.on{opacity:.85;pointer-events:auto}
+.cskip:active{transform:scale(.96)}
+.cfade{position:absolute;inset:0;background:#000;opacity:0;transition:opacity 1600ms ease-in}
+.cfade.on{opacity:1}
+@media (prefers-reduced-motion:reduce){.cb,.csub{transition:none}}
 </style>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
 </head>
@@ -510,6 +525,7 @@ body[data-inp=pad] :focus{outline:3px solid #ffb066;outline-offset:3px}
   <p class="note" id="pauseNote"></p>
   <p class="note ctlhelp" id="ctlHelp"></p>
 </div>
+<div id="cine" class="cine" aria-live="polite"><div class="cb t"></div><div class="cb b"></div><div id="cineSub" class="csub"><b>Ramírez · piloto</b><span></span></div><button id="cineSkip" class="cskip">Saltar ›</button><div id="cineFade" class="cfade"></div></div>
 <div class="screen hide endscr" id="sEnd">
   <small class="kick">BASE NORTE · FIN</small>
   <h1>Te <span>rescataron</span></h1>

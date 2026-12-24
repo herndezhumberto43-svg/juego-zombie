@@ -437,3 +437,25 @@ export function heli(level, dist) {
   const near = Math.max(0, 1 - dist / 700), t = ctx.currentTime;
   heliN.g.gain.setTargetAtTime(level * (.08 + near * .9), t, .2); heliN.lp.frequency.setTargetAtTime(300 + near * 700, t, .3);
 }
+// ---- música del final (archivos en assets/music): se carga antes y suena por encima de todo
+const musicBufs = {}; let musicN = null, musicTok = 0;
+export function loadMusic(name) {
+  if (!ctx) return Promise.resolve(null);
+  return musicBufs[name] ||= fetch(`assets/music/${name}.mp3`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then(b => new Promise((res, rej) => ctx.decodeAudioData(b, res, rej))).catch(e => { console.warn('música', name, e); delete musicBufs[name]; return null; });
+}
+// offset: segundos desde donde empezar (o una función que lo da cuando ya cargó, para no perder el paso)
+export async function playMusic(name, offset = 0, vol = 1) {
+  if (!ctx) return false; const tok = ++musicTok; stopMusic(.3, true);
+  const buf = await loadMusic(name); if (!buf || tok !== musicTok) return false;
+  const off = Math.max(0, typeof offset === 'function' ? offset() : offset); if (off >= buf.duration - .1) return false;
+  const s = ctx.createBufferSource(); s.buffer = buf; const g = ctx.createGain(); g.gain.value = vol; s.connect(g).connect(master); s.start(0, off);
+  musicN = { s, g, t0: ctx.currentTime - off, dur: buf.duration }; return true;
+}
+export function stopMusic(fade = 1, keepTok) {
+  if (!keepTok) musicTok++; if (!musicN || !ctx) return; const { s, g } = musicN, t = ctx.currentTime; musicN = null;
+  g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade); try { s.stop(t + fade + .05); } catch (e) { }
+}
+export function musicTime() { if (!musicN || !ctx) return -1; const k = ctx.currentTime - musicN.t0; return k > musicN.dur ? -1 : k; }
+// baja el ambiente y los efectos (durante la escena final)
+export function duck(k) { if (!ctx) return; const t = ctx.currentTime; amb.gain.setTargetAtTime(.55 * k, t, .4); sfx.gain.setTargetAtTime(k, t, .4); }

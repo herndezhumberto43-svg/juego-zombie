@@ -20,6 +20,7 @@ import * as SR from './search.js';
 import * as D from './drive.js';
 import * as BS from './base.js';
 import * as RS from './rescue.js';
+import * as CN from './cine.js';
 import { buildHuman, makeAnim, gameBones, CAST, pose, disposeHuman } from './human.js';
 import * as SHOP from './shop.js';
 import * as DOG from './dog.js';
@@ -387,7 +388,8 @@ BS.initBase(scene, { mat: () => player.mat, talk: menu => { paused = true; UIX.o
   sleep: () => sleepTillMorning(), radio: () => RS.radioUsable() });
 // el final: la radio, la cita en el aeropuerto y el helicóptero
 RS.initRescue(scene, { talk: menu => { paused = true; UIX.openTalk(menu, () => { paused = false; clock.getDelta(); updateHUD(); drawObjective(); }); }, minutes: () => gameMin, toast: (m, s) => toast(m, s),
-  save: () => writeSave(true), heightAt: (x, z) => T.walkHeight(x, z), sound: k => { if (k === 'flare') A.fireStart(); }, ending: () => showEnding() });
+  save: () => writeSave(true), heightAt: (x, z) => T.walkHeight(x, z), sound: k => { if (k === 'flare') A.fireStart(); }, ending: () => startEnding(), music: k => A.playMusic(k), preload: k => A.loadMusic(k) });
+CN.initCine({ scene, camera, heightAt: (x, z) => T.walkHeight(x, z), spawnZombie, zombies, validSpawn, A, $ });
 RA.initRaiders(scene, { toast: (m, s) => toast(m, s), item: (kind, x, y, z) => items.push(makeItem({ kind, x, y, z })) });
 let shotAt = null;
 const pAxe = C.makeTool('axe'), pHammer = C.makeTool('hammer');
@@ -474,7 +476,7 @@ function updateHUD() {
   $('kills').textContent = 'ELIMINADOS ' + player.kills;
 }
 function useItem(k) {
-  if (!player.alive || paused) return;
+  if (!player.alive || paused || CN.active()) return;
   if (!player.inv[k] && !(k === 'can' && player.inv.cooked > 0)) { toast(k === 'can' ? 'No tienes comida' : 'No tienes ' + ITEM[k].name); return; }
   if (k === 'can' && player.inv.cooked > 0) { if (player.food > 95) return toast('No tienes hambre'); player.food = Math.min(100, player.food + 50); A.eat(); player.inv.cooked--; toast('Comiste carne asada  +50 hambre'); updateHUD(); return; }
   if (k === 'can') { if (player.food > 95) return toast('No tienes hambre'); player.food = Math.min(100, player.food + 40); A.eat(); toast('Comiste una lata  +40 hambre'); }
@@ -670,7 +672,7 @@ function setStance(st) {
   document.querySelector('[data-b=crouch]')?.classList.toggle('on', st === 1); document.querySelector('[data-b=prone]')?.classList.toggle('on', st === 2);
 }
 function jump() {
-  if (!player.alive || paused) return;
+  if (!player.alive || paused || CN.active()) return;
   if (D.cur) { D.horn(); return; }
   if (player.stance > 0) { setStance(0); return; }
   // si estás en el aire (o acabas de salir de una orilla) el salto queda guardado un instante y sale al tocar el suelo
@@ -880,7 +882,7 @@ function findUsable() {
   return best;
 }
 function use() {
-  if (!player.alive || paused) return;
+  if (!player.alive || paused || CN.active()) return;
   if (!nearest) return;
   if (nearest.type === 'item') {
     const it = nearest.it, kk = it.kind === 'meat' ? 'can' : it.kind;
@@ -984,6 +986,34 @@ function sleepTillMorning() {
   toast('Dormiste hasta las 7 de la mañana. Recuperaste tu energía.', 4); updateHUD(); writeSave(true);
 }
 // final del juego: te rescatan
+// la escena de película al subir al helicóptero; al terminar, la pantalla de fin
+let cineBack = null, cineMin0 = 0, cineBld = 0;
+function startEnding() {
+  const hp = RS.heliParts(); if (!hp) { showEnding(); return; }
+  if (D.cur) { D.forceExit(); A.engine(-1); }
+  cineBack = player.pos.clone(); cineMin0 = gameMin; pg.visible = false; work = null; fireHold = 0;
+  $('hud').classList.remove('on'); $('prompt').classList.remove('show', 'work'); $('toast').classList.remove('show'); A.duck(.3);
+  CN.startCine({ ...hp, onEnd: () => {
+    A.duck(1); player.pos.copy(cineBack); player.vy = 0; pg.position.copy(player.pos); pg.visible = true; invulT = 8;
+    T.updateTerrain(player.pos, 0, 0, true); updateBuildings(player.pos); showEnding();
+  } });
+}
+function cineFrame(dt) {
+  const fp = CN.tickCine(dt); if (!fp) return;
+  // la tarde cae durante el vuelo: llegan al mar con el sol bajo
+  { const d0 = Math.floor(cineMin0 / 1440) * 1440, to = Math.max(cineMin0, d0 + 16.4 * 60), k = clamp((CN.time() - 10) / 75, 0, 1); gameMin = cineMin0 + (to - cineMin0) * k * k * (3 - 2 * k); }
+  player.pos.copy(fp); invulT = 1;
+  updateZombies(dt, player, t, () => {});
+  dayLight(dt, fp); flash.intensity = 0;
+  camera.getWorldDirection(tmpV); A.setListener(camera.position, tmpV);
+  updateWorld(t, fp); T.updateTerrain(fp, dt, t); sky.position.copy(camera.position); fitFar();
+  updateRain(dt, camera.position, false);
+  const showCity = !T.cityHidden(fp); if (showCity !== cityShown) { cityShown = showCity; for (const o of cityObjs) o.visible = showCity; cullItems(); }
+  if ((cineBld -= dt) <= 0) { cineBld = .3; updateBuildings(fp); cullItems(); }
+  camera.updateMatrixWorld(); _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _fr.setFromProjectionMatrix(_pv);
+  for (const z of zombies) { _sph.center.set(z.obj.position.x, z.obj.position.y + .9, z.obj.position.z); _sph.radius = 4; z.obj.visible = _fr.intersectsSphere(_sph); }
+  drsTick(dt); renderer.render(scene, camera);
+}
 function showEnding() {
   paused = true; A.heli(-1, 0); if (D.cur) { D.forceExit(); pg.visible = true; A.engine(-1); }
   const days = Math.floor(gameMin / 1440) + 1, n = C.homeCount();
@@ -994,7 +1024,7 @@ $('bEndGo').addEventListener('click', () => { $('sEnd').classList.add('hide'); $
 $('bEndMenu').addEventListener('click', async () => { await writeSave('exit'); location.hash = ''; location.reload(); });
 function die(why) {
   if (D.cur) { D.forceExit(); pg.visible = true; A.engine(-1); }
-  player.alive = false; player.hp = 0; work = null; updateHUD(); deathAt = player.pos.clone();
+  player.alive = false; player.hp = 0; work = null; updateHUD(); deathAt = player.pos.clone(); A.stopMusic(2.5);
   const days = Math.floor(gameMin / 1440) + 1, h = Math.floor(gameMin % 1440 / 60);
   $('deadTxt').textContent = `${why} Llegaste al día ${days}, ${String(h).padStart(2, '0')}:00, y eliminaste ${player.kills} ${player.kills === 1 ? 'zombie' : 'zombies'}.`;
   const w = packW(); $('deadPack').textContent = w > 0 ? 'Si despiertas en el refugio, lo que traías en la mochila se queda tirado aquí. Puedes volver por ello.' : 'Tu mochila estaba vacía: no pierdes nada.';
@@ -1409,12 +1439,29 @@ if (PERF.on) perfShow(true);
 
 const _fr = new THREE.Frustum(), _pv = new THREE.Matrix4(), _sph = new THREE.Sphere();
 
+// luz del sol, cielo, nubes y niebla según la hora (c: alrededor de dónde se calculan las sombras)
+function dayLight(dt, c) {
+  const hr = (gameMin / 60) % 24; const dayK = clamp(Math.sin((hr - 6) / 12 * Math.PI) * 1.6, 0, 1); // 0 noche, 1 día
+  const elev = (hr - 6) / 12 * Math.PI; const sunDir = new THREE.Vector3(Math.cos(elev) * .7, Math.max(.08, Math.sin(elev)), .55).normalize();
+  su.sunPosition.value.copy(sunDir);
+  sun.position.copy(c).addScaledVector(sunDir, 120); sun.target.position.copy(c);
+  sun.intensity = .15 + 2.5 * dayK; sun.color.setHSL(.09, .5 + .4 * (1 - dayK), .55 + .35 * dayK);
+  hemi.intensity = .12 + .45 * dayK; scene.environmentIntensity = .2 + .8 * dayK; T.waterTick(dt, scene.environment, dayK);
+  const fogC = new THREE.Color(0x1a2230).lerp(FOG, dayK); scene.fog.color.copy(fogC); scene.background.copy(fogC);
+  sky.visible = dayK > .05; renderer.toneMappingExposure = .9 + .2 * dayK;
+  { const dusk = clamp(1 - Math.abs(sunDir.y - .2) * 4, 0, 1) * dayK, cm = clouds.material; clouds.position.copy(camera.position); clouds.rotation.y += dt * .0015;
+    cm.color.setRGB(.1 + .9 * dayK, .1 + .85 * dayK - .25 * dusk, .12 + .85 * dayK - .45 * dusk); cm.opacity = .25 + .75 * dayK; }
+  // lluvia: más oscuro, niebla gris, relámpagos
+  if (W.rain > .01) { const r = W.rain; sun.intensity *= 1 - .7 * r; hemi.intensity = hemi.intensity * (1 - .25 * r) + W.bolt * 2.2; scene.environmentIntensity *= 1 - .4 * r; renderer.toneMappingExposure -= .12 * r; scene.fog.color.lerp(new THREE.Color(0x6a7076).multiplyScalar(.35 + .65 * dayK), .6 * r); scene.background.copy(scene.fog.color); sky.visible = sky.visible && r < .5; clouds.material.color.multiplyScalar(1 - .45 * r); clouds.material.opacity = Math.min(1, clouds.material.opacity + .5 * r); }
+  return dayK;
+}
 function frame() {
   requestAnimationFrame(frame);
   let dt = Math.min(clock.getDelta(), .05); perfTick();
   pollPad(dt); if (started) mapTick(); if (document.pointerLockElement && !wantLock()) document.exitPointerLock?.(); // control de mando (también en menús) y soltar el mouse en menús
   if (!started || paused) { if (!started) { t += dt; const a = t * .05; camera.position.set(SAFE.x + Math.sin(a) * 40, 22, SAFE.z + Math.cos(a) * 40); camera.lookAt(SAFE.x, 2, SAFE.z); updateWorld(t, camera.position); T.updateTerrain(camera.position, dt, t); sky.position.copy(camera.position); renderer.render(scene, camera); } return; }
   t += dt;
+  if (CN.active()) { cineFrame(dt); return; }
   const alive = player.alive;
   // reloj: de día una hora del juego dura 2 minutos reales; de noche, 1 minuto y medio
   const hr0 = (gameMin / 60) % 24; const gm = dt * (hr0 < 6 || hr0 >= 20 ? 60 / 90 : 60 / 120); gameMin += gm;
@@ -1713,18 +1760,7 @@ function frame() {
   document.querySelector('[data-b=use]').classList.toggle('on', !!nearest);
 
   // ---- día y noche
-  const hr = (gameMin / 60) % 24; const dayK = clamp(Math.sin((hr - 6) / 12 * Math.PI) * 1.6, 0, 1); // 0 noche, 1 día
-  const elev = (hr - 6) / 12 * Math.PI; const sunDir = new THREE.Vector3(Math.cos(elev) * .7, Math.max(.08, Math.sin(elev)), .55).normalize();
-  su.sunPosition.value.copy(sunDir);
-  sun.position.copy(player.pos).addScaledVector(sunDir, 120); sun.target.position.copy(player.pos);
-  sun.intensity = .15 + 2.5 * dayK; sun.color.setHSL(.09, .5 + .4 * (1 - dayK), .55 + .35 * dayK);
-  hemi.intensity = .12 + .45 * dayK; scene.environmentIntensity = .2 + .8 * dayK; T.waterTick(dt, scene.environment, dayK);
-  const fogC = new THREE.Color(0x1a2230).lerp(FOG, dayK); scene.fog.color.copy(fogC); scene.background.copy(fogC);
-  sky.visible = dayK > .05; renderer.toneMappingExposure = .9 + .2 * dayK;
-  { const dusk = clamp(1 - Math.abs(sunDir.y - .2) * 4, 0, 1) * dayK, cm = clouds.material; clouds.position.copy(camera.position); clouds.rotation.y += dt * .0015;
-    cm.color.setRGB(.1 + .9 * dayK, .1 + .85 * dayK - .25 * dusk, .12 + .85 * dayK - .45 * dusk); cm.opacity = .25 + .75 * dayK; }
-  // lluvia: más oscuro, niebla gris, relámpagos
-  if (W.rain > .01) { const r = W.rain; sun.intensity *= 1 - .7 * r; hemi.intensity = hemi.intensity * (1 - .25 * r) + W.bolt * 2.2; scene.environmentIntensity *= 1 - .4 * r; renderer.toneMappingExposure -= .12 * r; scene.fog.color.lerp(new THREE.Color(0x6a7076).multiplyScalar(.35 + .65 * dayK), .6 * r); scene.background.copy(scene.fog.color); sky.visible = sky.visible && r < .5; clouds.material.color.multiplyScalar(1 - .45 * r); clouds.material.opacity = Math.min(1, clouds.material.opacity + .5 * r); }
+  const dayK = dayLight(dt, player.pos);
   // linterna de noche
   const night = dayK < .45 || (W.rain > .6 && dayK < .7);
   flash.intensity = damp(flash.intensity, night && alive ? (SHOP.has('lamp') ? 110 : 60) : 0, 4, dt); flash.distance = SHOP.has('lamp') ? 70 : 38;
@@ -1751,7 +1787,7 @@ function frame() {
 
   // ---- HUD
   toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show');
-  hudT -= dt; if (hudT <= 0) { hudT = .5; setWorldAge(devAge ?? gameMin / 1440); updateHUD(); drawObjective(); saveT -= .5; if (saveT <= 0 && alive && !zombies.some(z => z.alive && z.state === 'chase' && z.obj.position.distanceTo(player.pos) < 20)) { saveT = 45; writeSave(); } const day = Math.floor(gameMin / 1440) + 1; const hh = Math.floor(hr), mi = Math.floor(gameMin % 60); $('clock').innerHTML = `<b>DÍA ${day}</b>${String(hh).padStart(2, '0')}:${String(mi).padStart(2, '0')}${$('clock').dataset.w ? `<span class="weather">${$('clock').dataset.w}</span>` : ''}`; }
+  hudT -= dt; if (hudT <= 0) { hudT = .5; setWorldAge(devAge ?? gameMin / 1440); updateHUD(); drawObjective(); saveT -= .5; if (saveT <= 0 && alive && !zombies.some(z => z.alive && z.state === 'chase' && z.obj.position.distanceTo(player.pos) < 20)) { saveT = 45; writeSave(); } const day = Math.floor(gameMin / 1440) + 1; const hh = Math.floor((gameMin / 60) % 24), mi = Math.floor(gameMin % 60); $('clock').innerHTML = `<b>DÍA ${day}</b>${String(hh).padStart(2, '0')}:${String(mi).padStart(2, '0')}${$('clock').dataset.w ? `<span class="weather">${$('clock').dataset.w}</span>` : ''}`; }
   mmT -= dt; if (mmT <= 0) { mmT = .1; drawMinimap(); }
   bldT -= dt; if (bldT <= 0) { bldT = .3; updateBuildings(player.pos); cullItems();
     for (const z of zombies) { const far = z.obj.position.distanceToSquared(player.pos) > 1100; if (z._shFar !== far) { z._shFar = far; z.obj.traverse(o => { if (o.isMesh) o.castShadow = !far; }); } } } // solo los cercanos hacen sombra
@@ -1850,6 +1886,8 @@ function devActions() {
     ['CASAS DEL CAMPO (VERSIÓN 2.2)', [
       ['Cabaña (se puede entrar)', () => { const q = T.POIS.find(p => p.type === 'cabin'); const r = Math.round(q.ry / (Math.PI / 2)) * Math.PI / 2; devGo(q.x + Math.sin(r) * 13, q.z + Math.cos(r) * 13, q.x, q.z, 'Cabaña: sube los escalones del porche y entra. Revisa la cama, el ropero, la cocina y el estante.'); }],
       ['Granja (casa y granero)', () => { const q = T.POIS.find(p => p.type === 'farm'); const [x, z] = [q.x + Math.sin(q.ry) * 30 + Math.cos(q.ry) * 2, q.z + Math.cos(q.ry) * 30 - Math.sin(q.ry) * 2]; devGo(x, z, q.x, q.z, 'Granja: entra a la casa (porche) y al granero por el portón.'); }],
+      ['Final: esperar el helicóptero', () => { devGo(RS.LZ.x + 4, RS.LZ.z + 30, RS.LZ.x, RS.LZ.z, 'Quédate junto a la marca: en unos segundos se prende la bengala, empieza la música y llega la horda.'); RS.devHold(); }],
+      ['Final: escena del helicóptero', () => { devGo(RS.LZ.x + 4, RS.LZ.z + 12, RS.LZ.x + 8, RS.LZ.z + 6, 'Escena final'); RS.devLanded(); A.loadMusic('final').then(() => startEnding()); }],
       ['Campamento', () => { const q = T.POIS.find(p => p.type === 'camp'); devGo(q.x + 14, q.z + 4, q.x, q.z, 'Campamento: revisa las mochilas junto a las casas de campaña, la hielera y la mesa.'); }],
       ['Torre de vigilancia', () => { const t = T.TOWERS[0] || T.POIS.find(p => p.type === 'tower'); devGo(t.x, t.z + 6, t.x, t.z, 'Torre: párate al pie de la escalera y presiona USAR para subir.'); }],
     ]],
@@ -1908,6 +1946,6 @@ function devActions() {
     ]],
   ].map(([t, l]) => [t, l.map(([n, f]) => [n, unpause(f)])]);
 }
-window.GAME = { zsim: (n, dt = .05) => { for (let i = 0; i < n; i++) updateZombies(dt, player, 0, () => { }); }, THREE, scene, renderer, D, RS, BS, SHOP, DOG, setOutfit, regenWorld, devActions, setAge: d => { devAge = d; setWorldAge(d); }, W, setRain, ZMOD, T, RA, WPN, switchWeapon, giveWeapon, swing, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; fallTop = null; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys, PB, C, SZ, setGameMin: m => gameMin = m, getWork: () => work, use, nearest: () => nearest, SR, writeSave, ACCT, UIX, saveBody, loaded: () => loaded, prefs: () => PREFS, v25: { die, take, packW, packCap, atRefuge, drop: () => drop, setDrop, placeCache, cache: () => cacheMesh, shopMarks, paintBag, lastCar: c => lastCar = c, flash } };
+window.GAME = { cine: () => { RS.devLanded(); startEnding(); }, CN, zsim: (n, dt = .05) => { for (let i = 0; i < n; i++) updateZombies(dt, player, 0, () => { }); }, THREE, scene, renderer, D, RS, BS, SHOP, DOG, setOutfit, regenWorld, devActions, setAge: d => { devAge = d; setWorldAge(d); }, W, setRain, ZMOD, T, RA, WPN, switchWeapon, giveWeapon, swing, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; fallTop = null; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys, PB, C, SZ, setGameMin: m => gameMin = m, getWork: () => work, use, nearest: () => nearest, SR, writeSave, ACCT, UIX, saveBody, loaded: () => loaded, prefs: () => PREFS, v25: { die, take, packW, packCap, atRefuge, drop: () => drop, setDrop, placeCache, cache: () => cacheMesh, shopMarks, paintBag, lastCar: c => lastCar = c, flash } };
 window.READY = true;
 frame();
