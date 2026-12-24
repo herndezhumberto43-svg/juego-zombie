@@ -116,3 +116,13 @@ export const SIDE = [
   des('Bajo tierra', 4, 'Recorre la alcantarilla.', { v: 180 }, [S('talk', { who: 'Bajar a la alcantarilla', txt: 'Baja a la alcantarilla' }), S('kill', { n: 15, txt: 'Elimina zombies' }), S('talk', { who: 'Subir a la calle', txt: 'Sal a la calle' })], { req: 5 }),
   des('Leyenda', 5, 'Termina la historia.', { v: 500 }, [S('until', { f: c => c.rescue === 'done', txt: 'Súbete al helicóptero de Base Norte' })], { req: 6 }),
 ];
+
+// orden dentro de cada historia: cada misión pide haber terminado la anterior de su cadena
+// (Bastión: de 4 en 4 por personaje; saqueadores y Chispa Verde: toda la cadena; perro: primero conseguirlo)
+{
+  const chain = (ids) => ids.forEach((i, k) => { if (k) SIDE[i].prev = ids[k - 1]; });
+  const idx = c => SIDE.map((m, i) => m.cat === c ? i : -1).filter(i => i >= 0);
+  const b = idx('bas'); for (let k = 0; k < b.length; k += 4) chain(b.slice(k, k + 4));
+  chain(idx('saq')); chain(idx('cv'));
+  const d = idx('dog'); d.slice(1).forEach(i => SIDE[i].prev = d[0]);
+}

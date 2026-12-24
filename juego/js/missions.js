@@ -278,8 +278,9 @@ export function usable(p) {
 }
 // lista para el menú
 export function list() { return STORY.map((m, i) => ({ ...m, state: st.done.includes(m.id) || i < H.cur ? 'done' : i === H.cur ? 'cur' : 'locked' })); }
-export function sideList() { const ch = storyCh(); return SIDE.map((m, i) => ({ ...m, state: side.done.includes(m.id) ? 'done' : side.act === i ? 'cur' : (m.req || 1) <= ch ? 'open' : 'locked' })); }
-export function startSide(i) { const m = SIDE[i]; if (!m || side.done.includes(m.id) || (m.req || 1) > storyCh()) return false; clearProp(SD); SD.started = false; SD.step = 0; SD.nextT = .3; side.act = i; return true; }
+const prevOk = m => m.prev == null || side.done.includes(SIDE[m.prev].id);
+export function sideList() { const ch = storyCh(); return SIDE.map((m, i) => ({ ...m, prevName: m.prev != null ? SIDE[m.prev].name : '', why: (m.req || 1) > ch ? 'cap' : !prevOk(m) ? 'prev' : '', state: side.done.includes(m.id) ? 'done' : side.act === i ? 'cur' : (m.req || 1) <= ch && prevOk(m) ? 'open' : 'locked' })); }
+export function startSide(i) { const m = SIDE[i]; if (!m || side.done.includes(m.id) || (m.req || 1) > storyCh() || !prevOk(m)) return false; clearProp(SD); SD.started = false; SD.step = 0; SD.nextT = .3; side.act = i; return true; }
 export function dropSide() { clearProp(SD); side.act = -1; SD.started = false; SD.step = 0; }
 export const sideActive = () => side.act;
 export const total = () => STORY.length + SIDE.length;

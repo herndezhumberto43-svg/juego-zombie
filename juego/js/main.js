@@ -1265,7 +1265,7 @@ function paintMis() {
     $('misSum').textContent = `Secundarias: ${done} de ${L.length} · juega una a la vez, junto con la historia`;
     for (const m of L) { if (m.cat !== cat) { cat = m.cat; h += `<h3>${MS.CATS[cat].toUpperCase()}</h3>`; }
       const btn = m.state === 'open' ? `<button class="go" data-s="${m.i}">JUGAR</button>` : m.state === 'cur' ? `<button class="go drop" data-d="1">DEJAR</button>` : '';
-      h += `<div class="misrow ${m.state} sd"><i>${m.state === 'done' ? '✓' : m.state === 'cur' ? '➜' : m.state === 'open' ? '◆' : '·'}</i><span>${m.state === 'locked' ? `${escH(m.name)} · se abre en el capítulo ${m.req}` : escH(m.name)}</span><em>${'★'.repeat(m.stars)}</em>${btn}${m.state === 'cur' || m.state === 'open' ? `<p>${escH(m.desc)}</p>` : ''}</div>`; }
+      h += `<div class="misrow ${m.state} sd"><i>${m.state === 'done' ? '✓' : m.state === 'cur' ? '➜' : m.state === 'open' ? '◆' : '·'}</i><span>${m.state === 'locked' ? (m.why === 'cap' ? `${escH(m.name)} · se abre en el capítulo ${m.req}` : `${escH(m.name)} · después de «${escH(m.prevName)}»`) : escH(m.name)}</span><em>${'★'.repeat(m.stars)}</em>${btn}${m.state === 'cur' || m.state === 'open' ? `<p>${escH(m.desc)}</p>` : ''}</div>`; }
   }
   $('misList').innerHTML = h;
 }

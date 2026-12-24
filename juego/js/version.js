@@ -3,7 +3,7 @@
 export const VERSION = '2.13.0';
 export const NOTES = [
   '98 misiones secundarias: los del Bastión, tu refugio, saqueadores, campo y caza, tu perro, los rastros de Chispa Verde y desafíos. Escógelas en la pausa (MISIONES → SECUNDARIAS) y juégalas junto con la historia.',
-  'Se van abriendo conforme avanzas en la historia. La secundaria activa sale en verde debajo de tu misión.',
+  'Se van abriendo conforme avanzas en la historia, y las que cuentan una historia (cada personaje del Bastión, los saqueadores, Chispa Verde) van en orden. La secundaria activa sale en verde debajo de tu misión.',
   'Misiones: 72 misiones de historia en 6 capítulos, de la plaza hasta el helicóptero. Tienen dificultad de 1 a 5 estrellas, recompensas, y algunas con reloj, hordas o sin que te vean.',
   'Mira tus misiones en la pausa (botón MISIONES). La misión actual aparece arriba a la izquierda y en el mapa con una marca amarilla.',
   'Final de película: música nueva al esperar el helicóptero y escena con el piloto sobre la ciudad hasta el mar.',
