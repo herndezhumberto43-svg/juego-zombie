@@ -1,12 +1,13 @@
 // Versión del juego y novedades que ven los jugadores al entrar después de una actualización.
 // Al publicar cambios: sube VERSION y escribe las novedades (cortas, en lenguaje sencillo).
-export const VERSION = '2.8.0';
+export const VERSION = '2.9.0';
 export const NOTES = [
-  'Plaza Las Fuentes, junto a la carretera del sur: súper, ropa, electrónica, farmacia, la fuente y un cine con su dulcería.',
-  'El mar al este: playa y el pueblo pesquero Bahía Serena, con muelle, lanchas, una palapa restaurante y un faro.',
-  'Vías del tren de norte a sur, con un tren detenido (el vagón de tanque trae gasolina) y la estación de San Isidro.',
-  'Retén militar en la carretera del sureste, con soldados infectados, cajas de munición y un camión militar.',
-  'Un helicóptero militar se cayó en el desierto: todavía hay cajas regadas.',
+  'Nueva Aurora, la gran ciudad del suroeste: rascacielos, edificios de departamentos, casas de ladrillo, la Gran Vía y colonias de casas alrededor.',
+  'Parque Central con estanque, kiosco y estatuas: la Fuente de los Tres Ríos, El Jinete, la Columna de los Fundadores y la Dama de la Aurora.',
+  'El Bastión: ocho sobrevivientes con oficio. Hay comerciante, médica, vigía, mecánico, cocinera, exploradora y más. Cada quien te ayuda a su manera.',
+  'La alcantarilla: baja por algunas coladeras de las esquinas y recorre los túneles bajo la ciudad. Hay cosas escondidas… y no estás solo.',
+  'El Periférico rodea todo el valle, con desvíos, puentes, letreros verdes, anuncios, una gasolinera y el Motel El Descanso.',
+  'Lugares para entrar en la ciudad: catedral, Estación Central, hospital, comisaría, bomberos, escuela, museo, supermercado, bancos y tiendas.',
 ];
 // Versión mínima de la app de Android. Si la app instalada es más vieja, se ofrece descargar la nueva.
 export const APK_MIN = 3;

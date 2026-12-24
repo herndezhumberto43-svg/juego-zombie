@@ -8,6 +8,7 @@ import { canvasTex, addBoxDyn, removeBox, TREES, treeKey, regTree, unregTree } f
 import * as V from './vehicles.js';
 import * as SR from './search.js';
 import * as F from './fauna.js';
+import * as MT from './metro.js';
 
 export const WORLD = 3000, CITY = 400, CH = 160;
 
@@ -84,6 +85,23 @@ ROADS.push({ w: 5, dirt: true, pts: [[2306, 1976], [2420, 1976], [2600, 1985], [
 const inMall = (x, z, m = 0) => x > -140 - m && x < -8 + m && z > 600 - m && z < 745 + m;
 const near = (p, x, z, r) => Math.hypot(x - p.x, z - p.z) < r;
 const NOGRASS = []; // rectángulos donde no sale pasto (pisos de edificios nuevos)
+// ---- paquete 3 (2.9): el Periférico alrededor del valle, sus desvíos y la ciudad de Nueva Aurora al suroeste
+export const RING = [[-2850, -900], [-2812, -1040], [-2700, -1080], [-1900, -1086], [-1000, -1074], [-200, -1084], [700, -1080], [1000, -1080], [1300, -1080], [2000, -1082], [2500, -1076], [2628, -1042], [2665, -920],
+  [2665, 0], [2665, 900], [2665, 1700], [2665, 2400], [2665, 2800], [2630, 2925], [2520, 2950], [1600, 2950], [1400, 2950], [1150, 2950], [0, 2950], [-1000, 2950], [-2000, 2950], [-2700, 2950], [-2818, 2915], [-2850, 2800],
+  [-2850, 1500], [-2850, 0], [-2850, -900]];
+ROADS.push({ w: 14, ring: true, pts: RING });
+// desvíos: conectan el Periférico con las carreteras que ya había y con la ciudad nueva
+ROADS.push({ w: 12, pts: [[-150, 2850], [-158, 2950]] }); // carretera del sur
+ROADS.push({ w: 10, pts: [[2220, 2600], [2198, 2950]] }); // carretera del sureste (San Isidro)
+ROADS.push({ w: 10, pts: [[-1290, -1290], [-1272, -1080]] }); // carretera del lago
+ROADS.push({ w: 10, pts: [[2090, -440], [2060, -650], [2400, -762], [2665, -780]] }); // base militar
+ROADS.push({ w: 12, pts: [[-2070, 33], [-2070, 780]] }); // Avenida 6 de Nueva Aurora hasta la carretera del oeste
+for (const z of [1103, 1750, 2397]) ROADS.push({ w: 12, pts: [[-2680, z], [-2850, z]] }); // calles hacia el Periférico (oeste)
+for (const x of [-2436, -1826]) ROADS.push({ w: 12, pts: [[x, 2720], [x, 2950]] }); // avenidas hacia el Periférico (sur)
+ROADS.push({ w: 10, pts: [[-1050, 2550], [-1200, 2530], [-1580, 2526]] }); // camino de las granjas a la ciudad
+// donde una carretera nueva cruza el arroyo va sobre un terraplén con alcantarilla (no se hunde en el agua)
+const CULV = [{ x: -2850, z: creekZ(-2850) }, { x: -2070, z: creekZ(-2070) }];
+export const MOTEL = { x: 1620, z: 2919 };
 const SEGS = []; // segmentos con caja para buscarlos rápido
 for (const r of ROADS) for (let i = 0; i < r.pts.length - 1; i++) {
   const [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1]; const m = r.w / 2 + 14;
@@ -145,6 +163,7 @@ const FLATS = [
   { x0: -140, x1: -10, z0: 600, z1: 745 }, // plaza comercial y cine
   { x0: HOSP.x - HOSP.w / 2 - 8, x1: HOSP.x + HOSP.w / 2 + 45, z0: HOSP.z - HOSP.d / 2 - 14, z1: HOSP.z + HOSP.d / 2 + 16 }, // hospital y estacionamiento
 ];
+FLATS.push({ x0: MT.AREA.x0, x1: MT.AREA.x1, z0: MT.AREA.z0, z1: MT.AREA.z1, h: 3 }); // Nueva Aurora: todo plano
 function coreH(x, z) { // forma grande del terreno (sin detalle)
   let base = Math.abs(fbm(x / 800, z / 800, 3)) * 26 + 3;
   if (z > 700) base *= .25 + .75 * (1 - sstep(700, 1000, z)); // granjas: suave
@@ -170,7 +189,7 @@ function carve(x, z, h) {
 }
 const bridgeB = (x, z) => DECK * (1 - sstep(62, 112, Math.abs(x - riverX(z))));
 // nivel de la carretera en su punto central
-function roadLevel(px, pz) { const c = sstep(CITY + 15, CITY + 130, Math.max(Math.abs(px), Math.abs(pz))); const h = carve(px, pz, flatAt(px, pz, coreH(px, pz) * c - .02 * (1 - c))); return Math.max(h, bridgeB(px, pz)); }
+function roadLevel(px, pz) { const c = sstep(CITY + 15, CITY + 130, Math.max(Math.abs(px), Math.abs(pz))); let h = carve(px, pz, flatAt(px, pz, coreH(px, pz) * c - .02 * (1 - c))); for (const q of CULV) { const d = Math.hypot(px - q.x, pz - q.z); if (d < 60) h = Math.max(h, h + (1.1 - h) * (1 - sstep(25, 60, d))); } return Math.max(h, bridgeB(px, pz)); }
 function flatAt(x, z, h) { for (const f of FLATS) { const dx = Math.max(f.x0 - x, 0, x - f.x1), dz = Math.max(f.z0 - z, 0, z - f.z1); const k = 1 - sstep(0, 60, Math.hypot(dx, dz)); if (k > 0) h = h + (f.h - h) * k; } return h; }
 export function heightAt(x, z) {
   let h = carve(x, z, rawH(x, z));
@@ -191,7 +210,7 @@ export function heightAt(x, z) {
 // terreno aplanado bajo las casas del campo (se calcula la altura del centro la primera vez)
 const PADS = []; let padOff = false;
 // dentro de una casa, granero o gasolinera (ahí no crece pasto ni hay piedras)
-function onPad(x, z) { if (inTown(x, z, 2) || inHosp(x, z) || inMall(x, z)) return true; for (const q of NOGRASS) if (x > q[0] && x < q[1] && z > q[2] && z < q[3]) return true; for (const p of PADS) if (Math.abs(x - p.x) < p.hx + 1 && Math.abs(z - p.z) < p.hx + 1) return true; for (const g of GAS) if (Math.abs(x - g.x) < g.hx + 1 && Math.abs(z - g.z) < g.hz + 1) return true; return false; }
+function onPad(x, z) { if (inTown(x, z, 2) || inHosp(x, z) || inMall(x, z) || MT.noGrass(x, z)) return true; for (const q of NOGRASS) if (x > q[0] && x < q[1] && z > q[2] && z < q[3]) return true; for (const p of PADS) if (Math.abs(x - p.x) < p.hx + 1 && Math.abs(z - p.z) < p.hx + 1) return true; for (const g of GAS) if (Math.abs(x - g.x) < g.hx + 1 && Math.abs(z - g.z) < g.hz + 1) return true; return false; }
 function housePad(x, z, h) {
   for (const p of PADS) {
     const d = Math.max(Math.abs(x - p.x) - p.hx, Math.abs(z - p.z) - p.hx, 0); if (d > 14) continue;
@@ -206,6 +225,7 @@ export function walkHeight(x, z) {
   const r = roadNear(x, z);
   if (r.s && r.d < r.s.r.w / 2 + .3 && Math.abs(r.x - riverX(r.z)) < 64) return DECK + .3;
   const h = Math.max(heightAt(x, z), -1.3);
+  if (x < -1400 && x > -2900 && z > 600) return h + MT.curb(x, z);
   return curbFn && Math.abs(x) < CITY + 20 && Math.abs(z) < CITY + 20 ? Math.max(h, curbFn(x, z)) : h;
 }
 export const WATER_Y = -.42;
@@ -227,6 +247,7 @@ function forestDensity(x, z) {
 }
 export function zoneName(x, z) {
   if (inCity(x, z, 30)) return null;
+  if (MT.inArea(x, z, 10)) return MT.zone(x, z) || MT.MET.name;
   if (Math.abs(x - BASE.x) < BASE.w / 2 + 40 && Math.abs(z - BASE.z) < BASE.d / 2 + 40) return 'Base militar';
   if (Math.abs(x - AIR.x) < AIR.len / 2 + 60 && z > AIR.z - 80 && z < AIR.z + 170) return 'Aeropuerto';
   if (inTown(x, z, 40)) return 'Pueblo San Isidro';
@@ -250,6 +271,7 @@ export function dangerAt(x, z) {
   if (Math.abs(x - BASE.x) < BASE.w / 2 + 60 && Math.abs(z - BASE.z) < BASE.d / 2 + 60) return { kind: 'soldier', mult: 1.6, mil: true };
   if (Math.abs(x - AIR.x) < AIR.len / 2 + 60 && z > AIR.z - 80 && z < AIR.z + 170) return { kind: null, mult: 1.1 };
   if (inCity(x, z, 40)) return { kind: null, mult: 1 };
+  if (MT.inArea(x, z, 20)) return MT.danger(x, z);
   if (inHosp(x, z, 40)) return { kind: null, mult: 1.6 };
   if (near(RETEN, x, z, 70)) return { kind: 'soldier', mult: 1.3, mil: true };
   if (near(HELI, x, z, 50)) return { kind: 'soldier', mult: .9, mil: true };
@@ -406,6 +428,17 @@ function makePOIs() {
     POIS.push({ type: 'bahia', k: 'faro', x: coastX(1790) - 14, z: 1790, name: 'Faro' });
     NOGRASS.push([coastX(1985) - 40, coastX(1985) - 24, 1977, 1993], [STATION.x - 20, STATION.x + 12, STATION.z - 28, STATION.z + 28], [coastX(1790) - 36, coastX(1790) - 2, 1778, 1802]);
     for (const p of [RETEN, HELI, STATION]) CLEAR.push({ x: p.x, z: p.z, r: 45 }); CLEAR.push({ x: TRAIN.x, z: TRAIN.z + 55, r: 70 }); }
+  // paquete 3 (2.9): el Periférico, con su gasolinera, el motel, letreros verdes, espectaculares y alcantarillas
+  { const g = gasSite(1880, 2950); if (g) { g.name = 'Gasolinera del Periférico'; POIS.push(g); }
+    POIS.push({ type: 'motel', x: MOTEL.x, z: MOTEL.z - 22, name: 'Motel El Descanso' }); NOGRASS.push([MOTEL.x - 34, MOTEL.x + 34, MOTEL.z - 46, MOTEL.z - 6]); CLEAR.push({ x: MOTEL.x, z: MOTEL.z - 25, r: 45 });
+    const HS = [[-2837, 1040, Math.PI, 'NUEVA AURORA  →  SALIDA 1'], [-2837, 1690, Math.PI, 'NUEVA AURORA CENTRO  →'], [-2837, 2340, Math.PI, 'COLONIA LOS ÁLAMOS  →'],
+      [-2380, 2937, Math.PI / 2, 'NUEVA AURORA  ↑'], [-1770, 2937, Math.PI / 2, 'PLAZA DE LA AURORA  ↑'], [-95, 2937, Math.PI / 2, 'GRANJAS · CIUDAD  ↑'], [2255, 2937, Math.PI / 2, 'SAN ISIDRO · BAHÍA SERENA  ↑'],
+      [2652, -720, 0, 'BASE MILITAR  ←'], [-1215, -1067, Math.PI / 2, 'LAGO AZUL  ↓'], [1700, 2937, Math.PI / 2, 'MOTEL EL DESCANSO  ←'], [-1520, 2937, -Math.PI / 2, 'NUEVA AURORA  ↑']];
+    for (const [x, z, ry, text] of HS) POIS.push({ type: 'hsign', x, z, ry, text, name: 'Periférico' });
+    const BB = [[-2876, 600, Math.PI / 2, 'BURBUJA · el refresco de la ciudad', '#d8262a', '#ffffff'], [-1500, -1108, 0, 'AEROLÍNEAS CÓNDOR · vuela más lejos', '#1d4a8a', '#ffd040'], [600, -1108, 0, 'LLANTAS EL CAMINO', '#202020', '#f0c020'],
+      [2692, 300, -Math.PI / 2, 'PIZZA DON CHUY · llega caliente', '#f0c020', '#8a1a10'], [2692, 1300, -Math.PI / 2, 'SEGUROS LA ROCA · siempre contigo', '#0e4a6a', '#ffffff'], [900, 2977, Math.PI, 'NUEVA AURORA TE ESPERA', '#2a1830', '#f0d0ff'], [-2876, 2100, Math.PI / 2, 'CANAL 9 NOTICIAS · la verdad a tiempo', '#c01818', '#ffffff']];
+    for (const [x, z, ry, text, bg, fg] of BB) POIS.push({ type: 'billboard', x, z, ry, text, bg, fg, name: 'Periférico' });
+    for (const q of CULV) POIS.push({ type: 'culvert', x: q.x, z: q.z, name: 'Periférico' }); }
 }
 
 // ---------------------------------------------------------------- color del terreno
@@ -572,10 +605,12 @@ function buildChunk(cx, cz) {
   }
   // puente
   const bz = -50, bx = riverX(bz); if (bx >= x0 && bx < x0 + CH && bz >= z0 && bz < z0 + CH) bridge(ch);
+  for (const bz2 of [-1080, 2950]) { const bx2 = riverX(bz2); if (bx2 >= x0 && bx2 < x0 + CH && bz2 >= z0 && bz2 < z0 + CH) bridge(ch, bz2); } // puentes del Periférico
   // lugares
   const poiFrom = ch.grp.children.length;
   for (const pi of POIS) if (pi.x >= x0 && pi.x < x0 + CH && pi.z >= z0 && pi.z < z0 + CH) buildPOI(ch, pi);
   if (ch.needBatch) batch(ch, ch.batchFrom ?? poiFrom); // pueblo, hospital, caseta: todo el cuadro en pocas mallas
+  MT.build(ch, x0, z0); // Nueva Aurora
   // animales
   spawnAnimalsFor(ch, x0, z0);
   scene.add(ch.grp); return ch;
@@ -660,8 +695,8 @@ function wreck(ch, x, z, ry) {
   if (rr() < .7) bloodFloor(ch, x + R(-3, 3), z + R(-3, 3), heightAt(x, z) - .04, R(.9, 1.6));
   for (let i = 0; i < 3; i++) if (rr() < .6) { const px = x + R(-6, 6), pz = z + R(-6, 6); add(ch, new THREE.BoxGeometry(R(.2, .6), .05, R(.2, .8)), M.dark, px, heightAt(px, pz) + .04, pz, R(0, 6), false); }
 }
-function bridge(ch) {
-  const z = -50, x = riverX(z); const s = SEGS.find(q => !q.r.dirt && q.x0 < x && q.x1 > x && q.z0 < z && q.z1 > z); if (!s) return;
+function bridge(ch, z = -50) {
+  const x = riverX(z); const s = SEGS.find(q => !q.r.dirt && q.x0 < x && q.x1 > x && q.z0 < z && q.z1 > z); if (!s) return;
   const dx = (s.bx - s.ax) / s.len, dz = (s.bz - s.az) / s.len; const ry = Math.atan2(dx, dz); const t = ((x - s.ax) * dx + (z - s.az) * dz); const cx = s.ax + dx * t, cz = s.az + dz * t;
   add(ch, new THREE.BoxGeometry(s.r.w + 1, .7, 128), M.conc, cx, DECK - .05, cz, ry);
   add(ch, new THREE.BoxGeometry(s.r.w - .4, .02, 128), roadMat, cx, DECK + .31, cz, ry, false);
@@ -819,6 +854,10 @@ function buildPOI(ch, pi) {
   if (pi.type === 'mall') { buildMall(ch, pi); return; }
   if (pi.type === 'cine') { buildCine(ch, pi); return; }
   if (pi.type === 'reten') { buildReten(ch, pi); return; }
+  if (pi.type === 'motel') { buildMotel(ch, pi); return; }
+  if (pi.type === 'hsign') { buildHSign(ch, pi); return; }
+  if (pi.type === 'billboard') { buildBillboard(ch, pi); return; }
+  if (pi.type === 'culvert') { buildCulvert(ch, pi); return; }
   if (pi.type === 'heli') { buildHeli(ch, pi); return; }
   if (pi.type === 'tren') { buildTrain(ch, pi); return; }
   if (pi.type === 'estacion') { buildStation(ch, pi); return; }
@@ -1636,6 +1675,52 @@ function buildCine(ch, pi) {
   ch.needBatch = true;
 }
 // retén militar en la carretera del sureste: barreras, costales, carpa, camión y caseta de vigilancia
+// ---------------------------------------------------------------- paquete 3: el Periférico
+// Motel El Descanso: cuartos en hilera con pasillo techado, la oficina, el estacionamiento y su letrero de poste
+function buildMotel(ch, pi) {
+  const { x, z } = pi, y = heightAt(x, z) + .12;
+  add(ch, new THREE.BoxGeometry(66, .3, 40), M.conc, x, y - .15, z + 2, 0, false); // plancha y estacionamiento
+  for (let k = 0; k < 5; k++) { const rx = x - 26 + k * 11; hollow(ch, rx, z - 8, 10.6, 9, 3.1, y, M.white, [{ s: 's', c: -2.6, w: 1.2 }], { kind: 'small', light: 10, roof: M.red });
+    furnish(ch, (lx, lz) => [rx + lx, z - 8 + lz], 0, y, [['night', -4.3, -3.6, [.5, .55, .45], M.wood], [null, -2.4, -2.4, [2, .5, 2.2], M.sheet], ['wardrobe', 3.6, -3.7, [1.4, 2, .55], M.wood], ['suitcase', 2.6, 1.5, [1, .6, .7], M.bag], ['tv', 4.4, 0, [.5, .9, 1.2], M.dark]]);
+    add(ch, new THREE.BoxGeometry(1.6, 1.1, .05), M.glass, rx + 2.2, y + 1.7, z - 3.47, 0, false); add(ch, new THREE.BoxGeometry(.5, .25, .05), signMat(String(k + 1), '#e8e2d0', '#2a2420', 64, 32, 'bold 24px sans-serif'), rx - 2.6, y + 2.75, z - 3.45, 0, false); }
+  add(ch, new THREE.BoxGeometry(56, .2, 3.4), M.red, x - 4, y + 3.1, z - 1.8); for (let k = 0; k < 6; k++) add(ch, new THREE.BoxGeometry(.18, 3.1, .18), M.white, x - 31.5 + k * 11, y + 1.55, z - .3, 0, false);
+  hollow(ch, x + 29, z - 6, 8, 8, 3.3, y, M.white, [{ s: 's', c: 1.5, w: 1.5 }], { kind: 'shop', light: 12, glass: ['s'], roof: M.red });
+  furnish(ch, (lx, lz) => [x + 29 + lx, z - 6 + lz], 0, y, [['register', 0, -1, [3, 1.05, .7], M.wood], ['filing', -3.2, -3.2, [.6, 1.5, 1.2], M.dark], ['shelf', 3.3, -2.5, [.5, 1.8, 2], M.wood]]);
+  add(ch, new THREE.BoxGeometry(7.5, 1, .2), signMat('OFICINA', '#2a3a5a', '#ffffff'), x + 29, y + 3.9, z - 1.9, 0, false);
+  // letrero de poste junto a la carretera
+  const sx = x + 22, sz = z + 18; add(ch, new THREE.CylinderGeometry(.25, .25, 9, 8), M.metal, sx, y + 4.5, sz); add(ch, new THREE.BoxGeometry(7, 2.4, .4), signMat('MOTEL EL DESCANSO', '#c0201a', '#fff4d0', 512, 128, 'bold 56px serif'), sx, y + 8, sz);
+  add(ch, new THREE.BoxGeometry(5, 1, .3), signMat('HAY CUARTOS', '#1a1a1a', '#40d0ff', 256, 64, 'bold 30px sans-serif'), sx, y + 6.1, sz); ch.boxes.push(addBoxDyn(sx - .3, sx + .3, sz - .3, sz + .3, y + 9, y - 1));
+  for (let k = 0; k < 9; k++) add(ch, new THREE.BoxGeometry(.12, .02, 5), M.white, x - 26 + k * 6, y + .02, z + 4, 0, false); // cajones pintados
+  const r2 = mulberry(9090); car(ch, x - 20, z + 4.5, 0, false, { y, t: 'sedan' }); car(ch, x + 4, z + 5, .05, false, { y, t: 'pickup' }); if (r2() < .7) car(ch, x + 10, z + 4, 0, true, { y, t: 'hatch' });
+  bloodFloor(ch, x - 14, z - 2, y, 1.2); hooks.spawn?.(x - 8, z - 1, false); hooks.spawn?.(x + 12, z + 6, false);
+  { const lx = x - 26 + 2.4, lz = z - 9; loot(pi, [['med', lx, lz, y], ['can', x - 4 + 2, z - 10, y], [r2() < .5 ? 'ammo' : 'water', x + 29, z - 7, y + 1.05]]); }
+  ch.needBatch = true;
+}
+// letrero verde de carretera: dos postes y la lámina (mira hacia +z girado ry)
+function buildHSign(ch, pi) {
+  const { x, z, ry } = pi, y = heightAt(x, z), c = Math.cos(ry), s = Math.sin(ry);
+  for (const e of [-1, 1]) { const px = x + e * 3.6 * c, pz = z - e * 3.6 * s; add(ch, new THREE.CylinderGeometry(.14, .14, 6.4, 8), M.metal, px, y + 3.2, pz); ch.boxes.push(addBoxDyn(px - .2, px + .2, pz - .2, pz + .2, y + 6, y - 1)); }
+  add(ch, new THREE.BoxGeometry(8.6, 2.3, .12), signMat(pi.text, '#1d5a32', '#ffffff', 512, 128, 'bold 40px sans-serif'), x, y + 5.3, z, ry, false);
+  add(ch, new THREE.BoxGeometry(8.8, 2.5, .08), M.metal, x - s * .1, y + 5.3, z - c * .1, ry, false);
+  ch.needBatch = true;
+}
+// espectacular: anuncio grande sobre una estructura de fierro
+function buildBillboard(ch, pi) {
+  const { x, z, ry } = pi, y = heightAt(x, z), c = Math.cos(ry), s = Math.sin(ry);
+  for (const e of [-1, 1]) { const px = x + e * 4 * c, pz = z - e * 4 * s; add(ch, new THREE.BoxGeometry(.5, 9, .5), M.rust, px, y + 4.5, pz); ch.boxes.push(addBoxDyn(px - .3, px + .3, pz - .3, pz + .3, y + 9, y - 1)); }
+  add(ch, new THREE.BoxGeometry(14, 5.2, .25), signMat(pi.text, pi.bg, pi.fg, 1024, 384, 'bold 60px sans-serif'), x, y + 11, z, ry, false);
+  add(ch, new THREE.BoxGeometry(14.4, 5.6, .2), M.dark, x - s * .2, y + 11, z - c * .2, ry, false); add(ch, new THREE.BoxGeometry(14, .12, 1.2), M.metal, x + s * .5, y + 8.3, z + c * .5, ry, false);
+  ch.needBatch = true;
+}
+// alcantarilla bajo el camino: tubos de concreto que asoman a los dos lados y barandas
+function buildCulvert(ch, pi) {
+  const rn = roadNear(pi.x, pi.z); if (!rn.s) return; const s = rn.s, dx = (s.bx - s.ax) / s.len, dz = (s.bz - s.az) / s.len, ry = Math.atan2(dx, dz), hw = s.r.w / 2, y = roadLevel(rn.x, rn.z);
+  for (const e of [-1, 1]) { const px = rn.x + dz * e * (hw + 3), pz = rn.z - dx * e * (hw + 3);
+    add(ch, new THREE.CylinderGeometry(1.1, 1.1, 2.4, 14, 1, true).rotateX(Math.PI / 2), M.conc, px, y - 1.5, pz, ry + Math.PI / 2);
+    add(ch, new THREE.BoxGeometry(5, 1.2, .5), M.conc, rn.x + dz * e * (hw + 1.8), y - .9, rn.z - dx * e * (hw + 1.8), ry + Math.PI / 2);
+    for (const k of [-1, 1]) { const bx = rn.x + dz * e * (hw + .6) + dx * k * 6, bz = rn.z - dx * e * (hw + .6) + dz * k * 6; add(ch, new THREE.BoxGeometry(.2, .8, 12), M.metal, rn.x + dz * e * (hw + .6), y + .55, rn.z - dx * e * (hw + .6), ry, false); add(ch, new THREE.BoxGeometry(.15, .9, .15), M.dark, bx, y + .3, bz); } }
+  ch.needBatch = true;
+}
 function buildReten(ch, pi) {
   const T2 = townMats(), rn = roadNear(pi.x, pi.z), s = rn.s, dx = (s.bx - s.ax) / s.len, dz = (s.bz - s.az) / s.len, ry = Math.atan2(dx, dz), nx = dz, nz = -dx;
   const L = (a, c) => [rn.x + dx * a + nx * c, rn.z + dz * a + nz * c], y = roadLevel(rn.x, rn.z);
@@ -1751,6 +1836,7 @@ export function drawMapVectors(g, u) {
   // pueblo y hospital: cada edificio como una manzanita
   for (const p of POIS) { if (p.type !== 'town' || p.k === 'entrada') continue; const [w, d] = p.k === 'plaza' ? [44, 44] : p.k === 'iglesia' ? [26, 18] : p.k === 'casa' ? [9, 8] : [13, 12]; g.fillStyle = p.k === 'plaza' ? '#9a9080' : p.k === 'iglesia' ? '#e8dcb8' : '#6e5646'; g.fillRect(p.x - Math.max(w, 1.5 * u) / 2, p.z - Math.max(d, 1.5 * u) / 2, Math.max(w, 1.5 * u), Math.max(d, 1.5 * u)); }
   g.fillStyle = '#cfc6b4'; g.fillRect(MALL.x - MALL.w / 2, MALL.z - MALL.d / 2, MALL.w, MALL.d); g.fillRect(CINE.x - CINE.w / 2, CINE.z - CINE.d / 2, CINE.w, CINE.d); g.fillRect(STATION.x - 3, STATION.z - 8, 10, 16);
+  MT.drawMap(g, u);
   g.fillStyle = '#e8ece8'; g.fillRect(HOSP.x - HOSP.w / 2, HOSP.z - HOSP.d / 2, HOSP.w, HOSP.d); g.fillStyle = '#c0201a'; g.fillRect(HOSP.x - 1.2 * u, HOSP.z - .4 * u, 2.4 * u, .8 * u); g.fillRect(HOSP.x - .4 * u, HOSP.z - 1.2 * u, .8 * u, 2.4 * u);
 }
 export const LABELS = [
@@ -1758,6 +1844,9 @@ export const LABELS = [
   ['Sierra Norte', 300, -2350], ['Base militar', BASE.x, BASE.z - 140], ['Aeropuerto', AIR.x, AIR.z - 70],
   ['San Isidro', TOWN.x, TOWN.z0 - 40], ['Desierto', 2620, 1250],
   ['Plaza Las Fuentes', MALL.x - 40, MALL.z + 70], [BAY.name, coastX(1960) - 70, 1960 - 120], ['Mar', 2950, 900],
+  ['Nueva Aurora', -2131, 1000], ['Parque Central', MT.PARK.fx, MT.PARK.fz], ['Periférico', 0, -1125],
 ];
 
 export function _dbg() { return { farMesh, farTrees, chunks, waterGroup, citySil, animals, birds }; }
+// piezas del terreno que usa Nueva Aurora (metro.js)
+MT.setup({ heightAt, hollow, furnish, spot, cottage, crates, bloodFloor, batch, M, get hooks() { return hooks; } });

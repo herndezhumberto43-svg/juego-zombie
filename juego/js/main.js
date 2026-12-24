@@ -9,6 +9,8 @@ import * as T from './terrain.js';
 import { initZombies, spawnZombie, spawnCorpse, updateZombies, rayZombies, damage, noise, zombies, validSpawn, ZMOD, setNav } from './zombies.js';
 import * as A from './audio.js';
 import * as C from './colony.js';
+import * as CZ from './citizens.js';
+import * as SW from './sewer.js';
 import * as RA from './raiders.js';
 import * as ACCT from './account.js';
 import * as UIX from './ui.js';
@@ -356,6 +358,9 @@ C.initColony(scene, { toast: (m, s) => toast(m, s), minutes: () => gameMin, play
   // decisiones difíciles: el juego se detiene hasta que eliges
   decide: async o => { paused = true; const r = await UIX.confirmDlg({ ...o, danger: false, lock: true }); paused = false; clock.getDelta(); updateHUD(); return r; },
   busy: () => paused || !started || mapOpen || !!work || UIX.talkOpen() || !$('dlg').classList.contains('hide') });
+SW.initSewer({ scene, player, teleport: teleportTo, room: r => interiors.push(r) });
+CZ.initCitizens({ player, minutes: () => gameMin, reward: k => SHOP.reward(k), hud: () => updateHUD(), sound: k => k === 'bandage' ? A.bandage() : k === 'eat' ? A.eat() : null,
+  talk: menu => { paused = true; UIX.openTalk(menu, () => { paused = false; clock.getDelta(); updateHUD(); }); } });
 // la base: construir y fabricar con materiales
 BS.initBase(scene, { mat: () => player.mat, talk: menu => { paused = true; UIX.openTalk(menu, () => { paused = false; clock.getDelta(); updateHUD(); }); },
   sound: k => { if (k === 'build') A.hammer(player.pos); }, setFenceMul: m => { C.MOD.fence = m; },
@@ -858,7 +863,7 @@ function findUsable() {
   if (!best) { const c = buildingUsable(player.pos) || T.towerUsable(player.pos, teleportTo); if (c) best = { type: 'colony', c, label: c.label }; }
   if (!best) { const c = RS.usable(player.pos); if (c) best = { type: 'colony', c, label: c.label }; }
   if (!best) { const c = BS.usable(player.pos); if (c) best = { type: 'colony', c, label: c.label }; }
-  if (!best) { const c = C.usable(player.pos); if (c) best = { type: 'colony', c, label: c.label }; }
+  if (!best) { const c = C.usable(player.pos) || CZ.usable(player.pos) || SW.usable(player.pos); if (c) best = { type: 'colony', c, label: c.label }; }
   if (!best) for (const w of T.wells) if (Math.hypot(w.x - player.pos.x, w.z - player.pos.z) < 2.2) best = { type: 'drink', label: 'Sacar agua del pozo y beber' };
   if (!best && T.inWater(player.pos.x, player.pos.z)) best = { type: 'drink', label: 'Beber agua' };
   return best;
@@ -1233,7 +1238,7 @@ function drawMinimap() {
   mg.fillStyle = '#5c5e5c';
   for (let i = -HALF; i <= HALF; i += GRID) { mg.fillRect(-HALF - 9, i - ROAD / 2, 2 * HALF + 18, ROAD); mg.fillRect(i - ROAD / 2, -HALF - 9, ROAD, 2 * HALF + 18); }
   mg.fillStyle = SAFE.active ? 'rgba(120,200,110,.55)' : 'rgba(255,190,90,.28)'; mg.fillRect(SAFE.x - SAFE.r, SAFE.z - SAFE.r, SAFE.r * 2, SAFE.r * 2);
-  mg.fillStyle = '#8a8478'; for (const r of interiors) mg.fillRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0);
+  mg.fillStyle = '#8a8478'; for (const r of interiors) if (r.kind !== 'sewer') mg.fillRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0);
   mg.fillStyle = '#ffd36a'; for (const it of items) if (!it.taken && Math.abs(it.x - player.pos.x) < 100 && Math.abs(it.z - player.pos.z) < 100) mg.fillRect(it.x - 1.2, it.z - 1.2, 2.4, 2.4);
   mg.fillStyle = '#ff4a3a'; for (const z of zombies) if (z.alive) { mg.beginPath(); mg.arc(z.obj.position.x, z.obj.position.z, 1.8, 0, 7); mg.fill(); }
   for (const s of C.survivors) if (!s.hidden) { mg.fillStyle = s.state === 'pending' ? '#ffd23a' : '#9ae08a'; mg.beginPath(); mg.arc(s.obj.position.x, s.obj.position.z, s.state === 'pending' ? 3.2 + Math.sin(t * 6) : 2, 0, 7); mg.fill(); }
@@ -1675,6 +1680,7 @@ function frame() {
   // sobrevivientes y misión de la zona segura
   RS.update(dt, { minutes: gameMin, player, noise, spawn: (x, z) => { const zz = spawnZombie(x, z); if (zz) { zz.state = 'chase'; zz.lastSeen = 0; } }, heliSound: (l, d) => A.heli(l, d) });
   BS.update(dt, gm, { hour: (gameMin / 60) % 24, rain: W.rain, zombies, damage, guards: C.homeCount(), sound: (k, p) => A.npcShot(p) });
+  CZ.updateCitizens(dt); SW.updateSewer(dt);
   C.updateColony(dt, { gm, player, minutes: gameMin, hour: (gameMin / 60) % 24, heading: player.heading, camDist: p => p.distanceTo(camera.position) });
   { const hr = (gameMin / 60) % 24; RA.updateRaiders(dt, { player, minutes: gameMin, night: hr < 6 || hr >= 20, rain: W.rain > .3, shotAt, hit: hitPlayer, camDist: p => p.distanceTo(camera.position) }); shotAt = null; }
   updateSafeZone(dt);
@@ -1836,6 +1842,20 @@ function devActions() {
       ['Edificio con escalera', () => { const B = BLD.slice().sort((a, b) => Math.hypot(a.x - player.pos.x, a.z - player.pos.z) - Math.hypot(b.x - player.pos.x, b.z - player.pos.z))[0]; const r = interiors.find(i => i.kind === 'bld' && i.bld === B && !i.below); r ? devGo(r.door.out.x, r.door.out.z, r.door.in.x, r.door.in.z, 'Entra por la puerta: escalera al primer piso y escotilla a la azotea.') : toast('Sin edificio', 2); }],
       ['Aeropuerto', () => devGo(T.AIR.x, T.AIR.z + 80, T.AIR.x, T.AIR.z)],
       ['Base militar', () => devGo(T.BASE.x - T.BASE.w / 2 - 20, T.BASE.z, T.BASE.x, T.BASE.z)],
+    ]],
+    ['PAQUETE 3 (VERSIÓN 2.9)', [
+      ['Nueva Aurora (centro)', () => devGo(-2070, 2050, -2070, 2400, 'Avenida 6 rumbo al distrito financiero.')],
+      ['Torre Aurora', () => devGo(-2131, 2095, -2131, 2041, 'La más alta de la ciudad.')],
+      ['Parque Central', () => devGo(-2131, 1500, -2131, 1600, 'La Fuente de los Tres Ríos, El Jinete y el estanque.')],
+      ['El Bastión (sobrevivientes)', () => devGo(-2375, 1360, -2375, 1394, 'Habla con Don Aurelio, la Dra. Inés, Bruno, Chava, la Abuela Carmen, Nico, Valeria y El Profe.')],
+      ['Catedral', () => devGo(-2375, 1545, -2375, 1588, 'Entra por la puerta grande.')],
+      ['Estación Central', () => devGo(-1903, 2140, -1903, 2170, 'El gran vestíbulo.')],
+      ['Plaza Luminosa', () => devGo(-1790, 2420, -1826, 2380, 'Los anuncios gigantes de la Gran Vía.')],
+      ['Plaza de la Aurora', () => devGo(-2131, 2780, -2131, 2835, 'La Dama de la Aurora.')],
+      ['Coladera (alcantarilla)', () => { const l = SW._debug().LAD[0]; devGo(l.mx - 3, l.mz, l.mx, l.mz, 'Párate en la coladera y baja.'); }],
+      ['Colonia Los Álamos', () => devGo(-2765, 1300, -2765, 1400, 'Casas alrededor de la ciudad.')],
+      ['Motel El Descanso', () => devGo(1640, 2948, 1620, 2897, 'En el Periférico.')],
+      ['Periférico (puente norte)', () => devGo(1060, -1084, 1133, -1080, 'La carretera que rodea todo el valle.')],
     ]],
     ['PAQUETE 2 (VERSIÓN 2.8)', [
       ['Plaza Las Fuentes', () => devGo(-40, 690, -87, 690, 'Súper, ropa, electrónica, farmacia y la fuente. El cine está al lado.')],
