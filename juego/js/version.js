@@ -1,8 +1,8 @@
 // Versión del juego y novedades que ven los jugadores al entrar después de una actualización.
 // Al publicar cambios: sube VERSION y escribe las novedades (cortas, en lenguaje sencillo).
-export const VERSION = '2.10.1';
+export const VERSION = '2.10.2';
 export const NOTES = [
-  'Corregido: en celulares y tablets el personaje parecía vibrar al caminar o correr. Era su sombra, que se recalculaba un cuadro sí y otro no; ahora se actualiza siempre.',
+  'Carreteras al ras: el acotamiento quedó al nivel del asfalto (se acabó el escalón, como en el retén militar) y se camina sobre el asfalto, no hundido en él.',
 ];
 // Versión mínima de la app de Android. Si la app instalada es más vieja, se ofrece descargar la nueva.
 export const APK_MIN = 3;

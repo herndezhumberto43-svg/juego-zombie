@@ -150,7 +150,7 @@ function gasSite(tx, tz) {
 function gasPad(x, z, h) {
   for (const g of GAS) {
     const d = Math.max(Math.abs(x - g.x) - g.hx, Math.abs(z - g.z) - g.hz, 0); if (d > 16) continue;
-    if (g.h === null) g.h = roadLevel(g.rx, g.rz) - .14;
+    if (g.h === null) g.h = roadLevel(g.rx, g.rz) - .02;
     h = h + (g.h - h) * (1 - sstep(0, 16, d));
   }
   return h;
@@ -199,7 +199,9 @@ export function heightAt(x, z) {
   const r = roadNear(x, z);
   if (r.s) {
     const onDeck = Math.abs(r.x - riverX(r.z)) < 62; const hw = r.s.r.w / 2;
-    if (!onDeck) { const k = 1 - sstep(hw + .5, hw + 12, r.d); if (k > 0) h = h + (roadLevel(r.x, r.z) - .14 - h) * k; }
+    if (!onDeck) { // acotamiento al ras del asfalto (sin escalón) y, en los cortes del cerro, un tramo plano antes de que suba el talud
+      const rl = roadLevel(r.x, r.z), want = rl - .14 + .12 * sstep(hw - 1, hw + .6, r.d), cut = h > want;
+      const k = 1 - sstep(cut ? hw + 4 : hw + .5, cut ? hw + 15 : hw + 12, r.d); if (k > 0) h = h + (want - h) * k; }
   }
   // la plancha de la gasolinera manda dentro de su área (sin tapar el asfalto)
   if (GAS.length && (!r.s || r.d > r.s.r.w / 2 + .3)) for (const g of GAS) {
@@ -224,7 +226,8 @@ let curbFn = null; export function setCurb(f) { curbFn = f; }
 export function walkHeight(x, z) {
   const r = roadNear(x, z);
   if (r.s && r.d < r.s.r.w / 2 + .3 && Math.abs(r.x - riverX(r.z)) < 64) return DECK + .3;
-  const h = Math.max(heightAt(x, z), -1.3);
+  let h = Math.max(heightAt(x, z), -1.3);
+  if (r.s && !r.s.r.dirt && r.d < r.s.r.w / 2 + .2 && !(Math.abs(x) < CITY + 20 && Math.abs(z) < CITY + 20)) h = Math.max(h, roadLevel(r.x, r.z) + .02); // se pisa el asfalto, no la tierra de abajo
   if (x < -1400 && x > -2900 && z > 600) return h + MT.curb(x, z);
   return curbFn && Math.abs(x) < CITY + 20 && Math.abs(z) < CITY + 20 ? Math.max(h, curbFn(x, z)) : h;
 }
@@ -731,7 +734,7 @@ function gasMats() {
 }
 function buildGas(ch, pi) {
   const G2 = gasMats(), ry = pi.ry, c = Math.cos(ry), s = Math.sin(ry);
-  if (pi.h === null) pi.h = roadLevel(pi.rx, pi.rz) - .14; const y = pi.h + .06; // piso de la plancha
+  if (pi.h === null) pi.h = roadLevel(pi.rx, pi.rz) - .02; const y = pi.h + .06; // piso de la plancha
   const P = (lx, lz) => [pi.x + lx * c + lz * s, pi.z - lx * s + lz * c];
   const swap = Math.abs(s) > .5;
   const A = (geo, mat, lx, ly, lz, rot = 0, cast = true) => { const [wx, wz] = P(lx, lz); return add(ch, geo, mat, wx, y + ly, wz, ry + rot, cast); };
@@ -1205,7 +1208,7 @@ export function hurtAnimal(a, dmg) {
   return false;
 }
 export function scare(p, r) { for (const a of animals) if (a.alive && a.obj.position.distanceTo(p) < r) { if (a.proc && a.S.dog && a.state === 'chase') continue; if (a.proc && a.S.fly) { a.state = 'fly'; a.flyA = R(0, 6); a.t = 0; continue; } a.state = 'flee'; a.t = R(5, 9); } }
-export { animals };
+export { animals, roadNear, roadLevel };
 // menú de pruebas: aparece un grupo de animales ahí
 export function devHerd(kind, x, z) { herd(null, kind, kind === 'crow' ? 6 : kind === 'dog' ? 4 : 3, x, z, 20, kind === 'dog' ? { pack: true, hungry: true } : {}); }
 
