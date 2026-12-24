@@ -83,7 +83,8 @@ function streak(P, r, x, y, w, len, col, a) {
 function blotch(ctx, x, y, rad, col0, col1) { const gr = ctx.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, col0); gr.addColorStop(1, col1); ctx.fillStyle = gr; ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
 
 // ---------------------------------------------------------------- asfalto (12 m por textura)
-export function asphaltTex() {
+const _asphaltTexM = {}; export function asphaltTex() { return _asphaltTexM.t || (_asphaltTexM.t = _asphaltTex()); }
+function _asphaltTex() {
   const S = HI ? 1024 : 512, k = S / 1024, r = rng(101), P = painter(S, S, '#47484a', 128, 235);
   tone(P, fbmMap(r, 256, 256, 3, 5), S, S, .22);
   grain(P, r, S, S, 90000 * k * k, ['#2e2f31', '#5d5e60', '#3b3c3e', '#6a6a6a', '#403b36'], .8, 2.4 * k + 1, 18);
@@ -99,7 +100,8 @@ export function asphaltTex() {
   return P.done(3.2, null);
 }
 // ---------------------------------------------------------------- banqueta: losas de concreto (3 m por textura)
-export function sidewalkTex() {
+const _sidewalkTexM = {}; export function sidewalkTex() { return _sidewalkTexM.t || (_sidewalkTexM.t = _sidewalkTex()); }
+function _sidewalkTex() {
   const S = HI ? 512 : 256, k = S / 512, r = rng(202), P = painter(S, S, '#a8a397', 150, 230), n = 3, cs = S / n;
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const v = r.R(-10, 10); P.rect(x * cs, y * cs, cs, cs, `rgb(${168 + v},${163 + v},${151 + v})`, 150 + r.R(-6, 6)); }
   tone(P, fbmMap(r, 256, 256, 4, 5), S, S, .2, [1, .99, .96]);
@@ -111,7 +113,8 @@ export function sidewalkTex() {
   return P.done(2.5, null);
 }
 // ---------------------------------------------------------------- muro de concreto de planta baja (4 m x 4 m por textura)
-export function wallTex() {
+const _wallTexM = {}; export function wallTex() { return _wallTexM.t || (_wallTexM.t = _wallTex()); }
+function _wallTex() {
   const S = HI ? 512 : 256, k = S / 512, r = rng(303), P = painter(S, S, '#b9b4aa', 150, 235);
   tone(P, fbmMap(r, 256, 256, 3, 5), S, S, .25, [1, .99, .97]);
   grain(P, r, S, S, 26000 * k * k, ['#9d988e', '#c9c4b8', '#8a857c'], .6, 2, 10);
@@ -126,7 +129,8 @@ export function wallTex() {
   return P.done(2.2, null);
 }
 // ---------------------------------------------------------------- azotea: impermeabilizante con charcos secos (4 m por textura)
-export function roofTex() {
+const _roofTexM = {}; export function roofTex() { return _roofTexM.t || (_roofTexM.t = _roofTex()); }
+function _roofTex() {
   const S = HI ? 512 : 256, k = S / 512, r = rng(404), P = painter(S, S, '#5a5550', 130, 235);
   tone(P, fbmMap(r, 256, 256, 3, 5), S, S, .3);
   grain(P, r, S, S, 40000 * k * k, ['#4a4642', '#6e6862', '#3e3a36', '#7a746c'], .7, 2.5, 22);

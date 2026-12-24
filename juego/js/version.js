@@ -1,13 +1,11 @@
 // Versión del juego y novedades que ven los jugadores al entrar después de una actualización.
 // Al publicar cambios: sube VERSION y escribe las novedades (cortas, en lenguaje sencillo).
-export const VERSION = '2.9.0';
+export const VERSION = '2.9.1';
 export const NOTES = [
-  'Nueva Aurora, la gran ciudad del suroeste: rascacielos, edificios de departamentos, casas de ladrillo, la Gran Vía y colonias de casas alrededor.',
-  'Parque Central con estanque, kiosco y estatuas: la Fuente de los Tres Ríos, El Jinete, la Columna de los Fundadores y la Dama de la Aurora.',
-  'El Bastión: ocho sobrevivientes con oficio. Hay comerciante, médica, vigía, mecánico, cocinera, exploradora y más. Cada quien te ayuda a su manera.',
-  'La alcantarilla: baja por algunas coladeras de las esquinas y recorre los túneles bajo la ciudad. Hay cosas escondidas… y no estás solo.',
-  'El Periférico rodea todo el valle, con desvíos, puentes, letreros verdes, anuncios, una gasolinera y el Motel El Descanso.',
-  'Lugares para entrar en la ciudad: catedral, Estación Central, hospital, comisaría, bomberos, escuela, museo, supermercado, bancos y tiendas.',
+  'Nueva Aurora ahora se arma poco a poco mientras caminas o manejas: ya no se atora cuando aparece un tramo nuevo de la ciudad.',
+  'Más detalle en la ciudad: cables de luz entre los postes, semáforos en las esquinas (algunos siguen prendidos), postes de madera con cables en las colonias y bolsas de basura en las banquetas.',
+  'Calles y banquetas de Nueva Aurora con el mismo relieve que el resto del mapa.',
+  'La alcantarilla se ve un poco más clara.',
 ];
 // Versión mínima de la app de Android. Si la app instalada es más vieja, se ofrece descargar la nueva.
 export const APK_MIN = 3;

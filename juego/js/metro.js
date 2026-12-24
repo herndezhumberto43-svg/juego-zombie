@@ -348,7 +348,7 @@ function mats() {
   if (MAT) return MAT;
   const lam = (o) => new THREE.MeshLambertMaterial(o);
   MAT = { f: atlas().mat, sign: signs().mat, vc: lam({ vertexColors: true }),
-    roof: lam({ map: TX.roofTex().map, vertexColors: true }), walk: lam({ map: TX.sidewalkTex().map, vertexColors: true }), asph: lam({ map: TX.asphaltTex().map }),
+    roof: lam({ map: TX.roofTex().map, vertexColors: true }), walk: new THREE.MeshStandardMaterial({ ...TX.sidewalkTex(), roughness: 1, vertexColors: true }), asph: new THREE.MeshStandardMaterial({ ...TX.asphaltTex(), roughness: 1, envMapIntensity: .6 }),
     paint: lam({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     grass: lam({ vertexColors: true, map: canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#5d7a3a'; g.fillRect(0, 0, w, h); const r = mulberry(5); for (let i = 0; i < 3000; i++) { g.fillStyle = ['#4a6a2c', '#6f8a44', '#7a7a3a', '#3e5a26', '#8a8a50'][i % 5]; g.globalAlpha = .5 * r(); g.fillRect(r() * w, r() * h, 1 + r() * 2, 2 + r() * 3); } g.globalAlpha = 1; }) }),
     lamp: lam({ color: 0xfff2d0, emissive: 0x6a5a30 }) };
@@ -566,6 +566,18 @@ function lamp(X, x, z, y, ry) {
   const dx = Math.sin(ry), dz = Math.cos(ry); X.vc.box(x, y, z, .18, 7, .18, C.dark); X.vc.geo(geos().box, mtx(x + dx * 1.1, y + 6.9, z + dz * 1.1, .12, .12, 2.2, ry).clone(), C.dark);
   X.lamp.box(x + dx * 2.1, y + 6.7, z + dz * 2.1, .5, .2, .8, C.white, ry); X.boxes.push(addBoxDyn(x - .12, x + .12, z - .12, z + .12, y + 7, y - .5));
 }
+// cable de luz que cuelga entre dos puntos
+function cable(X, a, b, sag = .7) { const n = 10; for (let s = 0; s < n; s++) { const t0 = s / n, t1 = (s + 1) / n, f = t => 4 * t * (1 - t) * sag; X.lines.push(a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0 - f(t0), a[2] + (b[2] - a[2]) * t0, a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1 - f(t1), a[2] + (b[2] - a[2]) * t1); } }
+// semáforo en la esquina: poste, brazo sobre la calle y las tres luces (unos siguen prendidos en rojo o en ámbar parpadeante)
+function trafficLight(X, x, z, y, ry) {
+  const dx = Math.sin(ry), dz = Math.cos(ry); X.vc.box(x, y, z, .22, 6.2, .22, C.dark); X.vc.geo(geos().box, mtx(x + dx * 3, y + 6, z + dz * 3, .14, .14, 6, ry).clone(), C.dark);
+  for (const k of [2.6, 5.4]) { const hx = x + dx * k, hz = z + dz * k; X.vc.box(hx, y + 4.9, hz, .42, 1.15, .42, hex(0x2a2c1e), ry); const lit = hash(hx, hz);
+    for (let q = 0; q < 3; q++) { const col = q === 0 ? (lit < .4 ? hex(0xff3020) : hex(0x5a1810)) : q === 1 ? (lit > .85 ? hex(0xffb020) : hex(0x5a4010)) : hex(0x10401a); (q === 0 && lit < .4 || q === 1 && lit > .85 ? X.lamp : X.vc).box(hx + Math.cos(ry) * .22, y + 5.7 - q * .36, hz - Math.sin(ry) * .22, .24, .24, .06, col, ry); } }
+  X.boxes.push(addBoxDyn(x - .15, x + .15, z - .15, z + .15, y + 6.2, y - .5));
+}
+// poste de luz de madera con cruceta (colonias)
+function woodPole(X, x, z, y) { X.vc.geo(geos().cyl6, mtx(x, y, z, .16, 8.2, .16).clone(), hex(0x5a4430)); X.vc.box(x, y + 7.6, z, 1.8, .14, .14, hex(0x4a3a2a)); X.vc.geo(geos().cyl, mtx(x + .5, y + 6.8, z, .22, .6, .22).clone(), C.metal);
+  X.boxes.push(addBoxDyn(x - .2, x + .2, z - .2, z + .2, y + 8, y - .5)); }
 function hydrant(X, x, z, y) { const g = geos(); X.vc.geo(g.cyl, mtx(x, y, z, .17, .7, .17).clone(), C.red); X.vc.geo(g.sph, mtx(x, y + .72, z, .17, .12, .17).clone(), C.red); X.vc.box(x, y + .4, z, .5, .12, .12, C.red); }
 function bin(X, x, z, y) { X.vc.geo(geos().cyl, mtx(x, y, z, .3, .95, .3).clone(), hex(0x2a4a32)); }
 function newsBox(X, x, z, y, ry) { X.vc.box(x, y, z, .55, 1.1, .5, [C.blue, C.red, C.yellow][Math.floor(hash(x, z) * 3)], ry); }
@@ -587,7 +599,8 @@ function blockProps(X, P, y0, r) {
   const ok = (x, z) => gvDist(x, z) > GV.w / 2 + 1 && !inPark(x, z, 1);
   for (const [ax, az, bx, bz, ry] of edges) {
     const L = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / L, dz = (bz - az) / L;
-    for (let t = 6; t < L - 4; t += 26) { const x = ax + dx * t, z = az + dz * t; if (ok(x, z)) lamp(X, x, z, top, ry + Math.PI); }
+    let prev = null; for (let t = 6; t < L - 4; t += 26) { const x = ax + dx * t, z = az + dz * t; if (!ok(x, z)) { prev = null; continue; } lamp(X, x, z, top, ry + Math.PI); const tp = [x, top + 6.85, z]; if (prev) { cable(X, prev, tp, .6); cable(X, [prev[0], prev[1] - .35, prev[2]], [tp[0], tp[1] - .35, tp[2]], .8); } prev = tp; }
+    for (let k = 0; k < 2; k++) if (r() < .5) { const t = 4 + r() * (L - 8), x = ax + dx * t, z = az + dz * t; if (ok(x, z)) for (let q = 0; q < 3 + r() * 4; q++) X.vc.geo(geos().sph, mtx(x + (r() - .5) * 1.6, top + .25, z + (r() - .5) * 1.6, .35 + r() * .2, .3, .35 + r() * .2, r() * 6).clone(), hex(0x18181a)); } // bolsas de basura
     if (dist !== 'fin') for (let t = 14; t < L - 8; t += 13) { const x = ax + dx * t + (ry === 0 ? 0 : 0), z = az + dz * t; if (ok(x, z) && r() < .7) tree(X, x + Math.sin(ry) * .4, z + Math.cos(ry) * .4, top, .8 + r() * .4); }
     for (let k = 0; k < 2; k++) { const t = 3 + r() * (L - 6), x = ax + dx * t, z = az + dz * t; if (!ok(x, z)) continue; const q = r(); if (q < .35) bin(X, x, z, top); else if (q < .6) newsBox(X, x, z, top, ry); else if (q < .7) bench(X, x, z, top, ry); }
   }
@@ -699,7 +712,7 @@ const rectP = (a, b, c, d) => [[a, c], [b, c], [b, d], [a, d]];
 export const PARK = { fx: (PK.x0 + PK.x1) / 2, fz: (PK.z0 + PK.z1) / 2, pond: { x: PK.x1 - 75, z: PK.z1 - 110, r: 38 }, jin: { x: (PK.x0 + PK.x1) / 2, z: PK.z0 + 70 }, gaz: { x: PK.x0 + 70, z: PK.z1 - 90 } };
 function parkPath(x, z) { const { fx, fz } = PARK; if (Math.abs(x - fx) < 4.5 || Math.abs(z - fz) < 4.5) return true; const L = Math.hypot(PK.x1 - PK.x0, PK.z1 - PK.z0), ux = (PK.x1 - PK.x0) / L, uz = (PK.z1 - PK.z0) / L;
   const d1 = Math.abs((x - PK.x0) * uz - (z - PK.z0) * ux), d2 = Math.abs((x - PK.x0) * uz + (z - PK.z1) * ux); return d1 < 3 || d2 < 3 || Math.hypot(x - fx, z - fz) < 16; }
-function park(X, x0, z0, x1, z1, y0) {
+function* park(X, x0, z0, x1, z1, y0) {
   const top = y0 + .18, s = clipR(rectP(PK.x0, PK.x1, PK.z0, PK.z1), x0, z0, x1, z1); if (!s) return;
   sidewalk(X, [s], y0, clipR(rectP(PK.x0 + 5, PK.x1 - 5, PK.z0 + 5, PK.z1 - 5), x0, z0, x1, z1));
   const { fx, fz } = PARK, yp = top + .025, pth = (pts) => { const c = clipR(pts, x0, z0, x1, z1); if (c) X.walk.poly(c, yp, hex(0xc8b89a), 3); };
@@ -712,9 +725,9 @@ function park(X, x0, z0, x1, z1, y0) {
   if (inC(PARK.jin.x, PARK.jin.z)) jinete(X, PARK.jin.x, PARK.jin.z, top, 0);
   const gz = PARK.gaz; if (inC(gz.x, gz.z)) { X.vc.geo(geos().cyl, mtx(gz.x, top, gz.z, 6, .5, 6).clone(), C.white); for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283; X.vc.box(gz.x + Math.cos(a) * 5.4, top + .5, gz.z + Math.sin(a) * 5.4, .25, 3.2, .25, C.white); }
     X.vc.geo(geos().cone, mtx(gz.x, top + 3.7, gz.z, 6.6, 2.6, 6.6).clone(), hex(0x3a5a4a)); }
-  const r = mulberry(Math.floor(x0 * 3 + z0 * 7));
+  const r = mulberry(Math.floor(x0 * 3 + z0 * 7)); yield 'park'; let nt = 0;
   for (let x = PK.x0 + 9; x < PK.x1 - 6; x += 11) for (let z = PK.z0 + 9; z < PK.z1 - 6; z += 11) { const tx = x + (r() - .5) * 7, tz = z + (r() - .5) * 7;
-    if (!inC(tx, tz) || parkPath(tx, tz) || Math.hypot(tx - pd.x, (tz - pd.z) / .8) < pd.r + 4 || Math.hypot(tx - gz.x, tz - gz.z) < 10 || Math.hypot(tx - PARK.jin.x, tz - PARK.jin.z) < 10 || r() < .25) continue; tree(X, tx, tz, top, .9 + r() * .7); }
+    if (!inC(tx, tz) || parkPath(tx, tz) || Math.hypot(tx - pd.x, (tz - pd.z) / .8) < pd.r + 4 || Math.hypot(tx - gz.x, tz - gz.z) < 10 || Math.hypot(tx - PARK.jin.x, tz - PARK.jin.z) < 10 || r() < .25) continue; tree(X, tx, tz, top, .9 + r() * .7); if (++nt % 25 === 0) yield 'tree'; }
   for (let t = PK.z0 + 20; t < PK.z1 - 10; t += 30) { if (inC(fx + 5.5, t)) { lamp(X, fx + 5.5, t, top, -Math.PI / 2); bench(X, fx - 5.6, t + 6, top, Math.PI / 2); } }
   for (let t = PK.x0 + 20; t < PK.x1 - 10; t += 30) { if (inC(t, fz + 5.5)) { lamp(X, t, fz + 5.5, top, Math.PI); bench(X, t + 6, fz - 5.6, top, 0); } }
 }
@@ -747,11 +760,14 @@ function suburbs() {
   for (let x = SUBS.w + 40; x < SUBS.e - 30; x += 21) { put(x, SUBS.n - 17, 's'); if (SUBS.n + 17 < MET.z0 - SW / 2 - 6) put(x, SUBS.n + 17, 'n'); put(x, 2840 - 17, 's'); put(x, 2840 + 17, 'n'); }
   return SUBH;
 }
-function subStreets(X, x0, z0, x1, z1, y0) {
+function* subStreets(X, x0, z0, x1, z1, y0) {
   const y = y0 + .03, inC = (x, z) => x >= x0 - 1 && x < x1 + 1 && z >= z0 - 1 && z < z1 + 1;
   for (const [ax, az, bx, bz] of [...SUBST, ...STUBS()]) { const w = ax === bx ? 10 : 10, c = clipR(ax === bx ? rectP(ax - w / 2, ax + w / 2, Math.min(az, bz), Math.max(az, bz)) : rectP(Math.min(ax, bx), Math.max(ax, bx), az - w / 2, az + w / 2), x0, z0, x1, z1); if (!c) continue;
     X.asph.poly(c, y - .005, C.white, 7); }
-  for (const h of suburbs()) { if (!inC(h.x, h.z)) continue;
+  for (const [ax, az, bx, bz] of SUBST) { const L = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / L, dz = (bz - az) / L; let prev = null;
+    for (let t = 10; t < L; t += 36) { const x = ax + dx * t - dz * 6.5, z = az + dz * t + dx * 6.5; if (!inC(x, z)) { prev = null; continue; } woodPole(X, x, z, y0); const tp = [x, y0 + 7.65, z];
+      if (prev) for (const o of [-.8, .8]) cable(X, [prev[0] + dz * 0 + (dx ? 0 : o), prev[1], prev[2] + (dz ? 0 : o)], [tp[0] + (dx ? 0 : o), tp[1], tp[2] + (dz ? 0 : o)], .9); prev = tp; } }
+  let nh = 0; for (const h of suburbs()) { if (!inC(h.x, h.z)) continue; if (++nh % 5 === 0) yield 'house';
     if (h.real) realHouse(X, h); else simpleHouse(X, h, y0);
     const off = { e: [-9, 0], w: [9, 0], s: [0, -9], n: [0, 9] }[h.face]; if (h.tree) tree(X, h.x + off[0] + (off[1] ? 5 : 0), h.z + off[1] + (off[0] ? 5 : 0), y0, 1 + hash(h.x, h.z) * .5);
     const dw = { e: [1, 0], w: [-1, 0], s: [0, 1], n: [0, -1] }[h.face]; { const a = h.d / 2, b = 12; X.walk.poly(dw[0] ? rectP(h.x + Math.min(dw[0] * a, dw[0] * b), h.x + Math.max(dw[0] * a, dw[0] * b), h.z - 1, h.z + 1) : rectP(h.x - 1, h.x + 1, h.z + Math.min(dw[1] * a, dw[1] * b), h.z + Math.max(dw[1] * a, dw[1] * b)), y0 + .04, hex(0xb0aaa0), 3); }
@@ -770,6 +786,7 @@ function blockCars(X, P, r) {
       X.cars.push({ t: ty, x, z, ry: ry + (r() - .5) * .08, burnt: r() < .07 }); } }
 }
 function crossCars(X, x, z, r) {
+  if (!inPark(x, z, 4) && Math.hypot(x - CIRC.x, z - CIRC.z) > 20 && gvDist(x, z) > 14) { const y = base() + .18; trafficLight(X, x - AW / 2 - 1, z - SW / 2 - 1, y, Math.PI / 2); trafficLight(X, x + AW / 2 + 1, z + SW / 2 + 1, y, -Math.PI / 2); }
   if (r() > .3 || inPark(x, z, 4) || Math.hypot(x - CIRC.x, z - CIRC.z) < 20) return;
   const n = 1 + Math.floor(r() * 2.4); for (let k = 0; k < n; k++) X.cars.push({ t: ctype(r), x: x + (r() - .5) * 10, z: z + (r() - .5) * 7, ry: r() * 6.28, burnt: r() < .18, flip: r() < .12 ? 1 : 0 });
   if (r() < .4) K.bloodFloor(X.ch, x + (r() - .5) * 8, z + (r() - .5) * 8, base() + .02, 1.3);
@@ -778,53 +795,68 @@ const _m = new THREE.Matrix4(), _col = new THREE.Color();
 let CVM = null;
 function carMats() { if (CVM) return CVM; const p = V.VMAT.paint.clone(), g = V.VMAT.glass.clone(); p.vertexColors = g.vertexColors = true; CVM = { p, g, m: V.VMAT.misc }; return CVM; }
 // los autos de la ciudad se juntan en tres mallas por cuadro (carrocería, vidrios y lo demás)
-function emitCars(X, y0) {
+function* emitCars(X, y0) {
   if (!X.cars.length) return; const CM2 = carMats(), P = new MB(), G2 = new MB(), Mi = new MB(), r = mulberry(Math.floor(X.cars[0].x * 13 + X.cars[0].z));
-  for (const c of X.cars) { const t = c.t, g = V.vehicleGeos(t, true), y = c.y ?? y0;
+  let nc = 0; for (const c of X.cars) { if (++nc % 6 === 0) yield 'car'; const t = c.t, g = V.vehicleGeos(t, true), y = c.y ?? y0;
     V.vehicleMatrix(_m, t, c.x, c.z, c.ry - Math.PI / 2, { y: y - .03, flip: c.flip || 0, sink: c.burnt ? .18 : 0 });
     P.geo(g.paint, _m, hex(c.burnt ? 0x1d1a17 : V.vcolor(t, r))); G2.geo(g.glass, _m, hex(c.burnt ? 0x050505 : c.flip ? 0x8a8a8a : 0xffffff)); Mi.geo(g.misc, _m, hex(c.burnt ? 0x3a3530 : 0xffffff));
     const b = V.vehicleBox(t, c.x, c.z, c.ry - Math.PI / 2, c.flip || 0); X.boxes.push(addBoxDyn(b.x0, b.x1, b.z0, b.z1, y + b.h, y - 1));
     if (hash(c.x, c.z) < .45) { const a = c.ry - Math.PI / 2, back = V.vsize(t).L / 2 + .45; K.spot(X.ch, c.burnt ? 'wreck' : t === 'police' ? 'police' : t === 'amb' ? 'amb' : 'trunk', c.x - back * Math.cos(a), c.z + back * Math.sin(a), y, 1.4); }
     if (c.burnt && hash(c.z, c.x) < .3) K.hooks.fire?.(c.x, c.z, y + .9, .7); }
-  for (const [mb, mat] of [[P, CM2.p], [G2, CM2.g], [Mi, CM2.m]]) { const m = mb.mesh(mat, true); if (m) { X.ch.grp.add(m); X.ch.geos.push(m.geometry); } }
+  for (const [mb, mat] of [[P, CM2.p], [G2, CM2.g], [Mi, CM2.m]]) { yield 'carmesh'; const m = mb.mesh(mat, true); if (m) { X.ch.grp.add(m); X.ch.geos.push(m.geometry); } }
+}
+
+// todo lo pesado de una sola vez mientras carga el juego (texturas, materiales y sus programas): ya en el juego no se atora
+export function prewarm(scene) {
+  const MM = mats(); wallMats(); carMats(); geos();
+  const mb = new MB(true); mb.quad([0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 1, 1], [1, 1, 1], [0, 0, .25, .25]);
+  const list = [MM.f, MM.vc, MM.roof, MM.sign, MM.walk, MM.asph, MM.paint, MM.grass, MM.lamp, ...wallMats(), CVM.p, CVM.g];
+  const grp = new THREE.Group(); grp.position.set(0, -300, 0);
+  for (const m of list) { const o = mb.mesh(m, true); o.frustumCulled = false; o.matrixAutoUpdate = true; grp.add(o); }
+  scene.add(grp); setTimeout(() => { scene.remove(grp); grp.children.forEach(o => o.geometry.dispose()); }, 8000);
 }
 
 // ---------------------------------------------------------------- un cuadro de la ciudad
-let WM = null;
+let WM = null; const LINE_M = new THREE.LineBasicMaterial({ color: 0x161616 });
 function wallMats() { if (WM) return WM; const t = TX.wallTex().map; WM = [0x9a5a44, 0xd0c4a8, 0x6a6662, 0xc8b890].map(c => new THREE.MeshLambertMaterial({ map: t, color: c })); return WM; }
-export function build(ch, x0, z0) {
-  const x1 = x0 + 160, z1 = z0 + 160; if (x1 < AREA.x0 - 20 || x0 > AREA.x1 + 20 || z1 < AREA.z0 - 20 || z0 > AREA.z1 + 20) return false;
-  const MM = mats(), y0 = base(), from = ch.grp.children.length;
-  const X = { ch, f: new MB(true), vc: new MB(), roof: new MB(), sign: new MB(), walk: new MB(), asph: new MB(), paint: new MB(), grass: new MB(), lamp: new MB(), boxes: ch.boxes, cars: [], manholes: [], kind: null,
+// el cuadro se arma en pedacitos (unos milisegundos por cuadro de animación) para que el juego no se atore
+export function job(ch, x0, z0) { const x1 = x0 + 160, z1 = z0 + 160; if (x1 < AREA.x0 - 20 || x0 > AREA.x1 + 20 || z1 < AREA.z0 - 20 || z0 > AREA.z1 + 20) return null; return buildGen(ch, x0, z0); }
+export function build(ch, x0, z0) { const g = job(ch, x0, z0); if (!g) return false; while (!g.next().done); return true; }
+function* buildGen(ch, x0, z0) {
+  const x1 = x0 + 160, z1 = z0 + 160;
+  const MM = mats(), y0 = base(); let from = ch.grp.children.length;
+  const X = { ch, f: new MB(true), vc: new MB(), roof: new MB(), sign: new MB(), walk: new MB(), asph: new MB(), paint: new MB(), grass: new MB(), lamp: new MB(), boxes: ch.boxes, cars: [], manholes: [], lines: [], kind: null,
     wallMat: b => wallMats()[b.cell === FC.STONE || b.cell === FC.DECO || b.cell === FC.OFFICE2 ? 1 : b.cell === FC.BRICK || b.cell === FC.BRICK2 || b.cell === FC.BROWN ? 0 : b.cell === FC.YBRICK ? 3 : 2], stoneMat: () => wallMats()[1] };
   const r = mulberry(Math.floor(x0 * 31 + z0 * 17));
   if (x1 > MET.x0 - AW && x0 < MET.x1 + AW && z1 > MET.z0 - SW && z0 < MET.z1 + SW) {
-    streets(X, x0, z0, x1, z1, y0);
+    streets(X, x0, z0, x1, z1, y0); yield 'y1';
     for (let i = 0; i < AVE.length - 1; i++) for (let j = 0; j < NS; j++) {
       const cx = (AVE[i] + AVE[i + 1]) / 2, cz = (STR[j] + STR[j + 1]) / 2; if (cx < x0 || cx >= x1 || cz < z0 || cz >= z1) continue;
       const P = plan(i, j); if (P.kind === 'park') continue; X.kind = P.kind;
       sidewalk(X, P.pieces, y0, P.yard ? clipR(rectP(...P.yard), -1e9, -1e9, 1e9, 1e9) : null);
       const yb = y0 + .18;
-      if (P.kind === 'cathedral') cathedral(X, P, yb); else if (P.kind === 'station') station(X, P, yb); else if (P.kind === 'bastion') bastion(X, P, y0);
-      if (P.houses) for (const h of P.houses) { if (h.enter) realHouse(X, h); else simpleHouse(X, h, yb); }
-      for (const b of P.list) building(X, b, yb);
+      if (P.kind === 'cathedral' || P.kind === 'station' || P.kind === 'bastion') { yield 'sp0'; if (P.kind === 'cathedral') cathedral(X, P, yb); else if (P.kind === 'station') station(X, P, yb); else bastion(X, P, y0); yield 'sp1'; K.batch(ch, from); from = ch.grp.children.length; yield 'sp2'; }
+      if (P.houses) for (const h of P.houses) { if (h.enter) { realHouse(X, h); yield 'rh'; } else simpleHouse(X, h, yb); }
+      for (const b of P.list) { building(X, b, yb); if (b.enter || b.hollowGround) yield 'en'; }
+      if (ch.grp.children.length - from > 60) { yield 'b0'; K.batch(ch, from); from = ch.grp.children.length; }
       if (P.kind === 'hospital') bigSign(X, 'HOSPITAL METROPOLITANO', P.cx, yb + 5.4, P.bz0 + WALK + 16 - .1, 16, 'n');
       if (P.kind && NAMES[P.kind] && P.kind !== 'tower' && P.kind !== 'station' && P.kind !== 'hospital' && P.kind !== 'bastion' && P.kind !== 'cathedral') { const t = { police: 'COMISARÍA', fire: 'BOMBEROS 12', school: 'ESCUELA PRIMARIA AURORA', museum: 'MUSEO DE LA CIUDAD', market: 'SUPERMERCADO LA CANASTA' }[P.kind]; const b = P.list[0]; if (t && b) bigSign(X, t, (b.x0 + b.x1) / 2, yb + 5.2, b.z0 - .08, Math.min(14, b.x1 - b.x0 - 2), 'n'); }
       if (P.kind === 'tower') { const b = P.list[0]; bigSign(X, 'TORRE AURORA', (b.x0 + b.x1) / 2, yb + 5.4, b.z1 + .08, 12, 's'); }
       blockProps(X, P, y0, r); blockCars(X, P, r);
       if (P.kind !== 'bastion' && P.kind !== 'houses' && r() < .6) K.hooks.spawn?.(P.cx + (r() - .5) * 60, P.bz0 - 3, false);
+      yield 'y2';
     }
     for (let i = 0; i < AVE.length; i++) for (let j = 0; j <= NS; j++) { const x = AVE[i], z = STR[j]; if (x >= x0 && x < x1 && z >= z0 && z < z1) crossCars(X, x, z, r); }
-    park(X, x0, z0, x1, z1, y0); luminosa(X, x0, z0, x1, z1, y0);
+    yield 'y3'; yield* park(X, x0, z0, x1, z1, y0); yield 'y4'; luminosa(X, x0, z0, x1, z1, y0);
     if (CIRC.x >= x0 && CIRC.x < x1 && CIRC.z >= z0 && CIRC.z < z1) { sidewalk(X, [Array.from({ length: 24 }, (_, k) => [CIRC.x + Math.cos(k / 24 * 6.283) * 9, CIRC.z + Math.sin(k / 24 * 6.283) * 9])], y0); columna(X, CIRC.x, CIRC.z, y0 + .18); }
   }
-  aurora(X, x0, z0, x1, z1, y0); subStreets(X, x0, z0, x1, z1, y0);
-  K.batch(ch, from); // lo que pusieron las piezas del terreno (cuartos, muebles, casas por dentro)
+  aurora(X, x0, z0, x1, z1, y0); yield 'y5'; yield* subStreets(X, x0, z0, x1, z1, y0); yield 'y6';
+  K.batch(ch, from); yield 'y7'; // lo que pusieron las piezas del terreno (cuartos, muebles, casas por dentro)
   const put = (mb, mat, cast) => { const m = mb.mesh(mat, cast); if (m) { ch.grp.add(m); ch.geos.push(m.geometry); } };
-  put(X.f, MM.f, true); put(X.vc, MM.vc, true); put(X.roof, MM.roof, false); put(X.sign, MM.sign, false); put(X.walk, MM.walk, false); put(X.asph, MM.asph, false); put(X.paint, MM.paint, false); put(X.grass, MM.grass, false); put(X.lamp, MM.lamp, false);
-  emitCars(X, y0);
+  put(X.f, MM.f, true); yield 'y8'; put(X.vc, MM.vc, true); yield 'y9'; put(X.roof, MM.roof, false); put(X.sign, MM.sign, false); put(X.walk, MM.walk, false); yield 'y10'; put(X.asph, MM.asph, false); put(X.paint, MM.paint, false); put(X.grass, MM.grass, false); put(X.lamp, MM.lamp, false); yield 'y11';
+  yield* emitCars(X, y0);
+  if (X.lines.length) { const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(X.lines, 3)); ch.grp.add(new THREE.LineSegments(lg, LINE_M)); ch.geos.push(lg); }
   ch.manholes = X.manholes;
-  return true;
 }
 
 // ---------------------------------------------------------------- mapa y pasto

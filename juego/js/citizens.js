@@ -51,9 +51,9 @@ const HELLO = {
   profe: ['El Profe: "…aquí estación Bastión, ¿alguien escucha? …Ah, hola. Pasa, pasa."', 'El Profe: "Daba física en la preparatoria. Ahora escucho la radio todo el día."'],
 };
 export function initCitizens(a) { api = a; P = a.player; }
-function make() {
-  made = true; const B = MT.plan(MT.BASTION.i, MT.BASTION.j);
-  for (const def of DEFS) {
+function make() { // uno por cuadro de animación, para no atorar el juego
+  const B = MT.plan(MT.BASTION.i, MT.BASTION.j), def = DEFS[S.length]; if (!def) { made = true; return; }
+  {
     const h = makeHuman({ look: def.look }); const x = B.cx + def.at[0], z = B.cz + def.at[1];
     h.obj.position.set(x, T.walkHeight(x, z), z); const ry = Math.atan2(B.cx - x, B.cz - z); h.obj.rotation.y = ry;
     for (const k in h.acts) h.acts[k].setEffectiveWeight(k === 'Idle' ? 1 : 0);
@@ -62,7 +62,7 @@ function make() {
 }
 export function updateCitizens(dt) {
   if (!api) return; const B = MT.plan(MT.BASTION.i, MT.BASTION.j), d = Math.hypot(P.pos.x - B.cx, P.pos.z - B.cz);
-  if (!made) { if (d < 260) make(); else return; }
+  if (!made) { if (d < 300) make(); if (!S.length) return; }
   const vis = d < 220;
   for (const s of S) { s.obj.visible = vis; if (!vis) continue; s.t += dt;
     const p = s.obj.position, dp = Math.hypot(P.pos.x - p.x, P.pos.z - p.z);
@@ -71,7 +71,7 @@ export function updateCitizens(dt) {
   if (kills0 === null) kills0 = P.kills;
 }
 export function usable(p) {
-  if (!made) return null;
+  if (!S.length) return null;
   for (const s of S) { if (!s.obj.visible) continue; if (Math.hypot(s.obj.position.x - p.x, s.obj.position.z - p.z) < 2.4) return { label: `Hablar con ${s.def.name} (${s.def.role})`, now: () => api.talk(() => menu(s)) }; }
   return null;
 }

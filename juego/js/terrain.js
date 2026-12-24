@@ -610,12 +610,13 @@ function buildChunk(cx, cz) {
   const poiFrom = ch.grp.children.length;
   for (const pi of POIS) if (pi.x >= x0 && pi.x < x0 + CH && pi.z >= z0 && pi.z < z0 + CH) buildPOI(ch, pi);
   if (ch.needBatch) batch(ch, ch.batchFrom ?? poiFrom); // pueblo, hospital, caseta: todo el cuadro en pocas mallas
-  MT.build(ch, x0, z0); // Nueva Aurora
+  ch.job = MT.job(ch, x0, z0); // Nueva Aurora: se arma poco a poco en updateTerrain
   // animales
   spawnAnimalsFor(ch, x0, z0);
   scene.add(ch.grp); return ch;
 }
 function disposeChunk(ch) {
+  ch.job = null;
   for (const r of ch.rooms) hooks.unroom?.(r);
   for (const o of ch.spots) SR.removeSpot(o);
   for (const w of ch.wells || []) { const i = wells.indexOf(w); if (i >= 0) wells.splice(i, 1); }
@@ -1209,6 +1210,7 @@ export function devHerd(kind, x, z) { herd(null, kind, kind === 'crow' ? 6 : kin
 // ---------------------------------------------------------------- inicio y actualización
 export function initTerrain(sc, opt) {
   scene = sc; hooks = opt.hooks || {}; quality = opt.quality ?? 1;
+  MT.prewarm(sc);
   rr = mulberry(31337);
   for (const [n, h] of [['Horse', 1.75], ['Fox', .6], ['Stork', .5], ['Parrot', .32], ['Flamingo', .5]]) if (opt.models?.[n]) models[n] = prepModel(n, opt.models[n], h);
   F.initFauna({ scene, heightAt, inWater, player: () => hooks.player?.() || { pos: new THREE.Vector3(0, 0, 1e6), crouch: false, alive: false },
@@ -1229,8 +1231,12 @@ export function updateTerrain(pos, dt, t, now = false) {
     for (const [k, ch] of chunks) if (Math.max(Math.abs(ch.cx - pcx), Math.abs(ch.cz - pcz)) > r + 1) { disposeChunk(ch); chunks.delete(k); }
   }
   // un cuadro por cuadro de animación (o todos los cercanos de golpe al inicio)
-  let budget = now ? 999 : 1;
+  // primero se termina de armar lo que quedó pendiente (unos milisegundos por cuadro de animación)
+  let pend = null; for (const c of chunks.values()) if (c.job) { pend = c; break; }
+  if (pend) { const t0 = performance.now(); while (pend.job && performance.now() - t0 < 4) if (pend.job.next().done) pend.job = null; }
+  let budget = now ? 999 : pend && pend.job ? 0 : 1;
   while (queue.length && budget-- > 0) { const [ring, cx, cz, k] = queue.shift(); if (now && ring > 1) { queue.unshift([ring, cx, cz, k]); break; } chunks.set(k, buildChunk(cx, cz)); }
+  if (now) for (const c of chunks.values()) while (c.job) if (c.job.next().done) c.job = null;
   // el terreno lejano no se dibuja donde ya hay cuadros cargados
   let full = 0; for (let ring = 0; ring <= r; ring++) { let ok = true; for (let i = -ring; i <= ring && ok; i++) for (let j = -ring; j <= ring; j++) { if (Math.max(Math.abs(i), Math.abs(j)) !== ring) continue; const cx = pcx + i, cz = pcz + j; if (Math.abs(cx * CH + CH / 2) > WORLD + 100 || Math.abs(cz * CH + CH / 2) > WORLD + 100) continue; if (!chunks.has(ckey(cx, cz))) { ok = false; break; } } if (!ok) break; full = ring + 1; }
   clipU.uC.value.set(pcx * CH + CH / 2, pcz * CH + CH / 2); clipU.uR.value = full ? (full - .5) * CH : 0;
