@@ -1,6 +1,6 @@
 // Versión del juego y novedades que ven los jugadores al entrar después de una actualización.
 // Al publicar cambios: sube VERSION y escribe las novedades (cortas, en lenguaje sencillo).
-export const VERSION = '2.13.0';
+export const VERSION = '2.13.1';
 export const NOTES = [
   '98 misiones secundarias: los del Bastión, tu refugio, saqueadores, campo y caza, tu perro, los rastros de Chispa Verde y desafíos. Escógelas en la pausa (MISIONES → SECUNDARIAS) y juégalas junto con la historia.',
   'Se van abriendo conforme avanzas en la historia, y las que cuentan una historia (cada personaje del Bastión, los saqueadores, Chispa Verde) van en orden. La secundaria activa sale en verde debajo de tu misión.',

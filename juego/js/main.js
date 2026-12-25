@@ -389,7 +389,7 @@ BS.initBase(scene, { mat: () => player.mat, talk: menu => { paused = true; UIX.o
   sleep: () => sleepTillMorning(), radio: () => RS.radioUsable() });
 // el final: la radio, la cita en el aeropuerto y el helicóptero
 RS.initRescue(scene, { talk: menu => { paused = true; UIX.openTalk(menu, () => { paused = false; clock.getDelta(); updateHUD(); drawObjective(); }); }, minutes: () => gameMin, toast: (m, s) => toast(m, s),
-  save: () => writeSave(true), heightAt: (x, z) => T.walkHeight(x, z), sound: k => { if (k === 'flare') A.fireStart(); }, ending: () => startEnding(), music: k => A.playMusic(k), preload: k => A.loadMusic(k) });
+  save: () => writeSave(true), heightAt: (x, z) => T.walkHeight(x, z), sound: k => { if (k === 'flare') A.fireStart(); }, ending: () => startEnding(), music: (k, o) => A.playMusic(k, o || 0), preload: k => A.loadMusic(k) });
 MS.initMissions(scene, { heightAt: (x, z) => T.walkHeight(x, z), toast: (m, s) => toast(m, s), hud: () => updateHUD(), save: () => writeSave(true), noise: (p, r) => noise(new THREE.Vector3(p.x, 0, p.z), r),
   spawn: (x, z, o = {}) => { if (!validSpawn(x, z)) return null; const zz = spawnZombie(x, z, o.run ? 'mich' : undefined, { mil: !!o.mil }); if (zz) { zz.state = 'chase'; zz.lastSeen = 0; } return zz; },
   viales: (n, why) => SHOP.give(n, why), giveWeapon: k => giveWeapon(k), weaponName: k => (WPN[k]?.name || k).toLowerCase(), matName: k => SR.MAT[k]?.name || k,
@@ -1920,7 +1920,7 @@ function devActions() {
     ['FINAL (VERSIÓN 2.0)', [
       ['Armar la radio y hacer la cita (en 30 minutos del juego)', () => { BS.state.radio = Math.max(1, BS.state.radio); RS.state.phase = 'wait'; RS.state.at = Math.round(gameMin + 30); BS.load(BS.serialize()); toast('Cita en la pista del aeropuerto en 30 minutos del juego.'); }],
       ['Ir a la pista del aeropuerto', () => devGo(RS.LZ.x + 12, RS.LZ.z + 4, RS.LZ.x, RS.LZ.z, 'Aquí es la cita. Espera cerca de este punto.')],
-      ['Que llegue ya el helicóptero (10 s)', () => { if (RS.state.phase === 'hold') RS.state.holdT = Math.min(RS.state.holdT, 11); else toast('Primero ve a la pista con la cita activa.'); }],
+      ['Que llegue ya el helicóptero (10 s)', () => { if (RS.state.phase !== 'hold') devGo(RS.LZ.x + 4, RS.LZ.z + 30, RS.LZ.x, RS.LZ.z, 'El helicóptero aterriza en 10 segundos junto a la bengala.'); else setPause(false); RS.devArrive(11); }],
     ]],
     ['CONSTRUIR (VERSIÓN 1.9)', [
       ['Ir a la mesa de trabajo', () => devGo(BS.BENCH.x + .4, BS.BENCH.z + 1.6, BS.BENCH.x, BS.BENCH.z, 'Presiona USAR junto a la mesa para construir y fabricar.')],

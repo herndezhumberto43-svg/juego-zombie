@@ -107,6 +107,10 @@ export function markers() { return st.phase === 'wait' || st.phase === 'hold' ||
 // después del final: el helicóptero se va y puedes seguir explorando
 // menú de pruebas: saltar a la espera en la pista o directo al helicóptero aterrizado
 export function devHold() { cleanup(); st.at = api.minutes() + 10; st.phase = 'wait'; st.pre = false; }
+export function devArrive(sec = 11) { // menú de pruebas: el helicóptero aparece ya en camino y aterriza en unos segundos
+  if (st.phase !== 'hold') { cleanup(); st.phase = 'hold'; spawnT = 3; flare = buildFlare(); scene.add(flare); api.sound?.('flare'); api.music?.('horda', HOLD - sec); }
+  st.holdT = Math.min(st.holdT || sec, sec); if (!heli) { heli = buildHeli(); scene.add(heli); }
+}
 export function devLanded() { cleanup(); st.phase = 'landed'; heli = buildHeli(); scene.add(heli); const y0 = api.heightAt(LZ.x + 8, LZ.z + 6); heli.position.set(LZ.x + 8, y0, LZ.z + 6); flare = buildFlare(); scene.add(flare); }
 export function heliParts() { return heli ? { heli, rotor, tail } : null; }
 export function cleanup() { if (heli) { scene.remove(heli); heli = null; } if (flare) { scene.remove(flare); flare = null; puffs = []; } }
