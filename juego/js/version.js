@@ -2,7 +2,7 @@
 // Al publicar cambios: sube VERSION y escribe las novedades (cortas, en lenguaje sencillo).
 export const VERSION = '2.17.1';
 export const NOTES = [
-  'Sonidos nuevos de infectados y del perro, hechos por código, y créditos del juego en Ajustes.',
+  'Créditos del juego en Ajustes.',
   'El juego ya está en inglés: se escoge solo según el idioma de tu dispositivo, y lo puedes cambiar en Ajustes › Idioma.',
   'Brincar como una persona: parado te agachas un instante para tomar impulso; corriendo despegas con la zancada y llegas más lejos.',
   'En el aire ya no das pasos: las piernas quedan en el salto y al caer doblas las rodillas (más si la caída es alta). En el aire casi no puedes cambiar de dirección.',
