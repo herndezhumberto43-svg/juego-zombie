@@ -25,6 +25,7 @@ import * as MS from './missions.js';
 import { buildHuman, makeAnim, gameBones, CAST, pose, disposeHuman } from './human.js';
 import * as SHOP from './shop.js';
 import * as DOG from './dog.js';
+import * as AP from './actpose.js';
 import { SPECIES } from './fauna.js';
 
 const $ = id => document.getElementById(id);
@@ -482,13 +483,19 @@ function updateHUD() {
   $('kills').textContent = 'ELIMINADOS ' + player.kills;
 }
 function useItem(k) {
-  if (!player.alive || paused || CN.active()) return;
+  if (!player.alive || paused || CN.active() || D.cur) return;
+  if (work) return; // ya estás haciendo algo
   if (!player.inv[k] && !(k === 'can' && player.inv.cooked > 0)) { toast(k === 'can' ? 'No tienes comida' : 'No tienes ' + ITEM[k].name); return; }
-  if (k === 'can' && player.inv.cooked > 0) { if (player.food > 95) return toast('No tienes hambre'); player.food = Math.min(100, player.food + 50); A.eat(); player.inv.cooked--; toast('Comiste carne asada  +50 hambre'); updateHUD(); return; }
-  if (k === 'can') { if (player.food > 95) return toast('No tienes hambre'); player.food = Math.min(100, player.food + 40); A.eat(); toast('Comiste una lata  +40 hambre'); }
-  if (k === 'water') { if (player.water > 95) return toast('No tienes sed'); player.water = Math.min(100, player.water + 45); A.drink(); toast('Bebiste agua  +45 sed'); }
-  if (k === 'med') { if (player.hp > 95) return toast('Estás sano'); player.hp = Math.min(100, player.hp + 50); A.bandage(); toast('Te vendaste  +50 salud'); }
-  player.inv[k]--; updateHUD();
+  // comer, beber y curarse llevan su tiempo: se ve la acción y puedes caminar despacio (correr, disparar o apuntar lo interrumpe)
+  const go = (kind, dur, label, done, snd) => { work = { kind, eat: true, dur, t: 0, label, x: null, snd: 0, sounds: snd, done }; };
+  if (k === 'can' && player.inv.cooked > 0) { if (player.food > 95) return toast('No tienes hambre');
+    return go('meat', 2.1, 'Comiendo carne asada', () => { player.food = Math.min(100, player.food + 50); player.inv.cooked--; toast('Comiste carne asada  +50 hambre'); updateHUD(); }, [[.45, 'eat'], [1.25, 'eat']]); }
+  if (k === 'can') { if (player.food > 95) return toast('No tienes hambre');
+    return go('eat', 2.1, 'Comiendo', () => { player.food = Math.min(100, player.food + 40); player.inv.can--; toast('Comiste una lata  +40 hambre'); updateHUD(); }, [[.45, 'eat'], [1.25, 'eat']]); }
+  if (k === 'water') { if (player.water > 95) return toast('No tienes sed');
+    return go('drink', 1.9, 'Tomando agua', () => { player.water = Math.min(100, player.water + 45); player.inv.water--; toast('Bebiste agua  +45 sed'); updateHUD(); }, [[.6, 'drink']]); }
+  if (k === 'med') { if (player.hp > 95) return toast('Estás sano');
+    return go('heal', 3, 'Vendándote', () => { player.hp = Math.min(100, player.hp + 50); player.inv.med--; toast('Te vendaste  +50 salud'); updateHUD(); }, [[.3, 'bandage'], [1.5, 'bandage']]); }
 }
 
 // ---------------------------------------------------------------- controles
@@ -797,7 +804,7 @@ function ray(w, trace) {
   if (trace) { const g = new THREE.BufferGeometry().setFromPoints([_mz.clone(), end]); const l = new THREE.Line(g, tracerMat.clone()); scene.add(l); tracers.push({ l, t: .06 }); }
 }
 // machete: golpe al frente (zombies y saqueadores a menos de 2.3 m, en un arco de ~70°)
-let swingT = -1;
+let swingT = -1, poseHold = false, bladeDir = null; // poseHold: solo para pruebas (congela el golpe en un instante)
 function wearOut(k) {
   const w = WPN[k]; if (!w.wear) return; const before = dur(k); player.dur[k] = Math.max(0, before - w.wear);
   if (before >= 25 && player.dur[k] < 25) toast(`Tu ${w.name.toLowerCase()} está muy gastada. Repárala pronto con un kit.`, 3);
@@ -932,8 +939,8 @@ function use() {
     if (work) return; const n = nearest, d = SR.KIND[n.kind]; if (player.stance) setStance(0);
     work = { kind: d.low ? 'tend' : 'search', dur: d.dur, t: 0, label: d.label, x: n.x, z: n.z0, snd: 0, done: () => finishSearch(n) };
   } else if (nearest.type === 'drink') {
-    if (player.water > 97) return toast('No tienes sed');
-    player.water = Math.min(100, player.water + 35); A.drink(); toast('Bebiste agua  +35 sed'); updateHUD();
+    if (player.water > 97) return toast('No tienes sed'); if (work) return; if (player.stance) setStance(0);
+    work = { kind: 'sip', eat: true, dur: 1.9, t: 0, label: 'Tomando agua', x: null, snd: 0, sounds: [[.6, 'drink']], done: () => { player.water = Math.min(100, player.water + 35); toast('Bebiste agua  +35 sed'); updateHUD(); } };
   } else if (nearest.type === 'colony') {
     const c = nearest.c; MS.ev('use', { label: c.label });
     if (c.now) { c.now(); updateHUD(); }
@@ -1465,6 +1472,27 @@ let screamT = R(18, 35), shotsT = R(35, 70);
 updateHUD();
 
 function wp(o) { return o.getWorldPosition(new THREE.Vector3()); }
+// objetos en la mano al comer, beber o curarse
+const EAT = (() => {
+  const g = {}, m = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .55, ...o });
+  const can = new THREE.Group(); { const b = new THREE.Mesh(new THREE.CylinderGeometry(.034, .034, .1, 14), m(0xb8bcc0, { metalness: .7, roughness: .35 })); can.add(b); const l = new THREE.Mesh(new THREE.CylinderGeometry(.0345, .0345, .06, 14, 1, true), m(0xb0412e)); can.add(l); }
+  const bottle = new THREE.Group(); { const b = new THREE.Mesh(new THREE.CylinderGeometry(.03, .032, .17, 12), m(0x9fd3ea, { transparent: true, opacity: .6, roughness: .1 })); bottle.add(b); const n = new THREE.Mesh(new THREE.CylinderGeometry(.012, .026, .05, 10), m(0x9fd3ea, { transparent: true, opacity: .6, roughness: .1 })); n.position.y = .11; bottle.add(n); const c = new THREE.Mesh(new THREE.CylinderGeometry(.013, .013, .016, 10), m(0x2a6fd6)); c.position.y = .142; bottle.add(c); const lb = new THREE.Mesh(new THREE.CylinderGeometry(.0315, .0315, .05, 12, 1, true), m(0x2a6fd6)); lb.position.y = -.01; bottle.add(lb); }
+  const meat = new THREE.Mesh(new THREE.BoxGeometry(.05, .045, .14), m(0x6b3418, { roughness: .8 }));
+  const roll = new THREE.Mesh(new THREE.CylinderGeometry(.028, .028, .07, 12), m(0xf2f0ea, { roughness: .9 }));
+  const wrap = new THREE.Mesh(new THREE.CylinderGeometry(.047, .047, 1, 12, 1, true), m(0xf2f0ea, { roughness: .9, side: THREE.DoubleSide }));
+  for (const [k, o] of Object.entries({ eat: can, drink: bottle, meat, heal: roll, wrap })) { o.visible = false; o.traverse(c => { if (c.isMesh) c.castShadow = true; }); scene.add(o); g[k] = o; }
+  return g;
+})();
+function eatProp(p, kind) {
+  for (const k in EAT) EAT[k].visible = false;
+  if (!p || !EAT[kind]) return;
+  const o = EAT[kind]; o.visible = p.w > .5; o.position.copy(p.hand); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p.up.clone().normalize());
+  if (kind === 'meat') o.lookAt(o.position.clone().add(p.up));
+  if (kind === 'heal' && p.wrapA) { // la venda se va enrollando en el antebrazo
+    const k = Math.min(1, work.t / work.dur), len = .03 + .15 * k, c = p.wrapA.clone().lerp(p.wrapB, .55);
+    EAT.wrap.visible = true; EAT.wrap.position.copy(c); EAT.wrap.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p.up.clone().normalize()); EAT.wrap.scale.set(1, len, 1);
+  }
+}
 function rotWorld(bone, axis, ang) {
   const q = bone.getWorldQuaternion(new THREE.Quaternion()), pq = bone.parent.getWorldQuaternion(new THREE.Quaternion());
   bone.quaternion.copy(pq.invert().multiply(new THREE.Quaternion().setFromAxisAngle(axis, ang).multiply(q))); bone.updateMatrixWorld(true);
@@ -1532,7 +1560,7 @@ function frame() {
   lookIdle = input.lookX || input.lookY ? 0 : lookIdle + dt;
   yaw -= input.lookX * sens * (input.aim ? .55 : 1); pitch = clamp(pitch - input.lookY * sens * (input.aim ? .55 : 1), -1.0, .7); input.lookX = input.lookY = 0;
   const mag = Math.min(1, Math.hypot(mx, my));
-  if (work && (mag > .35 || input.fire || input.aim || !alive)) { work = null; toast('Dejaste lo que estabas haciendo'); }
+  if (work && ((!work.eat && mag > .35) || input.fire || input.aim || (work.eat && (input.run || kRun) && mag > .2) || !alive)) { work = null; toast('Dejaste lo que estabas haciendo'); }
   const aiming = alive && !D.cur && (input.aim || fireHold > 0 || ((input.fire || kFire) && !WPN[player.weapon].melee));
   if ((input.run || kRun) && player.stance > 0 && mag > .2) setStance(0);
   player.running = alive && !D.cur && (input.run || kRun) && mag > .2 && player.energy > 1 && !aiming && player.stance === 0 && !T.inWater(player.pos.x, player.pos.z);
@@ -1543,7 +1571,7 @@ function frame() {
   const fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), right = new THREE.Vector3(-Math.cos(yaw), 0, Math.sin(yaw));
   const wish = new THREE.Vector3().addScaledVector(fwd, -my).addScaledVector(right, mx);
   if (wish.lengthSq() > 1) wish.normalize();
-  const wet = T.inWater(player.pos.x, player.pos.z); const stMul = [1, .55, .28][player.stance] * (wet ? .55 : 1);
+  const wet = T.inWater(player.pos.x, player.pos.z); const stMul = [1, .55, .28][player.stance] * (wet ? .55 : 1) * (work && work.eat ? .5 : 1);
   const speed = !alive || D.cur ? 0 : player.running ? 5.4 : (aiming ? 2.0 : 2.6) * stMul * (mag > .1 ? .45 + .55 * mag : 0);
   const tv = wish.clone().multiplyScalar(speed * (mag > .1 ? 1 : 0));
   player.vel.x = damp(player.vel.x, tv.x, 10, dt); player.vel.z = damp(player.vel.z, tv.z, 10, dt);
@@ -1624,27 +1652,16 @@ function frame() {
     if (PB.head) { PB.head.rotateX(-1.15 * w); PB.head.updateMatrixWorld(true); }
   }
   if (alive && stanceK[1] > .01) {
-    // agachado táctico (tipo policía): rodillas flexionadas, pierna izquierda adelantada,
-    // torso inclinado hacia adelante y arma lista; los pies se quedan en el suelo
-    mateo.updateMatrixWorld(true);
-    const foot0 = Math.min(wp(PB.lft).y, wp(PB.rft).y);
-    const f = new THREE.Vector3(Math.sin(player.heading), 0, Math.cos(player.heading)), dn = new THREE.Vector3(0, -1, 0);
-    const ph = hs > .2 ? Math.sin(t * 6) * .3 : 0, w = stanceK[1];
-    aimBone(PB.lu, PB.ll, f.clone().multiplyScalar(1.15 + ph).add(dn).addScaledVector(cl0(), .16), w);
-    aimBone(PB.ll, PB.lft, f.clone().multiplyScalar(-.42).add(dn), w);
-    aimBone(PB.ru, PB.rl, f.clone().multiplyScalar(.85 - ph).add(dn).addScaledVector(cl0(), -.16), w);
-    aimBone(PB.rl, PB.rft, f.clone().multiplyScalar(-.62).add(dn), w);
-    if (PB.sp) { PB.sp.rotateX(.42 * w); PB.sp.updateMatrixWorld(true); }
-    if (PB.head) { PB.head.rotateX(-.3 * w); PB.head.updateMatrixWorld(true); }
-    mateo.updateMatrixWorld(true);
-    const foot1 = Math.min(wp(PB.lft).y, wp(PB.rft).y); mateo.position.y += foot0 - foot1;
-    mateo.updateMatrixWorld(true);
+    // agachado como persona (cadera abajo y atrás, rodillas al frente, torso adelante, la cabeza mira al frente)
+    const moving = hs > .2; if (moving) crawlPh += dt * (3.2 + hs * 2.2);
+    AP.crouchPose(PB, player.heading, mateo, stanceK[1] * (1 - stanceK[2]), crawlPh, moving);
   }
   if (alive && airborne && stanceK[2] < .1) { mateo.updateMatrixWorld(true); const f = new THREE.Vector3(Math.sin(player.heading), 0, Math.cos(player.heading)); aimBone(PB.lu, PB.ll, f.clone().multiplyScalar(.5).add(new THREE.Vector3(0, -1, 0)), .7); aimBone(PB.ll, PB.lft, f.clone().multiplyScalar(-.6).add(new THREE.Vector3(0, -1, 0)), .7); }
   // trabajando: talar, levantar escombros, martillar, prender fuego
   if (alive && work) { mateo.updateMatrixWorld(true); mateo.position.y += C.applyPose(PB, work.kind, work.t, player.heading, mateo); mateo.updateMatrixWorld(true); }
   // machetazo: el brazo derecho sube y baja en diagonal
-  if (alive && swingT >= 0 && !work) { mateo.updateMatrixWorld(true); C.applyPose(PB, 'chop', (.35 + Math.min(1, swingT / .4) * .63) / .75, player.heading, mateo, .9); mateo.updateMatrixWorld(true); }
+  bladeDir = null;
+  if (alive && swingT >= 0 && !work) bladeDir = AP.meleePose(PB, swingT, player.heading, mateo, player.weapon !== 'machete', stanceK[1] > .5);
   // brazos apuntando (sobre la animación)
   const aimDir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch + .08), Math.sin(pitch + .08), Math.cos(yaw) * Math.cos(pitch + .08));
   const cl = new THREE.Vector3(Math.cos(player.heading), 0, -Math.sin(player.heading)); // izquierda del personaje
@@ -1652,13 +1669,15 @@ function frame() {
     mateo.updateMatrixWorld(true);
     if (PB.sp && aimBlend > .01 && player.stance !== 2) { PB.sp.rotateX(-pitch * .45 * aimBlend); PB.sp.updateMatrixWorld(true); }
     // agachado sin apuntar: rifle en las manos apuntando al frente y abajo (posición baja lista)
-    const low = stanceK[1] * (1 - stanceK[2]) * (1 - aimBlend), w = Math.min(1, aimBlend + low);
+    const low = stanceK[1] * (1 - stanceK[2]) * (1 - aimBlend) * (work && work.eat ? 0 : 1), w = Math.min(1, aimBlend + low);
     if (low > .01) { const ld = new THREE.Vector3(Math.sin(player.heading) * .92, -.38, Math.cos(player.heading) * .92); aimDir.lerp(ld, low / Math.max(w, .001)).normalize(); }
     aimBone(PB.ra, PB.rf, aimDir.clone().multiplyScalar(.55).addScaledVector(cl, -.25).add(new THREE.Vector3(0, -.62, 0)), w);
     aimBone(PB.rf, PB.rh, aimDir.clone().multiplyScalar(.9).addScaledVector(cl, .5).add(new THREE.Vector3(0, .12, 0)), w);
     aimBone(PB.la, PB.lf, aimDir.clone().multiplyScalar(.85).addScaledVector(cl, -.5).add(new THREE.Vector3(0, -.35, 0)), w);
     aimBone(PB.lf, PB.lh, aimDir.clone().multiplyScalar(1).addScaledVector(cl, -.15).add(new THREE.Vector3(0, .05, 0)), w);
   }
+  // comer, beber, curarse: la acción con las manos (y el objeto en la mano)
+  eatProp(alive && work && work.eat ? AP.consumePose(PB, work.kind, work.t, work.dur, player.heading, mateo, stanceK[1] > .5) : null, work && work.kind);
   // acostado: que nada del cuerpo quede bajo el piso (tronco apoyado, brazos y piernas encima)
   if (alive && stanceK[2] > .01) {
     mateo.updateMatrixWorld(true);
@@ -1676,10 +1695,10 @@ function frame() {
     let backN = 0;
     for (const k of ORDER) {
       const g = gunMesh[k]; g.visible = !!player.owned[k]; if (!g.visible) continue;
-      const inHand = k === player.weapon && (ready || WPN[k].melee);
+      const inHand = k === player.weapon && (ready || WPN[k].melee) && !(work && work.eat);
       if (inHand) {
         g.position.copy(hand);
-        if (WPN[k].melee) { const d = swingT >= 0 ? aimDir.clone().lerp(fwd.clone().add(new THREE.Vector3(0, -.5, 0)), Math.min(1, swingT / .25)) : fwd.clone().multiplyScalar(.6).add(new THREE.Vector3(0, -.8, 0)); g.lookAt(tmpV.copy(hand).add(d)); }
+        if (WPN[k].melee) { const d = bladeDir || fwd.clone().multiplyScalar(.6).add(new THREE.Vector3(0, -.8, 0)); g.lookAt(tmpV.copy(hand).add(d)); }
         else { g.position.addScaledVector(aimDir, .04).add(new THREE.Vector3(0, .03, 0)); g.lookAt(tmpV.copy(g.position).add(aimDir)); }
       } else if (LONG.has(k)) {
         const n2 = backN++; const side = 1; const back = wp(PB.sp2).addScaledVector(fwd, -.2 - n2 * .07).addScaledVector(cl, n2 * .1);
@@ -1722,7 +1741,7 @@ function frame() {
   // ---- disparo
   fireCD -= dt; fireHold -= dt;
   if (alive && !D.cur && (input.fire || kFire) && fireCD <= 0 && (aimBlend > .55 || WPN[player.weapon].melee)) shoot();
-  if (swingT >= 0) { swingT += dt; if (!swingDone && swingT >= .17) swingHit(); if (swingT > .45) swingT = -1; }
+  if (swingT >= 0 && !poseHold) { swingT += dt; if (!swingDone && swingT >= .17) swingHit(); if (swingT > AP.SWING_T) swingT = -1; }
   if (reloading > 0) { reloading -= dt; if (reloading <= 0) { const n = Math.min(WPN[player.weapon].mag - player.mag, player.reserve); player.mag += n; player.reserve -= n; updateHUD(); } }
   muzzleLight.intensity = damp(muzzleLight.intensity, 0, 40, dt); if (muzzleLight.intensity < 2) flashSpr.visible = false;
   for (let i = tracers.length - 1; i >= 0; i--) { const tr = tracers[i]; tr.t -= dt; tr.l.material.opacity = Math.max(0, tr.t / .06); if (tr.t <= 0) { scene.remove(tr.l); tr.l.geometry.dispose(); tr.l.material.dispose(); tracers.splice(i, 1); } }
@@ -1807,7 +1826,8 @@ function frame() {
   nearest = alive && !work ? findUsable() : null;
   const pr = $('prompt');
   if (work) {
-    work.t += dt; const k = Math.min(1, work.t / work.dur);
+    if (!work.hold) work.t += dt; const k = Math.min(1, work.t / work.dur);
+    if (work.sounds) for (const [at, s] of work.sounds) if (work.t - dt < at && work.t >= at) A[s]?.();
     // sonidos del trabajo
     if (work.kind === 'chop') { const ph = (work.t * .75) % 1, ph0 = ((work.t - dt) * .75) % 1; if (ph0 < .96 && ph >= .96) A.chop(); }
     if (work.kind === 'build' && Math.floor(work.t * 9 / Math.PI / 2 + .25) !== Math.floor((work.t - dt) * 9 / Math.PI / 2 + .25)) A.hammer();
@@ -2006,6 +2026,6 @@ function devActions() {
     ]],
   ].map(([t, l]) => [t, l.map(([n, f]) => [n, unpause(f)])]);
 }
-window.GAME = { MS, msCtx: () => msCtx(), cine: () => { RS.devLanded(); startEnding(); }, CN, zsim: (n, dt = .05) => { for (let i = 0; i < n; i++) updateZombies(dt, player, 0, () => { }); }, THREE, scene, renderer, D, RS, BS, SHOP, DOG, setOutfit, regenWorld, devActions, setAge: d => { devAge = d; setWorldAge(d); }, W, setRain, ZMOD, T, RA, WPN, switchWeapon, giveWeapon, swing, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; fallTop = null; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys, PB, C, SZ, setGameMin: m => gameMin = m, getWork: () => work, use, nearest: () => nearest, SR, writeSave, ACCT, UIX, saveBody, loaded: () => loaded, prefs: () => PREFS, v25: { die, take, packW, packCap, atRefuge, drop: () => drop, setDrop, placeCache, cache: () => cacheMesh, shopMarks, paintBag, lastCar: c => lastCar = c, flash } };
+window.GAME = { clearWork: () => { work = null; }, consume: (k, tt) => { player.food = player.water = 50; player.hp = 50; player.inv[k] = Math.max(1, player.inv[k] | 0); work = null; useItem(k); if (work && tt != null) { work.t = tt; work.hold = true; } }, poseAt: (t) => { if (t == null) { poseHold = false; swingT = -1; } else { poseHold = true; swingT = t; swingDone = true; } }, setHeading: h => player.heading = h, MS, msCtx: () => msCtx(), cine: () => { RS.devLanded(); startEnding(); }, CN, zsim: (n, dt = .05) => { for (let i = 0; i < n; i++) updateZombies(dt, player, 0, () => { }); }, THREE, scene, renderer, D, RS, BS, SHOP, DOG, setOutfit, regenWorld, devActions, setAge: d => { devAge = d; setWorldAge(d); }, W, setRain, ZMOD, T, RA, WPN, switchWeapon, giveWeapon, swing, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; fallTop = null; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys, PB, C, SZ, setGameMin: m => gameMin = m, getWork: () => work, use, nearest: () => nearest, SR, writeSave, ACCT, UIX, saveBody, loaded: () => loaded, prefs: () => PREFS, v25: { die, take, packW, packCap, atRefuge, drop: () => drop, setDrop, placeCache, cache: () => cacheMesh, shopMarks, paintBag, lastCar: c => lastCar = c, flash } };
 window.READY = true;
 frame();
