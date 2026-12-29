@@ -134,7 +134,7 @@ Object.defineProperty(player, 'reserve', { get() { return player.ammo[WPN[player
 const pg = new THREE.Group(); scene.add(pg);
 // el jugador: persona hecha con código (cuerpo, cara, ropa) con esqueleto; mismas posturas que la gente del refugio
 const pHuman = buildHuman(CAST.mateo); const mateo = pHuman.root; pg.add(mateo);
-const pmix = makeAnim(pHuman); const PA = pmix.acts;
+const pmix = makeAnim(pHuman, { Air: 'air', Squat: 'squat' }); const PA = pmix.acts;
 const PB = gameBones(pHuman);
 // ropa de la tienda: se arma otra persona con la misma estatura y se le pasa su malla (mismo esqueleto)
 const OUTFIT = {
@@ -690,10 +690,23 @@ function jump() {
   if (player.stance > 0) { setStance(0); return; }
   // si estás en el aire (o acabas de salir de una orilla) el salto queda guardado un instante y sale al tocar el suelo
   if (player.pos.y > player.ground + .05 && coyote <= 0) { jumpBuf = .16; return; }
+  if (jst.prep >= 0) return;
+  // parado o caminando despacio: se agacha un instante para tomar impulso; corriendo despega de inmediato con la zancada
+  if (Math.hypot(player.vel.x, player.vel.z) < 1.5 && player.pos.y <= player.ground + .05) { jst.prep = 0; return; }
   doJump();
 }
 let coyote = 0, jumpBuf = 0, fallTop = null;
-function doJump() { player.vy = 5.2; coyote = 0; jumpBuf = 0; fallTop = player.pos.y; A.step(false, !!indoorNow); }
+// salto por fases: prep (impulso) → air (en el aire, el paso congelado) → land (amortigua según la caída)
+const jst = { prep: -1, air: false, run: 0, side: 1, land: 0, landT: 9, airW: 0 };
+// pierna que va al frente al despegar: la que no está pisando en ese instante del paso
+const leadSide = () => ((pmix.ph / 6.2832) % 1 + 1) % 1 < .5 ? -1 : 1;
+function doJump() {
+  const hs = Math.hypot(player.vel.x, player.vel.z);
+  jst.prep = -1; jst.air = true; jst.run = clamp((hs - 1.2) / 3.4, 0, 1); jst.side = leadSide();
+  player.vy = 5.2 - .25 * jst.run; // corriendo el salto es más largo que alto
+  if (hs > 1) { const k = 1 + .1 * jst.run; player.vel.x *= k; player.vel.z *= k; } // el impulso de la carrera
+  coyote = 0; jumpBuf = 0; fallTop = player.pos.y; A.step(false, !!indoorNow);
+}
 
 // ---------------------------------------------------------------- arma
 let reloading = 0, fireCD = 0, aimBlend = 0, recoil = 0, fireHold = 0, hitmT = 0;
@@ -1574,11 +1587,15 @@ function frame() {
   const wet = T.inWater(player.pos.x, player.pos.z); const stMul = [1, .55, .28][player.stance] * (wet ? .55 : 1) * (work && work.eat ? .5 : 1);
   const speed = !alive || D.cur ? 0 : player.running ? 5.4 : (aiming ? 2.0 : 2.6) * stMul * (mag > .1 ? .45 + .55 * mag : 0);
   const tv = wish.clone().multiplyScalar(speed * (mag > .1 ? 1 : 0));
-  player.vel.x = damp(player.vel.x, tv.x, 10, dt); player.vel.z = damp(player.vel.z, tv.z, 10, dt);
+  // en el aire casi no se puede cambiar de dirección: se conserva el impulso del salto (como una persona)
+  const ctl = player.pos.y > player.ground + .05 && !D.cur ? 1.4 : 10;
+  player.vel.x = damp(player.vel.x, tv.x, ctl, dt); player.vel.z = damp(player.vel.z, tv.z, ctl, dt);
   player.pos.x += player.vel.x * dt; player.pos.z += player.vel.z * dt;
   const stepH = player.vy === 0 && !D.cur ? .45 : .05; // escalones y banquetas se suben caminando
   collide(player.pos, .38, stepH);
   const WL = T.WORLD - 15; if (Math.abs(player.pos.x) > WL || Math.abs(player.pos.z) > WL) { player.pos.x = clamp(player.pos.x, -WL, WL); player.pos.z = clamp(player.pos.z, -WL, WL); if (!player._edgeMsg) { toast('No puedes ir más lejos: aquí termina el mapa', 2.5); player._edgeMsg = true; } } else player._edgeMsg = false;
+  // impulso: tras agacharse un instante, despega
+  if (jst.prep >= 0) { jst.prep += dt; if (!alive || D.cur || player.stance > 0) jst.prep = -1; else if (jst.prep >= .12) doJump(); }
   // salto y gravedad; terreno, puente y cosas bajas (bancas, cajas, barreras)
   player.ground = Math.max(groundAt(player.pos.x, player.pos.z, player.pos.y + stepH - .05), T.walkHeight(player.pos.x, player.pos.z), rampAt(player.pos.x, player.pos.z, player.pos.y));
   if (player.vy === 0 && player.pos.y > player.ground && player.pos.y - player.ground < .45) player.pos.y = player.ground; // bajando una pendiente
@@ -1591,6 +1608,9 @@ function frame() {
       const h = Math.max(0, fallTop - player.ground), vEq = Math.sqrt(24 * h);
       if (vEq > 3) A.step(true, !!indoorNow); if (vEq > 11.5) hitPlayer(Math.round((vEq - 10.5) * 7), 'fall');
       player.pos.y = player.ground; player.vy = 0; fallTop = null; coyote = .12;
+      // aterrizaje: dobla las rodillas según la caída; si fue fuerte, también frena
+      jst.air = false; jst.land = clamp((vEq - 2) / 7, .3, 1); jst.landT = 0;
+      if (vEq > 9) { player.vel.x *= .35; player.vel.z *= .35; }
       if (jumpBuf > 0 && alive && !D.cur && player.stance === 0) doJump();
     }
   }
@@ -1620,6 +1640,17 @@ function frame() {
     if (PA.Walk) PA.Walk.timeScale = Math.max(.6, hs / 1.45); if (PA.Run) PA.Run.timeScale = Math.max(.7, hs / 5.0);
     // retrocediendo mientras apunta: la caminata va en reversa
     if (aiming && PA.Walk) { const back = player.vel.x * fwd.x + player.vel.z * fwd.z < -.4; PA.Walk.timeScale *= back ? -1 : 1; }
+    // salto: en el aire la caminata se apaga y su fase se congela (no da pasos en el aire); impulso y caída doblan las rodillas
+    const inAir = airborne && !D.cur && !pk && (jst.air || player.vy < -2.5);
+    if (inAir && !jst.air && jst.airW < .05) { jst.run = clamp((hs - 1.2) / 3.4, 0, 1); jst.side = leadSide(); } // caer de una orilla
+    jst.airW = damp(jst.airW, inAir ? 1 : 0, inAir ? 22 : 30, dt);
+    jst.landT += dt;
+    const landW = jst.land * Math.max(0, 1 - jst.landT / (.16 + .22 * jst.land)), prepW = jst.prep >= 0 ? clamp(jst.prep / .09, 0, 1) : 0;
+    pHuman.jp = { u: clamp(.5 - player.vy / 10.4, 0, 1), run: jst.run, side: jst.side };
+    const ga = 1 - jst.airW, sq = pk ? 0 : Math.max(landW, prepW) * ga, gs = ga * (1 - .75 * sq);
+    PA.Idle.w *= gs; PA.Walk.w *= gs; PA.Run.w *= gs;
+    PA.Air.setEffectiveWeight(pk ? 0 : jst.airW); PA.Squat.setEffectiveWeight(sq);
+    if (jst.airW > .3) { PA.Walk.timeScale = 0; PA.Run.timeScale = 0; }
     if (gaitHold) { PA.Idle.w = 0; PA.Walk.w = gaitHold[0]; PA.Run.w = gaitHold[1]; PA.Walk.timeScale = gaitHold[3] || 1; pmix.ph = gaitHold[2]; pmix.update(0); } else
     pmix.update(dt);
   }
@@ -1657,7 +1688,6 @@ function frame() {
     const moving = hs > .2; if (moving) crawlPh += dt * (3.2 + hs * 2.2);
     AP.crouchPose(PB, player.heading, mateo, stanceK[1] * (1 - stanceK[2]), crawlPh, moving);
   }
-  if (alive && airborne && stanceK[2] < .1) { mateo.updateMatrixWorld(true); const f = new THREE.Vector3(Math.sin(player.heading), 0, Math.cos(player.heading)); aimBone(PB.lu, PB.ll, f.clone().multiplyScalar(.5).add(new THREE.Vector3(0, -1, 0)), .7); aimBone(PB.ll, PB.lft, f.clone().multiplyScalar(-.6).add(new THREE.Vector3(0, -1, 0)), .7); }
   // trabajando: talar, levantar escombros, martillar, prender fuego
   if (alive && work) { mateo.updateMatrixWorld(true); mateo.position.y += C.applyPose(PB, work.kind, work.t, player.heading, mateo); mateo.updateMatrixWorld(true); }
   // machetazo: el brazo derecho sube y baja en diagonal

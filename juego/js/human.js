@@ -320,6 +320,32 @@ export function pose(h, name, t) {
       const tuck = Math.sin(u * Math.PI); leg(B, 'L', -1.1 * tuck - .1, 1.6 * tuck + .1, .04); leg(B, 'R', -1.1 * tuck - .1, 1.6 * tuck + .1, -.04);
       arm(B, 'L', -2.4 * (1 - u) - .4 * u, -.3, .25); arm(B, 'R', -2.4 * (1 - u) - .4 * u, -.3, .25); R(B.spine, .15 * tuck, 0, 0); R(B.head, -.15, 0, 0); dy = up * .55 + (1 - sm(0, .15, u)) * -.1; }
     else { const k = 1 - sm(1.1, 1.6, T), q = Math.sin(Math.min(1, (T - 1.1) / .25) * Math.PI / 2) * k; leg(B, 'L', -.9 * q, 1.5 * q, .03); leg(B, 'R', -.9 * q, 1.5 * q, -.03); R(B.spine, .45 * q, 0, 0); arm(B, 'L', -.5 * q, -.4, .3 * q + .05); arm(B, 'R', -.5 * q, -.4, .3 * q + .05); dy = -.26 * q; }
+  } else if (name === 'air') {
+    // en el aire el paso se congela. h.jp.u: 0 despegue · .5 lo más alto · 1 a punto de caer; h.jp.run: 0 parado … 1 corriendo;
+    // h.jp.side: pierna que va al frente (1 izquierda, -1 derecha)
+    const J = h.jp || { u: .5, run: 0, side: 1 }, r = J.run, s = J.side >= 0 ? 'L' : 'R', o = s === 'L' ? 'R' : 'L', sg = x => (x === 'L' ? 1 : -1);
+    const down = sm(.45, 1, J.u); // al bajar las piernas se estiran un poco para recibir el piso
+    const mx = (a, b) => a + (b - a) * r, lp = (a, b) => a + (b - a) * down;
+    // parado: las dos rodillas encogidas · corriendo: zancada (rodilla al frente, la pierna que empujó queda atrás)
+    const leadTh = mx(lp(-.8, -.4), lp(-1.05, -.5)), leadKn = mx(lp(1.3, .5), lp(1.35, .55));
+    const trailTh = mx(lp(-.72, -.32), lp(.42, -.15)), trailKn = mx(lp(1.25, .48), lp(.95, .6));
+    leg(B, s, leadTh, leadKn, .04 * sg(s), .12); leg(B, o, trailTh, trailKn, .04 * sg(o), mx(.12, lp(.4, .15)));
+    fist(B, .6 + .5 * r);
+    // brazos: parado suben con el impulso y bajan abiertos para equilibrar; corriendo van al revés de las piernas
+    const upA = lp(-1.45, -.55), upE = lp(-.35, -.5), outA = .16 + .22 * down;
+    arm(B, s, mx(upA, lp(.55, -.35)), mx(upE, lp(-1.2, -.6)), mx(outA, .12 + .25 * down));
+    arm(B, o, mx(upA, lp(-1.05, -.55)), mx(upE, lp(-1.25, -.6)), mx(outA, .12 + .25 * down));
+    const lean = mx(lp(.12, .06), lp(.24, .1));
+    R(B.hips, 0, -sg(s) * .1 * r * (1 - down), 0); R(B.spine, lean, 0, 0); R(B.chest, .02, sg(s) * .12 * r * (1 - down), 0); R(B.head, -lean * .85, 0, 0);
+    // al llegar abajo, los pies quedan a la altura del piso (si no, aterriza 'flotando')
+    const ext = (th, kn) => LEG.a * Math.cos(th) + LEG.b * Math.cos(th + kn);
+    dy = -(LEG.a + LEG.b - Math.max(ext(leadTh, leadKn), ext(trailTh, trailKn))) * down * down;
+  } else if (name === 'squat') {
+    // impulso antes de brincar y amortiguar al caer: rodillas dobladas, cadera abajo, torso adelante, brazos al frente
+    const th = -.85, kn = 1.45;
+    leg(B, 'L', th, kn, .05, .05); leg(B, 'R', th + .05, kn - .05, -.05, .05); R(B.spine, .38, 0, 0); R(B.chest, .05, 0, 0); R(B.head, -.32, 0, 0);
+    arm(B, 'L', -.45, -.55, .18); arm(B, 'R', -.45, -.55, .18); fist(B, .7);
+    dy = LEG.a * Math.cos(th) + LEG.b * Math.cos(th + kn) - LEG.a - LEG.b;
   } else if (name === 'sit') {
     leg(B, 'L', -1.57, 1.5, .06, .05); leg(B, 'R', -1.5, 1.42, -.05, .05); R(B.spine, -.06 + br, 0, 0); R(B.chest, .1, 0, 0); R(B.head, .05, Math.sin(t * .4) * .2, 0);
     arm(B, 'L', -.55, -.75, .12); arm(B, 'R', -.5, -.85, .14); fist(B, .55);
