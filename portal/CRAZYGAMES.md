@@ -3,8 +3,7 @@
 ## 1. El paquete
 - Se arma con: `bash portal/build-crazygames.sh` → `dist/ultimo-refugio-crazygames.zip` (unos 14 MB, 20 MB descomprimido).
 - Diferencias con el sitio oficial (solo en el paquete; el sitio oficial no cambia):
-  - **Idioma:** inglés para todo el mundo y español si el navegador del jugador está en español
-    (se cambia en Settings › Language).
+  - **Idioma:** siempre empieza en inglés (CrazyGames lo pide); el jugador puede cambiar a español en Settings › Language.
   - **Sin cuentas propias ni pantalla de registro** (CrazyGames no permite iniciar sesión con correo, Google, etc.):
     se juega directo. La partida se guarda con el módulo de datos del SDK de CrazyGames: si el jugador tiene
     cuenta de CrazyGames, su progreso queda en su cuenta; si no, en su navegador.

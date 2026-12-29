@@ -10,6 +10,8 @@ const KEY = 'ur:lang';
 function pick() {
   try { const s = localStorage.getItem(KEY); if (s === 'es' || s === 'en') return s; } catch (e) { }
   const q = new URLSearchParams(location.search).get('lang'); if (q === 'es' || q === 'en') return q;
+  // en CrazyGames el idioma de inicio siempre es inglés (lo piden); el español queda en Settings › Language
+  if (window.PORTAL) return 'en';
   const nav = (navigator.languages && navigator.languages[0]) || navigator.language || 'en';
   return /^es\b/i.test(nav) ? 'es' : 'en';
 }
