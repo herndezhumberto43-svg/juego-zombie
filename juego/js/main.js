@@ -804,7 +804,7 @@ function ray(w, trace) {
   if (trace) { const g = new THREE.BufferGeometry().setFromPoints([_mz.clone(), end]); const l = new THREE.Line(g, tracerMat.clone()); scene.add(l); tracers.push({ l, t: .06 }); }
 }
 // machete: golpe al frente (zombies y saqueadores a menos de 2.3 m, en un arco de ~70°)
-let swingT = -1, poseHold = false, bladeDir = null; // poseHold: solo para pruebas (congela el golpe en un instante)
+let swingT = -1, poseHold = false, bladeDir = null, gaitHold = null; // poseHold: solo para pruebas (congela el golpe en un instante)
 function wearOut(k) {
   const w = WPN[k]; if (!w.wear) return; const before = dur(k); player.dur[k] = Math.max(0, before - w.wear);
   if (before >= 25 && player.dur[k] < 25) toast(`Tu ${w.name.toLowerCase()} está muy gastada. Repárala pronto con un kit.`, 3);
@@ -1620,6 +1620,7 @@ function frame() {
     if (PA.Walk) PA.Walk.timeScale = Math.max(.6, hs / 1.45); if (PA.Run) PA.Run.timeScale = Math.max(.7, hs / 5.0);
     // retrocediendo mientras apunta: la caminata va en reversa
     if (aiming && PA.Walk) { const back = player.vel.x * fwd.x + player.vel.z * fwd.z < -.4; PA.Walk.timeScale *= back ? -1 : 1; }
+    if (gaitHold) { PA.Idle.w = 0; PA.Walk.w = gaitHold[0]; PA.Run.w = gaitHold[1]; PA.Walk.timeScale = gaitHold[3] || 1; pmix.ph = gaitHold[2]; pmix.update(0); } else
     pmix.update(dt);
   }
   aimBlend = damp(aimBlend, aiming ? 1 : 0, 14, dt);
@@ -2026,6 +2027,6 @@ function devActions() {
     ]],
   ].map(([t, l]) => [t, l.map(([n, f]) => [n, unpause(f)])]);
 }
-window.GAME = { clearWork: () => { work = null; }, consume: (k, tt) => { player.food = player.water = 50; player.hp = 50; player.inv[k] = Math.max(1, player.inv[k] | 0); work = null; useItem(k); if (work && tt != null) { work.t = tt; work.hold = true; } }, poseAt: (t) => { if (t == null) { poseHold = false; swingT = -1; } else { poseHold = true; swingT = t; swingDone = true; } }, setHeading: h => player.heading = h, MS, msCtx: () => msCtx(), cine: () => { RS.devLanded(); startEnding(); }, CN, zsim: (n, dt = .05) => { for (let i = 0; i < n; i++) updateZombies(dt, player, 0, () => { }); }, THREE, scene, renderer, D, RS, BS, SHOP, DOG, setOutfit, regenWorld, devActions, setAge: d => { devAge = d; setWorldAge(d); }, W, setRain, ZMOD, T, RA, WPN, switchWeapon, giveWeapon, swing, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; fallTop = null; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys, PB, C, SZ, setGameMin: m => gameMin = m, getWork: () => work, use, nearest: () => nearest, SR, writeSave, ACCT, UIX, saveBody, loaded: () => loaded, prefs: () => PREFS, v25: { die, take, packW, packCap, atRefuge, drop: () => drop, setDrop, placeCache, cache: () => cacheMesh, shopMarks, paintBag, lastCar: c => lastCar = c, flash } };
+window.GAME = { gait: g => { gaitHold = g; }, clearWork: () => { work = null; }, consume: (k, tt) => { player.food = player.water = 50; player.hp = 50; player.inv[k] = Math.max(1, player.inv[k] | 0); work = null; useItem(k); if (work && tt != null) { work.t = tt; work.hold = true; } }, poseAt: (t) => { if (t == null) { poseHold = false; swingT = -1; } else { poseHold = true; swingT = t; swingDone = true; } }, setHeading: h => player.heading = h, MS, msCtx: () => msCtx(), cine: () => { RS.devLanded(); startEnding(); }, CN, zsim: (n, dt = .05) => { for (let i = 0; i < n; i++) updateZombies(dt, player, 0, () => { }); }, THREE, scene, renderer, D, RS, BS, SHOP, DOG, setOutfit, regenWorld, devActions, setAge: d => { devAge = d; setWorldAge(d); }, W, setRain, ZMOD, T, RA, WPN, switchWeapon, giveWeapon, swing, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; fallTop = null; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys, PB, C, SZ, setGameMin: m => gameMin = m, getWork: () => work, use, nearest: () => nearest, SR, writeSave, ACCT, UIX, saveBody, loaded: () => loaded, prefs: () => PREFS, v25: { die, take, packW, packCap, atRefuge, drop: () => drop, setDrop, placeCache, cache: () => cacheMesh, shopMarks, paintBag, lastCar: c => lastCar = c, flash } };
 window.READY = true;
 frame();

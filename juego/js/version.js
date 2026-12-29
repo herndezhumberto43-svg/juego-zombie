@@ -1,7 +1,9 @@
 // Versión del juego y novedades que ven los jugadores al entrar después de una actualización.
 // Al publicar cambios: sube VERSION y escribe las novedades (cortas, en lenguaje sencillo).
-export const VERSION = '2.14.0';
+export const VERSION = '2.15.0';
 export const NOTES = [
+  'Caminar y correr como una persona: el talón pisa primero, el pie rueda y la punta empuja; la rodilla se dobla al pasar la pierna y la cadera sube y baja con cada paso.',
+  'Al correr el cuerpo se inclina, los brazos van doblados y hay un instante en el aire entre pisada y pisada.',
   'Golpes más reales: cargas el brazo, el torso gira, das un paso y el golpe cruza el cuerpo. El hacha y el bate se toman con las dos manos.',
   'Agacharte se ve como una persona: cadera abajo, rodillas al frente y el cuerpo inclinado, con pasos cortos al avanzar.',
   'Comer, beber y curarte ahora se ven: la lata, la carne, la botella o la venda en la mano. Toma unos segundos; puedes caminar despacio, pero correr, apuntar o disparar lo interrumpe.',

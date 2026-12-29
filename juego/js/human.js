@@ -260,6 +260,18 @@ function reset(h) { for (const b of h.list) { b.quaternion.copy(b.userData.q0); 
 function leg(B, L, th, kn, out = 0, foot = 0) { R(B['th' + L], th, 0, out); R(B['sh' + L], kn, 0, 0); R(B['ft' + L], -(th + kn) + foot, 0, 0); }
 function fist(B, k) { R(B.fgL, 0, 0, -k); R(B.fgR, 0, 0, k); }
 function arm(B, L, sw, el, out = 0, tw = 0) { const s = L === 'L' ? 1 : -1; R(B['ua' + L], sw, tw, s * out); R(B['fa' + L], el, 0, 0); }
+// tablas de la marcha: [u, cadera (grados, + adelante), rodilla (+ doblada), pie (+ punta abajo, - punta arriba)]
+const D2R = Math.PI / 180, LEG = { a: .42, b: .415, f: .2 };
+const WALK = { mid: 7, k: [[0, 25, 4, -14], [.08, 22, 15, 0], [.2, 13, 12, 0], [.35, 2, 5, 0], [.48, -9, 8, 3], [.56, -10, 22, 20], [.63, -2, 42, 38], [.73, 16, 60, 18], [.84, 27, 38, 0], [.94, 27, 10, -10]] };
+const RUN = { mid: 16, k: [[0, 32, 18, -6], [.1, 21, 32, 0], [.22, 2, 26, 10], [.33, -19, 14, 34], [.42, -13, 50, 40], [.55, 16, 105, 24], [.68, 44, 118, 8], [.8, 52, 70, -2], [.92, 40, 22, -10]] };
+// curva suave y cíclica entre los cuadros (Catmull-Rom)
+function gait(G, u) {
+  const K = G.k, n = K.length; let i = n - 1; while (i > 0 && K[i][0] > u) i--;
+  const p1 = K[i], p2 = K[(i + 1) % n], u2 = p2[0] <= p1[0] ? p2[0] + 1 : p2[0], f = (u - p1[0]) / (u2 - p1[0]);
+  const p0 = K[(i - 1 + n) % n], p3 = K[(i + 2) % n], out = [0, 0, 0];
+  for (let j = 1; j < 4; j++) { const a = p0[j], b = p1[j], c = p2[j], d = p3[j]; out[j - 1] = b + .5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a))); }
+  return out;
+}
 export const POSES = {
   idle: 'Parado', walk: 'Caminar', run: 'Correr', jump: 'Brincar', sit: 'Sentado en silla', ground: 'Sentado en el suelo', crouch: 'Agachado', wave: 'Saludar', aim: 'Apuntar', hurt: 'Herido',
 };
@@ -270,7 +282,30 @@ export function pose(h, name, t) {
   if (name === 'idle') {
     R(B.chest, br, 0, 0); R(B.hips, 0, 0, Math.sin(t * .6) * .02); R(B.head, Math.sin(t * .5) * .03, Math.sin(t * .37) * .15, 0);
     leg(B, 'L', -.02, .04, .03); leg(B, 'R', .03, .06, -.03); arm(B, 'L', .03, -.12, .1); arm(B, 'R', .03, -.15, .1); fist(B, .35);
-  } else if (name === 'walk' || name === 'hurt') {
+  } else if (name === 'walk' || name === 'run') {
+    // marcha de persona por fases (u: 0 = el talón izquierdo toca el piso): el talón apoya, el pie rueda plano,
+    // la punta empuja y se despega, la rodilla se dobla al pasar y se estira antes de volver a pisar
+    const run = name === 'run', G = run ? RUN : WALK, sp = run ? 9.5 : 5.4, u = ((t * sp / 6.2832) % 1 + 1) % 1;
+    const st = run ? 1 : (h.stride || 1), kL = gait(G, u), kR = gait(G, (u + .5) % 1);
+    const hip = k => (k[0] - G.mid) * st + G.mid; // al ir más rápido el paso se alarga alrededor de la postura media
+    fist(B, run ? 1.1 : .35);
+    leg(B, 'L', -hip(kL) * D2R, kL[1] * D2R, .02, kL[2] * D2R); leg(B, 'R', -hip(kR) * D2R, kR[1] * D2R, -.02, kR[2] * D2R);
+    // la cadera gira con la pierna que avanza y baja del lado que se levanta; el pecho gira al revés (contrapeso)
+    const sw = Math.sin(u * 6.2832), dd = Math.cos(u * 12.566);
+    R(B.hips, 0, -sw * (run ? .13 : .07) * st, sw * (run ? .03 : .035));
+    if (run) { R(B.spine, .17, 0, 0); R(B.chest, .03 + dd * .02, sw * .2, 0); R(B.head, -.17, -sw * .06, 0); }
+    else { R(B.spine, .03, 0, 0); R(B.chest, .02 + br * .5, sw * .09 * st, -sw * .015); R(B.head, -.02, -sw * .05, 0); }
+    // brazos: van al revés de las piernas, el codo se dobla más cuando el brazo va al frente
+    for (const [L, k, s] of [['L', kL, 1], ['R', kR, -1]]) {
+      const a = (hip(k) - G.mid) * D2R; // pierna adelante: brazo de ese lado atrás
+      if (run) arm(B, L, a * .95 + .05, -1.5 - Math.max(0, -a) * .35 + Math.max(0, a) * .25, .12, s * -.15);
+      else arm(B, L, a * .75 + .02, -.22 - Math.max(0, -a) * .55, .09, 0);
+    }
+    // altura de la cadera: la pierna más larga en ese instante es la que pisa (sube a media pisada, baja al cambiar de pie)
+    const ext = k => { const hh = hip(k) * D2R, kn = k[1] * D2R; return LEG.a * Math.cos(hh) + LEG.b * Math.cos(hh - kn) + Math.max(0, k[2] * D2R) * LEG.f * .6; };
+    dy = Math.max(ext(kL), ext(kR)) - LEG.a - LEG.b + (run ? -.008 : -.008);
+    if (run) { const w = ((u % .5) - .28 + .5) % .5; if (w < .24) dy += Math.sin(Math.PI * w / .24) * .045; } // en el aire entre pisadas
+  } else if (name === 'hurt') {
     fist(B, name === 'hurt' ? .7 : .4); const hurt = name === 'hurt', sp = hurt ? 3.6 : 5.4, ph = t * sp, s = Math.sin(ph), c = Math.cos(ph);
     // zancada: al caminar más rápido el paso se alarga (no solo se acelera)
     const st = hurt ? 1 : (h.stride || 1), kn = p => Math.max(0, Math.sin(p + 1.9)) * (hurt ? .5 : .9) * (.75 + .25 * st) + .08;
@@ -278,13 +313,6 @@ export function pose(h, name, t) {
     arm(B, 'L', s * .38 * st, -.25 - Math.max(0, s) * .25 * st, .08); if (hurt) { R(B.uaR, -.6, 0, -.25); R(B.faR, -1.4, 0, 0); } else arm(B, 'R', -s * .38 * st, -.25 - Math.max(0, -s) * .25 * st, .08);
     R(B.hips, 0, s * .08, c * .03); R(B.chest, .04 + (hurt ? .18 : 0), -s * .1, 0); R(B.head, hurt ? .1 : 0, s * .04, hurt ? .08 : 0);
     dy = -Math.abs(c) * .025 + .01 - (hurt ? .03 : 0);
-  } else if (name === 'run') {
-    fist(B, 1.15); const ph = t * 9.5, s = Math.sin(ph), c = Math.cos(ph);
-    const kn = p => Math.max(0, Math.sin(p + 1.6)) * 1.75 + .15;
-    leg(B, 'L', -s * .8 - .15, kn(ph), .02, .2); leg(B, 'R', s * .8 - .15, kn(ph + Math.PI), -.02, .2);
-    arm(B, 'L', s * .75, -1.45, .1); arm(B, 'R', -s * .75, -1.45, .1);
-    R(B.spine, .2, 0, 0); R(B.hips, 0, s * .15, 0); R(B.chest, .05, -s * .2, 0); R(B.head, -.15, s * .05, 0);
-    dy = Math.abs(c) * .06 - .05;
   } else if (name === 'jump') {
     fist(B, .45); const T = t % 1.6;
     if (T < .3) { const k = sm(0, .3, T); leg(B, 'L', -1.0 * k, 1.7 * k, .03); leg(B, 'R', -1.0 * k, 1.7 * k, -.03); R(B.spine, .55 * k, 0, 0); arm(B, 'L', .7 * k, -.3, .1); arm(B, 'R', .7 * k, -.3, .1); dy = -.3 * k; }
