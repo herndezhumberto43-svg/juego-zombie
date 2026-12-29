@@ -1,4 +1,5 @@
 import './guard.js'; // primero: el juego solo arranca en su sitio oficial
+import './lang.js'; // idioma: antes que todo lo que dibuja textos
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Sky } from 'three/addons/objects/Sky.js';

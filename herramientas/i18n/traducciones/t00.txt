@@ -1,0 +1,232 @@
+0|That email already has an account. Tap "Log in".
+1|That email isn't valid.
+2|Use at least 8 characters, with letters and numbers.
+3|Type your password.
+4|The email or password doesn't match.
+5|There's no account with that email.
+6|Too many attempts. Wait a few minutes and try again.
+7|No internet connection. Check your network.
+8|For security, log in again with your password and repeat this.
+9|This account is disabled.
+10|The server isn't responding. Check your connection.
+11|That player name is already taken. Pick another.
+12|The name must be 3 to 16 letters, numbers or underscores (_), no spaces.
+13|Accounts aren't enabled in this game yet.
+14|The account server isn't set up correctly. Play without an account while we fix it.
+15|Something went wrong. Try again.
+19|music
+20|Watchtower
+21|A survivor keeps watch from above and shoots zombies that get close to the plaza.
+22|Generator and lights
+23|The plaza stays lit at night.
+24|Rain water tank
+25|Collects clean water: one bottle every 6 hours (faster when it rains).
+26|Cots under a tarp
+27|You can sleep until morning and recover all your energy.
+28|Sheet metal to reinforce the fence
+29|The fence takes twice as many hits.
+30|Make ammo
+31|Bullets for your firearms.
+32|Make a repair kit
+33|Makes a weapon good as new.
+34|Sew a medium backpack
+35|Carry 55 instead of 30.
+36|Make a first aid kit
+37|Bandages from what you have.
+38|(you have {})
+39|Already built
+40|Build: {}
+41|You built: {}. {}
+42|You already have it
+43|Build the shortwave radio
+44|Use it to call for help · {}
+45|You built the radio. Use it at the table to call whoever is listening.
+46|Workbench
+47|Build and craft
+48|Here you use the materials you collect by searching things. What you build appears in the plaza.
+49|Use the workbench (build and craft)
+50|Take water from the tank ({} {})
+51|The tank is collecting water
+52|No water yet. It collects one bottle every 6 hours (faster if it rains).
+53|Harvest the garden ({} {})
+54|Garden
+55|Nothing to harvest yet: it gives one meal every 8 hours.
+56|Sleep until morning
+57|Cots
+58|You can only sleep at night (8 PM to 5 AM) with no zombies nearby.
+59|Get in, quick! Close the door! Hold on to whatever you can. We're taking off!
+60|This is Ramírez, from North Base. Breathe. The worst is over.|For weeks we thought no one was left in this city. You held out longer than the army.
+61|Look at the bottling plant by the river. That's where it all started.|An experimental additive in an energy drink, Chispa Verde. It promised to take away sleep.|It damaged the brain… and wouldn't let the body die.
+62|Hit on the skid! We've got one hanging on! Hold tight, I'm turning!
+63|It let go. We're still stable. Don't look down.
+64|North Base isn't in the north. It's on a platform, out at sea.|Dr. Salgado, the bottling plant's chemist, escaped with the samples from batch zero.|She found that seawater stops the virus, and made a vaccine with it. We've tested it. It works.
+65|We're not just surviving anymore. Now we take back what's ours.|Next stop: the platform.
+67|{} min
+68|they say the pharmacy in Barrio Alto still has medicine in the back room.
+69|at the District 4 Police Station they left lockers with ammo. But it's full of them.
+70|La Canasta Supermarket has shelves nobody has fully emptied.
+71|at Central Station you hear banging at night. Something got locked in on the platforms.
+72|the storm drains lead down to the sewer. Down there are things people hid… and other things.
+73|at El Descanso Motel, on the Ring Road, people got locked in the rooms.
+74|San Gabriel Cathedral was a shelter the first week. Then they got in.
+75|Aurora Tower has offices with computers. Good for parts.
+77|Dr. Inés
+78|doctor
+80|lookout
+82|mechanic
+83|Grandma Carmen
+85|boy, 10 years old
+87|The Professor
+88|Don Aurelio: "Everything has a price here, kid. Bring me scrap, copper, whatever, and we'll make a deal."
+89|Don Aurelio: "I used to sell fabric downtown. Now I sell hope… in cans."
+90|Dr. Inés: "If you're hurt, sit down. If not, don't waste my time."
+91|Dr. Inés: "I worked twelve years at Metropolitan Hospital. Never saw anything like this."
+92|Bruno: "From the tower I can see the whole avenue. If a horde comes, I'll warn you."
+93|Bruno: "Don't go near Gran Vía at night. They gather there."
+94|Chava: "Something broke? Give me parts and I'll build you whatever you want."
+95|Chava: "I brought these containers myself, one by one, with a crane I found."
+96|Grandma Carmen: "Sit down, sweetie, you look so skinny."
+97|Grandma Carmen: "Nobody goes to bed hungry here. Not while I'm alive."
+98|Nico: "Is it true you come from outside the city? Are there real trees out there?"
+99|Nico: "I know lots of secrets. Ask me."
+100|Valeria: "I know every rooftop in this city. If you want work, I've got it."
+101|Valeria: "I don't like standing still. Stand still and you get bitten."
+102|The Professor: "…this is Bastion station, anyone copy? …Oh, hi. Come in, come in."
+103|The Professor: "I taught physics in high school. Now I listen to the radio all day."
+105|Talk to {} ({})
+106|Costs {} materials · you have {}
+107|Don Aurelio: "You can't afford it."
+108|Trade for a can of food
+109|Don Aurelio: "Beans. Good beans. Deal."
+110|Trade for a bottle of water
+111|Don Aurelio: "Boiled and filtered water. Best in the Bastion."
+112|Trade for a first aid kit
+113|Don Aurelio: "That one cost me a lot. Use it well."
+114|Trade for pistol ammo (12)
+115|Don Aurelio: "Twelve shots. Count them."
+116|Sell him a can (2 materials)
+117|You have {}
+118|You have no cans
+119|Don Aurelio: "I'll give you two scrap. Don't complain."
+120|Get healed
+121|Resting · come back in {}
+122|Restores your health to full
+123|You're healthy
+124|Dr. Inés: "Done. And stop getting bitten, okay?"
+125|Ask him for ammo
+126|Come back in {}
+127|Once a day
+128|Bruno: "Eight bullets. Waste them shooting the sky and you get no more."
+129|What have you seen?
+130|Bruno: "More come out at night. A pack goes down Gran Vía every so often. Stay inside."
+131|Bruno: "There's a group at Plaza Luminosa, by the billboards. And you hear banging at Central Station."
+132|Have him make a repair kit
+133|Costs 6 materials · you have {}
+134|Chava: "There you go. Fix the fence with that, or whatever breaks."
+135|Any working cars?
+136|Chava: "Most have dead batteries or are burned. But people left all kinds of stuff in the trunks. Check them."
+137|Ask her for a plate of food
+138|She's cooking · come back in {}
+139|Free · cures your hunger
+140|Grandma Carmen: "Chicken soup… well, whatever there was. Eat it all."
+141|Ask him for a secret
+142|Nico: "Hey, {}"
+143|Ask her for work
+144|Kill {} zombies
+145|Valeria: "Clear the area: kill {} of those and come back. I pay well."
+146|The job
+147|{} of {} done
+148|Get paid for the job
+149|Ammo, first aid kit and Vials
+150|Valeria: "Good work. Here, you earned it. There's more whenever you want."
+151|What's on the radio?
+152|The Professor: "A signal keeps repeating the coordinates of the military base. Nobody answers."
+153|The Professor: "There are people in Bahía Serena. You hear fishermen in the mornings."
+154|The Professor: "The army had a checkpoint on the north highway. They abandoned it."
+155|The Professor: "Someone in San Isidro is asking for medicine. I don't know if they're still alive."
+156|Ask about the sewer
+157|The Professor: "The storm drains on the corners lead down to the main sewers. It's a maze, but it connects the whole city. Bring a light… and don't make noise."
+158|What is the Bastion?
+159|It's our home. The grown-ups put up the containers so they can't get in.
+160|We all built it together with containers and cars. They can't get in here. You can rest whenever you want.
+162|This is Raúl, ex-military. I'm holed up {}. I'm running out of ammo…
+163|Raúl: "Thanks. I'll watch the entrance; don't let your guard down."
+165|Can anyone hear me? I'm Ana, I'm a doctor. I'm {}, surrounded…
+166|Ana: "If you get bitten or hurt, come to me. I have bandages."
+168|girl, 8 years old
+169|(a girl's voice, crying) …hello? My name is Lucía… I'm hiding {}. I'm scared…
+170|Lucía: "The monsters can't get in here? …I'll stay close to the campfire."
+172|I'm Tomás, a carpenter. I'm {}. Get me out of here and I'll chop all the firewood you want.
+173|Tomás: "Give me an axe and you'll never run out of firewood."
+175|My name is Elena. I had a farm… now I'm alone {}. I can grow food and cook.
+176|Elena: "With a few seeds I'll make a garden. We won't run out of food."
+178|boy, 6 years old
+179|(you hear a boy) …my mom didn't come back… I'm {}…
+180|Diego: "Can I sleep next to Lucía? …do you have anything to eat?"
+182|This is Marcos, a mechanic. I'm {}. If anyone has a shelter, I can fix anything.
+183|Marcos: "That army truck… maybe I'll get it running someday."
+185|This is Sofía, I was a firefighter. I'm {}. I can help defend a shelter.
+186|Sofía: "I take turns on watch with Raúl."
+187|Brings back more ammo when he goes scavenging
+188|Raúl: "Twenty years in the army. Retired two years ago… thought I'd seen the worst."
+189|Raúl: "When it started, my unit tried to contain the outbreak at the base. We lasted three days."
+190|Raúl: "My brother lived in the north of the city. Someday I'll go look for him. Not today."
+191|The wounded recover twice as fast
+192|Ana: "I worked in the ER at the central hospital. Thirty-hour shifts."
+193|Ana: "The first bitten came in with fever. Nobody knew what it was. I took their temperature…"
+194|Ana: "I locked myself in the pharmacy for two weeks. That's how I know which medicines work and which don't."
+195|Lifts everyone's spirits
+196|Lucía: "I like drawing. I drew the campfire and everyone. You're the one with the backpack."
+197|Lucía: "My dad told me to hide in the closet and not come out. I waited a long time."
+198|Lucía: "I don't cry at night anymore. Well… sometimes. Ana says it's okay to cry."
+199|Repairs the fence himself with wood from the pile
+200|Tomás: "I had a furniture workshop. Tables, chairs, cribs… thirty years in the trade."
+201|Tomás: "I barricaded my workshop with my own doors. It held for a month."
+202|Tomás: "My wife passed before all this, from an illness. Today I'm almost glad she didn't see it."
+203|Cooks for everyone and sometimes leaves cans on the table
+204|Elena: "We had corn, beans and some chickens south of the river. A quiet life."
+205|Elena: "The infected came following the highway. I escaped in the truck and ran out of gas."
+206|Elena: "I kept seeds in my pockets. As long as there's soil, there's food."
+207|Diego: "I'm six. Well, almost seven. Is there cake on birthdays here?"
+208|Diego: "My mom went for water and told me to count to a thousand. I counted lots of times."
+209|Diego: "When I grow up I'll be like Raúl. Or like you."
+210|Reinforces the fence: zombies damage it less
+211|Marcos: "Auto shop on the avenue. I fixed everything: cars, motorcycles, water pumps."
+212|Marcos: "I saw the traffic jam from the rooftop. People left their cars with the engine running."
+213|Marcos: "If I get parts, that army truck will run again. And then we can go far away."
+214|Tends the campfire: firewood lasts longer
+215|Sofía: "Firefighter for twelve years. I know how to put out fires… and start the ones we need."
+216|Sofía: "My station was next to the airport. We helped evacuate until there was no one left."
+217|Sofía: "I lost my crew in one night. I'm not losing this one."
+218|Raúl: "Take 30 bullets. Don't waste them."
+219|Raúl: "I've got nothing more for now. Go out and look."
+220|Ana: "Hold still… done, I patched up your wounds."
+221|Ana: "I already checked you. Come back later."
+222|Elena: "I saved you a plate of food. Take it."
+223|Elena: "Nothing's ready yet, come back in a few hours."
+224|Tomás: "There's {} firewood in the pile."
+225|Marcos: "There's {} firewood in the pile. I'll keep chopping."
+226|Sofía: "All quiet at the fence. For now."
+227|Lucía: "Diego says you're the bravest."
+228|Lucía: "When will everything go back to how it was?"
+229|Lucía: "Ana taught me how to put on bandages."
+230|Diego: "Look, I gathered rocks for the campfire!"
+231|Diego: "Tomás says when I grow up he'll teach me to use the axe."
+232|Diego: "I don't like the night…"
+233|A SAFE PLACE
+234|{} Kill the zombies in the plaza{}
+235|{} Clear the debris ({}/6)
+236|{} Chop trees: firewood {}/{}
+237|◻ Light the campfire in the center
+238|◻ Build the fence: {}/4 sides ({} firewood each)
+239|Keep the campfire lit
+240|⚠ The campfire went out: relight it (1 firewood)
+241|⚠ The campfire is dying: add firewood
+242|⚠ A horde is attacking the safe zone!
+243|◻ Repair the {} side of the fence ({}%)
+244|➜ There are supplies on the table
+245|· {} went out scavenging
+246|➜ Rescue {} (yellow marker)
+247|➜ Take {} to the plaza
+248|Talk to {}
+249|{} is following you

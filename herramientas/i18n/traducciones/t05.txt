@@ -1,0 +1,246 @@
+1250|Fill the gas cans
+1251|The checkpoint soldiers fell, but their crates are still there.
+1252|Go to the military checkpoint
+1253|Kill the infected soldiers
+1254|Open the weapons crate
+1255|Open the weapons crate
+1256|Soldiers
+1257|Zombies with helmets take more hits. Aim for the head.
+1258|Kill military zombies
+1259|The toll booth
+1260|Cross the jammed toll booth. The booth's cash box is still full.
+1261|Reach the toll booth
+1262|Open the toll booth box
+1263|Open the toll booth box
+1264|The trailer's cargo was medicine. Pick it up before dark.
+1265|Take out the medicine boxes
+1266|Take the medicine from the trailer
+1267|Heat
+1268|The desert shows no mercy. Reach the stopped train without running out of water.
+1269|Cross the desert to the stopped train
+1270|You ran out of water in the desert.
+1271|The train
+1272|Search the train cars. One has food; another, something you didn't expect.
+1273|Search the freight car
+1274|Search the freight car
+1275|They came out of the other car: kill them
+1276|In the smoke is the military helicopter. Its black box may say where it was going.
+1277|Reach the crashed helicopter
+1278|Take the black box
+1279|Take the black box
+1280|The recording says: "…evacuation to North Base… repeat, North Base…"
+1281|Chase
+1282|A horde of runners comes out of the brush. Get in a car and reach the Ring Road.
+1283|Get in a vehicle
+1284|Drive to the Ring Road, by the motel
+1285|Spend some time at the motel. Someone is knocking on the doors, room by room.
+1286|Hold out at the motel
+1287|Room 5
+1288|In room 5 there's a map with red marks.
+1289|Check the map in room 5
+1290|Find the map in room 5
+1291|The red marks lead to San Isidro, to the hospital… and to a river with a factory.
+1292|Welcome to San Isidro
+1293|Enter the town and reach its plaza.
+1294|Reach San Isidro's plaza
+1295|The church
+1296|They can't get inside the church. See who's hiding there.
+1297|Talk to whoever is hiding in the church
+1298|Go into the church
+1299|An old man: "The pharmacy is overrun. If you ring the bell, they'll go after the noise."
+1300|Bells
+1301|Ring the bell to lure the horde away from the pharmacy.
+1302|Ring the bell
+1303|Ring the church bell
+1304|Hold out while they come
+1305|Medicine
+1306|Loot the town pharmacy before the horde comes back.
+1307|Empty the pharmacy's back room
+1308|Loot the pharmacy
+1309|The fever
+1310|One of your people has a fever. There are antibiotics at the General Hospital.
+1311|Reach the General Hospital
+1312|Take the antibiotics
+1313|Find the antibiotics
+1314|ER
+1315|Cross the ER. Every noise wakes someone up.
+1316|Clear the ER
+1317|The operating room
+1318|Patient zero's file is in the operating room.
+1319|Read patient zero's file
+1320|Find the file
+1321|The file: "Worker at the Chispa Verde bottling plant. Insomnia for 9 days. Then, no pulse… and he kept walking."
+1322|The hospital rooftop
+1323|Light the signal on the rooftop so they can see you from afar.
+1324|Light the smoke signal
+1325|Light the signal
+1326|Hold out while the smoke rises
+1327|The town station
+1328|Search the train station by the sea.
+1329|Search the ticket office
+1330|Search the station
+1331|The lighthouse
+1332|Climb the lighthouse and look far with the keeper's binoculars.
+1333|Look through the binoculars
+1334|Reach the lighthouse
+1335|To the west, far away, there's smoke among skyscrapers: Nueva Aurora. Someone is alive there.
+1336|Down the Ring Road
+1337|Travel the Ring Road to Nueva Aurora.
+1338|Reach Nueva Aurora (to the west)
+1339|Farewell
+1340|Before going far, go back to the plaza to see your people.
+1341|Go back to your plaza
+1342|Rescue the next survivor who calls for help
+1343|The city that never sleeps
+1344|Enter Nueva Aurora and reach Central Park.
+1345|Reach Central Park
+1346|Bastion
+1347|There are survivors dug in. Find the Bastion and talk to Bruno, the lookout.
+1348|Talk to Bruno at the Bastion
+1349|Trade
+1350|Don Aurelio trades things. See what he has.
+1351|Talk to Don Aurelio
+1352|Under the street
+1353|Go down a storm drain into the sewer and come back out.
+1354|Go down into the sewer
+1355|Go down a storm drain
+1356|Climb up to the street
+1357|Come out through another storm drain
+1358|The police station
+1359|There are lockers with ammo left at the District 4 Police Station.
+1360|Reach the police station
+1361|Clear the police station
+1362|Open the lockers
+1363|Open the lockers
+1364|Fire Station 12
+1365|Fire Station 12 has rescue gear.
+1366|Reach the fire station
+1367|Take the rescue gear
+1368|Take the gear
+1369|The school
+1370|Nico says his sister hid in Aurora Elementary School.
+1371|Reach the school
+1372|Clear the schoolyard
+1373|Search the classrooms
+1374|Search the classrooms
+1375|In a classroom there's a drawing by Nico and a note: "I went to the Bastion with the teacher." She's safe.
+1376|The museum
+1377|The City Museum has an old map of the sewers.
+1378|Take the sewer map
+1379|Find the map in the museum
+1380|Dr. Inés needs her gear from Metropolitan Hospital.
+1381|Reach Metropolitan Hospital
+1382|Clear the entrance
+1383|Take the doctor's bag
+1384|Take the bag
+1385|The cathedral
+1386|A horde is following you. Run to San Gabriel Cathedral: they can't get inside.
+1387|Run to the cathedral!
+1388|Reach Aurora Tower, the tallest in the city.
+1389|Reach Aurora Tower
+1390|Clear the lobby
+1391|The antenna
+1392|The Professor needs parts from the tower's antenna.
+1393|Dismantle the antenna equipment
+1394|Dismantle the antenna
+1395|Bottling plant
+1396|The Chispa Verde bottling plant is by the river, east of your city. That's where it all started.
+1397|Reach the Chispa Verde bottling plant
+1398|It's full of infected
+1399|Search the manager's office
+1400|Search the office
+1401|A note: "Batch zero: the additive takes away sleep… but the volunteers no longer wake up. Dr. Salgado took the samples."
+1402|The longest night
+1403|The Bastion is attacked at night. Defend it with everyone.
+1404|Go to the Bastion
+1405|Defend the Bastion
+1406|Radio parts
+1407|With a shortwave radio you can call for help. You need copper, electronics, batteries, wire, tape and tools.
+1408|Collect copper (cables, appliances)
+1409|The military base's communications room has radio parts.
+1410|Enter the military base
+1411|Take apart the communications radio
+1412|Take the communications parts
+1413|The hangar
+1414|There's aviation fuel in the airport hangar.
+1415|Check the hangar drums
+1416|Search the hangar
+1417|The control tower
+1418|Repair the runway lights from the control tower.
+1419|Repair the lights panel
+1420|Repair the runway lights
+1421|Last parts
+1422|The ranger tower in the mountains had an emergency radio.
+1423|Take the emergency radio
+1424|Reach the ranger tower
+1425|Build it
+1426|Build the shortwave radio at the plaza workbench.
+1427|Build the radio at the workbench
+1428|Is anyone out there?
+1429|At night the signal reaches farther. Search for a frequency until someone answers.
+1430|Use the radio at night until North Base answers
+1431|Tell everyone
+1432|Before you go, leave supplies on the table for your people.
+1433|Go to the plaza
+1434|Bring at least 2 cans
+1435|The flare
+1436|Reach the airport runway at the agreed time and light the flare.
+1437|Go to the runway at the meeting time
+1438|The end
+1439|Hold off the horde until the helicopter lands. Get on board.
+1440|Hold out and get on the helicopter
+1441|Awakening
+1442|Roots
+1443|Highway
+1445|The signal
+1446|The Bastion folks
+1447|Your shelter
+1448|Raiders
+1449|Countryside, hunting and nature
+1450|Your dog
+1451|Traces of Chispa Verde
+1452|Challenges
+1454|Mission: {}
+1457|+{} Vials
+1458|SIDE MISSION COMPLETE
+1459|MISSION COMPLETE
+1460|SIDE MISSION FAILED
+1461|MISSION FAILED
+1462|{} Try again.
+1463|SIDE · {} · {}
+1464|CHAPTER {} · MISSION {} · {}
+1465|Time's up.
+1466|You were seen.
+1467|You got hurt.
+1468|You killed someone.
+1469|You turned on the flashlight.
+1470|It got dark.
+1471|Go back: you have to hold out there.
+1472|({} left)
+1473|👁 Don't get seen
+1474|♥ Without taking damage
+1475|☮ Without killing anyone
+1476|🔦 No flashlight
+1477|🚗 No crashing
+1478|No raiders left. Check what they left behind.
+1479|Raiders! They saw you: take cover, crouch or go prone so they miss.
+1480|There he is! He's got stuff, take it!
+1481|Shortwave radio
+1482|There's no one else on the frequency. You did it.
+1483|Use the shortwave radio
+1484|Talk on the radio
+1485|at noon
+1486|at {}:{}
+1487|on day {} {}
+1488|The radio turns on. You hear static.
+1489|Search for a frequency with someone
+1490|Just static… and a voice that cuts out. During the day the signal barely reaches.
+1491|Static. At night the signal travels farther: try when it gets dark.
+1492|Through the static, someone says something about "…north… helicopter…". It's lost. Try again.
+1493|"This is North Base. We hear you. We have a helicopter with fuel for one trip. We'll pick you up at the airport runway {}. Light a flare and hold out: the noise will draw them. Over."
+1494|North Base: "We're still standing. Airport runway, {}. Don't be late."
+1495|How many can come?
+1496|North Base: "There's room for you and whoever lives in your shelter. We'll pick them up at the plaza after you."
+1497|What's out there?
+1498|North Base: "Walls, water and people. It's not much, but they can't get in here. Over."
+1499|No contact

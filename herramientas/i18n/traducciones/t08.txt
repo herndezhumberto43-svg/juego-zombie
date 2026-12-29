@@ -1,0 +1,223 @@
+2000|South billboard
+2001|Delivery man
+2002|The delivery truck was left at the bottling plant.
+2003|Search the delivery truck
+2004|Reach the bottling plant
+2005|Recorder 1
+2006|The bottling plant manager's recorder.
+2007|Listen to the recorder
+2008|Find the recorder
+2009|"Sales went up 400 %. Nobody sleeps. Nobody complains. We keep producing."
+2010|Recorder 2
+2011|The second recorder was left at the General Hospital.
+2012|Search the hospital
+2013|"The patients have no pulse and they're still standing. Batch zero should never have left the plant."
+2014|Recorder 3
+2015|The third one is at the military base.
+2016|Search the military base
+2017|"Order: seal off the city. Dr. Salgado left with the samples, heading for the sea."
+2018|Laboratory
+2019|There was a lab under the bottling plant. Get in through the sewer.
+2020|Search the lab
+2021|Reach the lab
+2022|The chemist
+2023|Dr. Salgado's assistant hid in the town station.
+2024|Talk to the chemist
+2025|Reach the station
+2026|"She found that salt slows the virus. She went to a platform at sea to finish the vaccine."
+2027|Batch zero
+2028|Destroy the last batch before someone hands it out.
+2029|Clear the plant floor
+2030|Smash batch zero
+2031|Destroy batch zero
+2032|The truth
+2033|Take the evidence to the Professor.
+2034|Talk to the Professor at the Bastion
+2035|Broadcast
+2036|Tell the world the truth over the radio.
+2037|Broadcast from the plaza
+2038|Shut down
+2039|Shut down the bottling plant for good.
+2040|Take the explosives
+2041|Get explosives at the base
+2042|Plant the explosives
+2043|Plant them at the bottling plant
+2044|Hold out until they blow
+2045|Machete only
+2046|Kill zombies with melee only.
+2047|Kill zombies in melee
+2048|Not a scratch
+2049|Clear a gas station without taking damage.
+2050|Clear the north gas station
+2051|Ghost
+2052|Cross Nueva Aurora without being seen.
+2053|Go to the west side of Nueva Aurora
+2054|Cross to the east without being seen
+2055|Marksman
+2056|Headshots.
+2057|Kill zombies with headshots
+2058|Time trial
+2059|From the shelter to the bottling plant in under 4 minutes.
+2060|Start at the plaza
+2061|Reach the bottling plant!
+2062|One hundred
+2063|Kill 100 zombies in one game day.
+2064|Kill zombies
+2065|Pure hunter
+2066|Live off what you hunt: grill meat three times.
+2067|Grill meat
+2068|In the dark
+2069|Hold out half a night without a flashlight.
+2070|Hold out without a flashlight
+2071|Driver
+2072|Drive the south Ring Road without crashing.
+2073|Reach the motel
+2074|Continue to the Ring Road gas station
+2075|Sprinter
+2076|From the plaza to the airport in under 3 minutes.
+2077|Reach the runway!
+2078|Last one standing
+2079|Hold out against endless waves in the plaza.
+2080|Hold out
+2081|Explorer
+2082|Visit lots of different places.
+2083|Visit different areas of the map
+2084|Collector
+2085|Finish the comics and the recorders.
+2086|Complete "Comics" and the three recorders
+2087|Pacifist
+2088|Spend half a game day without killing anyone.
+2089|Wait 12 game hours
+2090|Underground
+2091|Explore the sewer.
+2092|Go out to the street
+2093|Legend
+2094|Finish the story.
+2095|Get on the North Base helicopter
+2096|Stamina
+2097|Run and walk
+2098|You get less tired when running
+2099|Strength
+2100|Chop trees and fight with the machete
+2101|You hit harder and chop faster
+2102|Land your shots
+2103|Your aim shakes less
+2104|Stealth
+2105|Move crouched near zombies without being seen
+2106|Zombies take longer to notice you
+2107|Ranch
+2108|Gas station
+2109|San Isidro town
+2110|Blue Lake
+2111|Clear River
+2113|Southern Farms
+2114|Old Forest
+2115|Coast
+2121|Chispa Verde Bottling Plant
+2122|Farm
+2123|Station
+2124|Ring Road gas station
+2125|NUEVA AURORA → EXIT 1
+2126|DOWNTOWN NUEVA AURORA →
+2129|PLAZA DE LA AURORA ↑
+2130|FARMS · CITY ↑
+2132|MILITARY BASE ←
+2133|BLUE LAKE ↓
+2134|EL DESCANSO MOTEL ←
+2135|Ring Road
+2136|BUBBLE · the city's soda
+2137|CONDOR AIRLINES · fly farther
+2138|EL CAMINO TIRES
+2139|PIZZA DON CHUY · arrives hot
+2140|LA ROCA INSURANCE · always with you
+2141|NUEVA AURORA AWAITS YOU
+2142|CHANNEL 9 NEWS · the truth on time
+2145|DIESEL
+2146|GAS STATION • 24 HOURS
+2147|STORE • GROCERIES • DRINKS
+2148|ICE
+2150|DEPARTURES
+2151|MEXICO
+2152|CANCELED
+2156|CLOSED
+2158|BOTTLING PLANT · ENERGY WITHOUT REST
+2159|Climb the tower
+2160|You're at the top of the tower: from here you can see the whole valley.
+2161|Climb down the tower
+2162|You climbed down the tower
+2164|POLICE HQ
+2165|WELCOME TO SAN ISIDRO
+2166|GENERAL HOSPITAL
+2167|EMERGENCY
+2168|TOLL BOOTH
+2169|LAS FUENTES MALL
+2170|SUPERMARKET
+2171|FASHION
+2172|CINEMA
+2173|OFFICE
+2174|VACANCY
+2175|STOP · MILITARY CHECKPOINT
+2176|SAN ISIDRO STATION
+2177|City
+2178|Sea
+2180|CLINIC
+2181|TORTILLA SHOP
+2182|BANK
+2184|Player
+2185|Logging in…
+2186|No account
+2187|just now
+2188|{} min ago
+2189|{} h ago
+2190|Only on this device
+2191|The server rejected the save: saved on the device
+2192|Offline: saved on the device
+2193|The cloud is full: saved on the device
+2194|Saved to your account · {}
+2195|Saved to your account
+2196|Saved to the cloud
+2198|Version {}
+2199|· testing enabled
+2201|Day {}
+2202|{} killed
+2203|Goodbye
+2204|● SAVED ON THIS DEVICE
+2206|Your password
+2207|Accounts aren't enabled yet: for now your game is only saved on this device.
+2208|Hi, {}. We updated the terms and privacy policy: read them and accept to continue.
+2209|HIDE
+2210|Hide password
+2212|To play, accept the terms and privacy policy.
+2213|Enter a valid email.
+2214|The password must be at least 6 characters.
+2215|Too many failed attempts. Wait {} seconds and try again.
+2216|To create your account, accept the terms and privacy policy.
+2217|CREATING…
+2218|LOGGING IN…
+2219|Type your email above and tap "Forgot your password?" again.
+2220|If {} has an account, you'll get an email to change the password. Check your spam folder too.
+2221|To play without an account, accept the terms and privacy policy. Your game will only stay on this device.
+2222|Saving…
+2224|Jump like a person: standing, you crouch for a moment to push off; running, you take off from your stride and go farther.
+2225|No more steps in the air: your legs hold the jump pose and you bend your knees when you land (more on a big fall). You can barely change direction mid-air.
+2226|Walking and running like a person: the heel lands first, the foot rolls and the toes push off; the knee bends as the leg swings and the hips rise and fall with each step.
+2227|When running the body leans, the arms are bent and there's a moment in the air between strides.
+2228|More realistic hits: you wind up, the torso turns, you step in and the blow crosses the body. The axe and the bat are held with both hands.
+2229|Crouching looks like a person: hips down, knees forward and body leaning, with short steps when moving.
+2230|Eating, drinking and healing are now visible: the can, meat, bottle or bandage in your hand. It takes a few seconds; you can walk slowly, but running, aiming or shooting interrupts it.
+2231|98 side missions: the Bastion folks, your shelter, raiders, countryside and hunting, your dog, the traces of Chispa Verde and challenges. Pick them in the pause menu (MISSIONS → SIDE) and play them alongside the story.
+2232|They unlock as you progress in the story, and the ones that tell a story (each Bastion character, the raiders, Chispa Verde) go in order. The active side mission shows in green below your mission.
+2233|Missions: 72 story missions in 6 chapters, from the plaza to the helicopter. They have 1 to 5 star difficulty, rewards, and some with timers, hordes or stealth.
+2234|See your missions in the pause menu (MISSIONS button). The current mission appears at the top left and on the map with a yellow marker.
+2235|Movie-style ending: new music while waiting for the helicopter and a scene with the pilot flying over the city to the sea.
+2236|New place: the Chispa Verde bottling plant, by the river.
+2239|INFECTED
+2240|INSIDE
+2241|HELP
+2242|ALIVE
+2243|ZONE
+2244|SAFE →
+2245|NO
+2246|FOOD
+2247|GOD
+2248|HELP US

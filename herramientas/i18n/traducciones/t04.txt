@@ -1,0 +1,217 @@
+1001|Houses around the city.
+1002|El Descanso Motel
+1003|On the Ring Road.
+1004|Ring Road (north bridge)
+1005|The highway that circles the whole valley.
+1006|PACK 2 (VERSION 2.8)
+1007|Las Fuentes Mall
+1008|Supermarket, clothing, electronics, pharmacy and the fountain. The movie theater is next door.
+1009|Movie theater
+1010|Go in through the door: screen, seats and snack bar.
+1011|Bahía Serena (pier)
+1012|The fishing village: pier, boats and the palapa.
+1013|Lighthouse
+1014|The lighthouse and the keeper's house.
+1015|Stopped train
+1016|Locomotive and cars. The tank car carries gas.
+1017|Train station
+1018|San Isidro station with its platform.
+1019|Military checkpoint
+1020|Careful: infected soldiers.
+1021|Crashed helicopter
+1022|Military crates scattered in the desert.
+1023|PACK 1 (VERSION 2.7)
+1024|San Isidro town (plaza)
+1025|The plaza with the bandstand, the church in the back and the street market.
+1026|Church
+1027|Go in through the big door: pews, altar and bell towers.
+1028|Pharmacy and grocery
+1029|Pharmacy on the left and the grocery store on the right.
+1030|General Hospital
+1031|Ambulances, triage tents and the ER. Lots of infected inside.
+1032|Toll booth
+1033|The toll booth on the southeast highway.
+1034|Overturned trailer
+1035|The trailer ended up crossways with the cargo spilled.
+1036|Desert
+1037|Sand, saguaros, prickly pears and agaves.
+1038|PERFORMANCE
+1039|Show / hide the meter
+1040|Meter on: top left. Green = smooth, yellow = okay, red = choppy.
+1041|Meter hidden
+1042|TIME AND WEATHER
+1043|Morning (7:00)
+1044|Noon (12:00)
+1045|Sunset (19:00)
+1046|Night (23:30)
+1047|Make it rain
+1048|Stop the rain
+1049|WORLD AND RESOURCES
+1050|See the world on day 200
+1051|This is how it will look on day 200 (just to look: your game doesn't change).
+1052|Back to my game's day
+1053|Give me food, water and first aid kits
+1054|+5 cans, +5 water, +3 first aid kits. Health and energy to full.
+1055|Give me bullets
+1056|+60 bullets for each weapon
+1058|Financial District
+1059|Downtown Nueva Aurora
+1063|San Gabriel Cathedral
+1064|Metropolitan Hospital
+1065|District 4 Police Station
+1066|Fire Station 12
+1067|Aurora Elementary School
+1068|City Museum
+1069|La Canasta Supermarket
+1070|Founders' Roundabout
+1072|CAFÉ
+1073|THE LIGHTHOUSE
+1079|PHARMACY
+1081|LAUNDROMAT
+1082|PIZZERIA
+1083|HARDWARE
+1084|VALLEY BANK
+1086|CORNER BAR
+1087|DRY CLEANER
+1088|OPTICIAN
+1089|BOOKSTORE
+1090|BAKERY
+1091|GROCERY
+1092|ELECTRONICS
+1093|CLOTHING
+1094|SHOE STORE
+1095|GUN STORE
+1096|JEWELRY
+1099|GYM
+1100|FLORIST
+1101|STATIONERY
+1103|STOP
+1115|METROPOLITAN HOSPITAL
+1116|POLICE STATION
+1117|FIRE STATION 12
+1118|AURORA ELEMENTARY SCHOOL
+1119|CITY MUSEUM
+1120|LA CANASTA SUPERMARKET
+1121|CENTRAL STATION
+1122|AURORA TOWER
+1123|THE BASTION
+1124|EL DESCANSO MOTEL
+1126|BUBBLE
+1127|the city's soda
+1129|the phone that does it all
+1130|CONDOR AIRLINES
+1131|fly farther
+1133|hot or it's free
+1135|CHANNEL 9 NEWS
+1136|the truth on time
+1137|your secure future
+1138|STAR CINEMA
+1139|opens this Friday
+1141|Abandoned camp
+1142|Lake cabin
+1143|Hunters' cabin
+1144|Pier
+1146|Ranger tower
+1147|First breath
+1148|You wake up in the plaza. It has to be cleared before anything else.
+1149|Kill zombies near the plaza
+1150|Debris
+1151|With the plaza cleared, remove the debris so you can build something here.
+1152|Kill the zombies in the plaza and remove the debris
+1153|The empty pantry
+1154|No food, no tomorrow. Search houses, drawers and cupboards.
+1155|Search furniture and drawers in houses
+1156|Collect cans
+1157|Collect water
+1158|Quiet, please
+1159|The pharmacy on the avenue has first aid kits. Get there without any zombie seeing you: crouch and go around them.
+1160|Take the first aid kits from the counter
+1161|Reach the pharmacy without being seen
+1162|Firewood for the night
+1163|Chop trees and light the campfire in the center of the plaza.
+1164|Collect firewood and light the plaza campfire
+1165|The first night
+1166|More come out at night. Stay in the plaza and hold out.
+1167|Wait for nightfall
+1168|Hold out in the plaza
+1169|The voice in the building
+1170|Someone is shouting from a nearby office. Clear the ground floor and see who it is.
+1171|Go to the office building
+1172|Clear the building
+1173|Open the office door
+1174|Open the office
+1175|Inside there's only a radio left on repeating a message: "…to everyone listening: we're not alone…"
+1176|A real weapon
+1177|There should be an axe left at the hardware store on the avenue. It chops wood twice as fast.
+1178|Take the axe from the display
+1179|Find the axe at the hardware store
+1180|Abandoned police car
+1181|There's a police car across the street, surrounded by zombies. The trunk is still closed.
+1182|Clear the area around the police car
+1183|Force open the police car's trunk
+1184|Open the trunk
+1185|Runners
+1186|A group of runners caught your scent. Get back to the plaza before they catch you.
+1187|Go to the corner of the southeast offices
+1188|Run to the plaza!
+1189|Water for everyone
+1190|Build the water tank at the workbench to collect rainwater.
+1191|Build the water tank (workbench)
+1192|A safe place
+1193|Finish the fence around the plaza. For the first time, your people can sleep in peace.
+1194|Build all four sides of the fence
+1195|More hands
+1196|Someone is calling for help on the radio. Bring them to the plaza.
+1197|Rescue the survivor (yellow marker) and bring them to the plaza
+1198|The supermarket
+1199|Loot Las Fuentes Mall before the horde roaming the parking lot arrives.
+1200|Go to Las Fuentes Mall
+1201|Loot shelves and fridges
+1202|Everyone has a trade
+1203|Talk to your people in the plaza and send someone out for resources.
+1204|Send a survivor out for resources (talk to them)
+1205|The farm
+1206|Follow the dirt road to the nearest farm and search the barn.
+1207|Reach the farm
+1208|Search the barn
+1209|Search the barn
+1210|Fresh meat
+1211|Hunt an animal and butcher it. Raw meat can't be eaten: grill it on a campfire.
+1212|Hunt an animal and butcher it
+1213|Grill the meat on a campfire
+1214|The silent ranch
+1215|Not a sound from the ranch by the airport. Find out what happened.
+1216|Go to the north ranch
+1217|There are infected in the stable: kill them
+1218|Search the rancher's pickup
+1219|Search the pickup
+1220|Collect metal, screws and tools. A lookout shoots from above.
+1221|Build the watchtower
+1222|Thieves in the night
+1223|Some raiders have their hideout at the abandoned camp in the forest. Get back what they stole.
+1224|Go to the abandoned camp
+1225|Clear the camp
+1226|Recover the stolen supplies
+1227|Recover what was stolen
+1228|Hunger in the plaza
+1229|People are hungry. Bring food to the plaza.
+1230|Collect cans or grilled meat
+1231|Take them to the plaza
+1232|Light
+1233|Build the generator with a battery, copper, electronics and gas.
+1234|Build the generator and the lights
+1235|The rain horde
+1236|A storm is coming and it makes the zombies agitated. Defend the plaza until it passes.
+1237|Go back to the plaza
+1238|Defend the plaza during the storm
+1239|Wheels
+1240|A car with gas changes your life. Get in one that works.
+1241|Get in a vehicle and drive it
+1242|The workshop
+1243|Weapons wear out. At the workbench, make a repair kit with scrap, screws and tape.
+1244|Make a repair kit (workbench)
+1245|Fuel
+1246|The north gas station has gas cans. Fill them without getting surrounded.
+1247|Go to the north gas station
+1248|Clear the gas station
+1249|Fill the gas cans

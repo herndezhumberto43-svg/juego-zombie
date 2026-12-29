@@ -1,0 +1,231 @@
+250|{}: "Let's go, I'll follow you. Take me somewhere safe."
+251|Light the campfire ({} firewood)
+252|You need {} firewood for the campfire
+253|Chop trees to get firewood (you have {}).
+254|Add firewood to the campfire (+4 h)
+255|The campfire has firewood for {} hours
+256|Take firewood from the pile ({})
+257|You took {} firewood. {} left in the pile.
+258|Leave your firewood on the pile ({})
+259|You left {} firewood. The pile has {}.
+260|Take supplies ({})
+261|You took: {}
+262|Repair the {} side of the fence ({}%, 1 firewood)
+263|{} side of the fence repaired
+264|{} side of the fence at {}%: you need 1 firewood
+265|Chop a tree to get firewood and repair it.
+266|Clear debris
+267|Build the {} side of the fence ({} firewood)
+268|{} side of the fence: you need {} firewood
+269|You have {} firewood. Chop trees near the plaza.
+270|You can't carry more firewood
+271|You're carrying {} firewood: use it or leave it on the pile.
+272|Chop the tree (+3 firewood)
+273|+3 firewood (carrying {})
+274|The campfire is lit. The plaza is now a safe zone: zombies don't spawn here. Now build the fence.
+275|You relit the campfire.
+276|The fence is complete! Zombies can no longer get into the safe zone.
+277|{} side of the fence finished ({}/4)
+278|Plaza cleared. Now get firewood by chopping trees and light the campfire.
+279|{} water
+280|first aid kit
+281|{} bullets
+282|1 hour
+283|{} hours
+284|Ask for ammo
+285|Ask to be healed
+286|Ask for food
+287|Raúl: "You hear more of them at night. If they come in a group, aim for the head."
+288|Raúl: "The ones from the base were soldiers. They take more shots, be careful out there."
+289|Ana: "Sleep when you can. Exhaustion kills as much as they do."
+290|Ana: "If anyone comes back hurt, bring them to me."
+291|Elena: "When it rains they act strange. Sometimes they run, sometimes they stand still."
+292|Elena: "With more seeds I could plant corn."
+293|Tomás: "That fence holds, but it needs repairs after every attack."
+294|Marcos: "There's {} firewood in the pile."
+295|Marcos: "There's a line of cars on the highway that never got out. There must be something useful."
+296|Sofía: "I saw armed people on the outskirts. Not everyone alive is a friend."
+297|{}: "I got hurt out there… I need to rest a few hours."
+298|I'm scared… what if they come again?
+299|I don't know how much longer we can hold out like this.
+300|He's hurt
+301|Send out scavenging
+302|Not in the mood to go out
+303|Two are already out
+304|Back in 6 to 10 hours · may come back hurt
+305|Give a can of food
+306|1 left
+307|{} left
+308|You {} · lifts their spirits
+309|Thanks! …Can I eat it all?
+310|Thank you. I hadn't eaten well in days.
+311|Their story
+312|Keep listening to their story
+313|Hear their story
+314|They've told you everything
+315|{} of {}
+316|How do you help us?
+317|How's it going?
+318|· {} years old
+319|· mood: {}
+320|· hurt
+321|{}: "There's {} firewood in the pile
+322|the campfire lasts {} h
+323|the {} side of the fence is damaged
+324|went out
+325|{} {} to look for things
+326|{}: "I'll see what I can find. Back before dark… I hope."
+327|{} cans
+328|1 first aid kit
+329|{} firewood
+330|very low
+331|A stranger at the fence
+332|A wounded man pounds on the fence: "Please, let me in! They're following me." His arm is wrapped in a bloody rag. He says he cut himself on glass… but it could be a bite.
+333|If he comes in and he's infected, he'll turn inside the shelter.
+334|If you don't open, your group will watch him leave alone.
+335|LET HIM IN
+336|DON'T OPEN
+337|He was telling the truth: it was a cut. Before moving on he left 2 cans and 12 bullets on the table. The group is proud of you.
+338|The stranger comes in, says thanks and sits by the campfire. He won't stop sweating…
+339|{}: "Why didn't you let him in? …He looked scared."
+340|The stranger limps away. Nobody talks for a long while.
+341|Food is running out
+342|The shelter's supplies are almost empty. Tonight there isn't enough for everyone to eat well.
+343|You eat less: you go very hungry, but the group eats in full.
+344|Ration: everyone eats less and morale drops.
+345|I'LL EAT LESS
+346|RATION EVERYONE
+347|You gave your share to the group. You're hungrier, but they're grateful.
+348|Everyone eats a little less. Long faces around the campfire.
+349|{} came back with a wound
+350|{} has a wound on the leg. "It was barbed wire, I swear." Nobody else saw it happen.
+351|Isolate: spends the night alone in their tent, away from the group.
+352|Trust: stays with everyone, as always.
+353|ISOLATE
+354|TRUST
+355|{} shuts themself in their tent without a word.
+356|{}: "Thanks for trusting me."
+357|The stranger turned by the campfire! He was infected.
+358|They resent it a little, but understand.
+359|{} woke up fine: it was just a scratch.{}
+360|{} was infected and turned in their tent. Isolating them saved the group, but it hurts.
+361|{} turned in the middle of the shelter! They were infected.
+362|The {} side of the fence is giving way!
+363|They broke the {} side of the fence! Stop them and rebuild it ({} firewood).
+364|and from the
+365|📻 {}A horde is coming from the {}! Everyone to the fence!"
+366|Someone
+367|The guards held them off
+368|We barely held them off
+369|, but they broke the {} side of the fence
+370|📻 {}: "A horde attacked us last night. {}{}. The fence needs repairs."
+371|The horde is over. Check the fence and repair it with firewood.
+372|east
+373|west
+374|south
+375|north
+376|Outskirts
+377|in {},
+378|in the city,
+379|{} of the plaza
+380|{}: "Thank you! I'll follow you, get me out of here."
+381|Raúl: "Take my spare rifle. You won't get far with that pistol."
+382|{}: "This plaza isn't safe yet… we need the campfire lit."
+383|Here! Help, please!
+384|Here! Help me!
+385|{} set up their tent
+386|The campfire went out. The zone isn't safe until you light it again.
+387|the car
+388|the pickup
+389|the taxi
+390|the police car
+391|the ambulance
+392|the truck
+393|the military truck
+395|The engine won't start: it's broken. Repair it with tools and scrap.
+396|Out of gas. Get out and refuel (you get it from gas station pumps).
+397|The crash broke the engine!
+400|Unauthorized copy
+401|Último Refugio can only be played on its official site.
+402|Play on the official site
+407|Standing
+408|Walk
+409|Run
+410|Jump
+411|Sitting on a chair
+412|Sitting on the ground
+413|Crouching
+414|Wave
+415|Aim
+416|Hurt
+417|Mateo (you)
+418|Ana (nurse)
+419|Raúl (soldier)
+420|Tomás (carpenter)
+421|Sofía (girl)
+430|Third-person 3D zombie survival game with touch controls. Roam an open city with furnished houses and stores, find food, water, medicine and ammo, and shoot the infected. Safe zone with allies, day and night cycle, full map, blood, fire, buildings with real windows, and you can jump, crouch and go prone. Open-world shooter and survival horror.
+431|MOVE
+432|Open map
+433|MAP
+434|☁ SAVED
+435|KILLS 0
+436|SAFE ZONE
+439|ENGINE 100%
+440|Pause
+441|Switch weapon
+442|SHOOT
+443|AIM
+444|RUN
+445|RELOAD
+446|USE
+447|JUMP
+448|CROUCH
+449|PRONE
+450|WORLD
+451|CITY
+452|Safe zone
+453|Stores
+454|Open offices
+455|Houses
+456|Forest
+457|Crops
+458|Farms
+459|Water
+460|Danger
+461|Fire
+462|Infected nearby
+463|CLOSE
+464|Map: drag to move it, pinch or use the buttons to zoom
+465|Zoom in
+466|Zoom out
+467|Center on me
+468|Drag to move · pinch to zoom
+469|Drag with the mouse · wheel to zoom
+470|Right stick moves · RT/LT zoom
+473|Loading the world…
+474|Opening your session…
+475|CREATE ACCOUNT
+476|LOG IN
+477|Player name
+478|This is how others will see you
+479|Email
+480|youremail@example.com
+481|Password
+482|8 or more, with letters and numbers
+483|Show password
+484|SHOW
+485|Terms.
+486|Free fiction game with violence and blood, for ages 16 and up. Último Refugio (code, design, characters and map) © 2026, all rights reserved: it may not be copied, modified or republished, in whole or in part.
+487|Privacy.
+488|We store your email, player name, progress and settings in Firebase (Google), in a space only you can read. Your password is never stored as is: Google protects it with a hash. It isn't sold or shared. You can delete your account in Settings.
+489|Cookies.
+490|No advertising or tracking cookies. Only device storage to keep your session and play offline.
+491|I have read and accept the terms and privacy policy
+492|Forgot your password?
+493|Play without an account
+494|Day 1 after the outbreak. You're alone in an abandoned plaza. Clear it, get firewood, light a campfire and build a fence to turn it into a safe zone. As the days go by, other survivors will call for help on the radio. Outside the city there are 6 × 6 km to explore.
+495|Move:
+496|drag with your left finger
+497|Look:
+498|drag with your right finger
+499|Shoot:

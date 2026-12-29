@@ -28,6 +28,7 @@ async function boot() {
 // recupera la sesión de este dispositivo (si el jugador ya había entrado)
 export async function initAccount() {
   ACC.mode = 'loading'; emit();
+  if (window.PORTAL_API?.ready) await Promise.race([window.PORTAL_API.ready, new Promise(r => setTimeout(r, 8000))]);
   try {
     if (!(await timeout(boot(), 15000))) throw 0;
     const u = await timeout(new Promise(res => { const off = F.onAuthStateChanged(auth, x => { off(); res(x); }); }), 15000);
@@ -119,9 +120,11 @@ export async function deleteAccount() {
 const who = () => ACC.mode === 'cloud' ? ACC.uid : 'guest';
 const lkey = name => `${GAME}:${name}:${who()}`;
 const docOf = name => F.doc(fs, 'users', ACC.uid, 'data', name);
-function lget(k) { try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
-function lset(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
-function ldel(k) { try { localStorage.removeItem(k); } catch (e) { } }
+// en CrazyGames la partida va al módulo de datos de su SDK (se liga a la cuenta de CrazyGames del jugador); si no, al navegador
+const store = () => { try { return window.PORTAL_API?.store?.() || localStorage; } catch (e) { return localStorage; } };
+function lget(k) { try { const s = store().getItem(k); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+function lset(k, v) { try { store().setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+function ldel(k) { try { store().removeItem(k); } catch (e) { } }
 // JSON con llaves ordenadas: la suma no depende del orden en que la base devuelva los campos
 function stable(v) { if (v === null || typeof v !== 'object') return JSON.stringify(v); if (Array.isArray(v)) return '[' + v.map(stable).join(',') + ']'; return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}'; }
 function checksum(rec) { const s = stable([rec.rev, rec.body]); let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); }

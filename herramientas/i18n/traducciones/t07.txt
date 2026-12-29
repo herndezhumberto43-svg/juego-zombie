@@ -1,0 +1,245 @@
+1750|Samples
+1751|Dr. Inés wants to study the infected soldiers.
+1752|Take the samples to the Bastion
+1753|Field hospital
+1754|The Bastion needs stretchers.
+1755|Collect scrap
+1756|Eyes in the sky
+1757|Bruno wants floodlights at three points in the city.
+1758|Place floodlight
+1759|Place the west floodlight
+1760|Place the south floodlight
+1761|Place the east floodlight
+1762|Sniper
+1763|Help Bruno guard the Bastion's entrance.
+1764|Kill zombies near the Bastion
+1765|Bruno's brother
+1766|Bruno's brother went to Central Station and never came back.
+1767|Reach Central Station
+1768|Clear the platforms
+1769|Search the backpack on the platform
+1770|Look for traces
+1771|It's his backpack. Inside, a photo of the two of them as kids and a note: "I went north, to the platform."
+1772|Night watch
+1773|Stand guard one night at the Bastion.
+1774|Wait for nightfall
+1775|Guard the Bastion
+1776|Dead battery
+1777|Chava needs a battery.
+1778|Get a battery
+1779|Take it to Chava
+1780|Grandpa's car
+1781|Chava wants to bring an old car back to life.
+1782|Collect screws
+1783|Collect copper
+1784|Take it to Chava
+1785|Armor plating
+1786|The Bastion's entrances need sheet metal armor.
+1787|Collect wire
+1788|Take it to the Bastion
+1789|Crazy race
+1790|Chava bet you can get from the Bastion to the Ring Road in under two minutes.
+1791|Drive to the west Ring Road!
+1792|Home cooking
+1793|Grandma Carmen wants to cook for everyone.
+1794|Grill the meat
+1795|Take it to Grandma Carmen
+1796|Rooftop garden
+1797|Grandma Carmen wants a garden.
+1798|The lost recipe
+1799|Grandma Carmen's recipe book was left in her apartment.
+1800|Take the recipe book
+1801|Find the apartment
+1802|Party
+1803|A meal for the whole Bastion.
+1804|Collect food
+1805|The ball
+1806|Nico left his ball in the schoolyard. Don't make noise.
+1807|Take the ball
+1808|Get the ball back without being seen
+1809|The park dog
+1810|A dog roams Central Park. Nico wants you to look after it.
+1811|Go to Central Park
+1812|Get a dog to go with you (shop or ranch)
+1813|Comics
+1814|Nico collects comics. There are some at the newsstands.
+1815|Take the comic
+1816|West stand
+1817|East stand
+1818|Park stand
+1819|Hide and seek
+1820|Nico hid and won't come back. Find him before dark.
+1821|Get Nico out of his hiding spot
+1822|Find Nico (the museum)
+1823|North map
+1824|Valeria marked places on her map.
+1825|Place 1
+1826|Place 2
+1827|Place 3
+1828|Place 4
+1829|Heights
+1830|Valeria wants to see the city from the top of Aurora Tower.
+1831|Climb to the top of a building
+1832|Safe route
+1833|Open a path through the sewer.
+1834|Go down into the sewer
+1835|Kill whatever is down there
+1836|The fall
+1837|Valeria got hurt at Plaza Luminosa.
+1838|Help Valeria
+1839|Reach Valeria
+1840|Static
+1841|The Professor wants old radios.
+1842|Search furniture in houses and offices
+1843|Talk to the Professor
+1844|The recorded message
+1845|There's a recorded tape at the airport.
+1846|Listen to the tape
+1847|Find the tape at the airport
+1848|It's a woman's voice: "I'm Dr. Salgado. If you hear this, seawater… the answer is in seawater."
+1849|Repeater
+1850|Build a repeater at the desert watchtower.
+1851|Install the repeater
+1852|Reach the watchtower
+1853|The last broadcast
+1854|Broadcast a warning to the whole city from Aurora Tower.
+1855|Broadcast the warning
+1856|Reach the tower
+1857|Hold out while it broadcasts
+1858|Build the cots so your people can sleep.
+1859|Build the cots
+1860|Reinforced fence
+1861|Put sheet metal on the fence.
+1862|Reinforce the fence with sheet metal
+1863|Failed expedition
+1864|One of your people didn't come back. They were seen near the west ranch.
+1865|Go to the west ranch
+1866|They have him surrounded
+1867|Help him up
+1868|Help him
+1869|Fight
+1870|Two of your people are fighting over food. Bring more.
+1871|Sickness
+1872|Half the shelter got sick.
+1873|Collect first aid kits
+1874|Take them to the plaza
+1875|Water leak
+1876|The water tank broke. Water is needed while it's fixed.
+1877|Take it to the plaza
+1878|Betrayal
+1879|Someone is passing information to the raiders. Follow the suspect to their meeting point.
+1880|Go to the west gas station
+1881|Read the hidden notes
+1882|Look for evidence
+1883|Unexpected visit
+1884|A group asks for shelter. Make sure nobody followed them.
+1885|Clear the area around the plaza
+1886|Home
+1887|Upgrade the shelter to the max.
+1888|Build everything at the workbench
+1889|Celebration
+1890|Hold out one more week with your people.
+1891|Survive 7 days
+1892|First contact
+1893|There are raiders near the camp. Get close without shooting.
+1894|Reach the abandoned camp without shooting
+1895|Toll
+1896|They charge you to cross the river bridge.
+1897|Reach the river bridge
+1898|Get them off the bridge
+1899|Ambush
+1900|You're ambushed on the highway. Escape in a car.
+1901|Get in a car
+1902|Escape to the military checkpoint
+1903|Hostage
+1904|They have Elena at the hunters' cabin.
+1905|Reach the hunters' cabin
+1906|Clear the cabin
+1907|Untie Elena
+1908|Free Elena
+1909|Sabotage
+1910|Drain the gas from their pickups without being seen.
+1911|Drain the tanks
+1912|Drain the tanks at the east gas station
+1913|The boss
+1914|Their boss is hiding at the east ranch.
+1915|Reach the east ranch
+1916|Take out his group
+1917|Take the boss's rifle
+1918|Take his rifle
+1919|Loot
+1920|Recover what they stole from three stashes.
+1921|Camp stash
+1922|Lake cabin stash
+1923|Hunters' cabin stash
+1924|Truce
+1925|Make a deal: food for ammo.
+1926|Collect 6 cans
+1927|Take them to the camp
+1928|Double game
+1929|A raider wants to join. Check what he says at the south gas station.
+1930|Check what he said
+1931|The war
+1932|They attack your shelter with everything.
+1933|Defend your shelter
+1934|Hunt rabbits.
+1936|Hunt and butcher rabbits
+1937|The big deer
+1938|Track deer in the forest.
+1940|Hunt and butcher deer
+1941|Loose cows
+1942|Ranch cows give lots of meat.
+1944|Get beef
+1945|Wild pigs
+1946|Some pigs are wrecking the cornfields.
+1948|Hunt pigs
+1949|Search the boats at the Bahía Serena pier.
+1950|Search the boats
+1951|Reach the pier
+1952|The lake cabin
+1953|Find out who was using the lake cabin.
+1954|Read the diary on the table
+1955|Reach the lake cabin
+1956|The diary belongs to a forest ranger: "Day 12. There's no one left. I'm going to the mountains, to the tower."
+1957|Climb the mountain tower and look over the forest.
+1959|Search the houses by the bay.
+1960|Reach Bahía Serena
+1961|Search furniture in the houses
+1962|Collect water at the beach palapa.
+1963|Fill the bottles
+1964|Reach the palapa
+1965|Chop lots of firewood in one day.
+1966|Chop trees
+1967|Cook
+1968|Grill meat several times.
+1969|Grill meat on a campfire
+1970|The mountains
+1971|Reach the highest point of the Sierra Norte.
+1972|Reach the mountain summit
+1973|Best friend
+1974|Get a dog to go with you.
+1975|Get a dog (shop)
+1976|Good boy
+1977|Go for a walk with your dog.
+1978|Have a dog with you
+1979|Take it to the farm
+1980|Nose
+1981|Your dog helps you find supplies.
+1982|Search places with your dog
+1983|Your dog got hurt. Get bandages.
+1984|Get first aid kits
+1985|Pack
+1986|A pack is roaming around the shelter. Protect your dog.
+1987|Hero
+1988|Fight alongside your dog.
+1989|Kill zombies with your dog
+1990|Green can
+1991|Find a can of Chispa Verde at the supermarket.
+1992|Take the Chispa Verde can
+1993|Search Las Fuentes Mall
+1994|The ad
+1995|There are Chispa Verde billboards on the Ring Road.
+1996|West billboard
+1997|Northwest billboard
+1998|North billboard
+1999|East billboard

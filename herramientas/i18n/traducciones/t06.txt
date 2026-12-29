@@ -1,0 +1,243 @@
+1500|North Base · meeting {}
+1501|Turn off
+1502|The helicopter reached the runway and didn't find you. It left. Call again on the radio at night.
+1503|You hear a helicopter in the distance! You lit the flare. Hold out: the zombies are coming toward the light and the noise.
+1504|It landed! Run to the helicopter and get on (USE).
+1505|Get on the helicopter
+1506|THE RESCUE
+1507|➜ Go to the airport runway (yellow marker)
+1508|Arriving in {}{} min ({})
+1509|They're arriving! Run to the runway
+1510|Get ready: ammo, first aid kits and a car
+1511|HOLD OUT
+1512|The helicopter arrives in {} s
+1513|Stay close to the flare
+1514|GET ON!
+1515|➜ Run to the helicopter and press USE
+1516|batteries
+1517|battery
+1518|electronic parts
+1519|electronic part
+1520|gas cans
+1521|gas can
+1522|Search the fridge
+1523|Search the kitchen drawers
+1524|Search the nightstand
+1525|Search the wardrobe
+1526|Take apart the TV
+1527|Search the bookcase
+1528|Search the medicine cabinet
+1529|Search the toolbox
+1530|Search the cash register
+1531|Search the shelves
+1532|Search the pharmacy shelves
+1533|Search the hardware store shelves
+1534|Search the drinks fridge
+1535|Search the desk
+1536|Take apart the computer
+1537|Search the filing cabinet
+1538|Search the boxes
+1539|Search the trunk
+1540|Search the police car
+1541|Search the ambulance
+1542|Search the military truck
+1543|Take apart the burned car
+1544|Search the body
+1545|Search the soldier
+1546|Search the trash can
+1547|Search the dumpster
+1548|Search the trash
+1549|Search the suitcase
+1550|Search the drum
+1551|Search the lockers
+1552|Search the military crates
+1553|Take apart the radios
+1554|Get gas from the pump
+1555|Search the tractor
+1556|Open the stash
+1557|Search the counter
+1558|You went down into the sewer. It smells like death… don't make noise.
+1559|You came out through a storm drain.
+1561|BEST VALUE
+1562|Starter pack
+1563|800 Vials + lumberjack outfit + 10 arrows. One time only.
+1564|Everyday clothes
+1565|The jacket where it all began.
+1566|Lumberjack
+1567|Plaid shirt, cap and gloves.
+1568|Farmer
+1569|Green plaid shirt and work pants.
+1570|Survivor
+1571|Worn clothes of someone who's been out for months.
+1572|Sporty
+1573|Red hoodie and sweatpants.
+1574|Student
+1575|Blue hoodie and backpack.
+1576|Biker
+1577|Black jacket and sunglasses.
+1578|Mechanic
+1579|Blue overalls and cap.
+1580|Cowboy
+1581|Denim shirt, brown boots and cap.
+1583|White coat and blue scrubs.
+1584|Police
+1585|Blue uniform, vest and cap.
+1586|Firefighter
+1587|Firefighter suit and red helmet.
+1588|Hazmat suit
+1589|Yellow suit, helmet, goggles and gloves.
+1590|Military
+1591|Olive green uniform, vest, helmet and backpack.
+1592|Cap
+1593|Goes over any outfit.
+1594|Sunglasses
+1595|Go with any outfit.
+1596|Helmet
+1597|Tactical helmet for any outfit.
+1598|Tactical vest
+1599|Vest over any outfit.
+1600|Revolver
+1601|Six hard-hitting shots. Uses pistol ammo.
+1602|Bow
+1603|Silent and quick to reload. Uses arrows. Comes with 10.
+1604|Crossbow
+1605|Barely makes noise and one headshot is enough. Uses arrows. Comes with 10.
+1606|Sniper rifle
+1607|Very accurate at long range, but very loud. 5 shots, uses rifle ammo.
+1608|Axe
+1609|Hits hard and chops trees in half the time.
+1610|Nail bat
+1611|Fast melee hits.
+1612|10 arrows
+1613|For the bow and the crossbow.
+1614|Telescopic sight
+1615|For the rifle and the sniper: zooms in more and is more accurate when aiming.
+1616|Silencer
+1617|For the pistol: almost no noise or muzzle flash.
+1618|Original paint
+1619|Your weapons as they come.
+1620|Camo paint
+1621|Military green for all your weapons.
+1622|Matte black paint
+1623|All your weapons in black.
+1624|Desert paint
+1625|Sand color for all your weapons.
+1626|Chrome paint
+1627|Shiny metal for all your weapons.
+1628|Dog companion
+1629|Follows you, barks when infected are near and bites those who get close. It doesn't die: if it gets hurt, it recovers.
+1630|Breed: mutt
+1631|Your trusty dog, loyal and brave.
+1632|Breed: German shepherd
+1633|Big, with pointy ears.
+1634|Breed: husky
+1635|Gray and white, with a fluffy tail.
+1636|Breed: xoloitzcuintle
+1637|The Mexican dog: slim, dark and hairless.
+1638|Dog vest
+1639|Bites harder and doesn't get knocked back.
+1640|Trained nose
+1641|Marks nearby unsearched places on your minimap.
+1642|Saddlebags
+1643|The dog carries things for you: +20 backpack space.
+1644|Vegetables grow in the plaza: one meal every 8 hours (up to 4).
+1645|Big water tank
+1646|Collects twice the water and holds up to 10 bottles. If you don't have a tank, it includes one.
+1647|Flags
+1648|Colorful flags around the plaza.
+1649|Lounge by the campfire
+1650|Armchairs and a table to rest.
+1651|String lights
+1652|Strings of little bulbs that light up at night.
+1653|Red paint
+1654|Paints the car you're in (or the last one you drove).
+1655|Military green paint
+1656|Blue paint
+1657|Gas can
+1658|Fills half the tank of the car you're in (or the last one you drove).
+1659|Engine kit
+1660|Makes the engine good as new.
+1661|Medium backpack
+1662|More space: carry 55 instead of 30. Can also be crafted at the workbench.
+1663|Large backpack
+1664|Carry 85.
+1665|Second chance
+1666|If you die, you get up right there without losing your backpack.
+1667|Repair kit
+1668|Makes a weapon good as new. Can also be crafted at the workbench.
+1669|Powerful flashlight
+1670|Lights twice as far and wider at night.
+1671|Double experience
+1672|Your skills level up twice as fast for one game day.
+1673|Treasure map
+1674|Marks a stash full of stuff on the map, far from here.
+1675|Ammo box
+1676|Bullets for every weapon you have.
+1677|3 first aid kits
+1678|To heal when you need it most.
+1679|Pantry
+1680|5 cans and 5 bottles of water.
+1681|Materials
+1682|Scrap, screws, tape, wire, copper and cloth for building.
+1683|Vials
+1684|Clothes
+1685|Weapons
+1686|Dog
+1688|Cars
+1689|Comfort
+1690|Supplies
+1691|Log in every day
+1692|50, and +10 for each day in a row (up to 120)
+1693|Rescue a survivor
+1694|Hold off a horde in the safe zone
+1695|Every 25 zombies killed
+1696|You need the dog
+1697|You need the crossbow
+1698|Welcome gift
+1699|Daily gift · {} days in a row
+1700|Daily gift
+1701|You rescued a survivor
+1702|You held off the horde
+1703|{} zombies killed
+1704|You're missing something
+1705|Selected
+1706|Equipped
+1707|Select
+1708|Equip
+1709|Unequip
+1710|You already have it
+1711|You already have the large one
+1712|· you have {}
+1713|You need {}{} more
+1715|Antidote vials
+1716|HOW TO EARN VIALS
+1717|PACKS
+1718|ONE TIME
+1720|Packs will be available to buy very soon. For now everything is earned by playing, and nothing in the shop is random: you always know what you get.
+1722|Buy?
+1723|You bought: {}
+1725|Lost goods
+1726|Don Aurelio lost his delivery van on an overrun avenue.
+1727|Clear the avenue
+1728|Take the boxes out of the van
+1729|Recover the goods
+1730|Fair price
+1731|Don Aurelio needs 10 cans to trade with other groups.
+1732|Take them to the Bastion
+1733|The competition
+1734|Some raiders are price-gouging people at La Canasta Supermarket.
+1735|Go to La Canasta Supermarket
+1736|Drive out the ones there
+1737|The big deal
+1738|Take Don Aurelio's goods to Plaza de la Aurora before the horde gathers.
+1739|Load the goods cart
+1740|Load the goods at the Bastion
+1741|Take it to Plaza de la Aurora
+1742|Bandages
+1743|Dr. Inés ran out of bandages.
+1744|Collect cloth
+1745|Take it to the Bastion
+1746|Wounded on the avenue
+1747|A survivor is bleeding out in the street. Get there before it's too late.
+1748|Bandage the wounded
+1749|Reach the wounded

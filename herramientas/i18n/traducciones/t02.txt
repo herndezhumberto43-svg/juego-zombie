@@ -1,0 +1,226 @@
+500|hold the red button
+501|Head:
+502|1 or 2 shots; to the body, many more
+503|USE:
+504|pick up, talk, chop, build
+505|Firewood:
+506|walk up to a tree and chop it
+507|Radio:
+508|the yellow marker is someone asking for help
+509|Raiders:
+510|they're armed; crouch and find cover
+511|Map:
+512|tap the minimap
+513|Rain:
+514|the infected get agitated… or stand still
+515|Stealth:
+516|crouching or prone, they notice you less
+517|Military base:
+518|its zombies are tougher and faster
+519|Weapons:
+520|tap the ammo counter to switch
+521|Shotgun:
+522|look for it at police checkpoints
+523|CONTINUE
+524|PLAY
+525|SETTINGS
+526|Backpack
+527|Skills
+528|Open the shop
+529|SHOP
+530|MISSIONS
+531|SAVE AND QUIT
+532|Missions
+533|STORY
+534|SIDE
+535|BACK
+536|Ramírez · pilot
+537|Skip ›
+538|NORTH BASE · THE END
+539|You were
+540|rescued
+541|KEEP EXPLORING
+542|GO TO MAIN MENU
+543|You
+544|died
+545|WAKE UP AT THE SHELTER
+546|Settings
+547|Close
+548|ACCOUNT
+549|Save now
+550|Create account or log in
+551|So your game isn't lost even if you delete the app
+552|Log out
+553|Your game is saved to your account
+554|GAME
+555|Volume
+556|Camera sensitivity
+557|Graphics quality
+558|LOW
+559|MEDIUM
+560|HIGH
+561|City textures change the next time you open the game.
+562|Vibrate when taking damage
+563|Vibration
+564|SAVE GAME
+565|Restore the backup copy
+566|New game
+567|Your current game is kept as a backup
+568|PRIVACY
+569|We store your email, player name, progress and settings in Firebase (Google), in a space only you can read. Your password is never stored as is: Google protects it with a hash. It isn't sold or shared.
+570|Delete my saves
+571|Delete my account completely
+572|TESTING
+573|To check what's new. Tap a button and the game takes you there.
+574|© 2026 Último Refugio · All rights reserved
+575|Shop
+576|CANCEL
+577|OK
+585|Couldn't load:
+586|Building the city…
+587|Building the countryside, the forest and the mountains…
+588|{} reached level {}. {}.
+589|PISTOL
+590|pistol ammo
+592|rifle ammo
+593|SHOTGUN
+594|CROSSBOW
+595|REVOLVER
+596|SNIPER
+597|BOW
+599|AXE
+600|BAT
+602|can of food
+603|bottle of water
+604|ammo box
+605|You harvested {} {} from the garden.
+606|You made a first aid kit.
+607|You made a repair kit. Use it from the pause menu.
+608|You sewed a medium backpack: now you carry 55.
+609|You crafted {} {}.
+610|You took {} {} of water from the tank.
+611|It started raining. The infected sound agitated…
+612|It started raining. The infected froze in place… move without making noise.
+613|It stopped raining
+614|RAIN · AGITATED
+615|RAIN · STILL
+616|HEALTH
+617|HUNGER
+618|THIRST
+619|ENERGY
+620|BACKPACK
+622|PILE {}
+623|WOOD {}/{}
+624|RELOADING…
+625|KILLS
+626|You have no food
+627|You don't have
+628|You're not hungry
+629|Eating grilled meat
+630|You ate grilled meat +50 hunger
+631|Eating
+632|You ate a can +40 hunger
+633|You're not thirsty
+634|Drinking water
+635|You drank water +45 thirst
+636|Bandaging
+637|You bandaged up +50 health
+641|USE ·
+649|WASD move · Mouse look · Left click shoot/hit · Right click aim · Wheel or Q switch weapon · Shift run · Space jump · C crouch · Z prone · E use · R reload · M map · 1 2 3 eat, drink, heal · Esc pause
+650|Left stick move · Right stick look · RT shoot · LT aim · A jump · B crouch · X use · Y switch weapon · RB reload · LB/L3 run · R3 prone · D-pad: ↑ first aid ← food → water ↓ prone · View map · Menu pause · In the car: RT accelerates, LT brakes
+651|No room to stand up
+654|No {}
+655|Your {} is broken. Repair it with a repair kit (in the pause menu).
+656|a horse
+657|a fox
+658|: walk up and butcher it with USE
+659|You hunted {}{}
+660|Your {} is very worn. Repair it soon with a kit.
+661|Your {} broke!
+662|This is your only weapon. Find more in the world.
+663|You already had {}: it's like new now.
+664|You already had {}: +{} {}
+665|{}! Tap the ammo counter (or Q) to switch weapons.
+666|Get out
+667|Pick up your backpack
+668|Pick up
+669|Repair the engine of {} (1 tool, 2 scrap)
+670|Refuel {} (at {}%, you carry {})
+671|· gas: back · repair: front
+672|· to refuel go to the back
+673|· to repair go to the hood
+674|· broken down
+675|· damaged
+676|Get in {} · gas {}%{}{}
+677|the horse
+678|the fox
+679|Butcher {}
+680|Grill meat ({} raw)
+681|Draw water from the well and drink
+682|Drink water
+683|Your backpack is full. Go back to the plaza to store what you carry in the storeroom.
+684|You picked up meat (counts as food)
+685|You picked up
+686|You recovered your backpack with everything you had.
+687|Joystick: up accelerates, down brakes or reverses, sideways turns. JUMP honks the horn (attracts zombies). USE to get out. The engine makes noise.
+688|No room to get out
+689|Refueling
+690|gas can
+691|You poured in {} {} of gas: now at {}%.
+692|Repairing the engine
+693|You repaired the engine. It starts now.
+694|Not everything fit in the backpack: go back to the plaza to store it.
+695|You got {} {} of raw meat{}. Grill it on a campfire before eating it.
+696|Grilling meat
+697|You grilled {} {} of meat. Eat it with the food button.
+698|You drank water +35 thirst
+699|a can
+700|{} bottles of water
+701|{} first aid kits
+702|a first aid kit
+703|ammo
+704|You found:
+705|Didn't fit in the backpack:
+706|. Go back to the plaza to store it.
+707|There was nothing useful.
+708|Cans
+709|First aid kits
+710|Repair kits
+711|Raw meat
+712|Grilled meat
+713|Repair
+714|· {} second{} chance{}
+715|you have {} {} repair
+716|make kits at the shelter workshop or buy them
+717|{}/{} carried{}
+718|WEAPONS
+719|What you carry has weight: when you reach the shelter it's stored automatically in the storeroom. If you die, the backpack stays where you fell (blue marker on the map).
+720|Search drawers, wardrobes, fridges, desks, car trunks, bodies and trash: hold USE for a few seconds. Copper comes from cables, motors and appliances (needed for the radio).
+722|{} is like new.
+723|Raiders killed you.
+724|You fell from too high.
+725|A pack of dogs tore you apart.
+726|The infected got you.
+727|You slept until 7 AM. You recovered your energy.
+728|day
+729|days
+730|You survived {} {} and killed {} {}.
+731|the person
+732|the {} people
+733|The helicopter flew over the plaza and picked up {} from your shelter. Nobody was left behind.
+734|You left alone. The plaza stays empty, with the campfire out.
+735|North Base has walls, water and people. For the first time in a long time, you sleep without fear.
+736|You can keep exploring the world.
+737|{} You reached day {}, {}:00, and killed {} {}.
+738|If you wake up at the shelter, what you had in your backpack stays here. You can come back for it.
+739|Your backpack was empty: you lose nothing.
+740|SECOND CHANCE
+741|({} left)
+742|· 300 Vials
+743|You got up. You have a few seconds to escape.
+744|Other survivors brought you to the shelter. Your backpack stayed where you fell: it's marked on the map.
+745|Other survivors brought you to the shelter.
+746|This plaza can be your shelter. Clear it: kill the zombies and remove the debris.
+747|Day {}. You continue where you left off.
+748|CONTINUE · DAY {}
+749|Your game saves to your account automatically: even if you delete the app or switch devices, it stays intact.

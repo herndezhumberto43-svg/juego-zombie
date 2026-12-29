@@ -1,7 +1,8 @@
 // Versión del juego y novedades que ven los jugadores al entrar después de una actualización.
 // Al publicar cambios: sube VERSION y escribe las novedades (cortas, en lenguaje sencillo).
-export const VERSION = '2.16.0';
+export const VERSION = '2.17.0';
 export const NOTES = [
+  'El juego ya está en inglés: se escoge solo según el idioma de tu dispositivo, y lo puedes cambiar en Ajustes › Idioma.',
   'Brincar como una persona: parado te agachas un instante para tomar impulso; corriendo despegas con la zancada y llegas más lejos.',
   'En el aire ya no das pasos: las piernas quedan en el salto y al caer doblas las rodillas (más si la caída es alta). En el aire casi no puedes cambiar de dirección.',
   'Caminar y correr como una persona: el talón pisa primero, el pie rueda y la punta empuja; la rodilla se dobla al pasar la pierna y la cadera sube y baja con cada paso.',

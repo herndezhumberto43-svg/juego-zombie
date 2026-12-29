@@ -1,0 +1,133 @@
+2254|24H STORE
+2255|MINI MART
+2262|Climb to the rooftop
+2263|You're on the rooftop. From here you can see far and the infected can't reach you.
+2264|Climb down through the hatch
+2265|You went down to the first floor
+K:{} botiquín|{} first aid kit
+K:{} botiquines|{} first aid kits
+K:{} lata|{} can
+K:{} latas|{} cans
+K:· {} segunda oportunidad|· {} second chance
+K:· {} segundas oportunidades|· {} second chances
+K:Te falta {}|You need {} more
+K:Te faltan {}|You need {} more
+K:{} de leña|{} firewood
+K:1 lata|1 can
+K:1 botella de agua|1 bottle of water
+K:{} botellas de agua|{} bottles of water
+K:{} balas|{} bullets
+K:{} flechas|{} arrows
+K:Viales|Vials
+K:{} Viales|{} Vials
+K:chatarra|scrap
+K:tornillos|screws
+K:cinta|tape
+K:alambre|wire
+K:cobre|copper
+K:tela|cloth
+K:metal|metal
+K:herramientas|tools
+K:herramienta|tool
+K:gasolina|gas
+K:leña|firewood
+K:semillas|seeds
+K:lámina|sheet metal
+K:balas|bullets
+K:flechas|arrows
+K:carne|meat
+K:agua|water
+K:comida|food
+K:latas|cans
+K:lata|can
+K:Sangre|Blood
+K:comerciante|trader
+K:cocinera|cook
+K:exploradora|scout
+K:radioaficionado|radio operator
+K:exmilitar|ex-military
+K:carpintero|carpenter
+K:agricultora|farmer
+K:exbombera|ex-firefighter
+K:nada|nothing
+K:herido|hurt
+K:animado|in good spirits
+K:tranquilo|calm
+K:desanimado|down
+K:norte|north
+K:sur|south
+K:este|east
+K:oeste|west
+K:botiquines|first aid kits
+K:botiquín|first aid kit
+K:botella|bottle
+K:botellas|bottles
+K:comidas|meals
+K:venado|deer
+K:vaca|cow
+K:cerdo|pig
+K:perro|dog
+K:conejo|rabbit
+K:gallina|chicken
+K:cuervo|crow
+K:criollo|mutt
+K:pastor|shepherd
+K:miniatura|miniature
+K:cartuchos|shells
+K:virotes|bolts
+K:escopeta|shotgun
+K:bidones|gas cans
+K:piel|hide
+K:pieles|hides
+K:pieza|part
+K:piezas|parts
+K:tornillo|screw
+K:sobreviviente|survivor
+K:sobrevivientes|survivors
+K:jugador|player
+K:{} de chatarra|{} scrap
+K:{} de cobre|{} copper
+K:{} de cinta|{} tape
+K:{} de alambre|{} wire
+K:{} de tela|{} cloth
+K:{} tornillos|{} screws
+K:{} tornillo|{} screw
+K:{} herramientas|{} tools
+K:{} herramienta|{} tool
+K:{} baterías|{} batteries
+K:{} batería|{} battery
+K:{} piezas electrónicas|{} electronic parts
+K:{} pieza electrónica|{} electronic part
+K:{} bidones de gasolina|{} gas cans
+K:{} bidón de gasolina|{} gas can
+K:{} pieles|{} hides
+K:{} piel|{} hide
+K:{} botellas|{} bottles
+K:{} botella|{} bottle
+K:{} cartuchos|{} shells
+K:{} virotes|{} bolts
+K:{} balas de pistola|{} pistol bullets
+K:{} balas de rifle|{} rifle bullets
+K:pistola|pistol
+K:ballesta|crossbow
+K:revólver|revolver
+K:arco|bow
+K:hacha|axe
+K:bate|bat
+K:francotirador|sniper
+K:◻ Elimina a los zombies de la plaza ({})|◻ Kill the zombies in the plaza ({})
+K:☑ Elimina a los zombies de la plaza|☑ Kill the zombies in the plaza
+K:☑ Retira los escombros ({}/6)|☑ Clear the debris ({}/6)
+K:◻ Retira los escombros ({}/6)|◻ Clear the debris ({}/6)
+K:Obtuviste {} pieza de carne cruda. Ásala en una fogata antes de comerla.|You got {} piece of raw meat. Grill it on a campfire before eating it.
+K:Obtuviste {} piezas de carne cruda. Ásala en una fogata antes de comerla.|You got {} pieces of raw meat. Grill it on a campfire before eating it.
+K:Obtuviste {} pieza de carne cruda y {} piel. Ásala en una fogata antes de comerla.|You got {} piece of raw meat and {} hide. Grill it on a campfire before eating it.
+K:Obtuviste {} piezas de carne cruda y {} pieles. Ásala en una fogata antes de comerla.|You got {} pieces of raw meat and {} hides. Grill it on a campfire before eating it.
+K:Obtuviste {} piezas de carne cruda y {} piel. Ásala en una fogata antes de comerla.|You got {} pieces of raw meat and {} hide. Grill it on a campfire before eating it.
+K:{}/{} encima|{}/{} carried
+K:{} segunda oportunidad|{} second chance
+K:{} segundas oportunidades|{} second chances
+K:tienes {} kit de reparación|you have {} repair kit
+K:tienes {} kits de reparación|you have {} repair kits
+K:Idioma|Language
+K:El juego ya está en inglés: se escoge solo según el idioma de tu dispositivo, y lo puedes cambiar en Ajustes › Idioma.|The game is now in English: it's picked automatically from your device's language, and you can change it in Settings › Language.

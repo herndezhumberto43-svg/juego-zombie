@@ -108,6 +108,8 @@ export async function signIn(accP, force = false) {
   await accP;
   let prefs = await ACCT.loadPrefs();
   if (!force && prefs.terms >= ACCT.TERMS_V && (ACC.mode === 'cloud' || prefs.guest)) return prefs;
+  // en portales de juegos (CrazyGames) no hay cuentas propias ni pantalla de registro: se juega directo y se guarda en el navegador
+  if (window.PORTAL) { prefs.guest = true; prefs.terms = ACCT.TERMS_V; ACCT.savePrefs(prefs); return prefs; }
   show(scr, true); load.classList.add('hide2'); form.classList.remove('hide2');
   const name = $('inName'), mail = $('inMail'), pass = $('inPass'), err = $('accErr'), go = $('bAccGo'), ok = $('accOk');
   const tabs = form.querySelectorAll('.tabs [data-m]');

@@ -1,0 +1,231 @@
+750|Not logged in: your game is only saved on this device.
+751|MAX LEVEL
+752|LEVEL
+753|You bought: {}.
+754|Your weapons now have {}.
+755|Breed:
+756|Your dog is now {}.
+757|{}! It's in your hands. Tap the ammo counter to switch weapons.
+758|+10 arrows
+759|Scope mounted: aim with the rifle or sniper to see closer.
+760|Silencer on the pistol: it barely makes noise.
+761|Your dog is with you now: it follows you and warns you when infected are near.
+762|Your dog wears a vest: it bites harder.
+763|Your dog sniffs around: green dots on the minimap are places not yet searched.
+764|Your dog carries saddlebags: +20 space.
+765|Done: {} in the plaza.
+766|Drive a car first: this is for the car you're in or the last one you drove. You weren't charged.
+767|You painted {}.
+768|You refueled {}: now at {}%.
+769|The engine of {} is like new.
+770|New backpack: now you carry {}.
+771|second chance
+772|second chances
+773|You have {} {}. If you die, tap it to get up right there.
+774|Repair kit: use it in the pause menu, next to your weapons.
+775|Powerful flashlight: at night it lights twice as far.
+776|Double experience for one game day.
+777|I couldn't find a place to hide it. You weren't charged.
+778|Treasure map: the stash is marked with an orange X on the minimap and the map.
+779|Ammo box: bullets for
+780|+3 first aid kits (in the shelter storeroom, ready to use)
+781|+5 cans and +5 bottles of water
+782|Materials: scrap, screws, tape, wire, copper and cloth.
+784|Start a new game?
+785|The game you have open will close and you'll start again from day 1, alone in the plaza.
+786|Your saved game will close and you'll start again from day 1, alone in the plaza.
+787|We'll keep a backup of this game: you can restore it in Settings › Save game.
+788|START OVER
+789|Restore the backup copy?
+790|The current game will be replaced by the backup copy.
+791|RESTORE
+792|We'll save your game and open the account screen. If your account has no game, you can move this device's game to it.
+793|Log out?
+794|this player
+795|Your game stays saved in {}'s account. This device will be logged out so someone else can log in.
+796|LOG OUT
+797|Delete your account completely?
+798|Your account, player name, saves and settings will be deleted, on the server and on this device. This can't be undone.
+799|DELETE MY ACCOUNT
+800|Couldn't delete the account
+801|GOT IT
+802|Delete all your game data?
+803|Your game, backup copy and settings will be deleted, in your account and on this device. This can't be undone.
+804|DELETE EVERYTHING
+809|Story: {} of {} missions completed
+810|CHAPTER {} · {}
+811|Side: {} of {} · play one at a time, alongside the story
+812|DROP
+813|{} · unlocks in chapter {}
+814|{} · after «{}»
+815|You dropped the side mission
+816|SAVING…
+818|There's a game without an account on this device
+819|Do you want to move it to your account? That way it stays saved even if you delete the app.
+820|MOVE IT TO MY ACCOUNT
+821|NO, THANKS
+824|There's a new app
+825|The app changed its security signature. Download the new one, uninstall this one and then install the new one. Your game is saved in your account: log in with your email and it comes back.
+826|DOWNLOAD
+827|LATER
+828|What's new · version {}
+829|This changed in the game:
+830|LET'S PLAY!
+831|WORLD MAP
+832|CITY MAP
+839|worst {}
+840|Draws {} · Tris {}k
+842|JS memory {} · Video ~{} MB
+843|{}, {} · quality {}
+844|You stopped what you were doing
+845|You're exhausted
+846|You can't go any farther: the map ends here
+848|HORN
+849|BROKEN DOWN
+850|ENGINE
+851|You died of thirst.
+852|You starved to death.
+853|You're thirsty
+854|You're very thirsty: drink water soon
+855|You're dehydrated: you're losing strength and health
+856|You're hungry
+857|You're very hungry: eat something soon
+858|You're starving: you're losing strength and health
+859|ABANDONED PLAZA
+860|You stored what you carried ({}) in the shelter storeroom.
+862|DAY {}
+863|First enter your game, then open the testing menu.
+864|I couldn't find that place on this map.
+865|I couldn't find that place nearby.
+866|I couldn't find that animal nearby: walk around the countryside a bit.
+867|SHOP (VERSION 2.5)
+868|Die here (test the backpack)
+869|Menu test.
+870|Give me 2 repair kits
+871|+2 kits
+872|Wear my weapon down to 15%
+873|{} at 15%
+874|Fill the backpack with scrap
+875|{} scrap fit
+876|Give me 3000 Vials
+877|+3000 Vials to test the shop
+878|Enter your game first
+879|Skip a day (resources respawn)
+880|A day passed. {} things respawned far from you.
+881|NEW PLACES (VERSION 1.4)
+882|Traffic jam at the exit
+883|The east exit: crooked, crossways cars with open doors.
+884|Crash with overturned car
+885|Crash: glass on the ground and an overturned car.
+886|Car against a pole
+887|The pole is bent and the cables hang.
+888|Barricade (bus or truck)
+889|Barricade across the street.
+890|Burned car
+891|Car up on the sidewalk
+892|Checkpoint with military truck
+893|Abandoned checkpoint.
+894|No checkpoint
+895|Country highway
+896|Highway to the east: abandoned cars and crashes on the shoulders.
+897|Edge of the city (hills and grass)
+898|Leaving the city: hills, scattered trees and tall grass.
+899|Safe zone truck
+900|The military truck with the new model.
+901|SEARCHING THINGS (VERSION 1.5)
+902|House: fridge, drawers, nightstand, wardrobe, TV
+903|You're next to the fridge. Hold USE to search; also try drawers, nightstand, wardrobe, TV and medicine cabinet.
+904|Hardware store (copper, wire, screws)
+905|Hardware store: search the shelves.
+906|Pharmacy
+907|Pharmacy: search the shelves.
+908|Office: desks and computers
+909|Office: take apart computers (copper and electronic parts).
+910|Dumpster
+911|Dumpster in an alley.
+912|Car trunk
+913|Stand behind the car and hold USE.
+914|Police car
+915|Police car: usually has ammo.
+916|Body to search
+917|A body in front of you: hold USE to search it.
+918|Military base: command post radios
+919|Go in through the door and take apart the radios (lots of copper).
+920|See my backpack
+921|ENDING (VERSION 2.0)
+922|Build the radio and set the meeting (in 30 game minutes)
+923|Meeting at the airport runway in 30 game minutes.
+924|Go to the airport runway
+925|This is the meeting point. Wait near here.
+926|Bring the helicopter now (10 s)
+927|The helicopter lands in 10 seconds next to the flare.
+928|BUILD (VERSION 1.9)
+929|Go to the workbench
+930|Press USE next to the table to build and craft.
+931|Give me extra materials
+932|I gave you 12 of each material.
+933|Make it night (to test lights and cots)
+934|DRIVING (VERSION 1.8)
+935|Safe zone pickup
+936|The pickup isn't there
+937|Stand next to the pickup and press USE to drive it.
+938|Car with gas in the city
+939|There isn't one
+940|{} with {}% gas.
+941|Give me 4 gas, 2 tools and 4 scrap
+942|Done: now you can refuel and repair engines.
+943|COUNTRYSIDE AND ANIMALS (VERSION 1.6)
+944|Ranch (cows, chickens, pigs, house)
+945|No ranches
+946|Ranch: go into the house, search everything, visit the corral and the henhouse. You arrived by the dirt road.
+947|Deer in the forest
+948|Deer: crouch and approach slowly. If you scare them, they run.
+949|Pack of dogs
+950|Pack: some attack you. Shoot them or get away.
+951|Rabbits
+952|Rabbits in the pasture.
+953|Crows in a field
+954|Crows: if you get close, they fly away.
+955|Highway gas station
+956|Gas station: pumps (gas), store to go in and search, and dumpster.
+957|Give me raw meat and a campfire
+958|+3 raw meat and a campfire in front: walk up and use "Grill meat".
+959|COUNTRY HOUSES (VERSION 2.2)
+960|Cabin (you can go in)
+961|Cabin: climb the porch steps and go in. Search the bed, wardrobe, kitchen and shelf.
+962|Farm (house and barn)
+963|Farm: go into the house (porch) and into the barn through the big door.
+964|Mission: skip current
+965|Mission skipped
+966|Mission: go to next step
+967|Next step
+968|Ending: wait for the helicopter
+969|Stay by the marker: in a few seconds the flare lights, the music starts and the horde arrives.
+970|Ending: helicopter scene
+971|Final scene
+972|Camp
+973|Camp: search the backpacks by the tents, the cooler and the table.
+974|Tower: stand at the foot of the ladder and press USE to climb.
+975|OTHER PLACES
+976|Building with stairs
+977|Go in through the door: stairs to the first floor and hatch to the rooftop.
+978|No building
+979|Airport
+980|Military base
+981|PACK 3 (VERSION 2.9)
+982|Nueva Aurora (downtown)
+983|Avenue 6 toward the financial district.
+984|Aurora Tower
+985|The tallest in the city.
+986|Central Park
+987|The Fountain of the Three Rivers, The Horseman and the pond.
+988|The Bastion (survivors)
+989|Talk to Don Aurelio, Dr. Inés, Bruno, Chava, Grandma Carmen, Nico, Valeria and the Professor.
+990|Cathedral
+991|Go in through the big door. Inside, the zombies don't follow you.
+992|Central Station
+993|The great hall.
+995|The giant billboards of Gran Vía.
+997|The Lady of the Dawn.
+998|Storm drain (sewer)
+999|Stand on the storm drain and go down.
