@@ -131,3 +131,16 @@ K:tienes {} kit de reparación|you have {} repair kit
 K:tienes {} kits de reparación|you have {} repair kits
 K:Idioma|Language
 K:El juego ya está en inglés: se escoge solo según el idioma de tu dispositivo, y lo puedes cambiar en Ajustes › Idioma.|The game is now in English: it's picked automatically from your device's language, and you can change it in Settings › Language.
+K:CRÉDITOS|CREDITS
+K:Juego.|Game.
+K:Código, mundo, misiones, personajes del refugio y sonidos de infectados y del perro (hechos por código): Último Refugio.|Code, world, missions, shelter characters, and infected and dog sounds (made with code): Último Refugio.
+K:Motor 3D.|3D engine.
+K:three.js (licencia MIT).|three.js (MIT license).
+K:Soldado y Michelle.|Soldier and Michelle.
+K:Personajes de Mixamo (Adobe).|Characters from Mixamo (Adobe).
+K:Avatar.|Avatar.
+K:Caballo, cigüeña, loro y flamenco.|Horse, stork, parrot and flamingo.
+K:Modelos de Mirada para el proyecto ROME (ro.me), de los ejemplos de three.js.|Models by Mirada for the ROME project (ro.me), from the three.js examples.
+K:Zorro.|Fox.
+K:PixelMannequin, adaptado por @tomkranis (glTF Sample Models), licencia CC BY 4.0.|PixelMannequin, adapted by @tomkranis (glTF Sample Models), CC BY 4.0 license.
+K:Sonidos nuevos de infectados y del perro, hechos por código, y créditos del juego en Ajustes.|New infected and dog sounds, made with code, and game credits in Settings.
