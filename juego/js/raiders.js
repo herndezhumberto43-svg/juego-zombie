@@ -7,6 +7,7 @@ import { applyPose } from './colony.js';
 import { collide, rayBoxes, pointBlocked, R, clamp } from './util.js';
 import { SAFE } from './world.js';
 import * as T from './terrain.js';
+import { floorOff } from './floor.js';
 import * as A from './audio.js';
 
 let scene, api; const rnd = Math.random;
@@ -37,7 +38,7 @@ function spawnGroup(pp) {
     for (let i = 0; i < n; i++) {
       const x = cx + R(-4, 4), z = cz + R(-4, 4); if (pointBlocked(x, T.walkHeight(x, z) + 1, z)) continue;
       const h = makeHuman(LOOKS[Math.floor(rnd() * LOOKS.length)]); const gun = gunG.clone(); scene.add(gun);
-      h.obj.position.set(x, T.walkHeight(x, z), z);
+      h.obj.position.set(x, T.walkHeight(x, z) + floorOff(x, z, T.walkHeight(x, z)), z);
       raiders.push({ ...h, gun, hp: 100, alive: true, dead: 0, state: 'patrol', ry: rnd() * 6, cx, cz, wp: null, t: rnd() * 5, cd: R(.6, 1.4), burst: 0, burstT: 0, sp: 0, seen: 0, strafe: rnd() < .5 ? 1 : -1, stuck: 0, last: new THREE.Vector3(x, 0, z), lost: 0 });
     }
     return true;
@@ -151,7 +152,7 @@ export function updateRaiders(dt, ctx) {
     const v = r.sp, wRun = clamp((v - 2.4) / 1.4, 0, 1), wWalk = clamp(v / 1.1, 0, 1) * (1 - wRun);
     r.acts.Idle.setEffectiveWeight(1 - wWalk - wRun); r.acts.Walk.setEffectiveWeight(wWalk); r.acts.Run.setEffectiveWeight(wRun);
     r.acts.Walk.timeScale = Math.max(.6, v / 1.45); r.acts.Run.timeScale = Math.max(.7, v / 5);
-    r.obj.rotation.y = r.ry; p.y = T.walkHeight(p.x, p.z);
+    r.obj.rotation.y = r.ry; p.y = T.walkHeight(p.x, p.z); p.y += floorOff(p.x, p.z, p.y);
     const cdR = ctx.camDist(p), near = cdR < 110; r.animAcc = (r.animAcc || 0) + dt;
     if (near || r.animAcc >= (cdR < 200 ? .1 : .25)) { r.mixer.update(r.animAcc); r.animAcc = 0; }
     r.obj.updateMatrixWorld(true);

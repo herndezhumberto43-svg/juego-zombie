@@ -6,6 +6,7 @@ import { disposeHuman } from './human.js';
 import { makeHuman, spawnZombie, validSpawn, zombies, noise, damage, HOOKS } from './zombies.js';
 import { collide, pointBlocked, nearestTree, TREES, R, clamp, damp, rayBoxes } from './util.js';
 import * as T from './terrain.js';
+import { floorOff } from './floor.js';
 import * as A from './audio.js';
 
 let scene, api;
@@ -520,7 +521,7 @@ function guardShoot(s, dt) {
 // ---------------------------------------------------------------- sobrevivientes
 function makeSurvivor(def, x, z) {
   const h = makeHuman(def); const s = { def, ...h, state: 'pending', task: null, mode: 'idle', ry: 0, tent: -1, sp: 0, t: rnd() * 10, tool: makeTool(def.job === 'wood' ? 'axe' : def.job === 'guard' ? 'rifle' : 'hammer'), stuck: 0, last: new THREE.Vector3() };
-  s.obj.position.set(x, T.walkHeight(x, z), z); s.obj.rotation.y = s.ry = rnd() * 6; s.last.copy(s.obj.position);
+  s.obj.position.set(x, T.walkHeight(x, z) + floorOff(x, z, T.walkHeight(x, z)), z); s.obj.rotation.y = s.ry = rnd() * 6; s.last.copy(s.obj.position);
   S.push(s); return s;
 }
 function findHelpSpot() {
@@ -669,7 +670,7 @@ function updateSurvivor(s, dt, ctx) {
   s.animAcc = (s.animAcc || 0) + dt;
   if (s.obj.visible) { const cd = ctx.camDist(p); if (cd < 90 || s.animAcc >= (cd < 160 ? .1 : .25)) { s.mixer.update(s.animAcc); s.animAcc = 0; } }
   s.obj.rotation.y = s.ry;
-  const g = T.walkHeight(p.x, p.z); p.y = g;
+  let g = T.walkHeight(p.x, p.z); g += floorOff(p.x, p.z, g); p.y = g;
   s.mode = v > .2 ? 'walk' : mode;
   s.model.position.y = 0;
   if (s.obj.visible && s.mode !== 'walk' && s.mode !== 'idle' && ctx.camDist(p) < 60) {

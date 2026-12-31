@@ -149,3 +149,4 @@ K:Último Refugio se juega en horizontal: acuesta el celular o la tablet.|Últim
 K:Girar a horizontal|Switch to landscape
 K:Jugar en vertical|Play in portrait
 K:Se juega en horizontal en celular y tablet (con aviso si el aparato está vertical).|Plays in landscape on phones and tablets (with a notice if the device is upright).
+K:Los pies ya pisan sobre el suelo: personas, zombies y animales ya no se hunden en calles, plazas y banquetas.|Feet now rest on the ground: people, zombies and animals no longer sink into streets, plazas and sidewalks.

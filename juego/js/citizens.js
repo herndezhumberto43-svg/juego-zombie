@@ -1,5 +1,6 @@
 // Sobrevivientes de Nueva Aurora: la gente que resiste en El Bastión. Cada quien tiene su oficio y algo que ofrecer.
 import * as T from './terrain.js';
+import { floorOff } from './floor.js';
 import * as MT from './metro.js';
 import { makeHuman } from './zombies.js';
 import { MAT } from './search.js';
@@ -55,7 +56,7 @@ function make() { // uno por cuadro de animación, para no atorar el juego
   const B = MT.plan(MT.BASTION.i, MT.BASTION.j), def = DEFS[S.length]; if (!def) { made = true; return; }
   {
     const h = makeHuman({ look: def.look }); const x = B.cx + def.at[0], z = B.cz + def.at[1];
-    h.obj.position.set(x, T.walkHeight(x, z), z); const ry = Math.atan2(B.cx - x, B.cz - z); h.obj.rotation.y = ry;
+    h.obj.position.set(x, T.walkHeight(x, z) + floorOff(x, z, T.walkHeight(x, z)), z); const ry = Math.atan2(B.cx - x, B.cz - z); h.obj.rotation.y = ry;
     for (const k in h.acts) h.acts[k].setEffectiveWeight(k === 'Idle' ? 1 : 0);
     S.push({ def, ...h, ry, t: Math.random() * 5 });
   }

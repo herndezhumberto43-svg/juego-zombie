@@ -2,6 +2,7 @@
 // Cada uno es una malla con huesos (rig.js) y se mueve desde aquí: pasta, camina, huye, salta,
 // ladra y muerde (perros). Al matarlos quedan tirados para destazarlos.
 import * as THREE from 'three';
+import { floorOff } from './floor.js';
 import { P, at, buildRig, rest, rot, blot } from './rig.js';
 
 const R = (a, b) => a + Math.random() * (b - a);
@@ -134,7 +135,7 @@ let CTX = null; // { scene, heightAt, inWater, blocked, player(): {pos, crouch, 
 export function initFauna(ctx) { CTX = ctx; }
 export function makeAnimal(kind, x, z, opt = {}) {
   const S = SP[kind]; const built = S.make(opt); const obj = new THREE.Group(); obj.add(built.rig.mesh);
-  obj.position.set(x, CTX.heightAt(x, z), z); obj.rotation.y = R(0, 6.28); CTX.scene.add(obj);
+  obj.position.set(x, CTX.heightAt(x, z) + floorOff(x, z, CTX.heightAt(x, z)), z); obj.rotation.y = R(0, 6.28); CTX.scene.add(obj);
   const a = { proc: true, kind, name: kind, label: S.label, S, obj, rig: built.rig, alive: true, hp: S.hp, r: S.r, hgt: S.hgt, dead: 0, heading: obj.rotation.y, speed: 0,
     legL: Math.max(.08, (built.rig.bones.uFL || built.rig.bones.uL)?.userData.w.y || .5), runK: 0, animAcc: 0,
     state: 'idle', t: R(1, 5), ph: R(0, 6), home: opt.home || [x, z, 40], corral: opt.corral, pack: opt.pack, butchered: false, air: 0, bite: 0, look: 0 };
@@ -185,7 +186,7 @@ export function updateFauna(a, dt) {
   if (S.hop && a.speed > .3 && Math.sin(a.ph) < 0) a.speed *= .985; // salta a brincos
   const nx = p.x + Math.sin(a.obj.rotation.y) * a.speed * dt, nz = p.z + Math.cos(a.obj.rotation.y) * a.speed * dt;
   if (a.state === 'fly' || (!CTX.inWater(nx, nz) && !CTX.blocked(nx, nz, a))) { p.x = nx; p.z = nz; } else { a.heading += Math.PI * R(.6, 1.4); a.obj.rotation.y += dh > 0 ? .2 : -.2; }
-  p.y = CTX.heightAt(p.x, p.z) + (a.air || 0);
+  { const g = CTX.heightAt(p.x, p.z); p.y = g + floorOff(p.x, p.z, g) + (a.air || 0); }
   animate(a, dt, d);
 }
 

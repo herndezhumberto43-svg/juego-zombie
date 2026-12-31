@@ -2245,6 +2245,7 @@ export const EN = {
 "Girar a horizontal": "Switch to landscape",
 "Jugar en vertical": "Play in portrait",
 "Se juega en horizontal en celular y tablet (con aviso si el aparato está vertical).": "Plays in landscape on phones and tablets (with a notice if the device is upright).",
+"Los pies ya pisan sobre el suelo: personas, zombies y animales ya no se hunden en calles, plazas y banquetas.": "Feet now rest on the ground: people, zombies and animals no longer sink into streets, plazas and sidewalks.",
 "Mover": "Move",
 "Mirar": "Look",
 "Disparar": "Shoot",

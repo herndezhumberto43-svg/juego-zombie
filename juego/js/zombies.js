@@ -4,6 +4,7 @@ import * as SU from 'three/addons/utils/SkeletonUtils.js';
 import { R, rnd, pick, collide, pointBlocked, groundAt, rayBoxes } from './util.js';
 import { SAFE, rampAt } from './world.js';
 import { walkHeight, WORLD, inWater } from './terrain.js';
+import { floorOff } from './floor.js';
 import * as A from './audio.js';
 
 let scene, SRC = {}, CLIPS = {};
@@ -160,6 +161,7 @@ export function spawnZombie(x, z, force, opt = {}) {
   zombify(o, kind === 'mich' ? 1.2 : 1, kind === 'rpm' ? pick(zOutfits) : null);
   const g = new THREE.Group(); g.add(o); if (kind === 'soldier') o.rotation.y = Math.PI;
   const s = R(.94, 1.06); o.scale.multiplyScalar(s);
+  if (kind !== 'soldier') o.position.y -= .05 * s; // estos modelos traen los pies 5 cm arriba de su base: así pisan el suelo
   g.position.set(x, walkHeight(x, z), z); g.rotation.y = R(0, 6.28); scene.add(g);
   const pre = kind === 'rpm' ? '' : 'mixamorig'; const bn = n => o.getObjectByName(pre + n);
   const mx = new THREE.AnimationMixer(o);
@@ -301,7 +303,8 @@ export function updateZombies(dt, player, t, onHitPlayer) {
     for (const r of NAV) if (r.noZ && zp.x > r.x0 - .5 && zp.x < r.x1 + .5 && zp.z > r.z0 - .5 && zp.z < r.z1 + .5 && zp.y < r.h) { // las iglesias son refugio: no entran
       const l = zp.x - r.x0, rr2 = r.x1 - zp.x, tt = zp.z - r.z0, bb = r.z1 - zp.z, m = Math.min(l, rr2, tt, bb);
       if (m === l) zp.x = r.x0 - .5; else if (m === rr2) zp.x = r.x1 + .5; else if (m === tt) zp.z = r.z0 - .5; else zp.z = r.z1 + .5; z.stuck += dt; }
-    zp.y = Math.max(walkHeight(zp.x, zp.z), groundAt(zp.x, zp.z, zp.y + .4), rampAt(zp.x, zp.z, zp.y));
+    zp.y = Math.max(walkHeight(zp.x, zp.z), groundAt(zp.x, zp.z, zp.y + .4 - (z.fl || 0)), rampAt(zp.x, zp.z, zp.y - (z.fl || 0)));
+    z.fl = floorOff(zp.x, zp.z, zp.y); zp.y += z.fl; // pisa la losa o banqueta que se ve
     if (SAFE.fenced && inSafe(zp.x, zp.z, 2)) { const ex = zp.x - SAFE.x, ez = zp.z - SAFE.z; if (Math.abs(ex) > Math.abs(ez)) zp.x = SAFE.x + Math.sign(ex) * (SAFE.r + 2); else zp.z = SAFE.z + Math.sign(ez) * (SAFE.r + 2); if (!z.raid) z.heading += Math.PI; }
     // horda: al llegar a la cerca la golpea hasta romperla
     z.fenceAtk = false;

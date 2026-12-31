@@ -7,6 +7,7 @@ import { cloudTex } from './tex.js';
 import { R, clamp, damp, collide, buildGrid, rayBoxes, rayHit, setSeed, groundAt } from './util.js';
 import { buildWorld, updateWorld, interiors, itemSpots, SAFE, PARK, roadPoint, HALF, GRID, ROAD, blocks, fires, decalGeo, decalMat, addFire, SZ, updateSafeZone, checkpoints, rampAt, buildingUsable, setBuildingHooks, updateBuildings, setWorldAge, cars, BLD, curbAt } from './world.js';
 import * as T from './terrain.js';
+import { initFloor, floorOff } from './floor.js';
 import { initZombies, spawnZombie, spawnCorpse, updateZombies, rayZombies, damage, noise, zombies, validSpawn, ZMOD, setNav } from './zombies.js';
 import * as A from './audio.js';
 import * as C from './colony.js';
@@ -310,7 +311,9 @@ const q0 = isTouch ? (smallScreen ? 0 : 1) : 2; applyQuality(q0);
 // ---------------------------------------------------------------- mundo grande (se carga por partes)
 const dormant = [];
 const onStreet = (x, z) => { if (Math.abs(x) > HALF + ROAD / 2 || Math.abs(z) > HALF + ROAD / 2) return false; const m = v => { const r = ((v + HALF) % GRID + GRID) % GRID; return Math.min(r, GRID - r) < ROAD / 2 - 1.5; }; return m(x) || m(z); };
+let floorLift = 0;
 let started = false, paused = false, loaded = { save: null, backup: null, guest: null };
+initFloor(scene);
 D.init({ scene, walkHeight: T.walkHeight, inWater: T.inWater, waterY: T.WATER_Y, worldEdge: T.WORLD - 15, zombies, animals: T.animals, damage, hurtAnimal: (a, d) => T.hurtAnimal(a, d), noise, toast: (m, s) => toast(m, s),
   sound: (k, v, imp) => A.vehicle(k, v.grp.position, imp), engine: l => A.engine(l), shake: r => { recoil += r; }, hurt: d => hitPlayer(d, 'crash'), splat: p => { groundSplat.add(new THREE.Vector3(p.x, p.y + .05, p.z), UPV, R(.6, 1)); A.splat?.(p); } });
 // vehículo en un lugar libre (prueba unos metros alrededor si el lugar exacto está ocupado)
@@ -1239,7 +1242,7 @@ SHOP.initShop({
   closed: () => { if (paused) { paintBag(); updateHUD(); } },
 });
 DOG.init({ player: () => player, zombies, inCar: () => !!D.cur, sound: (k, p) => A.animal(k, p),
-  ground: (x, z, y) => Math.max(T.walkHeight(x, z), groundAt(x, z, y)),
+  ground: (x, z, y) => { const g = Math.max(T.walkHeight(x, z), groundAt(x, z, y)); return g + floorOff(x, z, g); },
   damage: (z, n, head, dir) => damage(z, n, head, dir), kill: () => { addKill(); updateHUD(); }, vest: () => SHOP.has('d_vest') });
 $('bShop').addEventListener('click', () => SHOP.openShop());
 UIX.initUI({
@@ -1650,6 +1653,8 @@ function frame() {
   let dh = ((targetH - player.heading + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
   if (alive) player.heading += dh * Math.min(1, dt * (aiming ? 18 : 10));
   pg.position.copy(player.pos); pg.rotation.y = player.heading;
+  // los pies sobre el piso que se ve (losas, banquetas), no sobre la altura del terreno de abajo
+  floorLift = D.cur ? 0 : damp(floorLift, floorOff(player.pos.x, player.pos.z, player.ground), 14, dt); pg.position.y += floorLift;
 
   // ---- animación del jugador
   const wRun = player.running ? clamp((hs - 2.6) / 2, 0, 1) : 0, wWalk = clamp(hs / 1.2, 0, 1) * (1 - wRun), wIdle = 1 - wWalk - wRun;
