@@ -1,0 +1,35 @@
+// El protagonista realista: lee el estado del juego (velocidad, postura, puntería, golpe, recarga, trabajo) y lo muestra con los movimientos aprobados.
+import * as THREE from 'three';
+import { GE, CU, DE, GOLPE, DOS, postura, empuna, guarda, tiro as tiroArma, recarga, piezas, trabajo, tala, HINCA, otra, lodArma, damp, cl } from './gente.js';
+const LARGA = k => !['pistola', 'revolver', 'machete'].includes(k);
+export function ponJugador(pg, h, gunMesh) {
+  if (!GE.listo) return null; let c = null; h.mesh.visible = false; const herr = {}; const her = n => herr[n] ||= GE.A[n] ? otra(n) : null; const E = { rec: 0, prevSw: -1, prevPie: 0, dolor: 0, vivo: true, arma: null };
+  const pon = sx => { const v = c; c = new CU.Cuerpo(GE.M[sx] || GE.M.m, sx === 'f' ? 'f' : 'm'); c.setLod(0); c.sombra(true); pg.add(c.root); GE.sexo = sx; if (v) { for (const k in gunMesh) gunMesh[k].removeFromParent(); for (const n in herr) herr[n]?.removeFromParent(); v.dispose(); } c.base({ [c.set + '.idle']: 1 }, 0); c.pose(); J.c = c; };
+  const J = {
+    c: null, pon, get sexo() { return GE.sexo; },
+    tiro(id) { if (DE[id]) tiroArma(c, DE[id]); },
+    recarga(id, dur) { const k = DE[id]; if (!k) return; c.tiroT = null; if (c.acc) c.acc = null; if (k === 'ak') { c.accion(c.set + '.reload.ak', { solo: 'brazos', vel: 3.7 / dur, ent: .12, sal: .16 }); J.carg = { t: 0, v: 3.7 / dur }; } else recarga(c, k, dur); },
+    golpe() { if (E.dolor > 0 || !E.vivo) return; E.dolor = .7; if (!c.acc && !c.recarga) c.accion(c.set + '.hit', { solo: 'arriba', vel: 1.35, ent: .06, sal: .2 }); },
+    // o: dt, hs, atras, vivo, aim (0/1), aimB, pie, corre, yaw, pitch, aire, aireCorre, cae, arma (id), tiene{}, sw (tiempo del golpe), work, hp, slope, PB, EAT, rec
+    cuadro(o) {
+      const dt = o.dt; E.dolor -= dt; const k = DE[o.arma], mel = GOLPE.has(k), W = o.work, come = W && W.eat, W0 = W?.kind; if (!pg.visible) return;
+      if (!o.vivo) { if (E.vivo) { E.vivo = false; c.extra = c.metas = null; c.recarga = c.recDatos = null; empuna(c, null); for (const x in gunMesh) gunMesh[x].visible = false; for (const n in herr) if (herr[n]) herr[n].visible = false; c.brazos.clear(); c.sumaB = 0; c.mira(null, 0); c.accion(c.set + '.die', { queda: true, ent: .16 }); } c.avanza(dt, 0); c.pose(); return; }
+      if (!E.vivo) { E.vivo = true; c.acc = null; }
+      const herido = o.hp < 25, libre = !!W || (herido && !o.aim && !o.pie && !mel && !c.recarga && o.sw < 0) || (o.pie === 2 && mel); let nh = null; if (W0 === 'chop') nh = 'hacha'; else if (W0 === 'build') nh = 'martillo'; const enMano = libre ? nh : k;
+      const g = libre ? (nh ? her(nh) : null) : gunMesh[o.arma]; empuna(c, enMano, g); if (g) g.visible = true; for (const n in herr) if (herr[n] && herr[n] !== g) { herr[n].visible = false; herr[n].removeFromParent(); }
+      let nb = 0; for (const x in gunMesh) { const q = gunMesh[x]; if (!o.tiene[x]) { q.visible = false; continue; } if (q === g) continue; const kk = DE[x]; guarda(c, kk, q, LARGA(kk) ? nb++ : 0); if (LARGA(kk) && nb > 2) q.visible = false; }
+      if (o.pie === 2 && E.prevPie !== 2) c.accion(c.set + '.drop', { solo: 'todo', desde: E.prevPie === 1 ? .45 : .1, vel: 1.7, ent: .12, sal: .22 }); else if (o.pie !== 2 && c.acc?.n.endsWith('.drop')) c.acc = null; E.prevPie = o.pie;
+      if (o.sw >= 0 && (E.prevSw < 0 || o.sw < E.prevSw) && mel) c.accion(c.set + (k === 'hacha' || k === 'bate' ? '.slash.' + k : '.slash'), { desde: .17 + o.sw, ent: .07, sal: .25, solo: o.hs > .6 || o.pie ? 'arriba' : 'todo' }); E.prevSw = o.sw;
+      postura(c, { k: libre ? null : k, rodilla: HINCA.has(W0), v: o.hs, atras: o.atras, pie: o.pie, ap: W ? 0 : o.aim, yaw: o.yaw, pitch: o.pitch, corre: o.corre, herido, aire: o.aire, aireCorre: o.aireCorre, cae: o.cae }, dt);
+      if (W0 === 'chop') tala(c, W.t); else if (c.acc?.n.endsWith('.slash.hacha') && libre) c.acc = null; trabajo(c, W0 === 'chop' ? null : W0, o.PB, pg, dt); come && W0 !== 'heal' && W0 !== 'eat0' ? c.metas = boca(o.PB, W0, W.t) : c.metas && c.metas.boca && (c.metas = null);
+      c.root.rotation.x = -(o.slope || 0) * cl(o.pieK); c.pose(); if (!libre && g) piezas(c, g, k); if (J.carg) cargador(g, dt);
+      if (come) comida(o.EAT, W0);
+    },
+  };
+  // la mano llega de verdad a la boca: misma distancia mano–cabeza que en el juego
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), q = new THREE.Quaternion(); const boca = (B, kind, t) => { const f = x => { const s = x.m.s; b.setFromMatrixPosition(B.head.matrixWorld); a.setFromMatrixPosition(B.rh.matrixWorld).sub(b).applyQuaternion(q.setFromAxisAngle(b.set(0, 1, 0), -pg.rotation.y)); const w = cl(t / .25) * .9; return [{ h: 28, p: [x.wp[15] + a.x / s, x.wp[16] + a.y / s, x.wp[17] + (a.z + .02) / s], w }]; }; f.boca = 1; return f; };
+  const comida = (EAT, kind) => { if (!EAT?.[kind]) return; pg.updateMatrixWorld(true); const iz = kind === 'eat', o = EAT[kind], h = iz ? 'L_Hand' : 'R_Hand', p = c.mundo(h, a), f = c.mundo(iz ? 'L_Forearm' : 'R_Forearm', b); f.subVectors(p, f).normalize(); o.position.copy(p).addScaledVector(f, .085); if (kind === 'heal' && EAT.wrap?.visible) EAT.wrap.position.copy(c.mundo('L_Forearm', a)).lerp(c.mundo('L_Hand', b), .6); };
+  // el cargador va en la mano izquierda mientras recarga
+  const cargador = (g, dt) => { const C = J.carg, p = g?.userData.piezas?.[1]; C.t += dt * C.v; if (!p || C.t > 3 || !c.acc?.n.endsWith('reload.ak')) { J.carg = null; if (p) { p.visible = true; p.position.copy(p.userData.p0); p.quaternion.identity(); } return; } if (C.t < .98) return; if (C.t > 1.45 && C.t < 1.8) { p.visible = false; return; } p.visible = true; const M = CU.agarre(c.set, 'ak', 'M'), s = c.m.s, gq = q.set(c.gq[0], c.gq[1], c.gq[2], c.gq[3]).invert(), hq = new THREE.Quaternion(c.wq[36], c.wq[37], c.wq[38], c.wq[39]).premultiply(gq), hp = a.set(c.wp[27] - c.gp[0], c.wp[28] - c.gp[1], c.wp[29] - c.gp[2]).multiplyScalar(s).applyQuaternion(gq); const mq = new THREE.Quaternion(...M.q).invert().premultiply(hq); const mp = b.set(...M.p).applyQuaternion(mq).negate().add(hp); p.quaternion.copy(mq); p.position.copy(p.userData.p0).applyQuaternion(mq).add(mp); };
+  let sx = 'm'; try { sx = localStorage.getItem('ur:sexo') || 'm'; } catch { /* sin guardado */ } pon(sx); return J;
+}

@@ -180,7 +180,7 @@ class KTX2Loader extends Loader {
 			const jsLoader = new FileLoader( this.manager );
 			jsLoader.setPath( this.transcoderPath );
 			jsLoader.setWithCredentials( this.withCredentials );
-			const jsContent = jsLoader.loadAsync( 'basis_transcoder.js' );
+			const jsContent = Promise.resolve( '' ); // el hilo está en hilo.js (archivo propio)
 
 			// Load transcoder WASM binary.
 			const binaryLoader = new FileLoader( this.manager );
@@ -192,21 +192,7 @@ class KTX2Loader extends Loader {
 			this.transcoderPending = Promise.all( [ jsContent, binaryContent ] )
 				.then( ( [ jsContent, binaryContent ] ) => {
 
-					const fn = KTX2Loader.BasisWorker.toString();
-
-					const body = [
-						'/* constants */',
-						'let _EngineFormat = ' + JSON.stringify( KTX2Loader.EngineFormat ),
-						'let _EngineType = ' + JSON.stringify( KTX2Loader.EngineType ),
-						'let _TranscoderFormat = ' + JSON.stringify( KTX2Loader.TranscoderFormat ),
-						'let _BasisFormat = ' + JSON.stringify( KTX2Loader.BasisFormat ),
-						'/* basis_transcoder.js */',
-						jsContent,
-						'/* worker */',
-						fn.substring( fn.indexOf( '{' ) + 1, fn.lastIndexOf( '}' ) )
-					].join( '\n' );
-
-					this.workerSourceURL = URL.createObjectURL( new Blob( [ body ] ) );
+					this.workerSourceURL = this.transcoderPath + 'hilo.js';
 					this.transcoderBinary = binaryContent;
 
 					this.workerPool.setWorkerCreator( () => {
@@ -367,7 +353,7 @@ class KTX2Loader extends Loader {
 	dispose() {
 
 		this.workerPool.dispose();
-		if ( this.workerSourceURL ) URL.revokeObjectURL( this.workerSourceURL );
+		
 
 		_activeLoaders --;
 

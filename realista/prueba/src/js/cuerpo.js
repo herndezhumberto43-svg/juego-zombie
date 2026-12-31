@@ -71,20 +71,32 @@ export class Cuerpo {
     for (const [n, w] of this.pesos) { const c = clip(n); if (!c) continue; suma(c, c.v ? this.fase * c.d : c.loop ? this.t : 0, w / S, AQ, AP); }
     for (let i = 0; i < NB; i++) norm(AQ, i * 4);
     const a = this.acc; let ab = 0;
-    if (this.brazos.size && this.sumaB > .01) { BQ.fill(0); for (const [n, w] of this.brazos) { const c = clip(n); if (c) suma(c, 0, w, BQ, BP, 6, 44); } const k = Math.min(1, this.sumaB); for (let i = 6; i < 44; i++) { norm(BQ, i * 4); mixQ(AQ, i * 4, AQ, i * 4, BQ, i * 4, k); } }
+    if (this.brazos.size && this.sumaB > .01) { BQ.fill(0); for (const [n, w] of this.brazos) { const c = clip(n); if (c) suma(c, 0, w, BQ, BP, 6, 44); } const k = Math.min(1, this.sumaB); for (let i = this.lado === 'R' ? 25 : 6; i < 44; i++) { norm(BQ, i * 4); mixQ(AQ, i * 4, AQ, i * 4, BQ, i * 4, k); } }
     if (a && a.w > 0) { BQ.fill(0); BP.fill(0); suma(a.c, a.t, 1, BQ, BP); const i0 = a.solo === 'brazos' ? 6 : 0, i1 = a.solo === 'brazos' ? 44 : a.solo === 'arriba' ? 44 : NB, e = a.w * a.w * (3 - 2 * a.w); for (let i = a.solo === 'arriba' ? 1 : i0; i < i1; i++) { norm(BQ, i * 4); mixQ(AQ, i * 4, AQ, i * 4, BQ, i * 4, e); } if (a.solo === 'todo') for (let k = 0; k < 18; k++) AP[k] += (BP[k] - AP[k]) * e; ab = a.solo === 'arriba' ? 0 : e; if (a.n.includes('reload') || a.n.includes('pump') || a.n.includes('bolt') || a.n.includes('slash') || a.n.includes('drop') || a.n.includes('die')) ab = Math.max(ab, e); }
     for (let i = 0; i < NB * 4; i++) lq[i] = AQ[i]; for (let i = 0; i < 18; i++) lp[i] = AP[i];
     if (this.prev) this.prev(this); // ajustes propios (zombi que cojea, cabeza ladeada…)
+    const X = this.extra; if (X && X.wL > .01) { // piernas dobladas: la cadera baja hasta que los pies tocan el piso
+      const l1 = Math.hypot(m.off[135], m.off[136], m.off[137]), l2 = Math.hypot(m.off[138], m.off[139], m.off[140]), L = X.pL, R = X.pR, b = Math.max(-L[1] * l1 - L[4] * l2, -R[1] * l1 - R[4] * l2) + m.bp[139] + m.bp[1] - m.bp[133], y = X.alto != null ? X.alto / m.s : b; lp[1] += (y - lp[1]) * X.wL; lp[2] += ((X.z || 0) / m.s - lp[2]) * X.wL; lp[0] *= 1 - X.wL; }
     // tronco
     wp[0] = lp[0]; wp[1] = lp[1]; wp[2] = lp[2]; for (let k = 0; k < 4; k++) wq[k] = lq[k]; if (this.cadera) { mul(Q, 0, this.cadera, 0, wq, 0); for (let k = 0; k < 4; k++) wq[k] = Q[k]; }
-    for (let i = 1; i < 4; i++) this.fk(i);
+    for (let i = 1; i < 4; i++) { this.fk(i); if (X && i < 3 && (X.incl || X.giro)) { eje(Q, 1, 0, 0, X.incl * .5); eje(Q2, 0, 1, 0, X.giro * .5); mul(Q3, 0, Q2, 0, Q, 0); mul(Q4, 0, Q3, 0, wq, i * 4); for (let k = 0; k < 4; k++) wq[i * 4 + k] = Q4[k]; } }
     const F = this.fija; if (F && F.w > .01) { // pecho hacia donde se apunta, repartido en la columna
       mul(Q3, 0, F.q, 0, F.pecho, 0); const w = F.w * (1 - (a && a.solo === 'todo' ? a.w : 0)); for (let i = 1; i < 4; i++) { mulInvB(Q, 0, Q3, 0, wq, 12); Q2[0] = Q2[1] = Q2[2] = 0; Q2[3] = 1; mixQ(Q, 0, Q2, 0, Q, 0, i === 3 ? w : w * (i === 1 ? .34 : .5)); for (let j = i; j < 4; j++) { mul(Q4, 0, Q, 0, wq, j * 4); for (let k = 0; k < 4; k++) wq[j * 4 + k] = Q4[k]; } for (let j = i + 1; j < 4; j++) this.pos(j); } }
     this.fk(4); this.fk(5); if (F && F.w > .01) { const w = F.w * (1 - (a && a.solo === 'todo' ? a.w : 0)); mul(Q3, 0, F.q, 0, F.cabeza, 0); mulInvB(Q, 0, Q3, 0, wq, 20); Q2[0] = Q2[1] = Q2[2] = 0; Q2[3] = 1; mixQ(Q4, 0, Q2, 0, Q, 0, .5 * w); mul(Q, 0, Q4, 0, wq, 16); for (let k = 0; k < 4; k++) wq[16 + k] = Q[k]; this.pos(5); mixQ(wq, 20, wq, 20, Q3, 0, w); }
     for (let i = 6; i < 10; i++) this.fk(i); for (let i = 25; i < 29; i++) this.fk(i);
+    if (X) { if (X.wBL > .01) this.dirige(7, 8, 9, X.bL, X.wBL); if (X.wBR > .01) this.dirige(26, 27, 28, X.bR, X.wBR); }
+    if (this.metas) for (const M of this.metas(this)) if (M.w > .01) this.ik(M.h, M.p, M.q || null, 0, M.w);
     if (this.arma) this.manos(1 - ab); else if (this.trasBrazos) this.trasBrazos(this);
     for (let i = 10; i < 25; i++) this.fk(i); for (let i = 29; i < 44; i++) this.fk(i); for (let i = 44; i < 52; i++) this.fk(i);
+    if (X && X.wL > .01) { this.dirige(44, 45, 46, X.pL, X.wL, 47); this.dirige(48, 49, 50, X.pR, X.wL, 51); }
     this.escribe();
+  }
+  // apunta un miembro (muslo+pierna o brazo+antebrazo) a dos direcciones dadas; pies: la planta queda pareja con el piso
+  dirige(a, b, c, d, w, dedo) {
+    const { wq, wp } = this; const gira = (i, n, x, y, z, L) => { arc(Q, wp[n * 3] - wp[i * 3], wp[n * 3 + 1] - wp[i * 3 + 1], wp[n * 3 + 2] - wp[i * 3 + 2], x, y, z); if (w < 1) { Q2[0] = Q2[1] = Q2[2] = 0; Q2[3] = 1; mixQ(Q, 0, Q2, 0, Q, 0, w); } for (const j of L) { mul(Q4, 0, Q, 0, wq, j * 4); for (let k = 0; k < 4; k++) wq[j * 4 + k] = Q4[k]; } };
+    let pie = null; if (dedo) { pie = this._pie ||= new Float64Array(8); const m = this.m; for (let k = 0; k < 4; k++) { pie[k] = m.bq[c * 4 + k]; pie[4 + k] = m.bq[dedo * 4 + k]; } }
+    gira(a, b, d[0], d[1], d[2], [a, b, c]); this.pos(b); this.pos(c); gira(b, c, d[3], d[4], d[5], [b, c]); this.pos(c);
+    if (pie) { mixQ(wq, c * 4, wq, c * 4, pie, 0, w); this.pos(dedo); mixQ(wq, dedo * 4, wq, dedo * 4, pie, 4, w); }
   }
   pos(i) { const { wq, wp, lp, m } = this, p = PAR[i], e = EXTRA.indexOf(i); const o = e < 0 ? m.off : lp, k = e < 0 ? i * 3 : 3 + e * 3; rot(V1, 0, wq, p * 4, o[k], o[k + 1], o[k + 2]); wp[i * 3] = wp[p * 3] + V1[0]; wp[i * 3 + 1] = wp[p * 3 + 1] + V1[1]; wp[i * 3 + 2] = wp[p * 3 + 2] + V1[2]; }
   fk(i) { mul(this.wq, i * 4, this.wq, PAR[i] * 4, this.lq, i * 4); this.pos(i); }
@@ -101,7 +113,8 @@ export class Cuerpo {
     const { arma: g, wq, wp, m } = this, s = m.s; if (!g.R) return; const due = this.mano || (g.solo === 'L' ? 'L' : 'R'), G = due === 'R' ? g.R : g.L, h = due === 'R' ? RH : LH;
     mulInvB(Q, 0, wq, h * 4, G.q, 0); const gq = this.gq ||= new Float64Array(4), gp = this.gp ||= new Float64Array(3); for (let k = 0; k < 4; k++) gq[k] = Q[k]; rot(V1, 0, gq, 0, G.p[0] / s, G.p[1] / s, G.p[2] / s); for (let k = 0; k < 3; k++) gp[k] = wp[h * 3 + k] - V1[k];
     const r = this.ret * w; if (r > .002 && due === 'R') { rot(V1, 0, gq, 0, 0, .004 * r, -.024 * r); for (let k = 0; k < 3; k++) gp[k] += V1[k] / s; rot(V2, 0, gq, 0, 1, 0, 0); eje(Q2, V2[0], V2[1], V2[2], -.045 * r); mul(Q, 0, Q2, 0, gq, 0); for (let k = 0; k < 4; k++) gq[k] = Q[k]; rot(V1, 0, gq, 0, g.R.p[0] / s, g.R.p[1] / s, g.R.p[2] / s); for (let k = 0; k < 3; k++) V2[k] = gp[k] + V1[k]; const T = [V2[0], V2[1], V2[2]]; const q = new Float64Array(4); mul(q, 0, gq, 0, g.R.q, 0); this.ik(RH, T, q, 0, 1); }
-    if (g.L && due === 'R' && g.solo !== 'R') { const wi = this.iz * w; if (wi > .01) { rot(V1, 0, gq, 0, g.L.p[0] / s, g.L.p[1] / s, g.L.p[2] / s); const T = [gp[0] + V1[0], gp[1] + V1[1], gp[2] + V1[2]], q = new Float64Array(4); mul(q, 0, gq, 0, g.L.q, 0); this.ik(LH, T, q, 0, wi); } }
+    if (this.recarga && due === 'R') { const T = this.recarga(gq, gp, s); if (T) this.ik(LH, T.p, T.q, 0, T.w); }
+    else if (g.L && due === 'R' && g.solo !== 'R') { const wi = this.iz * w; if (wi > .01) { rot(V1, 0, gq, 0, g.L.p[0] / s, g.L.p[1] / s, g.L.p[2] / s); const T = [gp[0] + V1[0], gp[1] + V1[1], gp[2] + V1[2]], q = new Float64Array(4); mul(q, 0, gq, 0, g.L.q, 0); this.ik(LH, T, q, 0, wi); } }
     const o = g.obj; if (o) { o.position.set(gp[0], gp[1], gp[2]); o.quaternion.set(gq[0], gq[1], gq[2], gq[3]); o.scale.setScalar(1 / s); }
   }
   // arma: {obj, tipo, R, L, solo}
@@ -120,6 +133,7 @@ export class Cuerpo {
   // apuntar: yaw (+ a su izquierda) y pitch (+ hacia arriba) respecto al frente del cuerpo; n = postura quieta de referencia
   mira(n, w, yaw = 0, pitch = 0) { const r = pechoDe(n); if (!r || w <= .01) { this.fija = null; return; } const F = this._f ||= { q: new Float64Array(4), pecho: new Float64Array(4), cabeza: new Float64Array(4), n: null }; if (F.n !== n) { if (!F.n || !this.fija) { F.pecho.set(r.pecho); F.cabeza.set(r.cabeza); } F.n = n; } mixQ(F.pecho, 0, F.pecho, 0, r.pecho, 0, .16); mixQ(F.cabeza, 0, F.cabeza, 0, r.cabeza, 0, .16); eje(Q, 0, 1, 0, yaw); eje(Q2, 1, 0, 0, -pitch); mul(F.q, 0, Q, 0, Q2, 0); F.w = w; this.fija = F; }
   mundo(h, out = new THREE.Vector3()) { const i = HU[h] * 3; return out.set(this.wp[i], this.wp[i + 1], this.wp[i + 2]).applyMatrix4(this.root.matrixWorld); }
+  cuelga(obj, h, p, q, cen) { const i = HU[h], a = this.ancla(h), b = this.m.bq, iq = new THREE.Quaternion(-b[i * 4], -b[i * 4 + 1], -b[i * 4 + 2], b[i * 4 + 3]), s = this.m.s, Q0 = q.clone(), v = new THREE.Vector3(...p); if (cen) v.sub(cen.clone().applyQuaternion(Q0)); if (obj.parent !== a) a.add(obj); obj.scale.setScalar(1 / s); obj.position.copy(v).divideScalar(s).applyQuaternion(iq); obj.quaternion.copy(iq).multiply(Q0); }
   dispose() { this.esq.dispose(); this.root.removeFromParent(); }
 }
 // cerrojo, bomba y cargador: mismas medidas que las tomas aprobadas (x = segundos desde el disparo)

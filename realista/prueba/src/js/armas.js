@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { gltf } from './modelos.js';
 export const ARMAS = ['pistola', 'revolver', 'rifle', 'ak', 'carabina', 'subfusil', 'franco', 'escopeta', 'recortada', 'ballesta', 'arco', 'machete', 'hacha', 'bate', 'barreta', 'martillo', 'llave', 'granada'];
-const punta = (g) => { const b = new THREE.Box3().setFromObject(g); return new THREE.Vector3((b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, b.max.z); };
+// boca del arma: el promedio de los puntos más adelantados (el cañón no siempre va a media altura)
+const punta = g => { g.updateMatrixWorld(true); const v = new THREE.Vector3(), c = new THREE.Vector3(); let mz = -9; const F = f => g.traverse(o => { if (!o.isMesh || o.userData.lod !== 0) return; const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i++) f(v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld)); }); F(v => { if (v.z > mz) mz = v.z; }); let n = 0; F(v => { if (v.z > mz - .025) { c.add(v); n++; } }); return n ? c.divideScalar(n).setZ(mz) : c; };
 export async function arma(n) {
   const G = await gltf('w_' + n), sc = G.scene, x = sc.userData.off ? sc.userData : G.userData, cen = x.cen || [0, 0, 0], off = x.off || [[0, 0, 0]]; const g = new THREE.Group(), P = []; g.name = 'arma-' + n; sc.updateMatrixWorld(true);
   const pieza = k => P[k] ||= (() => { const o = new THREE.Group(), f = off[k] || [0, 0, 0]; o.userData.p0 = new THREE.Vector3(f[0] + cen[0], f[1] + cen[1], f[2] + cen[2]); o.position.copy(o.userData.p0); g.add(o); return o; })();
