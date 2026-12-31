@@ -136,13 +136,13 @@ export function initFauna(ctx) { CTX = ctx; }
 export function makeAnimal(kind, x, z, opt = {}) {
   const S = SP[kind]; const built = S.make(opt); const obj = new THREE.Group(); obj.add(built.rig.mesh);
   obj.position.set(x, CTX.heightAt(x, z) + floorOff(x, z, CTX.heightAt(x, z)), z); obj.rotation.y = R(0, 6.28); CTX.scene.add(obj);
-  const a = { proc: true, kind, name: kind, label: S.label, S, obj, rig: built.rig, alive: true, hp: S.hp, r: S.r, hgt: S.hgt, dead: 0, heading: obj.rotation.y, speed: 0,
-    legL: Math.max(.08, (built.rig.bones.uFL || built.rig.bones.uL)?.userData.w.y || .5), runK: 0, animAcc: 0,
+  const a = { proc: true, kind, name: kind, S, obj, rig: built.rig, alive: true, hp: S.hp, r: S.r, hgt: S.hgt, dead: 0, heading: obj.rotation.y, speed: 0,
+    label: built.label || S.label, legL: Math.max(.08, (built.rig.bones.uFL || built.rig.bones.uL)?.userData.w.y || .5), runK: 0, animAcc: 0,
     state: 'idle', t: R(1, 5), ph: R(0, 6), home: opt.home || [x, z, 40], corral: opt.corral, pack: opt.pack, butchered: false, air: 0, bite: 0, look: 0 };
   if (S.fly && opt.flying) { a.state = 'fly'; a.air = R(8, 20); a.flyA = R(0, 6); }
   return a;
 }
-export function removeAnimal(a) { CTX.scene.remove(a.obj); a.rig.mesh.geometry.dispose(); a.rig.mesh.skeleton.dispose?.(); }
+export function removeAnimal(a) { CTX.scene.remove(a.obj); if (a.rig.real) { a.rig.sk.dispose(); return; } a.rig.mesh.geometry.dispose(); a.rig.mesh.skeleton.dispose?.(); }
 
 const _pp = new THREE.Vector3();
 const CALL = { cow: ['moo', .025], chicken: ['cluck', .12], pig: ['oink', .05], crow: ['caw', .04], deer: ['deer', .006], dog: ['bark', .012] };
@@ -192,11 +192,12 @@ export function updateFauna(a, dt) {
 
 // ---------------------------------------------------------------- poses y pasos
 export function animate(a, dt, d) {
+  a.rig.lod?.(d);
   const B = a.rig.bones, S = a.S;
   // lejos se anima menos seguido (no se congela: antes se deslizaban quietos)
   if (a.alive && d > 60) { a.animAcc += dt; if (a.animAcc < (d > 130 ? .2 : .08)) return; dt = a.animAcc; }
   a.animAcc = 0;
-  rest(a.rig);
+  rest(a.rig); a.rig.pliega?.(a.state === 'fly' && a.alive, dt);
   if (!a.alive) { // tirado de lado
     a.dead += dt; const k = Math.min(1, a.dead / .5);
     rot(B.root, 0, 0, k * Math.PI / 2 * .96); B.root.position.y = B.root.userData.p0.y + k * (a.r * .35);

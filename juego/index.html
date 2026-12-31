@@ -2,7 +2,8 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-E0KNpN+fVS6W00c4CWdGmvmY7N8IPNdeq36cvHnNLms='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebaseinstallations.googleapis.com; worker-src 'self' blob:; frame-src https://ultimo-refugio-ae925.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta name="version" content="3.0.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-E0KNpN+fVS6W00c4CWdGmvmY7N8IPNdeq36cvHnNLms='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebaseinstallations.googleapis.com; worker-src 'self' blob:; frame-src https://ultimo-refugio-ae925.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#0b0c0e">
@@ -28,6 +29,7 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block}
 .layer>*{pointer-events:auto}
 .glass{background:rgba(12,14,16,.45);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+svg.ic{fill:currentColor;stroke:none;display:block}
 
 /* ---------- pantallas ---------- */
 .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:18px;text-align:center;padding:24px max(24px,env(safe-area-inset-right)) 24px max(24px,env(safe-area-inset-left));overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;
@@ -37,62 +39,112 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 .bigbtn.hide{display:none}
 .screen .note{font-size:12px;color:#a89f8e;margin:0}
 .screen h1{font-size:clamp(34px,6vw,64px);letter-spacing:.04em;font-weight:800;text-shadow:0 4px 30px rgba(0,0,0,.8)}
-.screen h1 span{color:#ffb066}
+.screen h1 span{color:var(--ac)}
 .appicon{width:84px;height:84px;border-radius:20px;box-shadow:0 10px 40px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.08);margin-bottom:6px}
 @media (max-height:500px){.appicon{width:56px;height:56px;border-radius:14px}}
 .screen p{max-width:560px;color:#d6cfc0;line-height:1.5;font-size:15px}
 .screen .tips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 22px;font-size:13px;color:#cfc8b8;text-align:left;max-width:560px}
-.screen .tips b{color:#ffb066}
-.bigbtn{pointer-events:auto;font:inherit;font-weight:800;font-size:18px;letter-spacing:.12em;color:#1a1208;background:#ffb066;border:0;border-radius:999px;padding:16px 46px;
-  box-shadow:0 10px 40px rgba(255,160,80,.35);touch-action:manipulation;transition:transform 120ms ease-out,background 120ms}
-.bigbtn:active{transform:scale(.96);background:#ffc58c}
+.screen .tips b{color:var(--ac)}
+.bigbtn{pointer-events:auto;font:inherit;font-weight:800;font-size:18px;letter-spacing:.12em;color:#1a1208;background:var(--ac);border:0;border-radius:999px;padding:16px 46px;
+  box-shadow:0 10px 34px rgba(0,0,0,.4);touch-action:manipulation;transition:transform 120ms ease-out,background 120ms}
+.bigbtn:active{transform:scale(.96);background:#fff}
 .bigbtn.sec{background:rgba(255,255,255,.12);color:#f3efe6;box-shadow:none;border:1px solid rgba(255,255,255,.2)}
 .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
 .bar-load{width:min(420px,70vw);height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
-.bar-load i{display:block;height:100%;width:0;background:#ffb066;transition:width .2s ease-out}
+.bar-load i{display:block;height:100%;width:100%;transform:scaleX(0);transform-origin:0 50%;background:var(--ac);transition:transform .25s linear}
+
+.creditos details{margin-top:6px}.creditos summary{cursor:pointer;color:var(--ac);padding:8px 0;touch-action:manipulation}.creditos details ul{list-style:none;display:grid;gap:6px;padding:4px 0 8px;overflow-wrap:anywhere}.creditos a{color:#ece6da}
+/* ---------- primer arranque: protagonista y descarga ---------- */
+#sReal{--sale:cubic-bezier(.23,1,.32,1);z-index:21;display:grid;grid-template-columns:auto minmax(0,400px);gap:clamp(20px,4vw,56px);place-content:safe center;align-items:center;text-align:left;background:radial-gradient(90% 120% at 22% 60%,#22231f,#0b0c0e 70%);transition:opacity .25s var(--sale)}
+@starting-style{#sReal{opacity:0}}
+#sReal.hide{transition-duration:.2s}
+#sReal .protas{display:flex;gap:12px}
+#sReal .prota{position:relative;display:block;height:min(66dvh,470px);aspect-ratio:480/628;max-width:26vw;border-radius:16px;overflow:hidden;background:#16181b;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .16s var(--sale)}
+#sReal .prota:active{transform:scale(.98)}
+#sReal .prota input{position:absolute;opacity:0;inset:0}
+#sReal .prota img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 20%;opacity:.6;transition:opacity .2s ease}
+#sReal .prota input:checked~img{opacity:1}
+#sReal .prota b{position:absolute;inset:auto 0 0;padding:44px 16px 14px;font-size:17px;color:#cfc8b8;background:linear-gradient(transparent,rgba(11,12,14,.9));transition:color .2s ease}
+#sReal .prota input:checked~b{color:#fff}
+#sReal .prota::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 3px var(--ac);opacity:0;transition:opacity .16s var(--sale);pointer-events:none}
+#sReal .prota:has(input:checked)::after{opacity:1}
+#sReal .prota:has(input:focus-visible){outline:3px solid #fff;outline-offset:3px}
+#sReal h2{font-size:clamp(24px,3.4vw,36px);line-height:1.1;font-weight:800;margin-bottom:12px;text-wrap:balance}
+#sReal .info p{font-size:15px;max-width:none}
+#sReal .nb{white-space:nowrap;color:#fff}
+#sReal .pie{display:grid;align-items:center;min-height:58px;margin:22px 0 12px}
+#sReal .pie>*{grid-area:1/1;transition:opacity .18s var(--sale),transform .18s var(--sale),visibility 0s}
+#sReal .bigbtn{justify-self:start;transition:opacity .18s var(--sale),transform .16s var(--sale),background .12s,visibility 0s}
+#sReal[data-e=baja] .bigbtn,#sReal:not([data-e=baja]) .bajo{opacity:0;visibility:hidden;transform:scale(.97);transition-delay:0s,0s,.18s}
+#sReal .bar-load{width:100%;height:8px;border-radius:4px}
+#sReal .info .cifra{display:flex;justify-content:space-between;gap:12px;margin-top:10px;font-weight:700;color:#f3efe6;font-variant-numeric:tabular-nums}
+#sReal .cifra span+span{font-weight:400;color:#a89f8e}
+#sReal .info .nota{font-size:13px;color:#a89f8e;min-height:3.2em}
+#sReal[data-e=corte] .nota{color:#ffb9a0}
+@media (orientation:portrait){#sReal{grid-template-columns:minmax(0,440px);gap:24px}#sReal .prota{flex:1;height:auto;max-width:none;max-height:46dvh}}
+@media (max-height:420px){#sReal{gap:20px}#sReal h2{font-size:22px;margin-bottom:6px}#sReal .info p{font-size:14px;line-height:1.4}#sReal .pie{min-height:50px;margin:12px 0 8px}#sReal .bigbtn{padding:13px 36px;font-size:16px}#sReal .prota b{padding:30px 12px 10px;font-size:15px}}
+@media (prefers-reduced-motion:reduce){#sReal .prota,#sReal .pie>*{transform:none!important}}
+/* orilla oscura del lente (filtro de película) */
+#lente { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse 75% 78% at 50% 50%, transparent 52%, rgba(0,0,0,.36) 118%); }
+#lente.no { display: none; }
+
 .opt{display:flex;gap:8px;align-items:center;font-size:14px;color:#d6cfc0}
 .opt button{font:inherit;font-weight:700;font-size:13px;color:#f3efe6;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:8px 14px;touch-action:manipulation}
-.opt button.on{background:#ffb066;color:#1a1208;border-color:#ffb066}
+.opt button.on{background:var(--ac);color:#1a1208;border-color:var(--ac)}
 
 /* ---------- HUD ---------- */
 /* todo el HUD se escala con --s (lo calcula el juego según el tamaño de la pantalla) */
-:root{--s:1}
+:root{--s:1;--ac:#ece6d8;--tinta:#17150f}
 #hud{opacity:0;transition:opacity .4s ease-out}
 #hud.on{opacity:1}
 .z{zoom:var(--s)}
 .mini{position:absolute;left:calc(16px + env(safe-area-inset-left,0px));top:calc(16px + env(safe-area-inset-top,0px));width:150px;height:150px;border-radius:50%;overflow:hidden;border:2px solid rgba(255,255,255,.35);box-shadow:0 6px 24px rgba(0,0,0,.5);touch-action:manipulation;cursor:pointer;transition:transform 120ms ease-out}
 .mini:active{transform:scale(.95)}
 .mini canvas{width:100%;height:100%;display:block;pointer-events:none}
-.mini b{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);font-size:9px;letter-spacing:.14em;color:rgba(255,255,255,.75);text-shadow:0 1px 3px #000;pointer-events:none}
 .stats{position:absolute;left:calc(16px + env(safe-area-inset-left,0px));top:calc(176px + env(safe-area-inset-top,0px));width:180px;padding:8px 12px;border-radius:12px;pointer-events:none}
 .st{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:11px;font-weight:700}
-.st span{width:54px;color:#ddd6c8}
+.st span{min-width:54px;color:#ddd6c8}
 .st .t{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.16);overflow:hidden}
 .st .t i{display:block;height:100%;border-radius:3px;transition:width .3s linear}
 .st.low span{color:#ff8a7a}
 .st em{font-style:normal;font-size:10px;color:#c9c1b2;font-variant-numeric:tabular-nums;min-width:34px;text-align:right}
 .st.pk span{color:#e0c9a0}
-.clock{position:absolute;right:calc(84px + env(safe-area-inset-right,0px));top:calc(20px + env(safe-area-inset-top,0px));font-size:13px;font-weight:700;text-align:right;text-shadow:0 1px 4px rgba(0,0,0,.9);pointer-events:none}
-.clock b{display:block;font-size:10px;letter-spacing:.14em;color:#ffb066;margin-bottom:3px}
+.clock{position:absolute;right:calc(146px + env(safe-area-inset-right,0px));top:calc(20px + env(safe-area-inset-top,0px));font-size:13px;font-weight:700;text-align:right;text-shadow:0 1px 4px rgba(0,0,0,.9);pointer-events:none}
+.clock b{display:block;font-size:10px;letter-spacing:.14em;color:var(--ac);margin-bottom:3px}
 .topbtns{position:absolute;right:calc(16px + env(safe-area-inset-right,0px));top:calc(16px + env(safe-area-inset-top,0px));display:flex;gap:10px}
 .ib{width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;color:#f3efe6;touch-action:manipulation;transition:transform 100ms ease-out}
 .ib:active{transform:scale(.92)}
-.ib svg{width:24px;height:24px}
+.ib svg{width:28px;height:28px}
+#bInv.lleno::after{content:"";position:absolute;right:-3px;top:-3px;width:13px;height:13px;border-radius:50%;background:#e8584a;border:2px solid rgba(12,14,16,.8)}
+.ib{position:relative}
+.arsenal{position:absolute;right:calc(16px + env(safe-area-inset-right,0px));top:calc(78px + env(safe-area-inset-top,0px));width:252px;display:flex;flex-wrap:wrap;gap:6px;touch-action:none;user-select:none;-webkit-user-select:none}
+.ar{position:relative;height:60px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#f3efe6;background:rgba(12,14,16,.5);border:1px solid rgba(255,255,255,.16);transition:transform 100ms ease-out,background 120ms,color 120ms}
+.ar0,.ar1{width:123px}.ar2,.ar3{width:89px}.ar4{width:62px}
+.ar svg.arma{width:78%;height:32px;margin-bottom:10px}
+.ar2 svg.arma{width:auto;height:26px;margin:0 0 15px -14px}.ar3 svg.arma{margin-bottom:0}.ar4 svg{width:36px;height:36px}
+.ar em{position:absolute;right:8px;bottom:3px;font-style:normal;font-weight:800;font-size:13px;font-variant-numeric:tabular-nums}.ar em small{font-size:10px;opacity:.72}
+.ar em.cero{color:#ff8a7a}
+.ar.vacio{border-style:dashed;background:rgba(12,14,16,.25);opacity:.6}
+.ar.mal svg{color:#ff8a7a}
+.ar.on{background:rgba(236,230,216,.92);border-color:#fff;color:var(--tinta)}
+.ar.on.mal svg,.ar.on em.cero{color:#b3261a}
+.ar.down{transform:scale(.95)}
+#hud.driving .arsenal{opacity:0;pointer-events:none}
 .ammo{position:absolute;right:calc(266px + env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));font-weight:800;font-size:26px;text-shadow:0 2px 8px rgba(0,0,0,.9);pointer-events:none;text-align:right;white-space:nowrap}
 .ammo small{font-size:14px;color:#cfc8b8}
-.ammo em{display:block;font-style:normal;font-size:10px;letter-spacing:.14em;color:#ffb066}
+.ammo em{display:block;font-style:normal;font-size:10px;letter-spacing:.14em;color:var(--ac)}
 .ammo{pointer-events:auto;touch-action:manipulation;user-select:none;-webkit-user-select:none;padding:8px 10px;margin:-8px -10px;border-radius:14px;transition:transform 100ms ease-out,background 120ms}
 .ammo.down{transform:scale(.96);background:rgba(255,255,255,.08)}
-.ammo em i{font-style:normal;display:inline-block;margin-left:4px;padding:1px 5px;border-radius:6px;background:rgba(255,176,102,.18)}
+.ammo em i{font-style:normal;display:inline-block;margin-left:4px;padding:1px 5px;border-radius:6px;background:rgba(255,255,255,.16)}
 .ammo .mel{font-size:24px}
 .slots{position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;gap:8px}
 .slot{width:58px;height:58px;border-radius:12px;display:flex;align-items:center;justify-content:center;position:relative;color:#f3efe6;touch-action:manipulation;transition:transform 100ms ease-out,border-color 150ms}
 .slot:active{transform:scale(.92)}
-.slot svg{width:26px;height:26px}
+.slot svg{width:32px;height:32px}
 .slot em{position:absolute;right:5px;bottom:3px;font-style:normal;font-size:11px;font-weight:800}
 .slot.empty{opacity:.4}
 .kills{position:absolute;left:50%;top:calc(16px + env(safe-area-inset-top,0px));transform:translateX(-50%);font-size:12px;font-weight:800;letter-spacing:.12em;padding:7px 14px;border-radius:999px;pointer-events:none;white-space:nowrap}
-.toast{position:absolute;left:50%;top:calc(60px + env(safe-area-inset-top,0px));transform:translate(-50%,-6px);padding:9px 18px;border-radius:18px;font-size:14px;font-weight:700;opacity:0;transition:opacity .2s ease-out,transform .2s ease-out;pointer-events:none;text-align:center;width:max-content;max-width:calc(86vw / var(--s))}
+.toast{position:absolute;left:50%;top:calc(60px + env(safe-area-inset-top,0px));transform:translate(-50%,-6px);padding:9px 18px;border-radius:18px;font-size:14px;font-weight:700;opacity:0;transition:opacity .2s ease-out,transform .2s ease-out;pointer-events:none;text-align:center;width:max-content;max-width:min(620px,calc(86vw / var(--s)))}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .prompt{position:absolute;left:50%;top:62%;transform:translateX(-50%);padding:9px 16px;border-radius:12px;font-size:15px;font-weight:700;display:none;align-items:center;gap:10px;pointer-events:none;width:max-content;max-width:calc(80vw / var(--s));text-align:center}
 .prompt.show{display:flex}
@@ -110,9 +162,9 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 .skills .sk{display:grid;gap:5px}
 .skills .sk div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13px;color:#ece5d6}
 .skills .sk b{font-weight:700}
-.skills .sk span{font-size:12px;color:#ffb066;font-variant-numeric:tabular-nums}
+.skills .sk span{font-size:12px;color:var(--ac);font-variant-numeric:tabular-nums}
 .skills .sk i{display:block;height:5px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
-.skills .sk i::after{content:"";display:block;height:100%;width:var(--p);background:#ffb066;border-radius:3px}
+.skills .sk i::after{content:"";display:block;height:100%;width:var(--p);background:var(--ac);border-radius:3px}
 .skills .sk small{font-size:11px;color:#a89f8e;line-height:1.3}
 @media (max-height:520px){.skills{gap:6px 18px}.skills .sk small{display:none}}
 .vhud{position:absolute;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translate(-50%,6px);opacity:0;transition:opacity 160ms ease-out,transform 160ms ease-out;display:flex;align-items:center;gap:14px;padding:8px 16px;border-radius:999px;font-weight:800;font-size:13px;letter-spacing:.06em;font-variant-numeric:tabular-nums;pointer-events:none;white-space:nowrap}
@@ -129,31 +181,48 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 .endbtns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}.bigbtn.ghost{background:transparent;border:1px solid rgba(255,255,255,.3);color:#fff}
 @keyframes endIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.endscr:not(.hide) *{animation:none!important}}
-.bag{width:min(560px,100%);display:grid;gap:8px;text-align:left}
-.bag h2{font-size:12px;letter-spacing:.12em;color:#a89f8e;font-weight:700;margin:0}
-.bag ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
-.bag li{display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.08);font-size:13px;color:#ece5d6;font-variant-numeric:tabular-nums}
-.bag li b{color:#ffb066;font-weight:700}
-.bag li.zero{opacity:.4}
-.bag p{font-size:12px;color:#a89f8e;margin:0;line-height:1.4}
-.bag h2 small{letter-spacing:0;font-weight:600;color:#8d8576;margin-left:6px;font-size:11px}
-.bag ul.arms{flex-direction:column;flex-wrap:nowrap}
-.bag li.arm{border-radius:10px;gap:10px}
-.bag li.arm span{min-width:96px}
-.bag li.arm i{flex:1;height:6px;border-radius:3px;background:linear-gradient(90deg,#9ad66a var(--p),rgba(255,255,255,.12) var(--p))}
-.bag li.arm.low i{background:linear-gradient(90deg,#e8584a var(--p),rgba(255,255,255,.12) var(--p))}
-.bag li.arm b{min-width:38px;text-align:right}
-.bag li.arm button{font:inherit;font-size:12px;font-weight:700;color:#1a1208;background:#ffb066;border:0;border-radius:999px;padding:5px 12px;touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:transform 120ms cubic-bezier(.23,1,.32,1)}
-.bag li.arm button:active{transform:scale(.96)}
-.bag li.arm button:disabled{opacity:.35}
+/* ---------- inventario ---------- */
+.invov{position:fixed;inset:0;z-index:26;display:flex;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:rgba(6,7,9,.72);transition:opacity 160ms ease-out;color:#f3efe6}
+.invov.hide{opacity:0;pointer-events:none;transition-duration:120ms}.invov.hide *{pointer-events:none!important}
+.ipanel{margin:auto;width:min(1080px,100%);height:min(680px,100%);display:flex;flex-direction:column;border-radius:20px;overflow:hidden;background:rgba(20,22,23,.95);border:1px solid rgba(255,255,255,.1);transition:transform 220ms cubic-bezier(.23,1,.32,1)}
+.invov.hide .ipanel{transform:translateY(10px)}
+.ipanel header{display:flex;align-items:center;gap:12px;padding:10px 12px 10px 18px;border-bottom:1px solid rgba(255,255,255,.08);flex:none}
+.ipanel header>svg{width:26px;height:26px;flex:none}.ipanel header>b{font-size:16px;letter-spacing:.08em}
+.ipeso{font-size:14px;color:#c9c1b2;font-variant-numeric:tabular-nums;white-space:nowrap}.ipeso b{color:#f3efe6;font-size:16px}
+.ibar{flex:1;max-width:340px;height:8px;border-radius:4px;background:rgba(255,255,255,.14);overflow:hidden}.ibar i{display:block;height:100%;background:var(--ac);transform-origin:0 50%;transform:scaleX(0);transition:transform 200ms cubic-bezier(.23,1,.32,1)}.ibar.lleno i{background:#e8584a}
+.ipanel .x{margin-left:auto;flex:none}
+.icols{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.isec{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:12px 18px 18px;min-width:0}.isec.otra{background:rgba(255,255,255,.035);border-left:1px solid rgba(255,255,255,.08)}
+.isec h3{font-size:12px;letter-spacing:.12em;color:#a89f8e;font-weight:800;margin:0 0 8px}.isec .igr+h3,.isec h3+.iref{margin-top:14px}
+.igr{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}.igr.iarmas,.igr.oarmas{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}.igr:empty{display:none}.oarmas:not(:empty)+.ocosas{margin-top:8px}
+.ca{position:relative;min-width:0;height:84px;padding:8px 6px 6px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.06);color:#f3efe6;font:inherit;display:flex;flex-direction:column;align-items:center;justify-content:space-between;touch-action:manipulation;-webkit-user-select:none;user-select:none;transition:transform 100ms ease-out,background 120ms,border-color 120ms}
+.ca:active{transform:scale(.97)}
+.ca svg{width:34px;height:34px;flex:none;margin-top:2px}.ca svg.arma{width:84%;height:32px}
+.ca span{font-size:12px;line-height:1.15;color:#d6cfc0;text-align:center;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ca b{position:absolute;right:7px;top:5px;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums}
+.ca i{align-self:stretch;height:3px;margin:0 6px;border-radius:2px;background:linear-gradient(90deg,#9ad66a var(--p),rgba(255,255,255,.14) var(--p))}.ca.mal i{background:linear-gradient(90deg,#e8584a var(--p),rgba(255,255,255,.14) var(--p))}
+.ca.en{border-color:rgba(236,230,216,.55)}
+.ca.on{background:rgba(236,230,216,.94);border-color:#fff;color:var(--tinta)}.ca.on span{color:#3a362c}
+.ivacia,.ovacia{font-size:14px;line-height:1.45;color:#a89f8e;margin:4px 0 0}
+.ibalas{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:14px;font-size:13px;color:#a89f8e;font-variant-numeric:tabular-nums}.ibalas b{color:#ece6da}
+.iref{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.iref[hidden]{display:none}
+.ipanel footer{flex:none;display:flex;align-items:center;gap:14px;min-height:68px;padding:10px 14px 10px 18px;border-top:1px solid rgba(255,255,255,.08)}
+.iq{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:13px;line-height:1.35;color:#a89f8e}.iq b{font-size:16px;color:#f3efe6}
+.iac{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.ib2{font:inherit;font-size:13px;font-weight:800;letter-spacing:.04em;min-height:46px;padding:0 18px;border-radius:12px;border:1px solid transparent;background:var(--ac);color:var(--tinta);touch-action:manipulation;-webkit-user-select:none;user-select:none;white-space:nowrap;transition:transform 100ms ease-out,background 120ms}
+.ib2.sec{background:rgba(255,255,255,.1);color:#f3efe6;border-color:rgba(255,255,255,.16)}.ib2:active{transform:scale(.97)}.ib2:disabled{opacity:.45}
+.iref .ib2{min-height:40px;padding:0 14px;font-size:12px}
+@media (max-height:520px){.ipanel header{padding:4px 6px 4px 14px}.ipanel .x{width:40px;height:40px}.isec{padding:8px 12px 12px}.ipanel footer{min-height:56px;padding:6px 10px 6px 14px}.ca{height:76px;padding-top:6px}.ca svg{width:28px;height:28px}.ca svg.arma{height:28px}.ca span{font-size:11.5px}.igr{grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:6px}.igr.iarmas,.igr.oarmas{grid-template-columns:repeat(auto-fill,minmax(70px,1fr))}.ca.arma{padding-inline:3px}.ib2{min-height:44px;padding:0 14px;font-size:12px}.isec .igr+h3{margin-top:10px}}
+@media (orientation:portrait){.igr.iarmas,.igr.oarmas{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}.icols{grid-template-columns:none;grid-template-rows:minmax(0,1fr) minmax(0,1fr)}.isec.otra{border-left:0;border-top:1px solid rgba(255,255,255,.08)}.ipanel{height:min(900px,100%)}.ipanel footer{flex-direction:column;align-items:stretch;gap:8px;min-height:122px}.iac{justify-content:flex-start}}
+@media (prefers-reduced-motion:reduce){.invov.hide .ipanel{transform:none}.ibar i{transition:none}}
 .weak{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 35%,rgba(10,8,6,.55) 70%,rgba(5,4,3,.92) 100%)}
 .bloodov{position:fixed;inset:0;pointer-events:none;opacity:0;background-size:100% 100%;background-repeat:no-repeat}
 .zone{position:absolute;left:50%;top:calc(104px + env(safe-area-inset-top,0px));transform:translateX(-50%);font-size:11px;letter-spacing:.2em;font-weight:800;color:#a7e38a;text-shadow:0 1px 4px #000;opacity:0;transition:opacity .4s;pointer-events:none}
 .zone.show{opacity:1}
 .obj{position:absolute;left:calc(16px + env(safe-area-inset-left,0px));top:calc(308px + env(safe-area-inset-top,0px));width:180px;padding:8px 12px;border-radius:12px;pointer-events:none;font-size:11px;font-weight:700;line-height:1.4;color:#ece6da}
-.obj b{display:block;font-size:10px;letter-spacing:.14em;color:#ffb066;margin-bottom:3px}
+.obj b{display:block;font-size:10px;letter-spacing:.14em;color:var(--ac);margin-bottom:3px}
 .obj .w{display:flex;gap:10px;flex-wrap:wrap;margin-top:5px;padding-top:5px;border-top:1px solid rgba(255,255,255,.12);font-size:10px;letter-spacing:.06em;color:#d6cfc0}
-.prompt.work{background:linear-gradient(90deg,rgba(255,176,102,.42) var(--p,0%),rgba(16,17,19,.6) var(--p,0%))}
+.prompt.work{background:linear-gradient(90deg,rgba(236,230,216,.4) var(--p,0%),rgba(16,17,19,.6) var(--p,0%))}
 .zone.region{color:#f3efe6}
 
 /* controles táctiles */
@@ -163,14 +232,17 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 .joy i{position:absolute;left:50%;top:50%;width:70px;height:70px;margin:-35px 0 0 -35px;border-radius:50%;background:rgba(255,255,255,.3);border:2px solid rgba(255,255,255,.5)}
 .joy em{position:absolute;left:50%;top:-22px;transform:translateX(-50%);font-size:10px;font-style:normal;letter-spacing:.14em;color:rgba(255,255,255,.6)}
 .btn{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:9px;font-weight:800;letter-spacing:.06em;color:rgba(255,255,255,.85);touch-action:none;transition:transform 90ms ease-out,background 120ms}
-.btn svg{width:24px;height:24px;margin-bottom:2px;color:#fff}
+.btn svg{width:38px;height:38px;margin-bottom:1px;color:#fff}
 .btn.down{transform:scale(.92)}
-.btn.on{background:rgba(255,176,102,.45);border-color:#ffb066}
+.btn.on{background:rgba(236,230,216,.9);border-color:#fff;color:var(--tinta)}
+.btn.on svg{color:var(--tinta)}
+.btn.na{opacity:.4}
 .b-fire{right:calc(36px + env(safe-area-inset-right,0px));bottom:calc(50px + env(safe-area-inset-bottom,0px));width:116px;height:116px;background:rgba(200,50,40,.38);border:2px solid rgba(255,140,120,.6)}
-.b-fire svg{width:40px;height:40px}
+.b-fire svg{width:52px;height:52px;margin-bottom:3px}
+.b-fire svg.arma{width:72px;height:40px}
 .b2{width:72px;height:72px}
 .b-aim{right:calc(172px + env(safe-area-inset-right,0px));bottom:calc(40px + env(safe-area-inset-bottom,0px))}
-.b-use{right:calc(172px + env(safe-area-inset-right,0px));bottom:calc(124px + env(safe-area-inset-bottom,0px));background:rgba(255,170,60,.28);border-color:rgba(255,200,120,.6)}
+.b-use{right:calc(172px + env(safe-area-inset-right,0px));bottom:calc(124px + env(safe-area-inset-bottom,0px))}
 .b-jump{right:calc(28px + env(safe-area-inset-right,0px));bottom:calc(180px + env(safe-area-inset-bottom,0px))}
 .b-run{right:calc(108px + env(safe-area-inset-right,0px));bottom:calc(198px + env(safe-area-inset-bottom,0px))}
 .b-crouch{right:calc(190px + env(safe-area-inset-right,0px));bottom:calc(208px + env(safe-area-inset-bottom,0px))}
@@ -189,7 +261,7 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 #perf.hide{display:none}#perf b{font-size:14px}#perf small{opacity:.7}
 #rot{position:fixed;inset:0;z-index:95;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px;text-align:center;background:rgba(8,9,11,.96);color:#e8e4da;transition:opacity .2s ease}
 #rot.hide{opacity:0;pointer-events:none}
-#rot .ph{width:46px;height:78px;border:3px solid #ffb066;border-radius:10px;animation:rotph 2.4s cubic-bezier(.65,0,.35,1) infinite}
+#rot .ph{width:46px;height:78px;border:3px solid var(--ac);border-radius:10px;animation:rotph 2.4s cubic-bezier(.65,0,.35,1) infinite}
 @keyframes rotph{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
 @media (prefers-reduced-motion:reduce){#rot .ph{animation:none;transform:rotate(-90deg)}}
 #rot h2{font-size:20px;letter-spacing:.04em}#rot p{font-size:14px;color:#cfc8b8;max-width:280px;line-height:1.45}
@@ -211,10 +283,11 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 .maphead .bigbtn{padding:9px 22px;font-size:13px}
 .seg{display:flex;background:rgba(255,255,255,.08);border-radius:999px;padding:3px;gap:2px}
 .seg button{font:inherit;font-size:11px;font-weight:800;letter-spacing:.1em;color:#d6cfc0;background:none;border:0;border-radius:999px;padding:7px 14px;touch-action:manipulation;-webkit-user-select:none;user-select:none;transition:background .15s ease-out,color .15s ease-out}
-.seg button.on{background:#ffb066;color:#1a1208}
+.seg button.on{background:var(--ac);color:#1a1208}
 .seg button:active{transform:scale(.96)}
-#bigmap.world .lg-city,#bigmap:not(.world) .lg-world{display:none}
-@media (orientation:landscape){.mapov{flex-direction:row}.maphead{flex-direction:column;align-items:flex-start;width:150px;flex:none}}
+.mapleg{display:flex;flex-wrap:wrap;justify-content:center;gap:5px 14px}
+@media (orientation:landscape){.mapov{flex-direction:row}.maphead{flex-direction:column;flex-wrap:nowrap;align-items:flex-start;width:190px;max-height:100%;overflow-y:auto;overscroll-behavior:contain;flex:none}.mapleg{display:grid;grid-template-columns:1fr 1fr;gap:9px 12px;justify-content:start}}
+@media (max-height:520px){.mapleg{gap:6px 10px;font-size:11px}}
 @media (max-height:520px){
   .screen{gap:10px;padding-top:14px;padding-bottom:14px}
   .screen h1{font-size:30px}
@@ -230,15 +303,15 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 .who .wt{min-width:0;display:flex;flex-direction:column;gap:2px}
 .who b{font-size:15px;color:#f3efe6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .who small{font-size:12px;color:#a89f8e}
-.av{flex:none;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;color:#1a1208;background:#ffb066}
+.av{flex:none;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;color:#1a1208;background:var(--ac)}
 .av.guest{background:rgba(255,255,255,.14);color:#f3efe6}
 .legal{list-style:none;display:flex;flex-direction:column;gap:8px;font-size:12.5px;line-height:1.45;color:#cfc8b8}
 .legal li{padding-left:16px;position:relative}
-.legal li:before{content:"";position:absolute;left:2px;top:7px;width:6px;height:6px;border-radius:50%;background:#ffb066}
+.legal li:before{content:"";position:absolute;left:2px;top:7px;width:6px;height:6px;border-radius:50%;background:var(--ac)}
 .legal b{color:#f3efe6}
 .chk{display:flex;align-items:center;gap:12px;font-size:14px;color:#ece6da;min-height:44px;touch-action:manipulation;cursor:pointer}
 .chk input{appearance:none;-webkit-appearance:none;flex:none;width:24px;height:24px;border-radius:7px;border:2px solid rgba(255,255,255,.4);display:grid;place-items:center;transition:background 120ms ease-out,border-color 120ms ease-out}
-.chk input:checked{background:#ffb066;border-color:#ffb066}
+.chk input:checked{background:var(--ac);border-color:var(--ac)}
 .chk input:checked:after{content:"";width:6px;height:11px;border:solid #1a1208;border-width:0 2.5px 2.5px 0;transform:translateY(-1px) rotate(45deg)}
 .bigbtn:disabled{opacity:.4;box-shadow:none;transform:none}
 .acc form{display:flex;flex-direction:column;gap:12px}
@@ -246,7 +319,7 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 .tabs button{min-height:40px}
 .fld{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;letter-spacing:.04em;color:#a89f8e;position:relative}
 .fld input{font:inherit;font-size:16px;font-weight:500;letter-spacing:0;color:#f3efe6;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:12px 14px;min-height:48px;outline:none;transition:border-color 120ms,background 120ms;width:100%;box-sizing:border-box}
-.fld input:focus{border-color:#ffb066;background:rgba(255,255,255,.1)}
+.fld input:focus{border-color:var(--ac);background:rgba(255,255,255,.1)}
 .fld input[aria-invalid=true]{border-color:#ff8a7a}
 .fld.pw input{padding-right:64px}
 .eye{position:absolute;right:6px;bottom:6px;height:36px;padding:0 10px;font:inherit;font-size:11px;font-weight:800;letter-spacing:.08em;color:#cfc8b8;background:none;border:0;border-radius:8px;touch-action:manipulation}
@@ -255,7 +328,7 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 .err:empty{display:none}
 .err.ok{color:#9ae08a}
 .links{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.lnk{font:inherit;font-size:13px;font-weight:700;color:#ffb066;background:none;border:0;padding:10px 2px;min-height:44px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.lnk{font:inherit;font-size:13px;font-weight:700;color:var(--ac);background:none;border:0;padding:10px 2px;min-height:44px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .lnk:active{opacity:.6}
 .spinrow{display:flex;align-items:center;gap:12px;font-size:14px;color:#cfc8b8;min-height:48px}
 @media (max-height:520px){.acc form{gap:8px}.fld input{min-height:42px;padding:9px 12px}.legal li{font-size:11px}}
@@ -265,7 +338,7 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 .bigbtn.danger{background:#d9483a;color:#fff;box-shadow:0 10px 30px rgba(217,72,58,.3)}
 .bigbtn.danger:active{background:#e8604f}
 .hide2{display:none!important}
-.spin{width:22px;height:22px;border-radius:50%;border:3px solid rgba(255,255,255,.18);border-top-color:#ffb066;animation:sp 800ms linear infinite;flex:none}
+.spin{width:22px;height:22px;border-radius:50%;border:3px solid rgba(255,255,255,.18);border-top-color:var(--ac);animation:sp 800ms linear infinite;flex:none}
 @keyframes sp{to{transform:rotate(360deg)}}
 .chip{position:absolute;right:max(16px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));display:flex;align-items:center;gap:10px;padding:6px 14px 6px 6px;border-radius:999px;font-size:12px;text-align:left;max-width:min(320px,60vw)}
 .chip .av{width:30px;height:30px;font-size:13px}
@@ -286,13 +359,13 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 .sc{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:6px 22px 20px;text-align:left}
 .sc section{padding:14px 0;border-bottom:1px solid rgba(255,255,255,.07);display:flex;flex-direction:column;gap:10px}
 .sc section:last-child{border-bottom:0}
-.sc h3{font-size:11px;letter-spacing:.16em;color:#ffb066;font-weight:800}
+.sc h3{font-size:11px;letter-spacing:.16em;color:var(--ac);font-weight:800}
 .small{font-size:12px;color:#a89f8e;line-height:1.45}
 .rowi{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:44px;font-size:14px;color:#ece6da}
-.rowi input[type=range]{width:min(240px,48%);accent-color:#ffb066;height:28px;touch-action:pan-x}
+.rowi input[type=range]{width:min(240px,48%);accent-color:var(--ac);height:28px;touch-action:pan-x}
 .tog{flex:none;width:52px;height:30px;border-radius:999px;border:0;background:rgba(255,255,255,.16);position:relative;touch-action:manipulation;transition:background 160ms ease-out}
 .tog:after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#f3efe6;transition:transform 200ms cubic-bezier(.23,1,.32,1)}
-.tog.on{background:#ffb066}
+.tog.on{background:var(--ac)}
 .tog.on:after{transform:translateX(22px)}
 .ver{font-size:12px;color:#7d7566;text-align:center;margin:18px 0 4px;padding:10px;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 .devnote,.qnote{font-size:12px;color:#a89f8e;margin:0 0 10px}
@@ -322,9 +395,9 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 .tkopts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .tkopts .line{font-size:13px;padding:11px 14px}
 .tkopts .line:disabled{opacity:.4}
-.saved{position:absolute;right:calc(86px + env(safe-area-inset-right,0px));top:calc(58px + env(safe-area-inset-top,0px));font-size:9px;font-weight:800;letter-spacing:.14em;color:#a7e38a;opacity:0;transition:opacity .3s ease-out;pointer-events:none;text-shadow:0 1px 3px #000}
+.saved{position:absolute;right:calc(146px + env(safe-area-inset-right,0px));top:calc(58px + env(safe-area-inset-top,0px));font-size:9px;font-weight:800;letter-spacing:.14em;color:#a7e38a;opacity:0;transition:opacity .3s ease-out;pointer-events:none;text-shadow:0 1px 3px #000}
 .saved.show{opacity:1}
-.vgain{position:absolute;right:calc(16px + env(safe-area-inset-right,0px));top:calc(82px + env(safe-area-inset-top,0px));display:flex;align-items:center;gap:7px;padding:7px 12px 7px 9px;border-radius:999px;border:1px solid rgba(95,211,168,.35);font-size:12px;font-weight:700;color:#e8f6ef;pointer-events:none;opacity:0;transform:translateY(-6px);transition:opacity 200ms ease-out,transform 200ms ease-out;max-width:min(320px,70vw)}
+.vgain{position:absolute;right:calc(16px + env(safe-area-inset-right,0px));top:calc(216px + env(safe-area-inset-top,0px));display:flex;align-items:center;gap:7px;padding:7px 12px 7px 9px;border-radius:999px;border:1px solid rgba(95,211,168,.35);font-size:12px;font-weight:700;color:#e8f6ef;pointer-events:none;opacity:0;transform:translateY(-6px);transition:opacity 200ms ease-out,transform 200ms ease-out;max-width:min(320px,70vw)}
 .vgain.show{opacity:1;transform:translateY(0)}
 .vgain b{color:#5fd3a8;font-variant-numeric:tabular-nums}
 .vgain .vial{color:#cfeee2}
@@ -346,7 +419,7 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 .stabs button:active{transform:scale(.96)}
 .stabs button.on{background:#f3efe6;color:#17140f}
 #shopBody{flex:1;min-height:0}
-#shopBody h3{font-size:11px;letter-spacing:.16em;color:#ffb066;font-weight:800;margin:18px 0 8px}
+#shopBody h3{font-size:11px;letter-spacing:.16em;color:var(--ac);font-weight:800;margin:18px 0 8px}
 .vhero{display:flex;align-items:center;gap:14px;padding:16px;margin-top:8px;border-radius:16px;background:linear-gradient(135deg,rgba(95,211,168,.16),rgba(95,211,168,.04));border:1px solid rgba(95,211,168,.22)}
 .vhero .vial{width:44px;height:44px;color:#cfeee2}
 .vhero b{display:block;font-size:30px;font-variant-numeric:tabular-nums;line-height:1}
@@ -360,7 +433,7 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 .pack .vial{width:28px;height:28px;color:#cfeee2}
 .pack b{font-size:18px;font-variant-numeric:tabular-nums}
 .pack small{font-size:12px;color:#a89f8e;text-align:center}
-.pack i{position:absolute;top:6px;right:8px;font-style:normal;font-size:9px;font-weight:800;letter-spacing:.08em;color:#ffb066}
+.pack i{position:absolute;top:6px;right:8px;font-style:normal;font-size:9px;font-weight:800;letter-spacing:.08em;color:var(--ac)}
 .pack.wide{grid-column:1/-1;align-items:flex-start;padding:14px 16px}
 .soon{margin-top:12px}
 .sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;padding-top:12px}
@@ -368,7 +441,7 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 .sitem.own{border-color:rgba(95,211,168,.35)}
 .sitem.bought{animation:bought 500ms cubic-bezier(.23,1,.32,1)}
 @keyframes bought{30%{border-color:#5fd3a8;box-shadow:0 0 0 3px rgba(95,211,168,.25)}}
-.thumb{aspect-ratio:4/3;background:radial-gradient(ellipse at 50% 85%,rgba(255,176,102,.14),transparent 60%),rgba(0,0,0,.22);background-size:cover;background-position:center;display:grid;place-items:center;color:#d9d2c4}
+.thumb{aspect-ratio:4/3;background:radial-gradient(ellipse at 50% 85%,rgba(236,230,216,.1),transparent 60%),rgba(0,0,0,.22);background-size:cover;background-position:center;display:grid;place-items:center;color:#d9d2c4}
 .thumb.ready{background-size:contain;background-repeat:no-repeat;background-color:rgba(0,0,0,.22)}
 .thumb svg{width:56px;height:56px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .sinfo{padding:12px 14px 4px;display:flex;flex-direction:column;gap:4px;flex:1}
@@ -378,7 +451,7 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 .buy:active:not(:disabled){transform:scale(.97)}
 .buy.price{background:#5fd3a8;color:#0e231b;font-variant-numeric:tabular-nums}
 .buy.price .vial{color:#0e231b}.buy.price .vial .liq{fill:#0e231b}
-.buy.arm{background:#ffb066;color:#1a1208}
+.buy.arm{background:var(--ac);color:#1a1208}
 .buy.arm .vial{display:none}
 .buy:disabled{opacity:.6}
 .buy.short{font-weight:600;font-size:13px}
@@ -396,8 +469,8 @@ body.locked{cursor:none}
 body[data-inp=kb] .slot[data-k]::after, body[data-inp=pad] .slot[data-p]::after{display:block}
 body[data-inp=pad] .slot[data-p]::after{content:attr(data-p)}
 .ctlhelp{max-width:min(720px,92vw);line-height:1.6;color:#b9b1a2}
-:focus-visible{outline:3px solid #ffb066;outline-offset:3px}
-body[data-inp=pad] :focus{outline:3px solid #ffb066;outline-offset:3px}
+:focus-visible{outline:3px solid var(--ac);outline-offset:3px}
+body[data-inp=pad] :focus{outline:3px solid var(--ac);outline-offset:3px}
 /* escena final: barras de cine, subtítulos, saltar */
 .cine{position:fixed;inset:0;z-index:60;pointer-events:none;display:none}
 .cine.on{display:block}
@@ -433,13 +506,17 @@ body[data-inp=pad] :focus{outline:3px solid #ffb066;outline-offset:3px}
 .mistabs{display:flex;gap:6px;justify-content:center;margin:2px 0 6px}
 .mistabs button{font:inherit;font-size:12px;font-weight:800;letter-spacing:.12em;padding:8px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:transparent;color:#bdb8ac;touch-action:manipulation;-webkit-user-select:none;user-select:none;transition:transform 120ms cubic-bezier(.23,1,.32,1),background 160ms ease-out,color 160ms ease-out}
 .mistabs button:active{transform:scale(.96)}
-.mistabs button.on{background:#ffd23a;color:#17140c;border-color:#ffd23a}
+.mistabs button.on{background:var(--ac);color:#17140c;border-color:var(--ac)}
 .misrow.open{color:#e8e4d8}
 .misrow .go{margin-left:8px;flex:none;font:inherit;font-size:11.5px;font-weight:800;letter-spacing:.08em;padding:5px 11px;border-radius:999px;border:0;background:#5fd3a8;color:#0d1a14;touch-action:manipulation;-webkit-user-select:none;user-select:none;transition:transform 120ms cubic-bezier(.23,1,.32,1)}
 .misrow .go:active{transform:scale(.95)}
 .misrow .go.drop{background:rgba(255,255,255,.12);color:#e8e4d8}
 .misrow.cur.sd{background:rgba(95,211,168,.12)}
 #obj .side{display:block;margin-top:6px;color:#5fd3a8;font-size:11px;letter-spacing:.08em}
+/* el aviso de misión no tapa la mochila ni el mapa */
+.invov:not(.hide)~.mban,.mapov:not(.hide)~.mban,body:has(#sPause:not(.hide)) .mban{opacity:0}
+@media (orientation:landscape){.mban{max-width:min(54vw,560px)}}
+@media (max-height:480px){.mban{padding:7px 16px 8px}.mban b{font-size:18px;margin:1px 0}.mban span{font-size:12.5px}}
 @media (prefers-reduced-motion:reduce){.mban{transition:opacity 150ms}}
 </style>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
@@ -452,7 +529,7 @@ body[data-inp=pad] :focus{outline:3px solid #ffb066;outline-offset:3px}
   <div class="lookzone" id="lookzone"></div>
   <div class="joyzone" id="joyzone"></div>
   <div class="joy z" id="joy"><em>MOVER</em><i></i></div>
-  <div class="mini glass z" id="mmBtn" role="button" aria-label="Abrir mapa"><canvas id="mm" width="300" height="300"></canvas><b>MAPA</b></div>
+  <div class="mini glass z" id="mmBtn" role="button" aria-label="Abrir mapa"><canvas id="mm" width="300" height="300"></canvas></div>
   <div class="stats glass z" id="stats"></div>
   <div class="clock z" id="clock"></div>
   <div class="saved z" id="saved">☁ GUARDADO</div>
@@ -461,40 +538,40 @@ body[data-inp=pad] :focus{outline:3px solid #ffb066;outline-offset:3px}
   <div class="kills glass z" id="kills">ELIMINADOS 0</div>
   <div class="zone z" id="zone">ZONA SEGURA</div>
   <div class="vhud glass z" id="vhud"><span><b id="vSpd">0</b><small>KM/H</small></span><span class="fuel" id="vFuel">GAS <i></i></span><span class="eng" id="vEng">MOTOR 100%</span></div>
-  <div class="topbtns z"><div class="ib glass" id="bPause" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></div></div>
+  <div class="topbtns z"><div class="ib glass" id="bInv" data-ic="mochila" role="button" aria-label="Abrir mochila"></div><div class="ib glass" id="bPause" data-ic="pausa" role="button" aria-label="Pausa"></div></div>
+  <div class="arsenal z" id="arsenal" aria-label="Armas"></div>
   <div class="toast glass z" id="toast"></div>
   <div class="prompt glass z" id="prompt"></div>
   <div class="cross" id="cross"></div>
   <div class="hitm" id="hitm"></div>
   <div class="ammo z" id="ammo" data-b="weapon" role="button" aria-label="Cambiar de arma"></div>
   <div class="slots z" id="slots"></div>
-  <div class="btn b-fire glass z" data-b="fire"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>DISPARAR</div>
-  <div class="btn z b2 b-aim glass" data-b="aim"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/></svg>APUNTAR</div>
-  <div class="btn z b2 b-run glass" data-b="run"><svg viewBox="0 0 24 24"><path d="M13 4a1.5 1.5 0 1 0 0 .1M9 20l3-6 3 3v4M7 12l3-4 4 1 3 3M12 14l-2-4"/></svg>CORRER</div>
-  <div class="btn z b2 b-reload glass" data-b="reload"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>RECARGAR</div>
-  <div class="btn z b2 b-use glass" data-b="use"><svg viewBox="0 0 24 24"><path d="M8 13V5a1.5 1.5 0 0 1 3 0v6M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5a1.5 1.5 0 0 1 3 0v8c0 4-3 7-6 7s-5-2-6-4l-2-4a1.5 1.5 0 0 1 2.5-1.5L8 13"/></svg>USAR</div>
-  <div class="btn z b2 b-jump glass" data-b="jump"><svg viewBox="0 0 24 24"><path d="M12 19V6M6 11l6-6 6 6"/><path d="M5 21h14"/></svg>BRINCAR</div>
-  <div class="btn z b2 b-crouch glass" data-b="crouch"><svg viewBox="0 0 24 24"><circle cx="11" cy="5" r="1.6"/><path d="M8 21l2-6 4 1 1 5M10 15l-1-5 4-1 3 3M9 10l-3 3"/></svg>AGACHAR</div>
-  <div class="btn z b2 b-prone glass" data-b="prone"><svg viewBox="0 0 24 24"><circle cx="5" cy="14" r="1.6"/><path d="M8 15h9l4 1M9 15l3-3h4"/><path d="M3 19h18"/></svg>ACOSTAR</div>
+  <div class="btn b-fire glass z" data-b="fire" data-ic="bala">DISPARAR</div>
+  <div class="btn z b2 b-aim glass" data-b="aim" data-ic="aim">APUNTAR</div>
+  <div class="btn z b2 b-run glass" data-b="run" data-ic="run">CORRER</div>
+  <div class="btn z b2 b-reload glass" data-b="reload" data-ic="recarga">RECARGAR</div>
+  <div class="btn z b2 b-use glass" data-b="use" data-ic="usar">USAR</div>
+  <div class="btn z b2 b-jump glass" data-b="jump" data-ic="jump">BRINCAR</div>
+  <div class="btn z b2 b-crouch glass" data-b="crouch" data-ic="crouch">AGACHAR</div>
+  <div class="btn z b2 b-prone glass" data-b="prone" data-ic="prone">ACOSTAR</div>
 </div>
 <div class="bloodov" id="bloodov"></div>
 <div class="weak" id="weak"></div>
 <div class="dmg" id="dmg"></div>
+<div class="invov hide" id="sInv" role="dialog" aria-modal="true" aria-label="Mochila">
+  <div class="ipanel">
+    <header data-ic="mochila"><b>MOCHILA</b><span class="ipeso"></span><div class="ibar"><i></i></div><button class="x ix" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    <div class="icols">
+      <section class="isec"><h3>ARMAS QUE LLEVAS</h3><div class="igr iarmas"></div><h3>COSAS QUE LLEVAS</h3><div class="igr icosas"></div><p class="ivacia">No llevas nada.</p><div class="ibalas"></div></section>
+      <section class="isec otra"><h3 class="otit"></h3><div class="iref" hidden><button type="button" class="ib2 sec" id="bBasico">LLEVAR LO BÁSICO</button><button type="button" class="ib2 sec" id="bGuardaTodo">GUARDAR TODO</button></div><div class="igr oarmas"></div><div class="igr ocosas"></div><p class="ovacia"></p></section>
+    </div>
+    <footer><div class="iq" aria-live="polite"></div><div class="iac"></div></footer>
+  </div>
+</div>
 <div class="mapov hide" id="bigmap">
   <div class="maphead">
     <b style="font-size:15px;color:#f3efe6;letter-spacing:.08em" id="mapTitle">MAPA</b>
-    <div class="seg"><button id="bMapWorld" class="on">MUNDO</button><button id="bMapCity">CIUDAD</button></div>
-    <span class="lg-city"><i style="background:#9ae08a"></i>Zona segura</span>
-    <span class="lg-city"><i style="background:#c98a5a"></i>Tiendas</span>
-    <span class="lg-city"><i style="background:#c9b37a"></i>Oficinas abiertas</span>
-    <span class="lg-city"><i style="background:#a8906e"></i>Casas</span>
-    <span class="lg-world"><i style="background:#4d5e38"></i>Bosque</span>
-    <span class="lg-world"><i style="background:#a89a5c"></i>Cultivos</span>
-    <span class="lg-world"><i style="background:#8a2a1e"></i>Granjas</span>
-    <span class="lg-world"><i style="background:#335c73"></i>Agua</span>
-    <span class="lg-world"><i style="background:#e05040;border-radius:50%"></i>Peligro</span>
-    <span><i style="background:#ff9a3a;border-radius:50%"></i>Fuego</span>
-    <span><i style="background:#ff4a3a;border-radius:50%"></i>Infectados cerca</span>
+    <div class="mapleg"><span><i style="background:#9ae08a"></i>Zona segura</span><span><i style="background:#a8906e"></i>Casas</span><span><i style="background:#c98a5a"></i>Tiendas</span><span><i style="background:#c9b37a"></i>Oficinas</span><span><i style="background:#8a2a1e"></i>Granjas</span><span><i style="background:#a89a5c"></i>Cultivos</span><span><i style="background:#4d5e38"></i>Bosque</span><span><i style="background:#335c73"></i>Agua</span><span><i style="background:#e05040;border-radius:50%"></i>Peligro</span><span><i style="background:#ff9a3a;border-radius:50%"></i>Fuego</span><span><i style="background:#ff4a3a;border-radius:50%"></i>Infectados</span></div>
     <button class="bigbtn sec" id="bMapClose">CERRAR</button>
   </div>
   <div class="mapwrap"><canvas id="bm" aria-label="Mapa: arrastra para moverlo, pellizca o usa los botones para acercar"></canvas>
@@ -546,7 +623,8 @@ body[data-inp=pad] :focus{outline:3px solid #ffb066;outline-offset:3px}
     <div><b>Lluvia:</b> los infectados se alteran… o se quedan quietos</div>
     <div><b>Sigilo:</b> agachado o acostado te notan menos</div>
     <div><b>Base militar:</b> sus zombies son más duros y rápidos</div>
-    <div><b>Armas:</b> toca el contador de balas para cambiar</div>
+    <div><b>Armas:</b> arriba a la derecha; con la mano las guardas</div>
+    <div><b>Mochila:</b> ábrela para ver, dejar o llevar cosas</div>
     <div><b>Escopeta:</b> búscala en los retenes de policía</div>
   </div>
   <div class="row"><button class="bigbtn hide" id="bContinue">CONTINUAR</button><button class="bigbtn" id="bPlay">JUGAR</button><button class="bigbtn sec" id="bSettings">AJUSTES</button></div>
@@ -554,10 +632,10 @@ body[data-inp=pad] :focus{outline:3px solid #ffb066;outline-offset:3px}
 </div>
 <div class="screen hide" id="sPause">
   <h1>Pausa</h1>
-  <div class="bag" id="bag" aria-label="Mochila"></div>
   <div class="skills" id="skills" aria-label="Habilidades"></div>
   <button class="shopbtn" id="bShop" aria-label="Abrir la tienda"><svg class="vial" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2.5h6M10 2.5v4.2L5.6 18.4A2.2 2.2 0 0 0 7.6 21.5h8.8a2.2 2.2 0 0 0 2-3.1L14 6.7V2.5"/><path class="liq" d="M7.4 15h9.2l1.4 3.6a1.6 1.6 0 0 1-1.5 2.1H7.5A1.6 1.6 0 0 1 6 18.6z"/></svg><span>TIENDA</span><b id="bShopN">0</b></button>
-  <div class="row"><button class="bigbtn" id="bResume">CONTINUAR</button><button class="bigbtn sec" id="bMis">MISIONES</button><button class="bigbtn sec" id="bPauseSet">AJUSTES</button><button class="bigbtn sec" id="bQuit">GUARDAR Y SALIR</button></div>
+  <div class="row"><button class="bigbtn" id="bResume">CONTINUAR</button><button class="bigbtn sec" id="bBag">MOCHILA</button><button class="bigbtn sec" id="bMis">MISIONES</button><button class="bigbtn sec" id="bPauseSet">AJUSTES</button><button class="bigbtn sec" id="bQuit">GUARDAR Y SALIR</button></div>
+  <p class="note">Revisa cajones, roperos, refrigeradores, escritorios, cajuelas, cuerpos y basura: mantén USAR unos segundos. El cobre sale de cables, motores y aparatos (sirve para la radio).</p>
   <p class="note" id="pauseNote"></p>
   <p class="note ctlhelp" id="ctlHelp"></p>
 </div>
@@ -597,6 +675,8 @@ body[data-inp=pad] :focus{outline:3px solid #ffb066;outline-offset:3px}
         <label class="rowi"><span>Volumen</span><input type="range" id="rVol" min="0" max="100" step="1"></label>
         <label class="rowi"><span>Sensibilidad de la cámara</span><input type="range" id="rSens" min="40" max="200" step="5"></label>
         <div class="rowi"><span>Calidad gráfica</span><div class="seg" id="segQ"><button data-q="0">BAJA</button><button data-q="1">MEDIA</button><button data-q="2">ALTA</button></div></div>
+        <div class="rowi"><span>Protagonista</span><div class="seg" id="segSx"><button data-sx="m">HOMBRE</button><button data-sx="f">MUJER</button></div></div>
+        <div class="rowi"><span>Filtro de película</span><div class="seg" id="segCine"><button data-ci="1">SÍ</button><button data-ci="0">NO</button></div></div>
         <p class="qnote hide2" id="qNote">Las texturas de la ciudad cambian la próxima vez que abras el juego.</p>
         <div class="rowi"><span>Idioma</span><div class="seg" id="segLang"><button data-lang="es">ESPAÑOL</button><button data-lang="en">ENGLISH</button></div></div>
         <div class="rowi"><span>Vibrar al recibir daño</span><button class="tog" id="tVib" role="switch" aria-label="Vibración"></button></div>
@@ -622,6 +702,10 @@ body[data-inp=pad] :focus{outline:3px solid #ffb066;outline-offset:3px}
           <li><b>Avatar.</b> Ready Player Me.</li>
           <li><b>Caballo, cigüeña, loro y flamenco.</b> Modelos de Mirada para el proyecto ROME (ro.me), de los ejemplos de three.js.</li>
           <li><b>Zorro.</b> PixelMannequin, adaptado por @tomkranis (glTF Sample Models), licencia CC BY 4.0.</li>
+          <li><b>Protagonistas, zombis, gente y animales de granja.</b> Microsoft Rocketbox Avatar Library, © Microsoft Corporation, licencia MIT. Movimientos: Rocketbox y propios.</li>
+          <li><b>Carros, edificios, armas, objetos y animales salvajes.</b> 125 modelos de otros autores, modificados para el juego (tamaño, texturas y daño). <details><summary>Ver la lista completa</summary><ul><li><a href="https://sketchfab.com/3d-models/crow-d5a9b0df4da3493688b63ce42c8a83e2" target="_blank" rel="noopener">Crow</a>, de Alexei Ostapenko. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/fox-4e37c303f8a241aaa2511bd9f3019273" target="_blank" rel="noopener">Fox</a>, de Alexei Ostapenko. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/building-game-ready-ccee05071ce64524adf1c28648e90ac3" target="_blank" rel="noopener">Building Game-Ready!</a>, de Ali haghshenas. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/first-aid-ff57f112feb342aa9b87bf052e16f230" target="_blank" rel="noopener">First AID</a>, de Andrew_Fox. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/heavy-army-truck-summer-version-russia-30159432e6254041803d192ab2cc0766" target="_blank" rel="noopener">heavy army truck summer version (Russia)</a>, de Anton_M. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/basic-bow-20f5a9ac9fca47db9a430cfad7777435" target="_blank" rel="noopener">Basic Bow</a>, de ArnieRosemary. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/revolver-357-magnum-360c6276282e48109fcca66f31004d81" target="_blank" rel="noopener">Revolver .357 Magnum</a>, de Artem Goyko. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/destroyed-car-2964ff64db8646f1a61f3ef70092c041" target="_blank" rel="noopener">Destroyed car</a>, de arthur. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/damage-buildings-a704327ed28f45808f80dfdc3ff68820" target="_blank" rel="noopener">Damage buildings</a>, de Ashkelon. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/sandbag-group-01-37e48b9c9c9a4056bd0bf1c604b7573a" target="_blank" rel="noopener">SandBag Group 01</a>, de capus.design. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/truck-trailer-cd9a5677626f4b648a4a3b1e0d9ca5b9" target="_blank" rel="noopener">Truck Trailer</a>, de cmitche1. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/fire-station-no-1-87edf04deb28434993274d9f05070865" target="_blank" rel="noopener">Fire Station No. 1</a>, de CommonSpence. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/80s-generic-usa-station-wagon-low-poly-model-aa0becb6e854422596cac6b21bf79787" target="_blank" rel="noopener">&#x27;80s Generic USA Station wagon - Low poly model</a>, de Daniel Zhabotinsky. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/60s-classic-american-suv-low-poly-model-22015d1863d6455aa31cfd738b972c50" target="_blank" rel="noopener">60s Classic American SUV - Low poly model</a>, de Daniel Zhabotinsky. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/80-american-sedan-low-poly-model-892b2684fb37442299bfad9222cf331c" target="_blank" rel="noopener">80 American Sedan - Low poly model</a>, de Daniel Zhabotinsky. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/80s-generic-midsize-sedan-low-poly-model-e2678da920cc4be68dbc193727919ffb" target="_blank" rel="noopener">80s Generic midsize sedan - Low poly model</a>, de Daniel Zhabotinsky. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/80s-generic-police-car-low-poly-model-61766c1e6e1e4b2b803c174f33433a74" target="_blank" rel="noopener">80s Generic police car - Low poly model</a>, de Daniel Zhabotinsky. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/compact-pickup-78-low-poly-model-30700a84311c4bea9ef722f0773ce92a" target="_blank" rel="noopener">Compact Pickup &#x27;78 - Low poly model</a>, de Daniel Zhabotinsky. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/ford-f700-armored-truck-26e809cce40e4359a3199649f12ef295" target="_blank" rel="noopener">Ford F700 Armored Truck</a>, de Daniel Zhabotinsky. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/foxbody-police-sedan-low-poly-model-9eff77e9c5974c0d91418339eedccccd" target="_blank" rel="noopener">Foxbody police sedan - Low poly model</a>, de Daniel Zhabotinsky. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/generic-90s-light-pickup-low-poly-model-6c48c94be8974dc7a5932f697c0ba68f" target="_blank" rel="noopener">Generic 90s light pickup - Low poly model</a>, de Daniel Zhabotinsky. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/jeep-cj6-extended-low-poly-model-22732575b0644cc9b65cf21857288189" target="_blank" rel="noopener">Jeep CJ6 Extended - Low poly model</a>, de Daniel Zhabotinsky. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/old-ambulance-van-low-poly-model-2856dd3c61f940909dced9a5c0379484" target="_blank" rel="noopener">Old Ambulance van - Low Poly model</a>, de Daniel Zhabotinsky. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/old-chevy-van-low-poly-model-09d718c9cf72401b8534d265a06a803f" target="_blank" rel="noopener">Old Chevy van - Low poly model</a>, de Daniel Zhabotinsky. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/old-rusted-american-sport-car-low-poly-model-52888b170c5344b09c6f86d0c4d319d6" target="_blank" rel="noopener">Old rusted American sport car - Low poly model</a>, de Daniel Zhabotinsky. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/old-rusted-muscle-car-low-poly-model-6a7e19789d0d44fab0bb8b8a310da9ab" target="_blank" rel="noopener">Old rusted muscle car - Low poly model</a>, de Daniel Zhabotinsky. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/military-tent-016f79c835e7427a83c434a9d5e8165e" target="_blank" rel="noopener">Military Tent</a>, de dark-minaz. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/nyc-building-05ad0ac87d954dd3abf7bd6f50163857" target="_blank" rel="noopener">Nyc Building</a>, de David Buchmiller. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/grenade-0d3ae94a74b747c7b725479acdd4fea2" target="_blank" rel="noopener">Grenade</a>, de DJMaesen. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/free-water-tower-56fbfe448a2a41879c382444b9d1c8e1" target="_blank" rel="noopener">Free - Water Tower</a>, de Emanuel. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/old-rusty-van-fa254cc7e2fd4ce2a90d6c36f206f07c" target="_blank" rel="noopener">Old Rusty Van</a>, de Emanuel. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/low-house-building-apocalypse-dirty-a4ba41df514e447095c2106f85734093" target="_blank" rel="noopener">Low | House | Building | Apocalypse | Dirty</a>, de Erroratten. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/nyc-80s-traffic-light-bad8aa4988474919be8f48920dde7e3d" target="_blank" rel="noopener">NYC 80&#x27;s Traffic Light</a>, de evgenymur. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/abandoned-building-1aa481727ca54c59834a4f311b43e0cd" target="_blank" rel="noopener">Abandoned building</a>, de Federico Paredes. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/derby-car-free-30331d8e1355492f8be6ec7bb5b556bc" target="_blank" rel="noopener">Derby car. Free</a>, de FelikinRuslan. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/rabbit-rigged-e7213589744d436b9d96e2dbb31198a5" target="_blank" rel="noopener">Rabbit Rigged</a>, de FourthGreen. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/burned-car-3c5ee424326c44b497534c8721dfef6f" target="_blank" rel="noopener">Burned Car</a>, de GAMGO. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/old-caffee-vending-machine-eb605bea59574e43a6abc4109798d36d" target="_blank" rel="noopener">Old Caffee Vending Machine</a>, de gorzi. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/swat-vehicle-adfc070519694b3dbf5001e6ee1c742a" target="_blank" rel="noopener">SWAT Vehicle</a>, de Javier Martín Hidalgo. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/graffiti-garage-02-2542852d1d354170bd3f3549a0b75a96" target="_blank" rel="noopener">Graffiti Garage 02</a>, de jimbogies. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/dumpster-f80a2a0af6924562be10be7354b7a72f" target="_blank" rel="noopener">Dumpster</a>, de jmarcos28. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/motorcycle-80s-f623ab40922944f881caf38d057e5d9d" target="_blank" rel="noopener">Motorcycle_80s</a>, de Jorge Vazquez. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/free-gmc-motorhome-reimagined-low-poly-6hiH0iyDqXqtdD9wbqSbyLLhKmz" target="_blank" rel="noopener">FREE GMC Motorhome reimagined low poly</a>, de Karol Miklas. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/ak-47-384565b1779c450b90397232163e4e6d" target="_blank" rel="noopener">AK-47</a>, de lokeig. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/school-bus-a959ee8ce17d434f9fdbc93cad199a21" target="_blank" rel="noopener">School Bus</a>, de Macaroni. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/uh1-3131460d00184d90855e4988c7d54101" target="_blank" rel="noopener">Uh1</a>, de manilov.ap. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/low-poly-wolf-c6baa6970e724c6a97d5e1ecb8823179" target="_blank" rel="noopener">Low Poly wolf</a>, de manoeldarochadeoliveira. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/building-3bac35744c344c00b63d681c58fa27f1" target="_blank" rel="noopener">Building</a>, de Mateusz Woliński. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/wooden-watchtower-6ae46294301a480c8c6d4968ec2cdb76" target="_blank" rel="noopener">Wooden Watchtower</a>, de MaX3Dd. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/bus-ussr-low-c7cb694adeea44b2accb97946fb5d5e7" target="_blank" rel="noopener">Bus USSR - low</a>, de Milionna. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/rusted-alfa-romeo-old-car-83bcb308c4434646946b7ed08c154f3c" target="_blank" rel="noopener">Rusted alfa romeo old car</a>, de mimekiru. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/hangar-64f7d287f5274029bc29755a9839ebbf" target="_blank" rel="noopener">Hangar</a>, de nermin. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/post-apocalyptic-building-with-props-bd9ab14874804f43a18de387253953cc" target="_blank" rel="noopener">Post Apocalyptic Building with Props</a>, de nermin. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/ruind-building-8f6e41b3ad3b4218919038940f8da874" target="_blank" rel="noopener">Ruind-building</a>, de nermin. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/bear-ce0d5eb86cf5459bb6bd20244cb44b27" target="_blank" rel="noopener">Bear</a>, de Nyilonelycompany. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/rat-test-free-f47fd7f41b0943359a9c7683d9bd600f" target="_blank" rel="noopener">Rat 🐀 (Test )Free</a>, de Nyilonelycompany. CC-BY-4.0</li><li><a href="https://github.com/osrf/gazebo_models/tree/master/collapsed_fire_station" target="_blank" rel="noopener">collapsed_fire_station</a>, de Open Robotics (gazebo_models). CC-BY 3.0</li><li><a href="https://github.com/osrf/gazebo_models/tree/master/collapsed_house" target="_blank" rel="noopener">collapsed_house</a>, de Open Robotics (gazebo_models). CC-BY 3.0</li><li><a href="https://github.com/osrf/gazebo_models/tree/master/collapsed_industrial" target="_blank" rel="noopener">collapsed_industrial</a>, de Open Robotics (gazebo_models). CC-BY 3.0</li><li><a href="https://github.com/osrf/gazebo_models/tree/master/collapsed_police_station" target="_blank" rel="noopener">collapsed_police_station</a>, de Open Robotics (gazebo_models). CC-BY 3.0</li><li><a href="https://github.com/osrf/gazebo_models/tree/master/law_office" target="_blank" rel="noopener">law_office</a>, de Open Robotics (gazebo_models). CC-BY 3.0</li><li><a href="https://github.com/osrf/gazebo_models/tree/master/school" target="_blank" rel="noopener">school</a>, de Open Robotics (gazebo_models). CC-BY 3.0</li><li><a href="https://sketchfab.com/3d-models/abandoned-billboard-ecf559bac8174154a614a40185104495" target="_blank" rel="noopener">Abandoned Billboard</a>, de Pablo88. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/sniper-rifle-gameready-free-e520b234140049e7890db0b6c29d3925" target="_blank" rel="noopener">Sniper rifle GameReady Free</a>, de pashtetuser. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/american-wood-house-9b8e6ee91b664f18be1d185eeb518150" target="_blank" rel="noopener">American wood house</a>, de PetrDostal. CC-BY-4.0</li><li><a href="https://polyhaven.com/a/ammo_box" target="_blank" rel="noopener">ammo_box</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/barrel_stove" target="_blank" rel="noopener">barrel_stove</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/baseball_bat" target="_blank" rel="noopener">baseball_bat</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/bolt_action_rifle_7_62" target="_blank" rel="noopener">bolt_action_rifle_7_62</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/concrete_road_barrier_02" target="_blank" rel="noopener">concrete_road_barrier_02</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/covered_car" target="_blank" rel="noopener">covered_car</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/cross_pein_hammer" target="_blank" rel="noopener">cross_pein_hammer</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/crowbar_01" target="_blank" rel="noopener">crowbar_01</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/dead_tree_trunk_02" target="_blank" rel="noopener">dead_tree_trunk_02</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/drawer_cabinet" target="_blank" rel="noopener">drawer_cabinet</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/dry_branches_medium_01" target="_blank" rel="noopener">dry_branches_medium_01</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/electric_stove" target="_blank" rel="noopener">electric_stove</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/fern_02" target="_blank" rel="noopener">fern_02</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/machete" target="_blank" rel="noopener">machete</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/metal_office_desk" target="_blank" rel="noopener">metal_office_desk</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/metal_toolbox" target="_blank" rel="noopener">metal_toolbox</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/namaqualand_boulder_02" target="_blank" rel="noopener">namaqualand_boulder_02</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/old_bed_frame" target="_blank" rel="noopener">old_bed_frame</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/old_gas_mask" target="_blank" rel="noopener">old_gas_mask</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/old_military_crate" target="_blank" rel="noopener">old_military_crate</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/old_tyre" target="_blank" rel="noopener">old_tyre</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/pipe_wrench" target="_blank" rel="noopener">pipe_wrench</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/plastic_bottle_gallon" target="_blank" rel="noopener">plastic_bottle_gallon</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/portable_generator" target="_blank" rel="noopener">portable_generator</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/rock_moss_set_01" target="_blank" rel="noopener">rock_moss_set_01</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/russian_food_cans_01" target="_blank" rel="noopener">russian_food_cans_01</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/service_pistol" target="_blank" rel="noopener">service_pistol</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/shrub_04" target="_blank" rel="noopener">shrub_04</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/sofa_02" target="_blank" rel="noopener">sofa_02</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/street_lamp_01" target="_blank" rel="noopener">street_lamp_01</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/tree_stump_01" target="_blank" rel="noopener">tree_stump_01</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/utility_box_01" target="_blank" rel="noopener">utility_box_01</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/vintage_flashlight" target="_blank" rel="noopener">vintage_flashlight</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/vintage_oil_lamp" target="_blank" rel="noopener">vintage_oil_lamp</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/vintage_radio_transceiver" target="_blank" rel="noopener">vintage_radio_transceiver</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/wild_rooibos_bush" target="_blank" rel="noopener">wild_rooibos_bush</a>, de Poly Haven. CC0 1.0</li><li><a href="https://polyhaven.com/a/wooden_axe_03" target="_blank" rel="noopener">wooden_axe_03</a>, de Poly Haven. CC0 1.0</li><li><a href="https://sketchfab.com/3d-models/shopping-cart-fc4cb15fefb44f23bb6b0cd2e8aa1609" target="_blank" rel="noopener">Shopping_Cart</a>, de Pr2Hack. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/fancy-cardestroyed-eb0941fd91e64707b2cc0917bff204e2" target="_blank" rel="noopener">Fancy Car(Destroyed)</a>, de rajibkc. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/free-burned-police-cars-ad16f7085cb047b494997cf9efed5059" target="_blank" rel="noopener">Free Burned Police Cars</a>, de Renafox. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/old-rusty-destroed-pickupmy-first-model-5d3bf2cf3fc54b798228aed057023e8c" target="_blank" rel="noopener">Old rusty destroed pickup(my first model)</a>, de semenivanov114. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/first-aid-kit-5a8e5955aa1f4cab89bca44c279349a8" target="_blank" rel="noopener">first aid kit</a>, de sergeykuchmin. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/double-barreled-shotgun-99734ee367dc4872b6183412c9d76a4c" target="_blank" rel="noopener">Double-barreled shotgun</a>, de shedmon. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/refrigerator-64a8489527994fb498af1cca4a6fda9f" target="_blank" rel="noopener">Refrigerator</a>, de shedmon. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/workbench-2e712c1be33b47cd86d3b1b05331fe1e" target="_blank" rel="noopener">Workbench</a>, de shedmon. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/just-a-truck-56f462ac530840999e3f17a0163fbcac" target="_blank" rel="noopener">Just a truck</a>, de Shonan. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/red-brick-pile-rubble-debris-a61ea99ff8da40c8998741afb8a57a84" target="_blank" rel="noopener">Red Brick Pile Rubble Debris</a>, de SPACESCAN. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/campfire-fb573067b02f49e193e293b6112e7712" target="_blank" rel="noopener">Campfire</a>, de Tactical_Gamer. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/tent-9006af5d7af4491dbb573fdddaf8b30b" target="_blank" rel="noopener">Tent</a>, de Tactical_Gamer. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/van-game-ready-as-a-prop-341cafae76a74525914e55ccbfecd519" target="_blank" rel="noopener">Van game ready as a prop</a>, de Thunder. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/pbr-viet-cong-homemade-smg-d334c362b6534bfeaf21c0dd9dce7392" target="_blank" rel="noopener">PBR Viet Cong Homemade SMG</a>, de Timothy Hsu. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/retro-rusted-gas-pump-8e14dfe6ecd7440c9a03d0e8ed3adccc" target="_blank" rel="noopener">Retro Rusted Gas Pump</a>, de TriggeredTex. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/remington-870-shotgun-05a6a02909ee4fcfa5cde3d76cb067f0" target="_blank" rel="noopener">Remington 870 Shotgun</a>, de Urpo. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/ar15-924e1cc70ce34c8887c3031f7658889b" target="_blank" rel="noopener">Ar15</a>, de wburton. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/abandoned-house-ade10f5a52fc494d8da9db46e944132b" target="_blank" rel="noopener">Abandoned House</a>, de WhamGallion. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/crossbow-29266724221344da8c37367f90959b81" target="_blank" rel="noopener">Crossbow</a>, de wolkoed. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/gas-pump-4354327e7c52491f9dda58bb2fc0b375" target="_blank" rel="noopener">Gas Pump</a>, de xrooshka. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/jerrycan-a7cdbebd6ce3460d8056ecb53516a22d" target="_blank" rel="noopener">Jerrycan</a>, de Yannick Weber. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/old-garage-d665126c67ff4a8badec7864e2479d9f" target="_blank" rel="noopener">Old garage</a>, de Yury Misiyuk. CC-BY-4.0</li><li><a href="https://sketchfab.com/3d-models/old-russian-house-2563eceda94a4ff8b429c82ffda23fae" target="_blank" rel="noopener">Old russian house</a>, de Yury Misiyuk. CC-BY-4.0</li></ul></details></li>
+          <li><b>Fotos de calles, paredes, suelo, pasto y cielo.</b> Poly Haven, licencia CC0: <a href="https://polyhaven.com/a/asphalt_02" target="_blank" rel="noopener">Asphalt 02</a>, <a href="https://polyhaven.com/a/grass_path_2" target="_blank" rel="noopener">Grass Path 2</a>, <a href="https://polyhaven.com/a/brown_mud_leaves_01" target="_blank" rel="noopener">Brown Mud Leaves 01</a>, <a href="https://polyhaven.com/a/painted_plaster_wall" target="_blank" rel="noopener">Painted Plaster Wall</a>, <a href="https://polyhaven.com/a/white_plaster_02" target="_blank" rel="noopener">White Plaster 02</a>, <a href="https://polyhaven.com/a/concrete_floor_worn_001" target="_blank" rel="noopener">Concrete Floor Worn 001</a>, <a href="https://polyhaven.com/a/grey_roof_01" target="_blank" rel="noopener">Grey Roof 01</a>, <a href="https://polyhaven.com/a/weathered_planks" target="_blank" rel="noopener">Weathered Planks</a>, <a href="https://polyhaven.com/a/mud_road_puresky" target="_blank" rel="noopener">Mud Road (Pure Sky)</a>, <a href="https://polyhaven.com/a/grass_medium_01" target="_blank" rel="noopener">Grass Medium 01</a>. Las fachadas salen de los edificios de la lista de arriba.</li>
+          <li><b>Compresión.</b> Basis Universal (Apache 2.0) y meshoptimizer (MIT).</li>
         </ul>
       </section>
       <section id="devSec" class="hide2"><h3>PRUEBAS</h3>
@@ -652,6 +736,7 @@ body[data-inp=pad] :focus{outline:3px solid #ffb066;outline-offset:3px}
   <p id="tkLine"></p>
   <div class="tkopts" id="tkOpts"></div>
 </div></div>
+<script type="module" src="./js/al-dia.js"></script>
 <script type="module" src="./js/main.js"></script>
 </body>
 </html>

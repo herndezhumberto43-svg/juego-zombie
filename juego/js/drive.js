@@ -3,6 +3,7 @@
 // atropellan, chocan y se descomponen (se reparan con herramientas y chatarra).
 import * as THREE from 'three';
 import * as V from './vehicles.js';
+import * as MU from './mundo.js';
 import { addBoxDyn, removeBox, nearBoxes, groundAt, clamp, damp } from './util.js';
 
 // a: aceleración, max: velocidad máxima (m/s), rev: reversa, st: giro máximo, use: gasto de gasolina
@@ -24,7 +25,7 @@ export function init(ctx) { CTX = ctx; }
 export function spawn(key, t, x, z, ry, o = {}) {
   if (byKey.has(key)) return byKey.get(key);
   const s = V.vsize(t), col = o.col ?? V.vcolor(t, Math.random);
-  const grp = V.vehicleGroup(t, col); CTX.scene.add(grp);
+  const grp = V.vehicleGroup(t, col, { din: true, sem: key }); CTX.scene.add(grp);
   const v = { key, t, col, x, z, ry, y: 0, speed: 0, steer: 0, fuel: o.fuel ?? .3, hp: o.hp ?? 100, L: s.L, W: s.W, H: s.H, grp, box: -1, pitch: 0, roll: 0, noiseT: 0 };
   v.orig = { x, z, ry, fuel: v.fuel, hp: v.hp };
   v.y = heightAt(v, x, z, 99); place(v); park(v);
@@ -122,7 +123,7 @@ export function update(px, pz) { for (const v of list) v.grp.visible = v === cur
 
 export function refuel(v, units) { v.fuel = Math.min(1, v.fuel + units * .25); }
 export function repair(v) { v.hp = 100; }
-export function paint(v, col) { v.col = col; const im = v.grp.children[0]; if (im?.setColorAt) { im.setColorAt(0, new THREE.Color(col)); im.instanceColor.needsUpdate = true; } for (const o of v.grp.children.slice(3)) if (o.material === v.grp.children[0].material && o.setColorAt) { o.setColorAt(0, new THREE.Color(col)); o.instanceColor.needsUpdate = true; } }
+export function paint(v, col) { v.col = col; if (MU.pintaCarro(v.grp, col)) return; const im = v.grp.children[0]; if (im?.setColorAt) { im.setColorAt(0, new THREE.Color(col)); im.instanceColor.needsUpdate = true; } for (const o of v.grp.children.slice(3)) if (o.material === v.grp.children[0].material && o.setColorAt) { o.setColorAt(0, new THREE.Color(col)); o.instanceColor.needsUpdate = true; } }
 
 // guardar: posición, gasolina y daño de cada vehículo
 export function serialize() { const o = {}; for (const v of list) o[v.key] = [v.t, v.col, +v.x.toFixed(2), +v.z.toFixed(2), +v.ry.toFixed(3), +v.fuel.toFixed(3), Math.round(v.hp)]; return o; }

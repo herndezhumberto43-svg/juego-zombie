@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { makeHuman, noise } from './zombies.js';
 import { disposeHuman } from './human.js';
+import * as VE from './vecinos.js';
 import { applyPose } from './colony.js';
 import { collide, rayBoxes, pointBlocked, R, clamp } from './util.js';
 import { SAFE } from './world.js';
@@ -26,7 +27,7 @@ const gunG = (() => { const g = new THREE.Group(); const m = new THREE.MeshStand
 export function initRaiders(sc, a) { scene = sc; api = a; }
 export function resetRaiders() { for (const r of [...raiders]) remove(r); nextAt = null; warned = false; }
 
-function remove(r) { scene.remove(r.obj); scene.remove(r.gun); disposeHuman(r.human); const i = raiders.indexOf(r); if (i >= 0) raiders.splice(i, 1); }
+function remove(r) { scene.remove(r.obj); scene.remove(r.gun); if (r.cu) VE.quita(r); disposeHuman(r.human); const i = raiders.indexOf(r); if (i >= 0) raiders.splice(i, 1); }
 const wp = o => o.getWorldPosition(new THREE.Vector3());
 
 function spawnGroup(pp) {
@@ -70,7 +71,7 @@ function slide(r, ax, az, v, dt) { const p = r.obj.position; p.x += ax * v * dt;
 
 function fire(r, pp, ctx) {
   const p = r.obj.position; const d = Math.hypot(pp.x - p.x, pp.z - p.z);
-  A.npcShot(p); noise(p, 60);
+  A.npcShot(p); noise(p, 60); VE.dispara(r);
   let hit = clamp(.52 - d / 110, .1, .46);
   if (ctx.player.prone) hit *= .45; else if (ctx.player.crouch) hit *= .7;
   if (ctx.player.running) hit *= .65; if (ctx.night) hit *= .6; if (ctx.rain) hit *= .85;
@@ -101,7 +102,7 @@ export function rayRaiders(o, d, maxD, assist = 1) {
 }
 export function hurtRaider(r, amount, head, dir) {
   if (!r.alive) return false;
-  r.hp -= head ? 999 : amount * .85; A.zombieHit?.(r.obj.position, head);
+  VE.duele(r); r.hp -= head ? 999 : amount * .85; A.zombieHit?.(r.obj.position, head);
   for (const o of raiders) if (o.alive && o.state !== 'flee') o.state = 'fight';
   if (r.hp <= 0) { die(r, dir); return true; }
   if (r.hp < 35 && rnd() < .6) r.state = 'flee';
@@ -117,8 +118,8 @@ export function updateRaiders(dt, ctx) {
   for (const r of [...raiders]) {
     const p = r.obj.position; r.t += dt; const dP = Math.hypot(pp.x - p.x, pp.z - p.z);
     if (!r.alive) {
-      r.dead += dt; const k = Math.min(1, r.dead / .55); r.obj.rotation.set(0, r.fall + Math.PI, 0); r.model.rotation.x = -k * Math.PI / 2; r.model.position.y = .15 * k;
-      if (r.dead < 1) { r.acts.Idle.setEffectiveWeight(1); r.acts.Walk.setEffectiveWeight(0); r.acts.Run.setEffectiveWeight(0); r.mixer.update(dt * .2); }
+      r.dead += dt; const k = Math.min(1, r.dead / .55); if (r.cu) VE.cae(r, dt, scene); else { r.obj.rotation.set(0, r.fall + Math.PI, 0); r.model.rotation.x = -k * Math.PI / 2; r.model.position.y = .15 * k; }
+      if (r.dead < 1 && !r.cu) { r.acts.Idle.setEffectiveWeight(1); r.acts.Walk.setEffectiveWeight(0); r.acts.Run.setEffectiveWeight(0); r.mixer.update(dt * .2); }
       if (r.dead > 120 || dP > 220) remove(r); continue;
     }
     if (dP > 240) { remove(r); continue; }
@@ -158,7 +159,7 @@ export function updateRaiders(dt, ctx) {
     r.obj.updateMatrixWorld(true);
     if (near && aim) { applyPose(r.bones, 'aim', r.t, r.ry, r.obj); r.obj.updateMatrixWorld(true); }
     // el arma en las manos, apuntando hacia adelante (o hacia ti)
-    if (r.bones.rh) { const h = wp(r.bones.rh); r.gun.position.copy(h); const f = aim ? new THREE.Vector3(pp.x - h.x, pp.y + 1.2 - h.y, pp.z - h.z).normalize() : new THREE.Vector3(Math.sin(r.ry) * .8, -.55, Math.cos(r.ry) * .8).normalize(); r.gun.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), f); r.gun.visible = true; }
+    if (r.cu) VE.saqueador(r, dt, aim, pp); else if (r.bones.rh) { const h = wp(r.bones.rh); r.gun.position.copy(h); const f = aim ? new THREE.Vector3(pp.x - h.x, pp.y + 1.2 - h.y, pp.z - h.z).normalize() : new THREE.Vector3(Math.sin(r.ry) * .8, -.55, Math.cos(r.ry) * .8).normalize(); r.gun.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), f); r.gun.visible = true; }
   }
 }
 export function _debug() { return { raiders, spawnGroup, setNext: v => nextAt = v }; }

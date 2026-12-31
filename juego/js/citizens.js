@@ -3,6 +3,7 @@ import * as T from './terrain.js';
 import { floorOff } from './floor.js';
 import * as MT from './metro.js';
 import { makeHuman } from './zombies.js';
+import { vecino } from './vecinos.js';
 import { MAT } from './search.js';
 
 const KEY = 'ur:cit';
@@ -55,7 +56,7 @@ export function initCitizens(a) { api = a; P = a.player; }
 function make() { // uno por cuadro de animación, para no atorar el juego
   const B = MT.plan(MT.BASTION.i, MT.BASTION.j), def = DEFS[S.length]; if (!def) { made = true; return; }
   {
-    const h = makeHuman({ look: def.look }); const x = B.cx + def.at[0], z = B.cz + def.at[1];
+    const h = makeHuman({ look: def.look, id: def.id, kid: def.kid }); const x = B.cx + def.at[0], z = B.cz + def.at[1];
     h.obj.position.set(x, T.walkHeight(x, z) + floorOff(x, z, T.walkHeight(x, z)), z); const ry = Math.atan2(B.cx - x, B.cz - z); h.obj.rotation.y = ry;
     for (const k in h.acts) h.acts[k].setEffectiveWeight(k === 'Idle' ? 1 : 0);
     S.push({ def, ...h, ry, t: Math.random() * 5 });
@@ -68,7 +69,7 @@ export function updateCitizens(dt) {
   for (const s of S) { s.obj.visible = vis; if (!vis) continue; s.t += dt;
     const p = s.obj.position, dp = Math.hypot(P.pos.x - p.x, P.pos.z - p.z);
     if (dp < 6) { const want = Math.atan2(P.pos.x - p.x, P.pos.z - p.z); let dr = ((want - s.ry + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; s.ry += dr * Math.min(1, dt * 3); s.obj.rotation.y = s.ry; }
-    if (dp < 80) s.mixer.update(dt); }
+    if (s.cu) vecino(s, dt); else if (dp < 80) s.mixer.update(dt); }
   if (kills0 === null) kills0 = P.kills;
 }
 export function usable(p) {

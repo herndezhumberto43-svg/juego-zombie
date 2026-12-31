@@ -7,6 +7,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { canvasTex, addBoxDyn } from './util.js';
 import * as TX from './tex.js';
 import * as V from './vehicles.js';
+import * as MU from './mundo.js';
+import * as PI from './piel.js';
+import * as CA from './campo.js';
 
 // ---------------------------------------------------------------- trazo
 export const MET = { x0: -2680, x1: -1580, z0: 780, z1: 2720, name: 'Nueva Aurora' };
@@ -83,7 +86,7 @@ const CELL = [[12, 21.6], [12, 21.6], [12, 21.6], [14, 18], [14, 18], [12, 20], 
 export const FC = { GLASS: 0, GLASS2: 1, GLASS3: 2, OFFICE: 3, OFFICE2: 4, DECO: 5, BRICK: 6, BRICK2: 7, BROWN: 8, YBRICK: 9, MODERN: 10, STONE: 11, STORE: 12, STORE2: 13, LOBBY: 14, BLANK: 15 };
 let ATLAS = null;
 function speck(g, x, y, w, h, n, cols, a, s = 2, r) { for (let i = 0; i < n; i++) { g.globalAlpha = a * r(); g.fillStyle = cols[Math.floor(r() * cols.length)]; g.fillRect(x + r() * w, y + r() * h, 1 + r() * s, 1 + r() * s); } g.globalAlpha = 1; }
-function glassGrad(g, x, y, w, h, tone) { const gr = g.createLinearGradient(x, y, x + w * .4, y + h); const T = tone || ['#a9bccb', '#6f8799', '#384a59', '#1b242d']; T.forEach((c, i) => gr.addColorStop(i / (T.length - 1), c)); return gr; }
+function glassGrad(g, x, y, w, h, tone) { const gr = g.createLinearGradient(x, y, x + w * .4, y + h); const T = tone || ['#8b9292', '#575e5f', '#2d3233', '#151819']; T.forEach((c, i) => gr.addColorStop(i / (T.length - 1), c)); return gr; }
 function drawCell(g, k, S, r) {
   const W = S, H = S;
   const win = (o) => { // rejilla de ventanas genérica
@@ -135,7 +138,7 @@ function drawCell(g, k, S, r) {
     case 11: win({ wall: '#d8cdb4', cols: 4, rows: 4, ww: .4, wh: .66, frame: '#bfb294', sill: '#e8e0cc', lintel: true, tone: ['#8a98a2', '#4a5660', '#1e252b'], speck: ['#000', '#fff', '#8a7a5a'] }); break;
     case 12: store({ wall: '#3a3532', band: '#1e3a5a' }); break;
     case 13: store({ wall: '#7a4030', brick: true, band: '#5a1a14' }); break;
-    case 14: store({ wall: '#2a2826', band: '#c8b890', n: 1, glassTone: ['#c0d0da', '#7a92a2', '#33434f'] }); break;
+    case 14: store({ wall: '#2a2826', band: '#c8b890', n: 1, glassTone: ['#9aa09f', '#5f6766', '#2a2f30'] }); break;
     case 15: { g.fillStyle = '#7e4634'; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(30,18,12,.3)'; for (let y = 0; y < H; y += 3) { g.fillRect(0, y, W, 1); for (let x = (y / 3) % 2 ? 0 : 4; x < W; x += 8) g.fillRect(x, y, 1, 3); }
       g.globalAlpha = .28; g.fillStyle = '#e8dcc0'; g.fillRect(W * .12, H * .15, W * .76, H * .42); g.fillStyle = '#8a2018'; g.font = `bold ${S * .09}px serif`; g.textAlign = 'center'; g.fillText('CAFÉ', W / 2, H * .32); g.fillText('EL FARO', W / 2, H * .47); g.globalAlpha = 1;
       speck(g, 0, 0, W, H, 2500, ['#000', '#c08060'], .12, 2, r); break; }
@@ -143,10 +146,10 @@ function drawCell(g, k, S, r) {
 }
 function atlas() {
   if (ATLAS) return ATLAS;
-  const S = TX.HI ? 256 : 128, r = mulberry(4242);
+  const S = PI.LADO, r = mulberry(4242);
   const tex = canvasTex(S * 4, S * 4, (g) => { for (let k = 0; k < 16; k++) { g.save(); g.translate((k % 4) * S, Math.floor(k / 4) * S); g.beginPath(); g.rect(0, 0, S, S); g.clip(); drawCell(g, k, S, r); g.restore(); } });
   tex.anisotropy = 4;
-  const mat = new THREE.MeshLambertMaterial({ map: tex, vertexColors: true });
+  PI.aurora(tex); const mat = new THREE.MeshLambertMaterial({ map: tex, vertexColors: true });
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 cell;\nvarying vec4 vCell;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvCell = cell;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vCell;').replace('#include <map_fragment>',
@@ -350,11 +353,11 @@ function mats() {
   if (MAT) return MAT;
   const lam = (o) => new THREE.MeshLambertMaterial(o);
   MAT = { f: atlas().mat, sign: signs().mat, vc: lam({ vertexColors: true }),
-    roof: lam({ map: TX.roofTex().map, vertexColors: true }), walk: new THREE.MeshStandardMaterial({ ...TX.sidewalkTex(), roughness: 1, vertexColors: true }), asph: new THREE.MeshStandardMaterial({ ...TX.asphaltTex(), roughness: 1, envMapIntensity: .6, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), // gana al suelo de abajo (sin parpadeo)
+    roof: PI.techo2(lam({ map: TX.roofTex().map, vertexColors: true })), walk: PI.banqueta2(new THREE.MeshStandardMaterial({ map: TX.sidewalkTex().map, roughness: 1, vertexColors: true })), asph: PI.calle(new THREE.MeshStandardMaterial({ roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })), // gana al suelo de abajo (sin parpadeo)
     paint: lam({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-    grass: lam({ vertexColors: true, map: canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#5d7a3a'; g.fillRect(0, 0, w, h); const r = mulberry(5); for (let i = 0; i < 3000; i++) { g.fillStyle = ['#4a6a2c', '#6f8a44', '#7a7a3a', '#3e5a26', '#8a8a50'][i % 5]; g.globalAlpha = .5 * r(); g.fillRect(r() * w, r() * h, 1 + r() * 2, 2 + r() * 3); } g.globalAlpha = 1; }) }),
-    lamp: lam({ color: 0xfff2d0, emissive: 0x6a5a30 }) };
-  MAT.walk.map.wrapS = MAT.walk.map.wrapT = MAT.asph.map.wrapS = MAT.asph.map.wrapT = THREE.RepeatWrapping;
+    grass: PI.pasto2(lam({ vertexColors: true, map: canvasTex(8, 8, (g, w, h) => { g.fillStyle = '#5d7a3a'; g.fillRect(0, 0, w, h); const r = mulberry(5); for (let i = 0; i < 3000; i++) { g.fillStyle = ['#4a6a2c', '#6f8a44', '#7a7a3a', '#3e5a26', '#8a8a50'][i % 5]; g.globalAlpha = .5 * r(); g.fillRect(r() * w, r() * h, 1 + r() * 2, 2 + r() * 3); } g.globalAlpha = 1; }) })),
+    copa: PI.hoja(lam({ vertexColors: true })), lamp: lam({ color: 0xfff2d0, emissive: 0x6a5a30 }) };
+  MAT.walk.map.wrapS = MAT.walk.map.wrapT = THREE.RepeatWrapping;
   return MAT;
 }
 const base = () => H0 ?? (H0 = K.heightAt(-2140, 1750));
@@ -368,7 +371,7 @@ function geos() {
   if (G.cyl) return G;
   G.cyl = new THREE.CylinderGeometry(1, 1, 1, 10).translate(0, .5, 0); G.cyl6 = new THREE.CylinderGeometry(1, 1, 1, 6).translate(0, .5, 0);
   G.cone = new THREE.ConeGeometry(1, 1, 10).translate(0, .5, 0); G.cone4 = new THREE.ConeGeometry(1, 1, 4).rotateY(Math.PI / 4).translate(0, .5, 0);
-  G.sph = new THREE.SphereGeometry(1, 10, 7); G.ico = new THREE.IcosahedronGeometry(1, 1); G.box = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0);
+  G.sph = new THREE.SphereGeometry(1, 10, 7); G.ico = new THREE.IcosahedronGeometry(1, 1); G.ico2 = new THREE.IcosahedronGeometry(1, 2); G.box = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0);
   G.hcyl = new THREE.CylinderGeometry(1, 1, 1, 12, 1, false, 0, Math.PI).translate(0, .5, 0); G.hcone = new THREE.ConeGeometry(1, 1, 12, 1, false, 0, Math.PI).translate(0, .5, 0);
   G.torus = new THREE.TorusGeometry(1, .08, 6, 20); G.robe = new THREE.CylinderGeometry(.45, 1, 1, 14, 1).translate(0, .5, 0);
   return G;
@@ -448,6 +451,7 @@ function relief(X, b, x0, x1, z0, z1, ya, yb, parapet) {
   X.vc.box(x0 + th / 2, yb, cz, th, ph, D - th * 2, pc, 0, 0, 31); X.vc.box(x1 - th / 2, yb, cz, th, ph, D - th * 2, pc, 0, 0, 31);
 }
 function building(X, b, y0) {
+  if (CA.edificioNA(X, b, y0)) return;
   const T = b.tint || [1, 1, 1], g0 = b.enter || b.hollowGround ? 4.95 : 0;
   if (b.enter || b.hollowGround) enterable(X, b, y0);
   else if (b.gcell >= 0) walls(X.f, b.x0, b.x1, b.z0, b.z1, y0, y0 + 4.6, b.gcell, T, y0);
@@ -534,8 +538,8 @@ function simpleHouse(X, h, y0) { // h: { x, z, face, w, d, h, col }; face = lado
 // casas de la ciudad: muros repellados de colores y tejas de varios tonos (como las del resto del mapa, con marco, postigos y porche)
 let HM = null;
 function houseMats() { if (HM) return HM; const w = TX.wallTex().map, rf = TX.roofTex().map;
-  HM = { wall: [0xe8dcc0, 0xc8d4d8, 0xf0dca0, 0xd8b8a0, 0xb8ccb0, 0xf2eee4, 0xd0c4b0, 0xb8c8e0, 0xe4c4b4, 0xc89a80].map(c => new THREE.MeshLambertMaterial({ map: w, color: c })),
-    roof: [0x8a4a34, 0x4a4c50, 0x6a4a38, 0x5a6470, 0x9a5a3a].map(c => new THREE.MeshLambertMaterial({ map: rf, color: c })) }; return HM; }
+  HM = { wall: [0xe8dcc0, 0xc8d4d8, 0xf0dca0, 0xd8b8a0, 0xb8ccb0, 0xf2eee4, 0xd0c4b0, 0xb8c8e0, 0xe4c4b4, 0xc89a80].map(c => PI.casaNA(new THREE.MeshLambertMaterial({ map: w, color: c }))),
+    roof: [0x8a4a34, 0x4a4c50, 0x6a4a38, 0x5a6470, 0x9a5a3a].map(c => PI.tejaNA(new THREE.MeshLambertMaterial({ map: rf, color: c }))) }; return HM; }
 function realHouse(X, h) {
   const ry = { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 }[h.face], HMt = houseMats();
   K.cottage(X.ch, { x: h.x, z: h.z, ry, w: h.w, d: h.d, h: h.h, rh: 2.2, wall: HMt.wall[h.col % HMt.wall.length], roof: HMt.roof[(h.col >> 1) % HMt.roof.length], door: -1.3, porch: h.porch, chimney: h.col % 4 === 0,
@@ -583,7 +587,7 @@ function sidewalk(X, pieces, y0, grass) {
 function tree(X, x, z, y, s = 1) {
   const g = geos(); X.vc.geo(g.cyl6, mtx(x, y, z, .18 * s, 3.2 * s, .18 * s).clone(), C.bark);
   const k = hash(x, z), lc = [C.leaf, hex(0x5a7a34), hex(0x3e5a2a), hex(0x6a6a30)][Math.floor(k * 4)];
-  X.vc.geo(g.ico, mtx(x, y + 4 * s, z, 2 * s, 1.7 * s, 2 * s, k * 6).clone(), lc); X.vc.geo(g.ico, mtx(x + .8 * s, y + 3.3 * s, z + .4 * s, 1.3 * s, 1.1 * s, 1.3 * s, k * 3).clone(), lc);
+  X.copa.geo(g.ico2, mtx(x, y + 4 * s, z, 2 * s, 1.7 * s, 2 * s, k * 6).clone(), lc); X.copa.geo(g.ico2, mtx(x + .8 * s, y + 3.3 * s, z + .4 * s, 1.3 * s, 1.1 * s, 1.3 * s, k * 3).clone(), lc);
   X.boxes.push(addBoxDyn(x - .25, x + .25, z - .25, z + .25, y + 3, y - .5));
 }
 function lamp(X, x, z, y, ry) {
@@ -595,7 +599,7 @@ function cable(X, a, b, sag = .7) { const n = 10; for (let s = 0; s < n; s++) { 
 // semáforo en la esquina: poste, brazo sobre la calle y las tres luces (unos siguen prendidos en rojo o en ámbar parpadeante)
 function trafficLight(X, x, z, y, ry) {
   const dx = Math.sin(ry), dz = Math.cos(ry); X.vc.box(x, y, z, .22, 6.2, .22, C.dark); X.vc.geo(geos().box, mtx(x + dx * 3, y + 6, z + dz * 3, .14, .14, 6, ry).clone(), C.dark);
-  for (const k of [2.6, 5.4]) { const hx = x + dx * k, hz = z + dz * k; X.vc.box(hx, y + 4.9, hz, .42, 1.15, .42, hex(0x2a2c1e), ry); const lit = hash(hx, hz);
+  if (!CA.semaforos(X, x, y, z, ry)) for (const k of [2.6, 5.4]) { const hx = x + dx * k, hz = z + dz * k; X.vc.box(hx, y + 4.9, hz, .42, 1.15, .42, hex(0x2a2c1e), ry); const lit = hash(hx, hz);
     for (let q = 0; q < 3; q++) { const col = q === 0 ? (lit < .4 ? hex(0xff3020) : hex(0x5a1810)) : q === 1 ? (lit > .85 ? hex(0xffb020) : hex(0x5a4010)) : hex(0x10401a); (q === 0 && lit < .4 || q === 1 && lit > .85 ? X.lamp : X.vc).box(hx + Math.cos(ry) * .22, y + 5.7 - q * .36, hz - Math.sin(ry) * .22, .24, .24, .06, col, ry); } }
   X.boxes.push(addBoxDyn(x - .15, x + .15, z - .15, z + .15, y + 6.2, y - .5));
 }
@@ -731,13 +735,14 @@ function bastion(X, P, y0) { // El Bastión: los sobrevivientes amurallaron la m
   wallSeg(x0, z0, gate - 3, z0); wallSeg(gate + 3, z0, x1, z0); wallSeg(x0, z1, x1, z1); wallSeg(x0, z0 + 2.4, x0, z1 - 2.4); wallSeg(x1, z0 + 2.4, x1, z1 - 2.4);
   // portón de malla y torre de vigilancia
   for (const e of [-1, 1]) X.vc.box(gate + e * 3.2, top, z0, .3, 4, .3, C.metal); X.vc.box(gate, top + 3.8, z0, 6.6, .25, .25, C.metal);
-  const bx = gate - 10, bz = z0 + 6; for (const [a, b] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) X.vc.box(bx + a, top, bz + b, .3, 7, .3, C.wood);
-  X.vc.box(bx, top + 7, bz, 4, .3, 4, C.wood); X.vc.box(bx, top + 7.3, bz - 2, 4, 1.1, .1, C.wood); X.vc.box(bx, top + 9, bz, 4.4, .2, 4.4, C.rust);
+  const bR = CA.bastionReal(X, top, gate, x0, x1, z0, z1, P.cx, P.cz);
+  const bx = gate - 10, bz = z0 + 6; if (!bR) for (const [a, b] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) X.vc.box(bx + a, top, bz + b, .3, 7, .3, C.wood);
+  if (!bR) { X.vc.box(bx, top + 7, bz, 4, .3, 4, C.wood); X.vc.box(bx, top + 7.3, bz - 2, 4, 1.1, .1, C.wood); X.vc.box(bx, top + 9, bz, 4.4, .2, 4.4, C.rust); }
   // costales, tiendas de campaña, fogata, huerto en macetas y letrero pintado
-  for (let k = 0; k < 7; k++) X.vc.box(gate - 4.5 + (k % 3) * 1.1, top + Math.floor(k / 3) * .4, z0 + 2.2, 1, .4, .6, hex(0x8a7a5a));
+  if (!bR) for (let k = 0; k < 7; k++) X.vc.box(gate - 4.5 + (k % 3) * 1.1, top + Math.floor(k / 3) * .4, z0 + 2.2, 1, .4, .6, hex(0x8a7a5a));
   const tents = [[x0 + 12, z1 - 10], [x0 + 26, z1 - 10], [x1 - 14, z1 - 10], [x1 - 28, z1 - 11], [x0 + 14, z0 + 20]];
-  for (const [tx, tz] of tents) { X.vc.geo(geos().cone4, mtx(tx, top, tz, 3, 2.6, 2.4).clone(), [hex(0x4a6a3a), hex(0x2a4a7a), hex(0x8a6a2a)][Math.floor(hash(tx, tz) * 3)]); X.boxes.push(addBoxDyn(tx - 2, tx + 2, tz - 1.7, tz + 1.7, top + 2.4, y0 - 1)); }
-  X.vc.geo(geos().cyl, mtx(P.cx, top, P.cz, .5, .9, .5).clone(), C.rust); K.hooks.fire?.(P.cx, P.cz, top + .9, .6);
+  if (!bR) for (const [tx, tz] of tents) { X.vc.geo(geos().cone4, mtx(tx, top, tz, 3, 2.6, 2.4).clone(), [hex(0x4a6a3a), hex(0x2a4a7a), hex(0x8a6a2a)][Math.floor(hash(tx, tz) * 3)]); X.boxes.push(addBoxDyn(tx - 2, tx + 2, tz - 1.7, tz + 1.7, top + 2.4, y0 - 1)); }
+  if (!bR) X.vc.geo(geos().cyl, mtx(P.cx, top, P.cz, .5, .9, .5).clone(), C.rust); K.hooks.fire?.(P.cx, P.cz, top + .9, .6);
   for (let k = 0; k < 6; k++) { const px = P.cx + 14 + (k % 3) * 3, pz = P.cz - 4 + Math.floor(k / 3) * 3; X.vc.box(px, top, pz, 2.4, .5, 1.2, C.wood); X.vc.geo(geos().ico, mtx(px, top + .8, pz, .9, .5, .5).clone(), C.leaf); }
   K.crates(X.ch, x1 - 12, z0 + 6, top, 6); K.spot(X.ch, 'crate', x1 - 10.5, z0 + 6.5, top, 2);
   const u = signUV(signIdx('EL BASTIÓN')); X.sign.quad([gate + 3, top + 4.2, z0 - 1.25], [gate - 3, top + 4.2, z0 - 1.25], [gate - 3, top + 5.7, z0 - 1.25], [gate + 3, top + 5.7, z0 - 1.25], [u[0], u[1], u[0] + u[2], u[1] + u[3]], C.white);
@@ -836,7 +841,7 @@ function* emitCars(X, y0) {
   if (!X.cars.length) return; const CM2 = carMats(), P = new MB(), G2 = new MB(), Mi = new MB(), r = mulberry(Math.floor(X.cars[0].x * 13 + X.cars[0].z));
   let nc = 0; for (const c of X.cars) { if (X.doors.some(([dx, dz]) => Math.hypot(c.x - dx, c.z - dz) < 8.5)) continue; if (++nc % 6 === 0) yield 'car'; const t = c.t, g = V.vehicleGeos(t, true), y = c.y ?? y0;
     V.vehicleMatrix(_m, t, c.x, c.z, c.ry - Math.PI / 2, { y: y - .03, flip: c.flip || 0, sink: c.burnt ? .18 : 0 });
-    P.geo(g.paint, _m, hex(c.burnt ? 0x1d1a17 : V.vcolor(t, r))); G2.geo(g.glass, _m, hex(c.burnt ? 0x050505 : c.flip ? 0x8a8a8a : 0xffffff)); Mi.geo(g.misc, _m, hex(c.burnt ? 0x3a3530 : 0xffffff));
+    const cv = c.burnt ? 0x1d1a17 : V.vcolor(t, r); if (!MU.carroEn(X.ch.grp, c, y, cv)) { P.geo(g.paint, _m, hex(cv)); G2.geo(g.glass, _m, hex(c.burnt ? 0x050505 : c.flip ? 0x8a8a8a : 0xffffff)); Mi.geo(g.misc, _m, hex(c.burnt ? 0x3a3530 : 0xffffff)); }
     const b = V.vehicleBox(t, c.x, c.z, c.ry - Math.PI / 2, c.flip || 0); X.boxes.push(addBoxDyn(b.x0, b.x1, b.z0, b.z1, y + b.h, y - 1));
     if (hash(c.x, c.z) < .45) { const a = c.ry - Math.PI / 2, back = V.vsize(t).L / 2 + .45; K.spot(X.ch, c.burnt ? 'wreck' : t === 'police' ? 'police' : t === 'amb' ? 'amb' : 'trunk', c.x - back * Math.cos(a), c.z + back * Math.sin(a), y, 1.4); }
     if (c.burnt && hash(c.z, c.x) < .3) K.hooks.fire?.(c.x, c.z, y + .9, .7); }
@@ -847,7 +852,7 @@ function* emitCars(X, y0) {
 export function prewarm(scene) {
   const MM = mats(); wallMats(); carMats(); geos();
   const mb = new MB(true); mb.quad([0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 1, 1], [1, 1, 1], [0, 0, .25, .25]);
-  const list = [MM.f, MM.vc, MM.roof, MM.sign, MM.walk, MM.asph, MM.paint, MM.grass, MM.lamp, ...wallMats(), CVM.p, CVM.g];
+  const list = [MM.f, MM.vc, MM.roof, MM.sign, MM.walk, MM.asph, MM.paint, MM.grass, MM.copa, MM.lamp, ...wallMats(), houseMats().wall[0], houseMats().roof[0], CVM.p, CVM.g];
   const grp = new THREE.Group(); grp.position.set(0, -300, 0);
   for (const m of list) { const o = mb.mesh(m, true); o.frustumCulled = false; o.matrixAutoUpdate = true; grp.add(o); }
   scene.add(grp); setTimeout(() => { scene.remove(grp); grp.children.forEach(o => o.geometry.dispose()); }, 8000);
@@ -855,14 +860,14 @@ export function prewarm(scene) {
 
 // ---------------------------------------------------------------- un cuadro de la ciudad
 let WM = null; const LINE_M = new THREE.LineBasicMaterial({ color: 0x161616 });
-function wallMats() { if (WM) return WM; const t = TX.wallTex().map; WM = [0x9a5a44, 0xd0c4a8, 0x6a6662, 0xc8b890].map(c => new THREE.MeshLambertMaterial({ map: t, color: c })); return WM; }
+function wallMats() { if (WM) return WM; const t = TX.wallTex().map; WM = [0x9a5a44, 0xd0c4a8, 0x6a6662, 0xc8b890].map(c => PI.paredNA(new THREE.MeshLambertMaterial({ map: t, color: c }))); return WM; }
 // el cuadro se arma en pedacitos (unos milisegundos por cuadro de animación) para que el juego no se atore
 export function job(ch, x0, z0) { const x1 = x0 + 160, z1 = z0 + 160; if (x1 < AREA.x0 - 20 || x0 > AREA.x1 + 20 || z1 < AREA.z0 - 20 || z0 > AREA.z1 + 20) return null; return buildGen(ch, x0, z0); }
 export function build(ch, x0, z0) { const g = job(ch, x0, z0); if (!g) return false; while (!g.next().done); return true; }
 function* buildGen(ch, x0, z0) {
   const x1 = x0 + 160, z1 = z0 + 160;
   const MM = mats(), y0 = base(); let from = ch.grp.children.length;
-  const X = { ch, f: new MB(true), vc: new MB(), roof: new MB(), sign: new MB(), walk: new MB(), asph: new MB(), paint: new MB(), grass: new MB(), lamp: new MB(), boxes: ch.boxes, cars: [], doors: [], manholes: [], lines: [], kind: null,
+  const X = { ch, f: new MB(true), vc: new MB(), roof: new MB(), sign: new MB(), walk: new MB(), asph: new MB(), paint: new MB(), grass: new MB(), copa: new MB(), lamp: new MB(), boxes: ch.boxes, cars: [], doors: [], manholes: [], lines: [], kind: null,
     wallMat: b => wallMats()[b.cell === FC.STONE || b.cell === FC.DECO || b.cell === FC.OFFICE2 ? 1 : b.cell === FC.BRICK || b.cell === FC.BRICK2 || b.cell === FC.BROWN ? 0 : b.cell === FC.YBRICK ? 3 : 2], stoneMat: () => wallMats()[1] };
   const r = mulberry(Math.floor(x0 * 31 + z0 * 17));
   if (x1 > MET.x0 - AW && x0 < MET.x1 + AW && z1 > MET.z0 - SW && z0 < MET.z1 + SW) {
@@ -892,7 +897,7 @@ function* buildGen(ch, x0, z0) {
   aurora(X, x0, z0, x1, z1, y0); yield 'y5'; yield* subStreets(X, x0, z0, x1, z1, y0); yield 'y6';
   K.batch(ch, from); yield 'y7'; // lo que pusieron las piezas del terreno (cuartos, muebles, casas por dentro)
   const put = (mb, mat, cast) => { const m = mb.mesh(mat, cast); if (m) { ch.grp.add(m); ch.geos.push(m.geometry); } };
-  put(X.f, MM.f, true); yield 'y8'; put(X.vc, MM.vc, true); yield 'y9'; put(X.roof, MM.roof, false); put(X.sign, MM.sign, false); put(X.walk, MM.walk, false); yield 'y10'; put(X.asph, MM.asph, false); put(X.paint, MM.paint, false); put(X.grass, MM.grass, false); put(X.lamp, MM.lamp, false); yield 'y11';
+  put(X.f, MM.f, true); yield 'y8'; put(X.vc, MM.vc, true); yield 'y9'; put(X.roof, MM.roof, false); put(X.sign, MM.sign, false); put(X.walk, MM.walk, false); yield 'y10'; put(X.asph, MM.asph, false); put(X.paint, MM.paint, false); put(X.grass, MM.grass, false); put(X.copa, MM.copa, true); put(X.lamp, MM.lamp, false); yield 'y11';
   yield* emitCars(X, y0);
   if (X.lines.length) { const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(X.lines, 3)); ch.grp.add(new THREE.LineSegments(lg, LINE_M)); ch.geos.push(lg); }
   ch.manholes = X.manholes;

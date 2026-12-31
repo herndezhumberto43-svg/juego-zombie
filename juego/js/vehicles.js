@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, HI } from './tex.js';
+import * as MU from './mundo.js';
 
 // ---------------------------------------------------------------- textura de suciedad (se multiplica por el color de cada carro)
 function grimeTex() {
@@ -196,6 +197,7 @@ export function vehicleBox(type, x, z, ry, flip) {
 
 // un carro suelto como grupo (campo): comparte geometría y material, el color va por instancia
 export function vehicleGroup(type, color, o = {}) {
+  const re = MU.grupoCarro(type, color, o); if (re) return re;
   const g = vehicleGeos(type), grp = new THREE.Group(), m = new THREE.Matrix4(), c = new THREE.Color();
   const mk = (geo, mat, hex) => { const im = new THREE.InstancedMesh(geo, mat, 1); im.setMatrixAt(0, m.identity()); im.setColorAt(0, c.set(hex)); im.castShadow = true; im.receiveShadow = true; grp.add(im); return im; };
   const burnt = !!o.burnt;

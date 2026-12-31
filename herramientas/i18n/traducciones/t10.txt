@@ -1,0 +1,138 @@
+K:Pila de leña ({})|Firewood pile ({})
+K:Pila de leña|Firewood pile
+K:Tomar {} de leña|Take {} firewood
+K:Dejar mis {} de leña|Leave my {} firewood
+K:Hay {} · llevas {} de {}|{} in the pile · carrying {} of {}
+K:¿Qué quieres hacer?|What do you want to do?
+K:Tomar leña (+{})|Take firewood (+{})
+K:+{} de leña (llevas {})|+{} firewood (carrying {})
+K:Protagonistas, zombis, gente y animales de granja.|Main characters, zombies, people and farm animals.
+K:Microsoft Rocketbox Avatar Library, © Microsoft Corporation, licencia MIT. Movimientos: Rocketbox y propios.|Microsoft Rocketbox Avatar Library, © Microsoft Corporation, MIT license. Animations: Rocketbox and our own.
+K:Carros, edificios, armas, objetos y animales salvajes.|Cars, buildings, weapons, objects and wild animals.
+K:125 modelos de otros autores, modificados para el juego (tamaño, texturas y daño).|125 models by other authors, modified for the game (size, textures and damage).
+K:Ver la lista completa|See the full list
+K:Fotos de calles, paredes, suelo, pasto y cielo.|Photos of streets, walls, ground, grass and sky.
+K:Poly Haven, licencia CC0:|Poly Haven, CC0 license:
+K:. Las fachadas salen de los edificios de la lista de arriba.|. The façades come from the buildings in the list above.
+K:Compresión.|Compression.
+K:Basis Universal (Apache 2.0) y meshoptimizer (MIT).|Basis Universal (Apache 2.0) and meshoptimizer (MIT).
+K:Filtro de película|Film filter
+K:SÍ|YES
+K:Elige tu protagonista|Choose your survivor
+K:Hombre|Man
+K:Mujer|Woman
+K:Protagonista|Survivor
+K:La primera vez se descargan los modelos realistas:|The realistic models download the first time you play:
+K:. Conéctate a wifi. Se guardan en este aparato y no se vuelven a bajar.|. Use Wi-Fi. They stay on this device and won't download again.
+K:Puedes cambiar de protagonista después, en Ajustes.|You can switch survivor later, in Settings.
+K:Se cortó la conexión. Lo que ya bajó quedó guardado.|The connection dropped. What you already downloaded is saved.
+K:faltan {} min|{} min left
+K:faltan {} s|{} s left
+K:Preparando los modelos realistas…|Preparing the realistic models…
+K:lobo|wolf
+K:toro|bull
+K:gallo|rooster
+K:chivo|goat
+K:rata|rat
+K:oso|bear
+K:Arma larga|Long gun
+K:Pistola|Pistol
+K:Arma de golpe|Melee weapon
+K:Manos libres|Bare hands
+K:manos libres|bare hands
+K:Mano|Hands
+K:vacío|empty
+K:Armas|Weapons
+K:Abrir mochila|Open backpack
+K:de {}|of {}
+K:Mochila|Backpack
+K:Bodega del refugio|Shelter storage
+K:En el suelo|On the ground
+K:Armas que llevas|Weapons you carry
+K:Cosas que llevas|Items you carry
+K:No llevas nada.|You're not carrying anything.
+K:La bodega está vacía.|The storage is empty.
+K:Lo que dejes aquí se queda en este lugar. Puedes volver por ello.|Whatever you leave here stays in this spot. You can come back for it.
+K:Toca algo para usarlo, dejarlo o llevarlo.|Tap something to use it, leave it or take it.
+K:No cargas arma. Si te atacan, pegas con el puño.|You carry no weapon. If you're attacked, you punch.
+K:Guardar el arma|Put weapon away
+K:{} en el arma, {} de reserva|{} loaded, {} spare
+K:estado {}%|condition {}%
+K:Reparar ({})|Repair ({})
+K:Reparar: sin kit|Repair: no kit
+K:Usar|Use
+K:Guardar|Store
+K:Dejar|Drop
+K:Llevar|Take
+K:Cambiar por {}|Swap for {}
+K:CAMBIAR POR {}|SWAP FOR {}
+K:pesa {}|weighs {}
+K:pesa {} cada uno · {} en total|weighs {} each · {} total
+K:Guardar 1|Store 1
+K:Dejar 1|Drop 1
+K:Guardar todo|Store all
+K:Dejar todo|Drop all
+K:No cabe: deja algo primero|No room: drop something first
+K:Llevar 1|Take 1
+K:Llevar todo|Take all
+K:Llevar {}|Take {}
+K:Llevar lo básico|Take the basics
+K:Golpear|Hit
+K:Claxon|Horn
+K:No traes comida|You have no food with you
+K:No traes {}|You have no {} with you
+K:No traes {}. Tienes {} en la bodega del refugio.|You have no {} with you. You have {} in the shelter storage.
+K:Tienes {} en la bodega del refugio.|You have {} in the shelter storage.
+K:No llevas armas. Búscalas en el mundo o en la bodega del refugio.|You're not carrying weapons. Look for them around the world or in the shelter storage.
+K:¡{}! Dejaste tu {} en el suelo.|{}! You left your {} on the ground.
+K:¡{}! Tu {} quedó en la bodega.|{}! Your {} went to the storage.
+K:¡{}! Toca tus armas, arriba a la derecha, para cambiar.|{}! Tap your weapons, top right, to switch.
+K:¡{}! Ya está en tus manos.|{}! It's in your hands.
+K:Ya está en tus manos.|It's in your hands.
+K:Cambiar tu {} por {}|Swap your {} for {}
+K:Ver lo que hay en el suelo|See what's on the ground
+K:trae 1 herramienta y 2 chatarras para repararlo|bring 1 tool and 2 scrap to repair it
+K:Tu mochila está llena. Ábrela y deja algo para hacer espacio.|Your backpack is full. Open it and drop something to make room.
+K:No cupo todo en la mochila: lo demás quedó en el suelo.|Not everything fit in the backpack: the rest is on the ground.
+K:Quedó en el suelo.|It's on the ground.
+K:Guardaste los materiales que traías ({}) en la bodega del refugio.|You stored the materials you were carrying ({}) in the shelter storage.
+K:Hiciste un kit de reparación. Úsalo desde tu mochila.|You made a repair kit. Use it from your backpack.
+K:Kit de reparación: abre tu mochila, toca un arma y repárala.|Repair kit: open your backpack, tap a weapon and repair it.
+K:+3 botiquines: en tu mochila si caben; si no, en la bodega.|+3 first aid kits: in your backpack if they fit; if not, in the storage.
+K:Mapa del tesoro: el escondite está marcado con una X en el minimapa y en el mapa.|Treasure map: the stash is marked with an X on the minimap and on the map.
+K:Lata de comida|Can of food
+K:Botella de agua|Bottle of water
+K:Botiquín|First aid kit
+K:Gasolina|Gas can
+K:Bidones de gasolina|Gas cans
+K:Comer|Eat
+K:Beber|Drink
+K:Curarme|Heal
+K:I mochila|I backpack
+K:X manos libres|X bare hands
+K:Cruz: ↑ botiquín ← comida → agua ↓ mochila|D-pad: ↑ first aid ← food → water ↓ backpack
+K:Oficinas|Offices
+K:Infectados|Infected
+K:Armas:|Weapons:
+K:arriba a la derecha; con la mano las guardas|top right; the hand puts them away
+K:Mochila:|Backpack:
+K:ábrela para ver, dejar o llevar cosas|open it to see, drop or take things
+K:Versión realista: personas, zombies, armas, animales, carros, casas y edificios nuevos, con luz, cielo y texturas de fotos reales.|Realistic version: new people, zombies, weapons, animals, cars, houses and buildings, with light, sky and textures from real photos.
+K:La primera vez se descargan los modelos nuevos (unos 115 MB). Hazlo con wifi; después ya no se vuelven a bajar.|The new models download the first time (about 115 MB). Use wifi; after that they won't download again.
+K:Tus armas están arriba a la derecha. Llevas 2 largas, 1 pistola y 1 de golpe; toca la mano para no cargar ninguna.|Your weapons are at the top right. You carry 2 long guns, 1 pistol and 1 melee weapon; tap the hand to carry none.
+K:Mochila nueva: ábrela mientras juegas para ver lo que traes, dejar cosas y tomar otras. Lo que dejas en el suelo ahí se queda.|New backpack: open it while you play to see what you carry, drop things and take others. What you leave on the ground stays there.
+K:Afuera solo usas lo que traes en la mochila. En la bodega del refugio está lo demás: usa LLEVAR LO BÁSICO antes de salir.|Outside you only use what's in your backpack. Everything else is in the shelter storage: use TAKE THE BASICS before you leave.
+K:Un solo mapa: acércalo para ver las calles o aléjalo para ver todo el mundo. El mapa redondo y el grande tienen rosa de los vientos.|One single map: zoom in to see the streets or out to see the whole world. The round map and the big one have a compass rose.
+K:Iconos nuevos: cada botón muestra lo que hace.|New icons: each button shows what it does.
+K:La leña del refugio se puede tomar y ya no se atraviesa.|You can take the shelter's firewood, and you can't walk through it anymore.
+K:Nivel {}|Level {}
+K:Elimina a los zombies de la plaza ({})|Kill the zombies in the plaza ({})
+K:Elimina a los zombies de la plaza|Kill the zombies in the plaza
+K:Retira los escombros|Clear the debris
+K:Enciende la fogata en el centro|Light the campfire in the center
+K:Levanta la cerca: {}/{} lados ({} de leña c/u)|Build the fence: {}/{} sides ({} wood each)
+K:Repara la cerca del lado {} ({}%)|Repair the {} side of the fence ({}%)
+K:Tala árboles: leña {}/{}|Chop trees: wood {}/{}
+K:Recogiste {}|You picked up {}
+K:Recoger {}|Pick up {}
+K:Llenar el tanque (traes {})|Fill the tank (you have {})

@@ -1,7 +1,15 @@
 // Versión del juego y novedades que ven los jugadores al entrar después de una actualización.
-// Al publicar cambios: sube VERSION y escribe las novedades (cortas, en lenguaje sencillo).
-export const VERSION = '2.18.1';
+// Al publicar cambios: sube VERSION (también en <meta name="version"> de index.html) y escribe las novedades (cortas, en lenguaje sencillo).
+export const VERSION = '3.0.0';
 export const NOTES = [
+  'Versión realista: personas, zombies, armas, animales, carros, casas y edificios nuevos, con luz, cielo y texturas de fotos reales.',
+  'La primera vez se descargan los modelos nuevos (unos 115 MB). Hazlo con wifi; después ya no se vuelven a bajar.',
+  'Tus armas están arriba a la derecha. Llevas 2 largas, 1 pistola y 1 de golpe; toca la mano para no cargar ninguna.',
+  'Mochila nueva: ábrela mientras juegas para ver lo que traes, dejar cosas y tomar otras. Lo que dejas en el suelo ahí se queda.',
+  'Afuera solo usas lo que traes en la mochila. En la bodega del refugio está lo demás: usa LLEVAR LO BÁSICO antes de salir.',
+  'Un solo mapa: acércalo para ver las calles o aléjalo para ver todo el mundo. El mapa redondo y el grande tienen rosa de los vientos.',
+  'Iconos nuevos: cada botón muestra lo que hace.',
+  'La leña del refugio se puede tomar y ya no se atraviesa.',
   'Los pies ya pisan sobre el suelo: personas, zombies y animales ya no se hunden en calles, plazas y banquetas.',
   'Se juega en horizontal en celular y tablet (con aviso si el aparato está vertical).',
   'Créditos del juego en Ajustes.',

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { SAFE, SZ } from './world.js';
 import { disposeHuman } from './human.js';
+import { aldeano } from './vecinos.js';
 import { makeHuman, spawnZombie, validSpawn, zombies, noise, damage, HOOKS } from './zombies.js';
 import { collide, pointBlocked, nearestTree, TREES, R, clamp, damp, rayBoxes } from './util.js';
 import * as T from './terrain.js';
@@ -269,9 +270,10 @@ export function usable(p) {
     if (!C.fire) { const cost = C.lit ? 1 : FIRE_COST; return C.wood >= cost ? { label: `Encender la fogata (${cost} de leña)`, work: { kind: 'fire', dur: 3, done: () => lightFire(cost) } } : { label: `Necesitas ${cost} de leña para la fogata`, info: `Tala árboles para conseguir leña (tienes ${C.wood}).` }; }
     if (C.wood > 0 && C.fuel < DAY - LOG_FUEL) return { label: `Echar leña a la fogata (+4 h)`, work: { kind: 'fire', dur: 1.2, done: () => { C.wood--; C.fuel += LOG_FUEL; A.fireStart(); api.toast(`La fogata tiene leña para ${Math.ceil(C.fuel / 60)} horas`); } } };
   }
-  // tomar leña de la pila (si no traes nada encima)
-  if (C.wood === 0 && C.lit && C.pile > 0 && Math.hypot(p.x - SZ.woodpile.x, p.z - SZ.woodpile.z) < 2.2) { const n = Math.min(C.pile, WOOD_MAX); return { label: `Tomar leña de la pila (${n})`, now: () => { C.pile -= n; C.wood += n; SZ.setWood(C.pile); api.toast(`Tomaste ${n} de leña. En la pila quedan ${C.pile}.`); A.pickup(); } }; }
-  if (C.wood > 0 && C.lit && Math.hypot(p.x - SZ.woodpile.x, p.z - SZ.woodpile.z) < 2.2) return { label: `Dejar tu leña en la pila (${C.wood})`, now: () => { C.pile += C.wood; api.toast(`Dejaste ${C.wood} de leña. En la pila hay ${C.pile}.`); C.wood = 0; SZ.setWood(C.pile); A.pickup(); } };
+  // pila de leña del refugio
+  if ((C.pile > 0 || C.lit && C.wood > 0) && Math.hypot(Math.max(0, Math.abs(p.x - SZ.woodpile.x) - .7), Math.max(0, Math.abs(p.z - SZ.woodpile.z + .55) - .7)) < 1.4) { const m = menuPila(); return m.opts.length > 1 ? { label: `Pila de leña (${C.pile})`, now: () => api.talk(menuPila) } : { label: m.opts[0].una, now: m.opts[0].act }; }
+  // leña apilada junto a las cabañas
+  const lc = T.lenaCerca(p); if (lc) return C.wood >= WOOD_MAX ? { label: 'Ya no puedes cargar más leña', info: `Llevas ${C.wood} de leña: úsala o déjala en la pila.` } : { label: `Tomar leña (+${Math.min(lc.n, WOOD_MAX - C.wood)})`, now: () => { const n = Math.min(lc.n, WOOD_MAX - C.wood); if (n <= 0 || !lc.toma(n)) return; C.wood += n; A.pickup(); api.toast(`+${n} de leña (llevas ${C.wood})`); checkStage(); } };
   // provisiones que trajeron los que salieron a buscar
   const st = C.stash, nSt = st.can + st.water + st.med + (st.ammo ? 1 : 0);
   if (nSt && Math.hypot(p.x - SZ.table.x, p.z - SZ.table.z) < 2.4) return { label: `Tomar provisiones (${stashText()})`, now: () => {
@@ -283,7 +285,7 @@ export function usable(p) {
     if (along < SAFE.r && across > SAFE.r - 6 && across < SAFE.r + 3) return C.wood >= 1 ? { label: `Reparar la cerca del lado ${f.name} (${Math.round(C.fhp[i])}%, 1 de leña)`, work: { kind: 'build', dur: 4, done: () => { C.wood--; C.fhp[i] = 100; api.toast(`Cerca del lado ${f.name} reparada`); } } } : { label: `Cerca del lado ${f.name} al ${Math.round(C.fhp[i])}%: necesitas 1 de leña`, info: 'Tala un árbol para conseguir leña y repararla.' };
   }
   // escombros
-  for (let i = 0; i < SZ.debris.length; i++) { const d = SZ.debris[i]; if (!d.removed && Math.hypot(d.x - p.x, d.z - p.z) < 2.6) return { label: 'Retirar escombros', work: { kind: 'dig', dur: 3.5, done: () => { SZ.removeDebris(i); A.scrape(); checkStage(); } } }; }
+  for (let i = 0; i < SZ.debris.length; i++) { const d = SZ.debris[i]; if (!d.removed && Math.hypot(Math.max(0, Math.abs(d.x - p.x) - 1.75), Math.max(0, Math.abs(d.z - p.z) - 1.75)) < 1.1) return { label: 'Retirar escombros', work: { kind: 'dig', dur: 3.5, done: () => { SZ.removeDebris(i); A.scrape(); if (C.wood < WOOD_MAX) { C.wood++; api.toast(`+1 de leña (llevas ${C.wood})`); } checkStage(); } } }; }
   // cerca
   if (C.stage >= 2) for (let i = 0; i < 4; i++) {
     if (C.fence[i]) continue; const f = SZ.fence[i];
@@ -294,6 +296,14 @@ export function usable(p) {
   const t = nearestTree(p.x, p.z, 2.3);
   if (t) return C.wood >= WOOD_MAX ? { label: 'Ya no puedes cargar más leña', info: `Llevas ${C.wood} de leña: úsala o déjala en la pila.` } : { label: 'Talar el árbol (+3 de leña)', work: { kind: 'chop', dur: 5.5, tree: t, done: () => { if (t.down) return; fellTree(t, p.x, p.z); C.wood = Math.min(WOOD_MAX, C.wood + 3); api.toast(`+3 de leña (llevas ${C.wood})`); noise(new THREE.Vector3(t.x, 1, t.z), 40); checkStage(); } } };
   return null;
+}
+const cabe = () => Math.max(0, Math.min(C.pile, WOOD_MAX - C.wood));
+function menuPila() {
+  const opts = [], n = cabe();
+  if (n) opts.push({ label: `Tomar ${n} de leña`, una: `Tomar leña de la pila (${n})`, close: true, act: () => { const k = cabe(); if (!k) return; C.pile -= k; C.wood += k; SZ.setWood(C.pile); A.pickup(); api.toast(`Tomaste ${k} de leña. En la pila quedan ${C.pile}.`); } });
+  if (C.wood) opts.push({ label: `Dejar mis ${C.wood} de leña`, una: `Dejar tu leña en la pila (${C.wood})`, close: true, act: () => { const k = C.wood; if (!k) return; C.pile += k; C.wood = 0; SZ.setWood(C.pile); A.pickup(); api.toast(`Dejaste ${k} de leña. En la pila hay ${C.pile}.`); } });
+  if (!opts.length) opts.push({ label: 'Ya no puedes cargar más leña', una: 'Ya no puedes cargar más leña', close: true, act: () => {} });
+  return { name: 'Pila de leña', role: `Hay ${C.pile} · llevas ${C.wood} de ${WOOD_MAX}`, line: '¿Qué quieres hacer?', opts, bye: 'Cerrar' };
 }
 function lightFire(cost) {
   C.wood -= cost; C.fire = true; C.fuel = cost === FIRE_COST ? 3 * LOG_FUEL : LOG_FUEL; const first = !C.lit; C.lit = true; A.fireStart();
@@ -654,7 +664,7 @@ function updateSurvivor(s, dt, ctx) {
         case 'feed': mode = 'fire'; faceTo(s, SZ.fireSpot.x, SZ.fireSpot.z, dt); if (k.t > k.dur) { k.done = true; if (C.pile > 0) { C.pile--; C.fuel += LOG_FUEL; SZ.setWood(C.pile); } } break;
         case 'tent': mode = 'build'; faceTo(s, k.tent.x, k.tent.z, dt); if (Math.floor(k.t * 1.43) !== Math.floor((k.t - dt) * 1.43) && dP < 60) A.hammer(p); if (k.t > k.dur) { k.done = true; if (C.pile >= 2 && !k.tent.on) { C.pile -= 2; SZ.setWood(C.pile); SZ.setTent(SZ.tents.indexOf(k.tent), true); if (dP < 60) api.toast(`${s.def.name} armó su tienda de campaña`); } } break;
         case 'chop': mode = 'chop'; if (k.tree.down) { k.done = true; break; } faceTo(s, k.tree.x, k.tree.z, dt); { const ph = (s.t * .75) % 1, ph0 = ((s.t - dt) * .75) % 1; if (ph0 < .96 && ph >= .96 && dP < 70) A.chop(new THREE.Vector3(k.tree.x, 1.2, k.tree.z)); }
-          if (k.t > k.dur) { fellTree(k.tree, p.x, p.z); s.carry = 3; s.task = { type: 'carry', x: SZ.woodpile.x - 1, z: SZ.woodpile.z, dur: 1, t: 0 }; } break;
+          if (k.t > k.dur) { fellTree(k.tree, p.x, p.z); s.carry = 3; s.task = { type: 'carry', x: SZ.woodpile.x - 1.15, z: SZ.woodpile.z - .5, dur: 1, t: 0 }; } break;
         case 'carry': if (k.t > k.dur) { k.done = true; C.pile += s.carry || 0; s.carry = 0; SZ.setWood(C.pile); } break;
         case 'guard': if (k.look) faceToAngle(s, Math.atan2(k.look.x, k.look.z), dt); if (k.t > k.dur) k.done = true; break;
         case 'tend': mode = 'tend'; if (k.t > k.dur) k.done = true; break;
@@ -677,7 +687,7 @@ function updateSurvivor(s, dt, ctx) {
     if (s.mode === 'sit') { s.obj.updateMatrixWorld(true); applyPose(s.bones, 'sit', s.t, s.ry, s.obj); s.obj.updateMatrixWorld(true); const hy = wp(s.bones.hips).y - g; s.model.position.y = .5 - hy; }
     else s.model.position.y = applyPose(s.bones, s.mode, s.t, s.ry, s.obj);
   }
-  if (s.obj.visible) { s.obj.updateMatrixWorld(true); holdTool(s.tool, s.bones, s.def.job === 'guard' ? s.mode === 'aim' : s.mode === 'chop' || s.mode === 'build'); } else s.tool.visible = false;
+  if (s.obj.visible) { s.obj.updateMatrixWorld(true); holdTool(s.tool, s.bones, s.def.job === 'guard' ? s.mode === 'aim' : s.mode === 'chop' || s.mode === 'build'); if (s.cu) aldeano(s, dt); } else s.tool.visible = false;
 }
 function faceToAngle(s, want, dt) { let dr = ((want - s.ry + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; s.ry += dr * Math.min(1, dt * 3); }
 

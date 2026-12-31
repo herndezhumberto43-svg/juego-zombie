@@ -3,6 +3,7 @@
 // llega al mar y la cámara se queda quieta viéndolo alejarse. El piloto cuenta cómo empezó el virus
 // y cómo encontraron la cura (voz y subtítulos). La música y la voz vienen en un solo audio.
 import * as THREE from 'three';
+import * as GE from './gente.js';
 
 let o = null; // scene, camera, heightAt, spawnZombie, zombies, validSpawn, A, $
 let S = null;
@@ -81,7 +82,7 @@ export function tickCine(dt) {
     const k = S.skid, zo = k.z.obj; k.z.mixer.update(dt);
     if (!k.free) {
       const at = H.localToWorld(v(.3, -.3, 1.15)); zo.position.set(at.x, at.y - 1.55, at.z); zo.rotation.set(Math.sin(t * 7) * .12, S.yaw + Math.PI / 2, Math.sin(t * 5) * .1);
-      if (k.z.bones.la) { k.z.bones.la.rotation.z = -2.6; k.z.bones.ra.rotation.z = 2.6; } // brazos arriba, agarrado
+      GE.cuelgaZ(k.z); if (k.z.bones.la) { k.z.bones.la.rotation.z = -2.6; k.z.bones.ra.rotation.z = 2.6; } // brazos arriba, agarrado
       if (t > 47.6) { k.free = true; k.vx = side.x * 9 + vel.x * .6; k.vz = side.z * 9 + vel.z * .6; k.vy = 2; }
     } else {
       k.vy -= 9.8 * dt; zo.position.x += k.vx * dt; zo.position.z += k.vz * dt; zo.position.y += k.vy * dt; zo.rotation.x += dt * 3; zo.rotation.z += dt * 2;

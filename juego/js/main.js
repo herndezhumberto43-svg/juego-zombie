@@ -1,9 +1,8 @@
+import './al-dia.js'; // página y código de la misma versión
 import './guard.js'; // primero: el juego solo arranca en su sitio oficial
 import './lang.js'; // idioma: antes que todo lo que dibuja textos
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { Sky } from 'three/addons/objects/Sky.js';
-import { cloudTex } from './tex.js';
 import { R, clamp, damp, collide, buildGrid, rayBoxes, rayHit, setSeed, groundAt } from './util.js';
 import { buildWorld, updateWorld, interiors, itemSpots, SAFE, PARK, roadPoint, HALF, GRID, ROAD, blocks, fires, decalGeo, decalMat, addFire, SZ, updateSafeZone, checkpoints, rampAt, buildingUsable, setBuildingHooks, updateBuildings, setWorldAge, cars, BLD, curbAt } from './world.js';
 import * as T from './terrain.js';
@@ -29,6 +28,19 @@ import * as SHOP from './shop.js';
 import * as DOG from './dog.js';
 import * as AP from './actpose.js';
 import { SPECIES } from './fauna.js';
+import * as GE from './gente.js';
+import * as RE from './real.js';
+import * as MU from './mundo.js';
+import * as CI from './cielo.js';
+import * as PI from './piel.js';
+import * as SU from './suelo.js';
+import * as AN from './animales.js';
+import { ponJugador } from './jugador.js';
+import * as DES from './descarga.js';
+import * as RO from './ropa.js';
+import * as INV from './inventario.js';
+import { IC, ICA, ponIconos } from './iconos.js';
+import { isEN } from './lang.js';
 
 const $ = id => document.getElementById(id);
 const isTouch = matchMedia('(pointer: coarse)').matches;
@@ -39,7 +51,7 @@ let PREFS = { ...ACCT.PREFS_DEF };
 // ---------------------------------------------------------------- render
 const canvas = $('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 1;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = matchMedia('(pointer: coarse)').matches ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; // en cel/tablet: sombras más baratas
 const scene = new THREE.Scene();
 const FOG = new THREE.Color(0xb3b8b8);
@@ -48,11 +60,7 @@ const camera = new THREE.PerspectiveCamera(62, 1, .1, 1700);
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize);
 
-const sky = new Sky(); sky.scale.setScalar(2000); sky.renderOrder = -2; scene.add(sky);
-// nubes: cúpula transparente que gira despacio; su color sigue la hora del día
-const clouds = new THREE.Mesh(new THREE.SphereGeometry(1400, 40, 12, 0, Math.PI * 2, 0, Math.PI * .5), new THREE.MeshBasicMaterial({ map: cloudTex(), transparent: true, depthWrite: false, fog: false, side: THREE.BackSide }));
-clouds.material.map.repeat.set(3, 1); clouds.renderOrder = -1; scene.add(clouds);
-const su = sky.material.uniforms; su.turbidity.value = 9; su.rayleigh.value = 1.4; su.mieCoefficient.value = .008; su.mieDirectionalG.value = .85;
+const sky = CI.cupula(); scene.add(sky);
 const sun = new THREE.DirectionalLight(0xfff0dc, 2.6); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -38; sc.right = 38; sc.top = 38; sc.bottom = -38; sc.near = 1; sc.far = 220; sun.shadow.bias = -.0004; sun.shadow.normalBias = .03;
 scene.add(sun, sun.target);
@@ -63,7 +71,7 @@ const muzzleLight = new THREE.PointLight(0xffc070, 0, 14, 2); scene.add(muzzleLi
 
 // ---------------------------------------------------------------- carga
 const manager = new THREE.LoadingManager();
-manager.onProgress = (u, l, t) => { $('loadBar').style.width = (l / t * 100) + '%'; };
+const BAJADA = DES.pide().catch(e => { console.warn('descarga', e); return false; });
 const GL = new GLTFLoader(manager);
 setSeed(20261219);
 let gSoldier, gMich, gRpm, hdr, gAnimals = {};
@@ -79,29 +87,32 @@ async function model(n) {
     const bin = atob((await r.text()).trim()); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
     g = await GL.parseAsync(u.buffer, './assets/');
   }
-  $('loadBar').style.width = (++loadedN / 8 * 100) + '%'; return g;
+  DES.barra(++loadedN / 8 * .12); return g;
 }
 try {
-  [gSoldier, gMich, gRpm, hdr] = await Promise.all([model('Soldier.glb'), model('Michelle.glb'), model('rpm.glb'), new THREE.TextureLoader(manager).loadAsync('./assets/urban.png')]);
+  [gSoldier, gMich, gRpm, hdr] = await Promise.all([model('Soldier.glb'), model('Michelle.glb'), model('rpm.glb'), new THREE.TextureLoader(manager).loadAsync('./fotos/ambiente.jpg')]);
   hdr.mapping = THREE.EquirectangularReflectionMapping; hdr.colorSpace = THREE.SRGBColorSpace;
   // animales (si alguno falla, el juego sigue sin él)
   const an = ['Horse', 'Fox', 'Stork', 'Parrot', 'Flamingo']; const ag = await Promise.allSettled(an.map(n => model(n + '.glb')));
   ag.forEach((r, i) => { if (r.status === 'fulfilled') gAnimals[an[i]] = r.value; else console.warn('animal', an[i], r.reason); });
 } catch (e) { $('loadTxt').textContent = 'No se pudo cargar: ' + e.message; throw e; }
-$('loadTxt').textContent = 'Construyendo la ciudad…';
+$('loadTxt').textContent = 'Preparando los modelos realistas…'; await BAJADA; try { await GE.prepara(renderer, undefined, undefined, k => DES.barra(.12 + .2 * k)); GE.SUELO.h = (x, z) => T.walkHeight(x, z); } catch (e) { console.warn('realista', e); }
+try { await PI.prepara(renderer); } catch (e) { console.warn('superficies', e); }
+try { await AN.prepara(renderer); DES.barra(.36); await RE.prepara(renderer, scene, MU.IDS, (n, t) => DES.barra(.36 + .52 * n / t)); } catch (e) { console.warn('realista', e); }
+$('loadTxt').textContent = 'Construyendo la ciudad…'; DES.barra(.92);
 await new Promise(r => setTimeout(r, 30));
 const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(hdr).texture; scene.environmentIntensity = .55; hdr.dispose(); pm.dispose();
 const preWorld = new Set(scene.children);
 buildWorld(scene); buildGrid(); setNav(interiors);
-const cityObjs = scene.children.filter(o => !preWorld.has(o)); let cityShown = true;
-$('loadTxt').textContent = 'Construyendo el campo, el bosque y la sierra…';
+const cityObjs = scene.children.filter(o => !preWorld.has(o)); if (MU.listo()) SU.prepara({ scene, alto: T.heightAt, blocks, SAFE, PARK, HALF, GRID, ROAD, WALK: 4 }); let cityShown = true;
+$('loadTxt').textContent = 'Construyendo el campo, el bosque y la sierra…'; DES.barra(.97);
 await new Promise(r => setTimeout(r, 30));
 initZombies(scene, gSoldier, gMich, gRpm);
 
 // ---------------------------------------------------------------- jugador
 const player = { pos: new THREE.Vector3(SAFE.x + 3, 0, SAFE.z + 8), heading: Math.PI, vel: new THREE.Vector3(), running: false, crouch: false, prone: false, stance: 0, vy: 0, ground: 0,
   hp: 100, food: 100, water: 100, energy: 100, inv: { can: 1, water: 1, med: 0, meat: 0, cooked: 0, kit: 0 }, mat: SR.freshMat(), kills: 0, alive: true,
-  weapon: 'pistol', owned: { pistol: true, machete: true, rifle: false, shotgun: false, crossbow: false, revolver: false, sniper: false, bow: false, axe: false, bat: false }, mags: { pistol: 12, rifle: 24, shotgun: 6, crossbow: 1, revolver: 6, sniper: 5, bow: 1 }, ammo: { pistol: 36, rifle: 0, shells: 0, bolts: 0 }, dur: {}, pack: {}, sk: SKL.fresh(), seenMul: 1 };
+  weapon: 'pistol', guarda: {}, owned: { pistol: true, machete: true, rifle: false, shotgun: false, crossbow: false, revolver: false, sniper: false, bow: false, axe: false, bat: false }, mags: { pistol: 12, rifle: 24, shotgun: 6, crossbow: 1, revolver: 6, sniper: 5, bow: 1 }, ammo: { pistol: 36, rifle: 0, shells: 0, bolts: 0 }, dur: {}, pack: {}, sk: SKL.fresh(), seenMul: 1 };
 const lv = k => SKL.level(player.sk[k]);
 function xp(k, n) { if (gameMin < SHOP.SHOP.xp2) n *= 2; SKL.addXP(player.sk, k, n, (key, l) => { A.pickup(); toast(`${SKL.SK[key].name} subió a nivel ${l}. ${SKL.SK[key].up}.`, 4); }); }
 // armas: daño por tiro (la cabeza multiplica x3 en zombies.js), cadencia, dispersión, ruido
@@ -117,11 +128,18 @@ const WPN = {
   machete: { id: 'machete', name: 'MACHETE', melee: true, dmg: [55, 70], cd: .62, wear: .8 },
   axe: { id: 'axe', name: 'HACHA', melee: true, dmg: [65, 82], cd: .78, wear: .6 },
   bat: { id: 'bat', name: 'BATE', melee: true, dmg: [42, 55], cd: .45, wear: 1 },
+  mano: { id: 'mano', name: 'MANO', melee: true, dmg: [18, 26], cd: .5 }, // manos libres: no carga arma; pega con el puño
 };
 for (const [k, v] of [['pistol', .2], ['rifle', .12], ['shotgun', .5]]) WPN[k].wear = v;
 const ORDER = ['pistol', 'revolver', 'rifle', 'sniper', 'shotgun', 'crossbow', 'bow', 'machete', 'axe', 'bat'];
 const LONG = new Set(['rifle', 'sniper', 'shotgun', 'crossbow', 'bow', 'axe', 'bat']); // se cargan en la espalda
 const dur = k => player.dur[k] ?? 100;
+// armas que llevas encima: 2 largas, 1 corta y 1 de golpe. Las demás se quedan en la bodega (player.guarda) o en el suelo.
+const CLASE = k => k === 'pistol' || k === 'revolver' ? 'corta' : WPN[k].melee ? 'cuerpo' : 'larga', CUPO = { larga: 2, corta: 1, cuerpo: 1 };
+const lleva = c => ORDER.filter(k => player.owned[k] && CLASE(k) === c);
+const conmigo = () => [...lleva('larga'), ...lleva('corta'), ...lleva('cuerpo'), 'mano'];
+const esMia = k => !!(player.owned[k] || player.guarda[k]);
+const sale = k => { const c = CLASE(k), l = lleva(c); return l.length < CUPO[c] ? null : l.includes(player.weapon) ? player.weapon : l[l.length - 1]; }; // la que dejarías para tomar otra de la misma clase
 // mejoras de la tienda: mira (rifle y francotirador) y silenciador (pistola)
 function wstat(w) {
   if (w.id === 'pistol' && SHOP.has('silencer')) return { ...w, noise: 12, silent: true };
@@ -167,7 +185,7 @@ function lookDef(id, acc = []) {
 let outfitNow = 'mateo';
 function setOutfit(id) {
   const key = id + '|' + [...SHOP.SHOP.acc].sort().join(',');
-  if (!OUTFIT[id] || key === outfitNow) return; outfitNow = key;
+  if (!OUTFIT[id] || key === outfitNow) return; outfitNow = key; PJ?.viste(id, [...SHOP.SHOP.acc]);
   const h = buildHuman(lookDef(id, [...SHOP.SHOP.acc])), old = pHuman.mesh.geometry;
   pHuman.mesh.geometry = h.mesh.geometry; old.dispose(); h.mesh.material.dispose(); h.mesh.skeleton.dispose();
 }
@@ -180,10 +198,11 @@ function renderThumb(id) {
   const W = 400, Hh = 300, sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, W / Hh, .05, 50);
   sc.add(new THREE.HemisphereLight(0xe8eef6, 0x4a3e30, 1.5)); const dl = new THREE.DirectionalLight(0xffe6c8, 2.4); dl.position.set(2, 4, 3); sc.add(dl); const bl = new THREE.DirectionalLight(0x9ab8ff, .8); bl.position.set(-3, 2, -2); sc.add(bl);
   let done = () => {};
-  if (OUTFIT[id] || ACCX[id]) { const h = buildHuman(ACCX[id] ? lookDef('mateo', [id]) : lookDef(id)); pose(h, 'idle', 1.2); h.root.rotation.y = -.55; sc.add(h.root); cam.position.set(.35, 1.2, 3.6); cam.lookAt(0, .93, 0); done = () => disposeHuman(h); }
+  if ((OUTFIT[id] || ACCX[id]) && GE.GE.listo) { const h = RO.cuerpo(GE.GE.sexo, ACCX[id] ? 'mateo' : id, ACCX[id] ? [id] : []); h.setLod(0); h.base({ [h.set + '.idle']: 1 }, .1); h.avanza(.1); h.pose(); h.root.rotation.y = -.55; sc.add(h.root); cam.position.set(.35, 1.2, 3.6); cam.lookAt(0, .93, 0); done = () => h.dispose(); }
+  else if (OUTFIT[id] || ACCX[id]) { const h = buildHuman(ACCX[id] ? lookDef('mateo', [id]) : lookDef(id)); pose(h, 'idle', 1.2); h.root.rotation.y = -.55; sc.add(h.root); cam.position.set(.35, 1.2, 3.6); cam.lookAt(0, .93, 0); done = () => disposeHuman(h); }
   else if (id === 'dog' || BREEDS.includes(id)) { const b = SPECIES.dog.make({ breed: id === 'dog' ? 'criollo' : id }); const m = b.rig.mesh; const g = new THREE.Group(); g.add(m); g.rotation.y = -2.2; sc.add(g); cam.position.set(.2, .75, 2.2); cam.lookAt(0, .35, 0); done = () => { m.geometry.dispose(); m.skeleton?.dispose?.(); }; }
   else if (THUMB_GUN[id] || id === 'crossbow') { // se encuadra solo: lo largo del arma queda de lado a lado
-    const g = (THUMB_GUN[id]?.[0] || crossbowM).clone(true); g.visible = true; g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); sc.add(g);
+    const g = (THUMB_GUN[id]?.[0] || gunMesh.crossbow).clone(true); g.visible = true; g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); sc.add(g);
     let bx = new THREE.Box3().setFromObject(g), sz = bx.getSize(new THREE.Vector3()); if (sz.z > sz.x) g.rotation.y = Math.PI / 2;
     g.rotation.x = .18; g.rotation.z = id === 'bow' ? 0 : .12; bx = new THREE.Box3().setFromObject(g); sz = bx.getSize(new THREE.Vector3()); const c = bx.getCenter(new THREE.Vector3());
     const d = Math.max(sz.x / cam.aspect, sz.y) / 2 / Math.tan(15 * Math.PI / 180) * 1.18 + sz.z / 2; cam.position.set(c.x, c.y + d * .12, c.z + d); cam.lookAt(c); }
@@ -242,19 +261,21 @@ const bowM = gunParts([[new THREE.BoxGeometry(.03, .1, .03), woodD, 0, 0, 0]], .
 const axeM = gunParts([[new THREE.CylinderGeometry(.016, .018, .62, 8).rotateX(Math.PI / 2), woodD, 0, 0, .2], [new THREE.BoxGeometry(.02, .14, .11), new THREE.MeshStandardMaterial({ color: 0x8a8e92, roughness: .35, metalness: .8 }), 0, .05, .48]], .5);
 const batM = gunParts([[new THREE.CylinderGeometry(.034, .016, .72, 10).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x9a7a52, roughness: .75 }), 0, 0, .3]], .6);
 for (let i = 0; i < 8; i++) { const n = new THREE.Mesh(new THREE.CylinderGeometry(.004, .004, .09, 4), steelD); n.position.set(Math.cos(i) * .03, Math.sin(i) * .03, .5 + (i % 4) * .045); n.rotation.z = i; n.rotation.x = Math.PI / 2 * (i % 2); batM.add(n); }
-const gunMesh = { rifle, pistol: pistolM, shotgun: shotgunM, crossbow: crossbowM, machete: macheteM, revolver: revolverM, sniper: sniperM, bow: bowM, axe: axeM, bat: batM };
-THUMB_GUN = { revolver: [revolverM, -1.3, [0, .1, .42], [0, 0, .07]], sniper: [sniperM, -1.25, [0, .4, 1.55], [0, 0, .15]], bow: [bowM, -1.4, [0, .1, 1.7], [0, 0, 0]], axe: [axeM, -1.35, [0, .15, .9], [0, 0, .28]], bat: [batM, -1.35, [0, .15, .95], [0, 0, .3]] };
+const gunMesh = GE.armasJugador({ rifle, pistol: pistolM, shotgun: shotgunM, crossbow: crossbowM, machete: macheteM, revolver: revolverM, sniper: sniperM, bow: bowM, axe: axeM, bat: batM }, scene);
+const PJ = ponJugador(pg, pHuman, gunMesh);
+THUMB_GUN = { revolver: [gunMesh.revolver, -1.3, [0, .1, .42], [0, 0, .07]], sniper: [gunMesh.sniper, -1.25, [0, .4, 1.55], [0, 0, .15]], bow: [gunMesh.bow, -1.4, [0, .1, 1.7], [0, 0, 0]], axe: [gunMesh.axe, -1.35, [0, .15, .9], [0, 0, .28]], bat: [gunMesh.bat, -1.35, [0, .15, .95], [0, 0, .3]] };
 // pinturas de armas (tienda): cambian el metal y la madera de todas
 const gunMats = { metal: new Set(), wood: new Set() };
 for (const g of Object.values(gunMesh)) g.traverse(o => { if (!o.isMesh || o.material === strM) return; const m = o.material; if (m.metalness > .3 || m === polyD) gunMats.metal.add(m); else gunMats.wood.add(m); });
 for (const m of [...gunMats.metal, ...gunMats.wood]) m.userData.c0 = { c: m.color.getHex(), r: m.roughness, me: m.metalness };
 const SKINS = { skin1: [0x3e4a2e, 0x5a5a3a], skin2: [0x121214, 0x1d1d1f], skin3: [0xb09a6a, 0x8a7450], skin4: [0xc8ccd0, 0x7a7e82] };
 function setSkin(id) {
+  if (GE.GE.listo) { RO.pintaArmas(gunMesh, id); return; }
   const sk = SKINS[id];
   for (const m of gunMats.metal) { const o = m.userData.c0; m.color.setHex(sk ? sk[0] : o.c); m.metalness = id === 'skin4' ? .95 : o.me; m.roughness = id === 'skin4' ? .18 : o.r; }
   for (const m of gunMats.wood) { const o = m.userData.c0; m.color.setHex(sk ? sk[1] : o.c); }
 }
-let muzzleTip = pistolM.userData.tip;
+let muzzleTip = gunMesh.pistol.userData.tip;
 const fireTex = new THREE.CanvasTexture((() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,250,220,1)'); gr.addColorStop(.35, 'rgba(255,180,60,.9)'); gr.addColorStop(1, 'rgba(255,90,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c; })());
 const flashSpr = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); flashSpr.scale.setScalar(.5); flashSpr.visible = false; scene.add(flashSpr);
 
@@ -273,9 +294,10 @@ const itemGeo = {
 const crossMat = new THREE.MeshBasicMaterial({ color: 0xcc2020 });
 function makeItem(s) {
   if (s.kind === 'shotgun' || s.kind === 'rifle') { // el arma tirada en el piso
-    const m = (s.kind === 'rifle' ? rifle : shotgunM).clone(); m.visible = true; m.rotation.set(0, R(0, 6), Math.PI / 2); m.position.set(s.x, s.y + .05, s.z); scene.add(m);
+    const m = (s.kind === 'rifle' ? gunMesh.rifle : gunMesh.shotgun).clone(); m.visible = true; m.rotation.set(0, R(0, 6), Math.PI / 2); m.position.set(s.x, s.y + .05, s.z); scene.add(m);
     return { ...s, mesh: m, taken: false };
   }
+  { const re = MU.articulo(s, R(0, 6)); if (re) { scene.add(re); return { ...s, mesh: re, taken: false }; } }
   const m = new THREE.Mesh(itemGeo[s.kind], new THREE.MeshStandardMaterial({ color: ITEM[s.kind].col, roughness: s.kind === 'water' ? .1 : .5, metalness: s.kind === 'can' ? .5 : 0, transparent: s.kind === 'water', opacity: s.kind === 'water' ? .8 : 1 }));
   if (s.kind === 'med') { const c1 = new THREE.Mesh(new THREE.BoxGeometry(.1, .03, .002), crossMat); c1.position.set(0, .08, .091); const c2 = c1.clone(); c2.scale.set(.3, 3.3, 1); m.add(c1, c2); }
   m.position.set(s.x, s.y, s.z); m.rotation.y = R(0, 6); m.castShadow = true; scene.add(m);
@@ -298,13 +320,12 @@ function drsTick(dt) {
 }
 // lo que está más allá de la niebla no se dibuja (la cámara corta donde ya no se ve nada)
 let farNow = 1700;
-function fitFar() { const far = Math.round(Math.min(1700, Math.max(320, 2.5 / scene.fog.density)) / 20) * 20; if (far === farNow) return; farNow = far; camera.far = far; camera.updateProjectionMatrix();
-  sky.scale.setScalar(far); clouds.scale.setScalar(far * .85 / 1400); }
+function fitFar() { const far = Math.round(Math.min(1700, Math.max(320, 2.5 / scene.fog.density)) / 20) * 20; if (far === farNow) return; farNow = far; camera.far = far; camera.updateProjectionMatrix(); }
 function applyQuality(q) {
   quality = q; const dpr = devicePixelRatio || 1;
   DRS.base = Math.min(dpr, [0.75, 1, 1.5][q]); renderer.setPixelRatio(DRS.base * DRS.s);
   sun.shadow.mapSize.set(...[[1024, 1024], [1536, 1536], [2048, 2048]][q]); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
-  maxZ = [12, 18, 26][q]; resize(); T.setTerrainQuality?.(q);
+  maxZ = [12, 18, 26][q]; resize(); T.setTerrainQuality?.(q); DES.calidad(q, { GE: GE.GE, RE: RE.RE, AN: AN.AN });
 }
 const smallScreen = Math.min(innerWidth, innerHeight) < 500;
 const q0 = isTouch ? (smallScreen ? 0 : 1) : 2; applyQuality(q0);
@@ -352,8 +373,8 @@ function stepFor(pt, ms) { const t0 = performance.now(); let done = false; do do
 function mapTick() {
   const px = player.pos.x, pz = player.pos.z;
   if (!mapLocNext && (!mapLoc || Math.abs(px - (mapLoc.x0 + LOC_SPAN / 2)) > LOC_SPAN * .28 || Math.abs(pz - (mapLoc.z0 + LOC_SPAN / 2)) > LOC_SPAN * .28)) mapLocNext = T.mapPainter(LOC_N, Math.round(px - LOC_SPAN / 2), Math.round(pz - LOC_SPAN / 2), LOC_SPAN);
-  if (mapOpen && mapMode === 'world') { // al acercar el mapa grande, pinta en detalle lo que estás viendo
-    const G = mapGeom(), span = Math.max(G.w, G.h) * G.dpr / G.k * 1.3, need = span / (isTouch ? 420 : 560);
+  if (mapOpen) { // al acercar el mapa grande, pinta en detalle lo que estás viendo
+    const G = mapGeom(), span = Math.max(G.w, G.h) * G.dpr / G.k * 1.3, need = Math.max(.7, span / (isTouch ? 420 : 560));
     const ok = t => t && t.span / t.canvas.width <= need * 1.6 && Math.abs(G.v.cx - (t.x0 + t.span / 2)) < t.span * .2 && Math.abs(G.v.cz - (t.z0 + t.span / 2)) < t.span * .2;
     if (2 * T.WORLD / mapHi.canvas.width > need * 1.6 && !ok(mapView) && !ok(mapLoc) && !(mapViewNext && ok(mapViewNext))) mapViewNext = T.mapPainter(isTouch ? 420 : 560, Math.round(G.v.cx - span / 2), Math.round(G.v.cz - span / 2), Math.round(span));
     if (mapViewNext) { if (stepFor(mapViewNext, 14)) { mapView = mapViewNext; mapViewNext = null; mapRedraw(); } return; }
@@ -385,7 +406,7 @@ BS.initBase(scene, { mat: () => player.mat, talk: menu => { paused = true; UIX.o
   crafted: k => k === 'bag' && (SHOP.has('bag1') || SHOP.has('bag2')),
   giveFood: n => { player.inv.can += n; A.pickup(); toast(`Cosechaste ${n} ${n === 1 ? 'comida' : 'comidas'} del huerto.`); updateHUD(); },
   craft: k => { if (k === 'med') { player.inv.med++; updateHUD(); return 'Hiciste un botiquín.'; }
-    if (k === 'kit') { player.inv.kit++; updateHUD(); return 'Hiciste un kit de reparación. Úsalo desde la pausa.'; }
+    if (k === 'kit') { player.inv.kit++; updateHUD(); return 'Hiciste un kit de reparación. Úsalo desde tu mochila.'; }
     if (k === 'bag') { SHOP.SHOP.own.add('bag1'); updateHUD(); return 'Cosiste una mochila mediana: ahora cargas 55.'; }
     const guns = ORDER.filter(g => player.owned[g] && !WPN[g].melee), g = guns[Math.floor(Math.random() * guns.length)] || 'pistol', w = WPN[g], n = lootN(g, Math.round(g === 'shotgun' ? R(5, 8) : g === 'pistol' ? R(10, 16) : R(14, 22)));
     player.ammo[w.ammo] += n; updateHUD(); return `Fabricaste ${n} ${w.ammoName}.`; },
@@ -402,7 +423,7 @@ MS.initMissions(scene, { heightAt: (x, z) => T.walkHeight(x, z), toast: (m, s) =
 CN.initCine({ scene, camera, heightAt: (x, z) => T.walkHeight(x, z), spawnZombie, zombies, validSpawn, A, $ });
 RA.initRaiders(scene, { toast: (m, s) => toast(m, s), item: (kind, x, y, z) => items.push(makeItem({ kind, x, y, z })) });
 let shotAt = null;
-const pAxe = C.makeTool('axe'), pHammer = C.makeTool('hammer');
+const pAxe = C.makeTool('axe'), pHammer = C.makeTool('hammer'); if (PJ) for (const x of [pAxe, pHammer]) x.children.forEach(m => m.visible = false);
 
 // ---------------------------------------------------------------- lluvia
 // de vez en cuando llueve: a veces los infectados se alteran (rondan, gritan, te buscan) y otras se quedan quietos
@@ -441,11 +462,7 @@ function updateRain(dt, camPos, indoor) {
 }
 
 // ---------------------------------------------------------------- HUD
-const ICONS = {
-  can: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="6" rx="6" ry="2"/><path d="M6 6v12c0 1.1 2.7 2 6 2s6-.9 6-2V6"/><path d="M6 11h12"/></svg>',
-  water: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 2h4v3l2 3v12a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V8l2-3z"/><path d="M8 13h8"/></svg>',
-  med: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V4h6v3M12 10v7M8.5 13.5h7"/></svg>',
-};
+const ICONS = IC; ponIconos();
 const STATS = [['hp', 'SALUD', '#e8584a'], ['food', 'HAMBRE', '#e0a24a'], ['water', 'SED', '#4aa3e0'], ['energy', 'ENERGÍA', '#9ad66a']];
 $('stats').innerHTML = STATS.map(([k, n, c]) => `<div class="st" id="st-${k}"><span>${n}</span><div class="t"><i style="background:${c}"></i></div></div>`).join('');
 const statEls = STATS.map(([k]) => [k, $('st-' + k), $('st-' + k).querySelector('i')]);
@@ -458,16 +475,79 @@ const packW = () => { let w = 0; for (const [k, n] of Object.entries(player.pack
 const packCap = () => (SHOP.has('bag2') ? 85 : SHOP.has('bag1') ? 55 : 30) + (SHOP.SHOP.dog && SHOP.has('d_bags') ? 20 : 0);
 const atRefuge = () => Math.abs(player.pos.x - SAFE.x) < SAFE.r && Math.abs(player.pos.z - SAFE.z) < SAFE.r;
 const store = k => player.inv[k] !== undefined ? player.inv : player.mat;
+// player.inv y player.mat son el total que tienes; player.pack es la parte que traes encima. Lo demás está en la bodega.
+// Afuera solo puedes usar lo que traes; en el refugio, todo.
+const PROVISION = new Set(['can', 'water', 'med', 'cooked', 'kit', 'gasolina', 'herram']); // esto no se guarda solo al llegar al refugio
+const BASICO = { can: 5, water: 5, med: 3, cooked: 4, kit: 1 };
+const encima = k => player.pack[k] | 0, enBodega = k => Math.max(0, (store(k)[k] | 0) - encima(k)), tengo = k => atRefuge() ? store(k)[k] | 0 : Math.min(encima(k), store(k)[k] | 0);
+const cabe = k => Math.max(0, Math.floor((packCap() - packW()) / (WGT[k] || 1) + 1e-6));
+const pon = (k, n) => { n = (player.pack[k] || 0) + n; if (n > 0) player.pack[k] = n; else delete player.pack[k]; };
+// otras partes del juego (misiones, trueques, talleres) cambian los totales directamente: aquí se decide si eso va a la mochila o a la bodega
+let antes = null; const sabe = k => { if (antes) antes[k] = store(k)[k] | 0; };
+function concilia() {
+  const ref = atRefuge(), ya = {};
+  for (const k of [...Object.keys(player.inv), ...Object.keys(player.mat)]) {
+    const n = ya[k] = store(k)[k] | 0, d = antes ? n - (antes[k] | 0) : 0;
+    if (d > 0) { const t = Math.min(d, cabe(k), ref ? Math.max(0, (BASICO[k] || 0) - encima(k)) : d); if (t > 0) pon(k, t); }
+    else if (d < 0 && !ref) pon(k, Math.max(d, -encima(k)));
+    if (encima(k) > n) pon(k, n - encima(k));
+  }
+  antes = ya;
+}
+// gastar: afuera sale de la mochila; en el refugio, primero de la bodega
+function gasta(k, n = 1) { concilia(); const b = store(k), t = Math.min(n, b[k] | 0), p = atRefuge() ? Math.max(0, t - enBodega(k)) : Math.min(t, encima(k)); if (p) pon(k, -p); b[k] -= t; sabe(k); return t; }
+function cargaBasico() { concilia(); let n = 0; for (const k in BASICO) { const t = Math.min(enBodega(k), BASICO[k] - encima(k), cabe(k)); if (t > 0) { pon(k, t); n += t; } } return n; }
 // guardar algo que encontraste: devuelve cuántos cupieron
 function take(k, n) {
-  if (n <= 0) return 0; const box = store(k); if (box[k] === undefined) return 0;
-  if (atRefuge()) { box[k] += n; return n; }
+  if (n <= 0) return 0; const box = store(k); if (box[k] === undefined) return 0; concilia();
+  if (atRefuge()) { box[k] += n; concilia(); return n; }
   const room = Math.floor((packCap() - packW()) / (WGT[k] || 1) + 1e-6), t = Math.max(0, Math.min(n, room));
-  if (t) { box[k] += t; player.pack[k] = (player.pack[k] || 0) + t; }
+  if (t) { box[k] += t; pon(k, t); sabe(k); }
   return t;
 }
-// lo que gastas sale primero de la mochila
-function syncPack() { for (const k of Object.keys(player.pack)) { const have = store(k)[k] ?? 0; if (player.pack[k] > have) player.pack[k] = have; if (!player.pack[k]) delete player.pack[k]; } }
+// ---- lo que dejas en el suelo: montones que se quedan ahí (y se guardan con tu partida) hasta que los tomes
+let suelo = []; const MONTONES = 24;
+// mochila de lona recostada: marca un montón de cosas en el suelo (y la que dejas al morir)
+let bultoG = null;
+function bulto() {
+  if (!bultoG) {
+    const blando = (w, h, d, e) => { const g = new THREE.SphereGeometry(1, 22, 16), p = g.attributes.position, f = (v, r) => Math.sign(v) * Math.abs(v) ** e * r; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + .035 * Math.sin(x * 9 + y * 7) * Math.sin(z * 8 + y * 5); p.setXYZ(i, f(x, w) * k, f(y, h) * k, f(z, d) * k); } g.computeVertexNormals(); return g; };
+    const lona = new THREE.MeshStandardMaterial({ color: 0x4c4a36, roughness: .95 }), osc = new THREE.MeshStandardMaterial({ color: 0x2b281f, roughness: .9 }), met = new THREE.MeshStandardMaterial({ color: 0x8a8470, roughness: .45, metalness: .8 });
+    bultoG = new THREE.Group(); const m = (g, t, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(g, t); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = o.receiveShadow = true; bultoG.add(o); };
+    m(blando(.19, .25, .115, .55), lona, 0, .115, 0, -Math.PI / 2 + .06); m(blando(.195, .1, .125, .6), osc, 0, .13, -.17, -Math.PI / 2 + .06); m(blando(.14, .11, .05, .55), lona, 0, .225, .08, -Math.PI / 2 + .06);
+    for (const s of [-1, 1]) { m(new THREE.BoxGeometry(.026, .3, .012), osc, s * .085, .247, -.02, -Math.PI / 2 + .04); m(new THREE.BoxGeometry(.036, .03, .016), met, s * .085, .253, -.04, -Math.PI / 2 + .04); m(new THREE.TorusGeometry(.13, .016, 6, 14, Math.PI), osc, s * .19, .03, 0, -Math.PI / 2, 0, -s * Math.PI / 2); }
+  }
+  return bultoG.clone();
+}
+const sueloCerca = (r = 2.3) => { let b = null, bd = r; for (const s of suelo) { const d = Math.hypot(s.x - player.pos.x, s.z - player.pos.z); if (d < bd && Math.abs(s.y - player.pos.y) < 1.6) { bd = d; b = s; } } return b; };
+function quitaSuelo(b) { if (b.mesh) { scene.remove(b.mesh); b.mesh = null; } suelo = suelo.filter(x => x !== b); }
+function tira(it, w = []) {
+  let b = sueloCerca();
+  if (!b) {
+    const p = player.pos, o = new THREE.Vector3(p.x, p.y + .9, p.z); let x = p.x, z = p.z;
+    for (const a of [0, .9, -.9, 1.8, -1.8, Math.PI]) { const dx = Math.sin(player.heading + a), dz = Math.cos(player.heading + a); if (rayBoxes(o, new THREE.Vector3(dx, 0, dz), 1.1) >= 1.1) { x += dx * .75; z += dz * .75; break; } }
+    b = { x, y: Math.max(T.walkHeight(x, z), groundAt(x, z, p.y + .5)), z, it: {}, w: [] }; suelo.push(b);
+    if (suelo.length > MONTONES) { const v = suelo[0]; for (const a of v.w) if (!esMia(a.k)) { player.guarda[a.k] = true; player.dur[a.k] = a.d; } quitaSuelo(v); } // el montón más viejo se lo llevan; las armas vuelven a la bodega
+  }
+  for (const k in it) if (it[k] > 0) b.it[k] = (b.it[k] || 0) + it[k];
+  b.w.push(...w); pintaSuelo(b); return b;
+}
+function pintaSuelo(b) {
+  if (b.mesh) { scene.remove(b.mesh); b.mesh = null; } const ks = Object.keys(b.it).filter(k => b.it[k] > 0); if (!ks.length && !b.w.length) return quitaSuelo(b);
+  const g = new THREE.Group(); g.position.set(b.x, b.y, b.z); let i = 0; const sitio = r => { const a = i++ * 2.4 + b.x; return [Math.sin(a) * r, Math.cos(a) * r]; };
+  if (ks.some(k => !['can', 'water', 'med'].includes(k))) g.add(bulto());
+  for (const k of ['can', 'water', 'med']) for (let n = Math.min(2, b.it[k] | 0); n > 0; n--) { const [x, z] = sitio(.42), m = MU.articulo({ kind: k, x, y: 0, z }, i) || new THREE.Mesh(itemGeo[k], new THREE.MeshStandardMaterial({ color: ITEM[k].col, roughness: .5 })); m.position.set(x, 0, z); g.add(m); }
+  for (const a of b.w) { const m = gunMesh[a.k].clone(); m.visible = true; m.position.set(0, 0, 0); m.rotation.set(0, i++ * 1.3 + b.z, Math.PI / 2); const c = new THREE.Box3().setFromObject(m), v = c.getCenter(new THREE.Vector3()), n = b.w.indexOf(a), an = n * 2.4 + b.z; m.position.set(-v.x + Math.sin(an) * .16 * n, .012 - c.min.y + (ks.some(k => !['can', 'water', 'med'].includes(k)) && !n ? .24 : 0), -v.z + Math.cos(an) * .16 * n); g.add(m); } // el arma queda sobre la mochila o acostada en el piso
+  scene.add(g); b.mesh = g;
+}
+function cargaSuelo(l) {
+  for (const b of suelo) if (b.mesh) scene.remove(b.mesh); suelo = [];
+  for (const d of Array.isArray(l) ? l.slice(0, MONTONES) : []) { const b = { x: d.x, y: Math.max(d.y, T.walkHeight(d.x, d.z)), z: d.z, it: {}, w: [] }; for (const k in d.it || {}) if (store(k)[k] !== undefined && d.it[k] > 0) b.it[k] = d.it[k] | 0; for (const a of d.w || []) if (gunMesh[a.k] && !esMia(a.k)) b.w.push({ k: a.k, d: a.d }); suelo.push(b); pintaSuelo(b); }
+}
+// mover cosas desde el inventario
+function deja(k, n) { concilia(); n = Math.min(n, encima(k)); if (n <= 0) return 0; pon(k, -n); if (!atRefuge()) { store(k)[k] -= n; sabe(k); tira({ [k]: n }); } return n; } // en el refugio va a la bodega
+function llevaDeBodega(k, n) { concilia(); n = Math.min(n, enBodega(k), cabe(k)); if (n > 0) pon(k, n); return Math.max(0, n); }
+function llevaDelSuelo(b, k, n) { concilia(); n = Math.min(n, b.it[k] | 0, cabe(k)); if (n <= 0) return 0; b.it[k] -= n; if (!b.it[k]) delete b.it[k]; store(k)[k] += n; pon(k, n); sabe(k); pintaSuelo(b); return n; }
 const SLOTK = { can: ['1', '←'], water: ['2', '→'], med: ['3', '↑'] }; // tecla y botón de la cruz del control
 $('slots').innerHTML = ['can', 'water', 'med'].map(k => `<div class="slot glass" data-slot="${k}" data-k="${SLOTK[k][0]}" data-p="${SLOTK[k][1]}" role="button" aria-label="${ITEM[k].name}">${ICONS[k]}<em></em></div>`).join('');
 document.querySelectorAll('[data-slot]').forEach(el => el.addEventListener('pointerdown', e => { e.preventDefault(); useItem(el.dataset.slot); }));
@@ -479,27 +559,29 @@ function drawObjective() {
   if (h !== objHTML) { objHTML = h; $('obj').innerHTML = h; }
 }
 function toast(msg, s = 2.4) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); toastT = s; }
+let fireIc = null;
 function updateHUD() {
   for (const [k, row, bar] of statEls) { const v = clamp(player[k], 0, 100); bar.style.width = v + '%'; row.classList.toggle('low', v < 25); }
-  { syncPack(); const w = packW(), c = packCap(); $('st-pack').querySelector('i').style.width = Math.min(100, w / c * 100) + '%'; $('st-pack').classList.toggle('low', w >= c * .9); $('packN').textContent = `${Math.floor(w)}/${c}`; }
-  document.querySelectorAll('[data-slot]').forEach(el => { const n = player.inv[el.dataset.slot] + (el.dataset.slot === 'can' ? player.inv.cooked || 0 : 0); el.querySelector('em').textContent = n; el.classList.toggle('empty', !n); });
-  { const w = WPN[player.weapon], n = ORDER.filter(k => player.owned[k]).length; $('ammo').innerHTML = (w.melee ? `<b class="mel">∞</b>` : `${player.mag}<small> / ${player.reserve}</small>`) + `<em>${reloading > 0 ? 'RECARGANDO…' : w.name}${n > 1 ? ' <i>⇄</i>' : ''}</em>`; }
-  $('kills').textContent = 'ELIMINADOS ' + player.kills;
+  { concilia(); const w = packW(), c = packCap(); $('st-pack').querySelector('i').style.width = Math.min(100, w / c * 100) + '%'; $('st-pack').classList.toggle('low', w >= c * .9); $('packN').textContent = `${Math.floor(w)}/${c}`; $('bInv').classList.toggle('lleno', w >= c * .9); }
+  document.querySelectorAll('[data-slot]').forEach(el => { const n = tengo(el.dataset.slot) + (el.dataset.slot === 'can' ? tengo('cooked') : 0); el.querySelector('em').textContent = n; el.classList.toggle('empty', !n); });
+  { const w = WPN[player.weapon], n = conmigo().length; $('ammo').innerHTML = (w.melee ? `<b class="mel">∞</b>` : `${player.mag}<small> / ${player.reserve}</small>`) + `<em>${reloading > 0 ? 'RECARGANDO…' : w.name}${n > 1 ? ' <i>⇄</i>' : ''}</em>`; }
+  if (fireIc !== player.weapon) { fireIc = player.weapon; const m = WPN[fireIc].melee, b = document.querySelector('[data-b=fire]'); b.querySelector('.ic').outerHTML = m ? ICA[fireIc] : IC.bala; b.lastChild.textContent = m ? 'GOLPEAR' : 'DISPARAR'; document.querySelector('[data-b=reload]').classList.toggle('na', !!m); }
+  $('kills').textContent = 'ELIMINADOS ' + player.kills; pintaArmas();
 }
-function useItem(k) {
+function useItem(k, solo) { // solo: justo esa cosa (desde el inventario)
   if (!player.alive || paused || CN.active() || D.cur) return;
   if (work) return; // ya estás haciendo algo
-  if (!player.inv[k] && !(k === 'can' && player.inv.cooked > 0)) { toast(k === 'can' ? 'No tienes comida' : 'No tienes ' + ITEM[k].name); return; }
+  if (!tengo(k) && !(k === 'can' && tengo('cooked'))) { const b = enBodega(k) + (k === 'can' ? enBodega('cooked') : 0); toast((k === 'can' ? 'No traes comida' : 'No traes ' + ITEM[k].name) + (b && !atRefuge() ? `. Tienes ${b} en la bodega del refugio.` : ''), b ? 3.2 : 2.4); return; }
   // comer, beber y curarse llevan su tiempo: se ve la acción y puedes caminar despacio (correr, disparar o apuntar lo interrumpe)
   const go = (kind, dur, label, done, snd) => { work = { kind, eat: true, dur, t: 0, label, x: null, snd: 0, sounds: snd, done }; };
-  if (k === 'can' && player.inv.cooked > 0) { if (player.food > 95) return toast('No tienes hambre');
-    return go('meat', 2.1, 'Comiendo carne asada', () => { player.food = Math.min(100, player.food + 50); player.inv.cooked--; toast('Comiste carne asada  +50 hambre'); updateHUD(); }, [[.45, 'eat'], [1.25, 'eat']]); }
+  if (k === 'can' && tengo('cooked') && !(solo && tengo('can'))) { if (player.food > 95) return toast('No tienes hambre');
+    return go('meat', 2.1, 'Comiendo carne asada', () => { player.food = Math.min(100, player.food + 50); gasta('cooked'); toast('Comiste carne asada  +50 hambre'); updateHUD(); }, [[.45, 'eat'], [1.25, 'eat']]); }
   if (k === 'can') { if (player.food > 95) return toast('No tienes hambre');
-    return go('eat', 2.1, 'Comiendo', () => { player.food = Math.min(100, player.food + 40); player.inv.can--; toast('Comiste una lata  +40 hambre'); updateHUD(); }, [[.45, 'eat'], [1.25, 'eat']]); }
+    return go('eat', 2.1, 'Comiendo', () => { player.food = Math.min(100, player.food + 40); gasta('can'); toast('Comiste una lata  +40 hambre'); updateHUD(); }, [[.45, 'eat'], [1.25, 'eat']]); }
   if (k === 'water') { if (player.water > 95) return toast('No tienes sed');
-    return go('drink', 1.9, 'Tomando agua', () => { player.water = Math.min(100, player.water + 45); player.inv.water--; toast('Bebiste agua  +45 sed'); updateHUD(); }, [[.6, 'drink']]); }
+    return go('drink', 1.9, 'Tomando agua', () => { player.water = Math.min(100, player.water + 45); gasta('water'); toast('Bebiste agua  +45 sed'); updateHUD(); }, [[.6, 'drink']]); }
   if (k === 'med') { if (player.hp > 95) return toast('Estás sano');
-    return go('heal', 3, 'Vendándote', () => { player.hp = Math.min(100, player.hp + 50); player.inv.med--; toast('Te vendaste  +50 salud'); updateHUD(); }, [[.3, 'bandage'], [1.5, 'bandage']]); }
+    return go('heal', 3, 'Vendándote', () => { player.hp = Math.min(100, player.hp + 50); gasta('med'); toast('Te vendaste  +50 salud'); updateHUD(); }, [[.3, 'bandage'], [1.5, 'bandage']]); }
 }
 
 // ---------------------------------------------------------------- controles
@@ -554,9 +636,9 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   if (e.code === 'KeyQ') switchWeapon(); if (e.code === 'KeyR') reload(); if (e.code === 'KeyE') use();
   if (e.code === 'Space') { e.preventDefault(); jump(); } if (e.code === 'KeyC') setStance(player.stance === 1 ? 0 : 1); if (e.code === 'KeyZ') setStance(player.stance === 2 ? 0 : 2);
-  if (e.code === 'KeyM' && started) setMap(!mapOpen);
+  if (e.code === 'KeyM' && started && !invOpen) setMap(!mapOpen); if ((e.code === 'KeyI' || e.code === 'Tab') && started) { e.preventDefault(); setInv(!invOpen); } if (e.code === 'KeyX') switchWeapon('mano');
   if (e.code === 'Digit1') useItem('can'); if (e.code === 'Digit2') useItem('water'); if (e.code === 'Digit3') useItem('med');
-  if (e.code === 'Escape' && started) { if (mapOpen) setMap(false); else setPause(!paused); }
+  if (e.code === 'Escape' && started) { if (invOpen) setInv(false); else if (mapOpen) setMap(false); else setPause(!paused); }
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -606,7 +688,7 @@ const dz = (v, d = .18) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d
 function padButtons(gp) { return gp.buttons.map(b => typeof b === 'object' ? b.value > .5 || b.pressed : b > .5); }
 // navegar menús con el control: cruz/stick mueven, A acepta, B regresa
 function menuRoot() {
-  for (const id of ['dlg', 'sSet', 'sShop', 'talk', 'bigmap']) { const el = $(id); if (el && !el.classList.contains('hide')) return el; }
+  for (const id of ['dlg', 'sSet', 'sShop', 'talk', 'sInv', 'bigmap']) { const el = $(id); if (el && !el.classList.contains('hide')) return el; }
   for (const el of document.querySelectorAll('.screen:not(.hide)')) return el;
   return null;
 }
@@ -625,7 +707,7 @@ function menuMove(dx, dy) {
 function menuOk() { const root = menuRoot(); if (!root) return; const el = menuItems(root).includes(document.activeElement) ? document.activeElement : null; if (el) { if (el.matches('input[type=text],input[type=email],input[type=password]')) el.focus(); else el.click(); } else menuMove(0, 1); }
 function menuBack() {
   if (!$('dlg').classList.contains('hide')) { const no = $('dlgNo'); if (no && no.offsetParent !== null) no.click(); return; }
-  if (mapOpen) return setMap(false);
+  if (invOpen) return setInv(false); if (mapOpen) return setMap(false);
   if (SHOP.isOpen()) return SHOP.closeShop();
   if (!$('sSet').classList.contains('hide')) { $('bSetClose')?.click(); return; }
   if (paused) setPause(false);
@@ -647,7 +729,7 @@ function pollPad(dt) {
     PAD.navT -= dt; const nx = b[14] ? -1 : b[15] ? 1 : Math.abs(lx) > .5 ? Math.sign(lx) : 0, ny = b[12] ? -1 : b[13] ? 1 : Math.abs(ly) > .5 ? Math.sign(ly) : 0;
     if ((nx || ny) && PAD.navT <= 0) { menuMove(nx, nx ? 0 : ny); PAD.navT = .22; } else if (!nx && !ny) PAD.navT = 0;
     if (hit(0)) menuOk(); if (hit(1)) menuBack();
-    if (hit(9) && started && player.alive) { if (mapOpen) setMap(false); else setPause(!paused); }
+    if (hit(9) && started && player.alive) { if (invOpen) setInv(false); else if (mapOpen) setMap(false); else setPause(!paused); }
     if (mapOpen && hit(8)) setMap(false);
     if (mapOpen && (rx || ry || val(7) > .1 || val(6) > .1)) { if (rx || ry) mapPan(-rx * dt * 700, -ry * dt * 700); const zf = val(7) - val(6); if (Math.abs(zf) > .1) { const G = mapGeom(); mapZoomAt(Math.exp(zf * dt * 2.2), G.w / 2, G.h / 2); } }
     return;
@@ -665,7 +747,7 @@ function pollPad(dt) {
   if (hit(4) || hit(10)) { input.run = !input.run; document.querySelector('[data-b=run]')?.classList.toggle('on', input.run); } // LB o L3: correr
   if (hit(11)) setStance(player.stance === 2 ? 0 : 2);  // R3: acostarte
   if (hit(12)) useItem('med'); if (hit(14)) useItem('can'); if (hit(15)) useItem('water'); // cruz: botiquín, comida, agua
-  if (hit(13)) setStance(player.stance === 2 ? 0 : 2);  // cruz abajo: acostarte
+  if (hit(13)) setInv(true);                            // cruz abajo: mochila
   if (hit(8)) setMap(!mapOpen);                         // Vista/Select: mapa
   if (hit(9)) setPause(true);                           // Menú/Start: pausa
   if (input.run && Math.hypot(lx, ly) < .15) { input.run = false; document.querySelector('[data-b=run]')?.classList.remove('on'); } // al soltar el stick deja de correr
@@ -674,8 +756,8 @@ function pollPad(dt) {
 // ---- ayuda de controles en la pausa (según cómo juegas)
 const HELP = {
   touch: '',
-  kb: 'WASD moverte · Mouse mirar · Clic izq. disparar/golpear · Clic der. apuntar · Rueda o Q cambiar de arma · Shift correr · Espacio brincar · C agacharte · Z acostarte · E usar · R recargar · M mapa · 1 2 3 comer, beber, curarte · Esc pausa',
-  pad: 'Stick izq. moverte · Stick der. mirar · RT disparar · LT apuntar · A brincar · B agacharte · X usar · Y cambiar de arma · RB recargar · LB/L3 correr · R3 acostarte · Cruz: ↑ botiquín ← comida → agua ↓ acostarte · Vista mapa · Menú pausa · En el carro: RT acelera, LT frena',
+  kb: 'WASD moverte · Mouse mirar · Clic izq. disparar/golpear · Clic der. apuntar · Rueda o Q cambiar de arma · Shift correr · Espacio brincar · C agacharte · Z acostarte · E usar · R recargar · M mapa · I mochila · X manos libres · 1 2 3 comer, beber, curarte · Esc pausa',
+  pad: 'Stick izq. moverte · Stick der. mirar · RT disparar · LT apuntar · A brincar · B agacharte · X usar · Y cambiar de arma · RB recargar · LB/L3 correr · R3 acostarte · Cruz: ↑ botiquín ← comida → agua ↓ mochila · Vista mapa · Menú pausa · En el carro: RT acelera, LT frena',
 };
 function paintHelp() { const el = $('ctlHelp'); if (el) { el.textContent = HELP[inMode]; el.style.display = HELP[inMode] ? '' : 'none'; } }
 
@@ -717,7 +799,7 @@ let reloading = 0, fireCD = 0, aimBlend = 0, recoil = 0, fireHold = 0, hitmT = 0
 function reload() {
   const w = WPN[player.weapon]; if (w.melee || !player.alive || reloading > 0 || player.mag >= w.mag) return;
   if (player.reserve <= 0) { toast(`Sin ${w.ammoName}`); A.emptyClick(); return; }
-  reloading = w.reload; A.reloadSound(); updateHUD();
+  reloading = w.reload; A.reloadSound(); PJ?.recarga(w.id, w.reload); updateHUD();
 }
 const tracers = [];
 const tracerMat = new THREE.LineBasicMaterial({ color: 0xffe0a0, transparent: true, opacity: .9 });
@@ -766,7 +848,7 @@ function shoot() {
   if (reloading > 0) return;
   if (player.mag <= 0) { A.emptyClick(); fireCD = .3; if (player.reserve > 0) reload(); return; }
   player.mag--; fireCD = w.cd; wearOut(w.id); recoil = Math.min(recoil + w.kick * SKL.fx.kick(lv('pun')), .22); shotHit = false; fireHold = .6;
-  A.gunshot(w.snd); noise(player.pos, w.noise); if (!w.silent) { shotAt = player.pos.clone(); T.scare(player.pos, 90); }
+  A.gunshot(w.snd); PJ?.tiro(w.id); noise(player.pos, w.noise); if (!w.silent) { shotAt = player.pos.clone(); T.scare(player.pos, 90); }
   // rayo desde la cámara al centro de la mira (la escopeta lanza varios perdigones)
   camera.getWorldPosition(_o); camera.getWorldDirection(_d0); muzzleTip.getWorldPosition(_mz);
   const spread = (aimBlend > .5 ? w.spread[0] : w.spread[1]) * SKL.fx.spread(lv('pun'));
@@ -847,7 +929,8 @@ function swing() {
   const w = WPN[player.weapon]; fireCD = w.cd; swingT = 0; swingDone = false; A.swish();
   // ayuda al apuntar: si hay alguien cerca al frente de la cámara (o del personaje), el golpe gira hacia él
   const cx = Math.sin(yaw), cz = Math.cos(yaw), hx = Math.sin(player.heading), hz = Math.cos(player.heading);
-  swingTgt = meleeTarget(cx, cz, 2.9, .2) || meleeTarget(hx, hz, 2.6, .35);
+  const al = player.weapon === 'mano' ? .7 : 1; // con el puño hay que estar más cerca
+  swingTgt = meleeTarget(cx, cz, 2.9 * al, .2) || meleeTarget(hx, hz, 2.6 * al, .35);
   if (swingTgt) { const p = swingTgt.t.obj.position; player.heading = Math.atan2(p.x - player.pos.x, p.z - player.pos.z); }
 }
 // el golpe conecta a los 0.17 s del movimiento (en tiempo de juego: no pega con el juego en pausa)
@@ -856,33 +939,47 @@ function swingHit() {
   const w = WPN[player.weapon]; if (!w.melee) return;
   const f = new THREE.Vector3(Math.sin(player.heading), 0, Math.cos(player.heading));
   let tg = swingTgt && swingTgt.t.alive ? swingTgt : null;
-  if (tg) { const p = tg.t.obj.position, d = Math.hypot(p.x - player.pos.x, p.z - player.pos.z); if (d > 3.1) tg = null; } // se alejó demasiado
-  if (!tg) tg = meleeTarget(f.x, f.z, 2.4, .5);
+  if (tg) { const p = tg.t.obj.position, d = Math.hypot(p.x - player.pos.x, p.z - player.pos.z); if (d > (w.id === 'mano' ? 2.2 : 3.1)) tg = null; } // se alejó demasiado
+  if (!tg) tg = meleeTarget(f.x, f.z, w.id === 'mano' ? 1.8 : 2.4, .5);
   swingTgt = null; if (!tg) return;
   const best = tg.t, raider = tg.raider;
   const head = Math.random() < (player.stance ? .2 : .35), p = best.obj.position.clone().setY(best.obj.position.y + (head ? 1.6 : 1.2));
-  A.slash(p); puff(p, 0x7a0a06, head ? 12 : 8, .2, 1.8, 6); hitmT = .25; $('hitm').classList.add('show'); noise(player.pos, 8);
-  groundSplat.add(new THREE.Vector3(p.x + f.x * .6, T.heightAt(p.x, p.z) + .05, p.z + f.z * .6), UPV, R(.5, 1));
+  A.slash(p); puff(p, 0x7a0a06, w.id === 'mano' ? 3 : head ? 12 : 8, .2, 1.8, 6); hitmT = .25; $('hitm').classList.add('show'); noise(player.pos, 8);
+  if (w.id !== 'mano') groundSplat.add(new THREE.Vector3(p.x + f.x * .6, T.heightAt(p.x, p.z) + .05, p.z + f.z * .6), UPV, R(.5, 1));
   const md = R(w.dmg[0], w.dmg[1]) * SKL.fx.melee(lv('fue')) * (dur(w.id) < 25 ? .75 : 1); xp('fue', 4); wearOut(w.id);
   const killed = raider ? RA.hurtRaider(best, md, head, f) : damage(best, md, head, f);
   if (killed) { addKill(raider ? null : best, { melee: true, head }); if (!raider) bloodDecal(best.obj.position.x + f.x * .8, best.obj.position.z + f.z * .8); }
   updateHUD();
 }
 function addKill(z, how = {}) { player.kills++; SHOP.kills(player.kills); const p = z?.obj?.position || player.pos; MS.ev('kill', { x: p.x, z: p.z, mil: !!z?.mil, melee: !!how.melee, head: !!how.head, w: player.weapon }); }
-// cambiar de arma (solo las que ya tienes)
+// cambiar de arma: solo entre las que llevas encima y la mano
+function equipa(k) { player.weapon = k; reloading = 0; muzzleTip = gunMesh[k]?.userData.tip || null; A.weaponSwap(); fireCD = .35; updateHUD(); }
 function switchWeapon(to) {
   if (!player.alive || work) return;
-  const own = ORDER.filter(k => player.owned[k]); if (own.length < 2) return toast('Solo tienes esta arma. Busca más en el mundo.');
-  const next = to && player.owned[to] ? to : own[(own.indexOf(player.weapon) + 1) % own.length]; if (next === player.weapon) return;
-  player.weapon = next; reloading = 0; muzzleTip = gunMesh[next].userData.tip; A.weaponSwap(); fireCD = .35; updateHUD();
+  const l = conmigo(); if (l.length < 2) return toast('No llevas armas. Búscalas en el mundo o en la bodega del refugio.');
+  const next = to && l.includes(to) ? to : l[(l.indexOf(player.weapon) + 1) % l.length]; if (next !== player.weapon) equipa(next);
 }
-// recoger un arma nueva (si ya la tienes, te quedas con su munición)
-function giveWeapon(k, quiet) {
+// recoger un arma nueva. Si ya la tienes, te quedas con su munición. Si no cabe, cambias la que llevas de esa clase:
+// del suelo → la tuya queda en el suelo (en el refugio, en la bodega); regalada o comprada → la tuya se va a la bodega
+function giveWeapon(k, quiet, suelo) {
   const w = WPN[k]; if (!w) return;
-  if (player.owned[k]) { if (w.melee) { player.dur[k] = 100; if (!quiet) toast(`Ya tenías ${w.name.toLowerCase()}: quedó como nueva.`); return; } const n = k === 'shotgun' ? 6 : w.ammo === 'bolts' ? 5 : k === 'sniper' ? 5 : 15; player.ammo[w.ammo] += n; if (!quiet) toast(`Ya tenías ${w.name.toLowerCase()}: +${n} ${w.ammoName}`); return; }
+  if (esMia(k)) { if (w.melee) { player.dur[k] = 100; if (!quiet) toast(`Ya tenías ${w.name.toLowerCase()}: quedó como nueva.`); return; } const n = k === 'shotgun' ? 6 : w.ammo === 'bolts' ? 5 : k === 'sniper' ? 5 : 15; player.ammo[w.ammo] += n; if (!quiet) toast(`Ya tenías ${w.name.toLowerCase()}: +${n} ${w.ammoName}`); return; }
+  const s = sale(k); if (s) sueltaArma(s, suelo && !atRefuge() ? 'suelo' : 'bodega');
   player.owned[k] = true; player.dur[k] = 100; if (!w.melee) player.ammo[w.ammo] += k === 'shotgun' ? 8 : w.ammo === 'bolts' ? 10 : k === 'sniper' ? 10 : k === 'revolver' ? 18 : 30;
-  if (!quiet) toast(`¡${w.name[0] + w.name.slice(1).toLowerCase()}! Toca el contador de balas (o Q) para cambiar de arma.`, 4.5);
-  switchWeapon(k);
+  if (!quiet) toast(s ? `¡${w.name[0] + w.name.slice(1).toLowerCase()}! ${suelo && !atRefuge() ? `Dejaste tu ${WPN[s].name.toLowerCase()} en el suelo.` : `Tu ${WPN[s].name.toLowerCase()} quedó en la bodega.`}` : `¡${w.name[0] + w.name.slice(1).toLowerCase()}! Toca tus armas, arriba a la derecha, para cambiar.`, 4.5);
+  work ? player.weapon = k : equipa(k); if (work) muzzleTip = gunMesh[k].userData.tip;
+}
+function sueltaArma(k, donde) {
+  if (!player.owned[k]) return; player.owned[k] = false;
+  if (donde === 'bodega') player.guarda[k] = true; else tira({}, [{ k, d: Math.round(dur(k)) }]);
+  if (player.weapon === k) equipa('mano');
+}
+// tomar un arma de la bodega o de lo que hay en el suelo
+function tomaArma(k, b) {
+  if (b) { const i = b.w.findIndex(x => x.k === k); if (i < 0) return; const x = b.w.splice(i, 1)[0]; if (esMia(k)) { giveWeapon(k); return pintaSuelo(b); }
+    const s = sale(k); if (s) sueltaArma(s, atRefuge() ? 'bodega' : 'suelo'); player.owned[k] = true; player.dur[k] = x.d; pintaSuelo(b); }
+  else { if (!player.guarda[k]) return; const s = sale(k); if (s) sueltaArma(s, 'bodega'); delete player.guarda[k]; player.owned[k] = true; }
+  equipa(k);
 }
 
 // ---------------------------------------------------------------- usar (recoger, hablar, puertas)
@@ -892,17 +989,18 @@ function findUsable() {
   if (drop && Math.hypot(drop.x - player.pos.x, drop.z - player.pos.z) < 2.2 && Math.abs(drop.y - player.pos.y) < 2) return { type: 'drop', label: 'Recoger tu mochila' };
   let best = null, bd = 2.0;
   { const c = MS.usable(player.pos); if (c) return { type: 'colony', c, label: c.label }; }
-  for (const it of items) { if (it.taken) continue; const d = Math.hypot(it.x - player.pos.x, it.z - player.pos.z); if (d < bd && Math.abs(it.y - player.pos.y - 1) < 1.3) { bd = d; best = { type: 'item', it, label: 'Recoger ' + ITEM[it.kind].name }; } }
+  for (const it of items) { if (it.taken) continue; const d = Math.hypot(it.x - player.pos.x, it.z - player.pos.z); if (d < bd && Math.abs(it.y - player.pos.y - 1) < 1.3) { bd = d; best = { type: 'item', it, label: WPN[it.kind] && !esMia(it.kind) && sale(it.kind) ? `Cambiar tu ${WPN[sale(it.kind)].name.toLowerCase()} por ${WPN[it.kind].name.toLowerCase()}` : 'Recoger ' + ITEM[it.kind].name }; } }
+  if (!best) { const b = sueloCerca(2); if (b) { const a = b.w.length === 1 && !Object.keys(b.it).length ? b.w[0].k : null, s = a && !esMia(a) && sale(a); best = { type: 'suelo', b, a, label: a ? (s ? `Cambiar tu ${WPN[s].name.toLowerCase()} por ${WPN[a].name.toLowerCase()}` : 'Recoger ' + WPN[a].name.toLowerCase()) : 'Ver lo que hay en el suelo' }; } }
   if (!best) { const v = D.near(player.pos); if (v) { const pct = Math.round(v.fuel * 100), nm = D.NAME[v.t];
     // a los lados (puertas) siempre te puedes subir; atrás (cajuela) echas gasolina; adelante (cofre) reparas el motor
-    const aNm = nm.startsWith('el ') ? 'al ' + nm.slice(3) : 'a ' + nm, zn = D.zone(v, player.pos), canFix = v.hp <= 0 && player.mat.herram > 0 && player.mat.metal >= 2, canFuel = v.fuel < .97 && player.mat.gasolina > 0;
+    const aNm = nm.startsWith('el ') ? 'al ' + nm.slice(3) : 'a ' + nm, zn = D.zone(v, player.pos), canFix = v.hp <= 0 && tengo('herram') > 0 && tengo('metal') >= 2, canFuel = v.fuel < .97 && tengo('gasolina') > 0;
     if (zn === 'front' && canFix) best = { type: 'vrepair', v, label: `Reparar el motor de ${nm} (1 herramienta, 2 de chatarra)` };
-    else if (zn === 'back' && canFuel) best = { type: 'vfuel', v, label: `Echar gasolina ${aNm} (tiene ${pct}%, traes ${player.mat.gasolina})` };
-    else { const tip = canFuel && canFix ? ' · gasolina: atrás · reparar: adelante' : canFuel ? ' · para echar gasolina ve atrás' : canFix ? ' · para reparar ve al cofre' : '';
+    else if (zn === 'back' && canFuel) best = { type: 'vfuel', v, label: `Echar gasolina ${aNm} (tiene ${pct}%, traes ${tengo('gasolina')})` };
+    else { const tip = canFuel && canFix ? ' · gasolina: atrás · reparar: adelante' : canFuel ? ' · para echar gasolina ve atrás' : canFix ? ' · para reparar ve al cofre' : v.hp <= 0 ? ' · trae 1 herramienta y 2 chatarras para repararlo' : '';
       best = { type: 'vdrive', v, label: `Subir ${aNm} · gasolina ${pct}%${v.hp <= 0 ? ' · descompuesto' : v.hp < 40 ? ' · dañado' : ''}${tip}` }; } } }
   if (!best) for (const z of zombies) { if (z.alive || z.searched || z.dead < .6) continue; const d = Math.hypot(z.obj.position.x - player.pos.x, z.obj.position.z - player.pos.z); if (d < 1.7 && d < bd + .5) { const k = z.mil || z.kind === 'soldier' ? 'soldier' : 'body'; best = { type: 'search', z, kind: k, x: z.obj.position.x, z0: z.obj.position.z, label: SR.KIND[k].label }; break; } }
   if (!best) for (const a of T.animals) { if (a.alive || a.butchered || a.dead < .4) continue; const pa = a.obj.position, d = Math.hypot(pa.x - player.pos.x, pa.z - player.pos.z); const meat = a.proc ? a.S.meat : a.name === 'Horse' ? 6 : 1; if (d < 1.4 + a.r && (meat || a.S?.hide)) { best = { type: 'butcher', a, label: `Destazar ${a.proc ? (['vaca', 'gallina'].includes(a.label) ? 'la ' : 'el ') + a.label : a.name === 'Horse' ? 'el caballo' : 'el zorro'}` }; break; } }
-  if (!best && player.inv.meat > 0) { const f = nearFire(); if (f) best = { type: 'cook', label: `Asar carne (${player.inv.meat} cruda)` }; }
+  if (!best && tengo('meat')) { const f = nearFire(); if (f) best = { type: 'cook', label: `Asar carne (${tengo('meat')} cruda)` }; }
   if (!best) { const s = SR.nearSpot(player.pos); if (s) best = { type: 'search', spot: s, kind: s.kind, x: s.x, z0: s.z, label: SR.KIND[s.kind].label }; }
   if (!best) { const c = buildingUsable(player.pos) || T.towerUsable(player.pos, teleportTo); if (c) best = { type: 'colony', c, label: c.label }; }
   if (!best) { const c = RS.usable(player.pos); if (c) best = { type: 'colony', c, label: c.label }; }
@@ -917,19 +1015,21 @@ function use() {
   if (!nearest) return;
   if (nearest.type === 'item') {
     const it = nearest.it, kk = it.kind === 'meat' ? 'can' : it.kind;
-    if (!WPN[it.kind] && it.kind !== 'ammo' && take(kk, 1) === 0) { toast('Tu mochila está llena. Regresa a la plaza para guardar lo que traes en la bodega.', 3.4); return; }
+    if (!WPN[it.kind] && it.kind !== 'ammo' && take(kk, 1) === 0) { toast('Tu mochila está llena. Ábrela y deja algo para hacer espacio.', 3.4); return; }
     it.taken = true; scene.remove(it.mesh); A.pickup();
     if (it.kind === 'ammo') {
       // la caja trae munición de alguna de tus armas de fuego
       const guns = ORDER.filter(k => player.owned[k] && !WPN[k].melee), k = guns[Math.floor(Math.random() * guns.length)] || 'pistol', w = WPN[k];
       const n = lootN(k, Math.round(k === 'shotgun' ? R(4, 9) : k === 'pistol' ? R(8, 18) : R(12, 30))); player.ammo[w.ammo] += n; toast(`+${n} ${w.ammoName}`);
     }
-    else if (WPN[it.kind]) giveWeapon(it.kind);
+    else if (WPN[it.kind]) giveWeapon(it.kind, false, true);
     else if (it.kind === 'meat') toast('Recogiste carne (cuenta como comida)');
     else toast('Recogiste ' + ITEM[it.kind].name);
     updateHUD();
+  } else if (nearest.type === 'suelo') {
+    if (nearest.a) { const n = WPN[nearest.a].name; tomaArma(nearest.a, nearest.b); toast('Recogiste ' + n.toLowerCase()); updateHUD(); } else setInv(true);
   } else if (nearest.type === 'drop') {
-    const here = atRefuge(); for (const [k, n] of Object.entries(drop.it)) { const b = store(k); if (b[k] === undefined) continue; b[k] += n; if (!here) player.pack[k] = (player.pack[k] || 0) + n; }
+    concilia(); const here = atRefuge(); for (const [k, n] of Object.entries(drop.it)) { const b = store(k); if (b[k] === undefined) continue; b[k] += n; if (!here) { pon(k, n); sabe(k); } }
     A.pickup(); setDrop(null); toast('Recuperaste tu mochila con todo lo que traías.', 3); updateHUD();
   } else if (nearest.type === 'vdrive') {
     if (work) return; if (player.stance) setStance(0); D.enter(nearest.v); lastCar = nearest.v; pg.visible = false; lookIdle = 9;
@@ -939,19 +1039,19 @@ function use() {
     player.pos.set(o.x, Math.max(T.walkHeight(o.x, o.z), groundAt(o.x, o.z, player.pos.y + .5)), o.z); player.vy = 0; fallTop = null; pg.visible = true; A.engine(-1);
   } else if (nearest.type === 'vfuel') {
     if (work) return; const v = nearest.v; if (player.stance) setStance(0);
-    work = { kind: 'tend', dur: 2.5, t: 0, label: 'Echando gasolina', x: v.x, z: v.z, snd: 0, done: () => { const n = Math.min(player.mat.gasolina, Math.ceil((1 - v.fuel) / .25 - .01)); player.mat.gasolina -= n; D.refuel(v, n); toast(`Le echaste ${n} ${n === 1 ? 'bidón' : 'bidones'} de gasolina: ahora tiene ${Math.round(v.fuel * 100)}%.`, 3); } };
+    work = { kind: 'tend', dur: 2.5, t: 0, label: 'Echando gasolina', x: v.x, z: v.z, snd: 0, done: () => { const n = gasta('gasolina', Math.min(tengo('gasolina'), Math.ceil((1 - v.fuel) / .25 - .01))); D.refuel(v, n); toast(`Le echaste ${n} ${n === 1 ? 'bidón' : 'bidones'} de gasolina: ahora tiene ${Math.round(v.fuel * 100)}%.`, 3); } };
   } else if (nearest.type === 'vrepair') {
     if (work) return; const v = nearest.v; if (player.stance) setStance(0);
-    work = { kind: 'build', dur: 6, t: 0, label: 'Reparando el motor', x: v.x, z: v.z, snd: 0, done: () => { player.mat.herram--; player.mat.metal -= 2; D.repair(v); toast('Reparaste el motor. Ya prende.', 3); } };
+    work = { kind: 'build', dur: 6, t: 0, label: 'Reparando el motor', x: v.x, z: v.z, snd: 0, done: () => { gasta('herram'); gasta('metal', 2); D.repair(v); toast('Reparaste el motor. Ya prende.', 3); } };
   } else if (nearest.type === 'butcher') {
     if (work) return; const a = nearest.a; if (player.stance) setStance(0);
     work = { kind: 'tend', dur: a.proc ? Math.min(5, 2 + a.S.meat * .4) : 4, t: 0, label: nearest.label, x: a.obj.position.x, z: a.obj.position.z, snd: 0, done: () => {
       a.butchered = true; MS.ev('butcher', { kind: a.proc ? a.S.label : a.name }); const meat = a.proc ? a.S.meat : a.name === 'Horse' ? 6 : 1, hide = a.proc ? a.S.hide : 1;
-      const gotM = take('meat', meat), gotH = take('piel', hide); if (gotM < meat || gotH < hide) setTimeout(() => toast('No cupo todo en la mochila: regresa a la plaza a guardar.', 3), 4200); a.obj.visible = false; groundSplat.add(new THREE.Vector3(a.obj.position.x, a.obj.position.y + .05, a.obj.position.z), UPV, R(.8, 1.3));
+      const gotM = take('meat', meat), gotH = take('piel', hide); if (gotM < meat || gotH < hide) { tira({ meat: meat - gotM, piel: hide - gotH }); setTimeout(() => toast('No cupo todo en la mochila: lo demás quedó en el suelo.', 3), 4200); } a.obj.visible = false; groundSplat.add(new THREE.Vector3(a.obj.position.x, a.obj.position.y + .05, a.obj.position.z), UPV, R(.8, 1.3));
       A.splat?.(a.obj.position); toast(`Obtuviste ${gotM} ${gotM === 1 ? 'pieza' : 'piezas'} de carne cruda${gotH ? ` y ${gotH} ${gotH === 1 ? 'piel' : 'pieles'}` : ''}. Ásala en una fogata antes de comerla.`, 4); } };
   } else if (nearest.type === 'cook') {
     if (work) return; if (player.stance) setStance(0); const f = nearFire();
-    work = { kind: 'fire', dur: 4, t: 0, label: 'Asando carne', x: f.x, z: f.z, snd: 0, done: () => { MS.ev('cook'); const n = Math.min(4, player.inv.meat); player.inv.meat -= n; player.inv.cooked += n; const pm = Math.min(n, player.pack.meat || 0); if (pm) { player.pack.meat -= pm; player.pack.cooked = (player.pack.cooked || 0) + pm; } A.fireStart?.(); toast(`Asaste ${n} ${n === 1 ? 'pieza' : 'piezas'} de carne. Se come con el botón de comida.`, 3.5); } };
+    work = { kind: 'fire', dur: 4, t: 0, label: 'Asando carne', x: f.x, z: f.z, snd: 0, done: () => { MS.ev('cook'); const n = gasta('meat', Math.min(4, tengo('meat'))); player.inv.cooked += n; if (!atRefuge()) { pon('cooked', n); sabe('cooked'); } else concilia(); A.fireStart?.(); toast(`Asaste ${n} ${n === 1 ? 'pieza' : 'piezas'} de carne. Se come con el botón de comida.`, 3.5); } };
   } else if (nearest.type === 'search') {
     if (work) return; const n = nearest, d = SR.KIND[n.kind]; if (player.stance) setStance(0);
     work = { kind: d.low ? 'tend' : 'search', dur: d.dur, t: 0, label: d.label, x: n.x, z: n.z0, snd: 0, done: () => finishSearch(n) };
@@ -962,7 +1062,7 @@ function use() {
     const c = nearest.c; MS.ev('use', { label: c.label });
     if (c.now) { c.now(); updateHUD(); }
     else if (c.info) toast(c.info, 3);
-    else if (c.work && !work) { if (player.stance) setStance(0); work = { ...c.work, dur: c.work.dur * (c.work.kind === 'chop' || c.work.kind === 'build' || c.work.kind === 'dig' ? SKL.fx.work(lv('fue')) : 1) * (c.work.kind === 'chop' && player.owned.axe ? .5 : 1), t: 0, label: c.label, x: c.work.tree ? c.work.tree.x : null, z: c.work.tree ? c.work.tree.z : null, snd: 0 }; }
+    else if (c.work && !work) { if (player.stance) setStance(0); work = { ...c.work, dur: c.work.dur * (c.work.kind === 'chop' || c.work.kind === 'build' || c.work.kind === 'dig' ? SKL.fx.work(lv('fue')) : 1) * (c.work.kind === 'chop' && (player.owned.axe || player.guarda.axe && atRefuge()) ? .5 : 1), t: 0, label: c.label, x: c.work.tree ? c.work.tree.x : null, z: c.work.tree ? c.work.tree.z : null, snd: 0 }; }
   }
 }
 
@@ -988,26 +1088,45 @@ function finishSearch(n) {
     else if (player.inv[k] !== undefined || SR.MAT[k]) { const t = take(k, v); if (t) shown[k] = t; if (t < v) left[k] = v - t; }
   }
   const txt = SR.describe(shown, (k, v) => v === 0 ? k : itemName(k, v)), lt = SR.describe(left, itemName);
-  if (lt) { A.pickup(); toast((txt ? 'Encontraste: ' + txt + '. ' : '') + 'No cupo en la mochila: ' + lt + '. Regresa a la plaza a guardar.', 4.5); }
+  if (lt) { A.pickup(); toast((txt ? 'Encontraste: ' + txt + '. ' : '') + 'No cupo en la mochila: ' + lt + '. Quedó en el suelo.', 4.5); tira(left); }
   else if (txt) { A.pickup(); toast('Encontraste: ' + txt, 3.4); } else toast('No había nada útil.', 2.2);
   if (n.spot?.cache) { SHOP.SHOP.tm = null; SR.removeSpot(n.spot); cacheSpot = null; if (cacheMesh) { scene.remove(cacheMesh); cacheMesh = null; } }
   updateHUD();
 }
-function paintBag() {
-  const inv = [['can', 'Latas'], ['water', 'Agua'], ['med', 'Botiquines'], ['kit', 'Kits de reparación'], ['meat', 'Carne cruda'], ['cooked', 'Carne asada']].map(([k, n]) => `<li class="${player.inv[k] ? '' : 'zero'}">${n} <b>${player.inv[k]}</b></li>`).join('');
-  const mats = Object.entries(SR.MAT).map(([k, m]) => `<li class="${player.mat[k] ? '' : 'zero'}">${m.name[0].toUpperCase() + m.name.slice(1)} <b>${player.mat[k]}</b></li>`).join('');
-  const arms = ORDER.filter(k => player.owned[k]).map(k => { const d = Math.round(dur(k)); return `<li class="arm${d < 25 ? ' low' : ''}"><span>${WPN[k].name}</span><i style="--p:${d}%"></i><b>${d}%</b>${d < 100 ? `<button data-fix="${k}" ${player.inv.kit ? '' : 'disabled'}>Reparar</button>` : ''}</li>`; }).join('');
-  $('bag').innerHTML = `<h2>MOCHILA <small>${Math.floor(packW())}/${packCap()} encima${SHOP.has('revive') || SHOP.SHOP.rev ? ` · ${SHOP.SHOP.rev} segunda${SHOP.SHOP.rev === 1 ? '' : 's'} oportunidad${SHOP.SHOP.rev === 1 ? '' : 'es'}` : ''}</small></h2><ul>${inv}${mats}</ul><h2>ARMAS <small>${player.inv.kit ? `tienes ${player.inv.kit} ${player.inv.kit === 1 ? 'kit' : 'kits'} de reparación` : 'haz kits en el taller del refugio o cómpralos'}</small></h2><ul class="arms">${arms}</ul><p>Lo que traes encima pesa: al llegar al refugio se guarda solo en la bodega. Si mueres, la mochila se queda tirada donde caíste (marca azul en el mapa).</p><p>Revisa cajones, roperos, refrigeradores, escritorios, cajuelas, cuerpos y basura: mantén USAR unos segundos. El cobre sale de cables, motores y aparatos (sirve para la radio).</p>`;
+// ---------------------------------------------------------------- inventario (pantalla) y armas arriba a la derecha
+const armaInfo = k => { const w = WPN[k]; return { k, n: w.name, melee: !!w.melee, mag: w.melee ? 0 : player.mags[k] | 0, res: w.melee ? 0 : player.ammo[w.ammo] | 0, dur: k === 'mano' ? 100 : Math.round(dur(k)), en: player.weapon === k, clase: k === 'mano' ? 'mano' : CLASE(k) }; };
+const pintaArmas = INV.armas($('arsenal'), { lista: () => { const L = lleva('larga'); return [L[0], L[1], lleva('corta')[0], lleva('cuerpo')[0], 'mano'].map(k => k ? armaInfo(k) : null); }, toca: k => k ? switchWeapon(k) : setInv(true) });
+const NOM = { can: 'Lata de comida', water: 'Botella de agua', med: 'Botiquín', kit: 'Kit de reparación', meat: 'Carne cruda', cooked: 'Carne asada' }, mayus = s => s[0].toUpperCase() + s.slice(1);
+const cosa = (k, n) => ({ k, n, nom: NOM[k] || mayus(SR.MAT[k]?.name || k), peso: WGT[k] || 1 });
+const USA = { can: 'Comer', cooked: 'Comer', water: 'Beber', med: 'Curarme' };
+let invOpen = false;
+const inv = INV.pantalla($('sInv'), {
+  estado() {
+    concilia(); const ref = atRefuge(), b = ref ? null : sueloCerca(2.6), ks = [...Object.keys(player.inv), ...Object.keys(SR.MAT)];
+    return { ref, peso: packW(), cap: packCap(), kit: tengo('kit'), lena: C.state.wood | 0, lenaMax: C.WOOD_MAX, balas: [['pistol', 'balas de pistola'], ['rifle', 'balas de rifle'], ['shells', 'cartuchos'], ['bolts', 'flechas']].map(([k, n]) => [n, player.ammo[k] | 0]).filter(x => x[1]),
+      armas: conmigo().filter(k => k !== 'mano').map(armaInfo), mano: player.weapon === 'mano', cosas: ks.filter(encima).map(k => cosa(k, encima(k))),
+      otras: ref ? { armas: ORDER.filter(k => player.guarda[k]).map(armaInfo), cosas: ks.filter(enBodega).map(k => cosa(k, enBodega(k))) } : b ? { armas: b.w.map(a => ({ ...armaInfo(a.k), dur: a.d })), cosas: Object.keys(b.it).map(k => cosa(k, b.it[k])) } : { armas: [], cosas: [] } };
+  },
+  cabe, sale: k => { const s = !esMia(k) || player.guarda[k] ? sale(k) : null; return s && WPN[s].name; }, usa: k => USA[k],
+  usar(k) { inv.dePausa = false; setInv(false); useItem(k === 'cooked' ? 'can' : k, k === 'can'); },
+  dejar: deja, llevar: (k, n) => { if (atRefuge()) return llevaDeBodega(k, n); const b = sueloCerca(2.6); return b ? llevaDelSuelo(b, k, n) : 0; },
+  dejarArma: k => sueltaArma(k, atRefuge() ? 'bodega' : 'suelo'), llevarArma: k => { if (atRefuge()) return tomaArma(k); const b = sueloCerca(2.6); if (b) tomaArma(k, b); }, empunar: k => switchWeapon(k),
+  reparar: k => { if (!tengo('kit')) return; gasta('kit'); player.dur[k] = 100; A.pickup(); }, basico: cargaBasico, guardaTodo: () => { player.pack = {}; }, suena: () => A.pickup(), cerrar: () => setInv(false),
+});
+function setInv(o) {
+  if (o === invOpen || (o && (!started || !player.alive || mapOpen || CN.active() || UIX.talkOpen() || (paused && $('sPause').classList.contains('hide'))))) return;
+  if (o && !$('sPause').classList.contains('hide')) { $('sPause').classList.add('hide'); inv.dePausa = true; }
+  invOpen = o; paused = o; input.fire = false; $('sInv').classList.toggle('hide', !o);
+  if (o) { inv.pinta(true); A.suspend(true); portalPlay(false); } else { updateHUD(); clock.getDelta(); if (inv.dePausa) { inv.dePausa = false; paused = true; setPause(true); } else { A.suspend(false); portalPlay(true); writeSave(true); if (inMode === 'kb' && player.alive) lockMouse(); } }
 }
-
-$('bag').addEventListener('click', e => { const k = e.target.closest('[data-fix]')?.dataset.fix; if (!k || !player.inv.kit) return; player.inv.kit--; player.dur[k] = 100; A.pickup(); toast(`${WPN[k].name} quedó como nueva.`); paintBag(); updateHUD(); });
+$('bInv').addEventListener('click', () => setInv(true)); $('bBag').addEventListener('click', () => setInv(true));
 // ---------------------------------------------------------------- daño al jugador
 let dmgFlash = 0, bloodOv = 0;
 function hitPlayer(amount, src) {
   if (!player.alive || invulT > 0) return;
   if (D.cur && src !== 'crash') { if (Math.abs(D.cur.speed) > 2.5) return; amount = Math.ceil(amount * .5); } // adentro del carro te alcanzan menos
   if (PREFS.vib && isTouch) navigator.vibrate?.(amount > 12 ? 70 : 40);
-  player.hp -= amount; dmgFlash = 1; A.hurt(); recoil += .03; bloodOv = Math.min(1, bloodOv + .55); groundSplat.add(new THREE.Vector3(player.pos.x + R(-.5, .5), player.pos.y + .05, player.pos.z + R(-.5, .5)), UPV, R(.4, .7));
+  player.hp -= amount; dmgFlash = 1; A.hurt(); PJ?.golpe(); recoil += .03; bloodOv = Math.min(1, bloodOv + .55); groundSplat.add(new THREE.Vector3(player.pos.x + R(-.5, .5), player.pos.y + .05, player.pos.z + R(-.5, .5)), UPV, R(.4, .7));
   if (player.hp <= 0) die(src === 'raider' ? 'Te mataron unos saqueadores.' : src === 'fall' ? 'Caíste desde muy alto.' : src === 'dog' ? 'Te despedazó una jauría de perros.' : 'Te alcanzaron los infectados.');
 }
 // dormir en los catres: pasa la noche, recuperas energía y algo de salud; da hambre y sed
@@ -1059,7 +1178,7 @@ function cineFrame(dt) {
   if ((cineBld -= dt) <= 0) { cineBld = .3; updateBuildings(fp); cullItems(); }
   camera.updateMatrixWorld(); _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _fr.setFromProjectionMatrix(_pv);
   for (const z of zombies) { _sph.center.set(z.obj.position.x, z.obj.position.y + .9, z.obj.position.z); _sph.radius = 4; z.obj.visible = _fr.intersectsSphere(_sph); }
-  drsTick(dt); renderer.render(scene, camera);
+  drsTick(dt); RE.cuadro(camera, dt); renderer.render(scene, camera);
 }
 function showEnding() {
   paused = true; A.heli(-1, 0); if (D.cur) { D.forceExit(); pg.visible = true; A.engine(-1); }
@@ -1089,22 +1208,20 @@ function revive() {
 }
 function wakeAtRefuge() {
   // lo de la mochila se queda donde caíste
-  const lost = { ...player.pack }; syncPack();
+  concilia(); const lost = { ...player.pack };
   for (const [k, n] of Object.entries(lost)) { const b = store(k); if (b[k] !== undefined) b[k] = Math.max(0, b[k] - n); }
-  player.pack = {};
+  player.pack = {}; antes = null;
   if (Object.keys(lost).length && deathAt) setDrop({ x: deathAt.x, y: deathAt.y, z: deathAt.z, it: lost }); 
   gameMin += 6 * 60; player.alive = true; player.hp = 60; player.food = Math.max(player.food, 40); player.water = Math.max(player.water, 40); player.energy = Math.max(player.energy, 50); invulT = 5;
   player.pos.set(SAFE.x + 3, 0, SAFE.z + 8); player.pos.y = T.walkHeight(player.pos.x, player.pos.z); player.vy = 0; fallTop = null; T.updateTerrain(player.pos, 0, 0, true); updateBuildings(player.pos);
   for (const z of zombies) if (z.alive && z.obj.position.distanceTo(player.pos) < 30) { z.alive = false; z.obj.visible = false; }
   $('sDead').classList.add('hide'); $('hud').classList.add('on'); clock.getDelta();
-  toast(Object.keys(lost).length ? 'Otros sobrevivientes te trajeron al refugio. Tu mochila quedó donde caíste: está marcada en el mapa.' : 'Otros sobrevivientes te trajeron al refugio.', 5);
+  cargaBasico(); toast(Object.keys(lost).length ? 'Otros sobrevivientes te trajeron al refugio. Tu mochila quedó donde caíste: está marcada en el mapa.' : 'Otros sobrevivientes te trajeron al refugio.', 5);
   updateHUD(); writeSave(true);
 }
 function setDrop(d) {
   if (dropMesh) { scene.remove(dropMesh); dropMesh = null; } drop = d; if (!d) return;
-  const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0x4a4436, roughness: .9 });
-  const a = new THREE.Mesh(new THREE.BoxGeometry(.4, .5, .25), m); a.position.y = .25; a.rotation.set(.3, .4, 1.2); a.castShadow = true; g.add(a);
-  const b = new THREE.Mesh(new THREE.BoxGeometry(.3, .18, .08), new THREE.MeshStandardMaterial({ color: 0x3a3428, roughness: .9 })); b.position.set(.1, .2, .15); b.rotation.copy(a.rotation); g.add(b);
+  const g = new THREE.Group(), b = bulto(); b.scale.setScalar(1.15); b.rotation.y = .6; g.add(b);
   g.position.set(d.x, Math.max(T.walkHeight(d.x, d.z), d.y), d.z); scene.add(g); dropMesh = g;
 }
 $('bRevive').addEventListener('click', revive);
@@ -1118,7 +1235,7 @@ let devAge = null; // menú de pruebas: ver el mundo en otro día
 const NCITY = itemSpots.length; // objetos de la ciudad (siempre en el mismo orden): se guarda cuáles ya tomaste
 function saveBody() {
   const P = player;
-  return { gameMin: Math.round(gameMin * 10) / 10, p: { x: +P.pos.x.toFixed(2), y: +P.pos.y.toFixed(2), z: +P.pos.z.toFixed(2), hp: Math.round(P.hp), food: Math.round(P.food), water: Math.round(P.water), energy: Math.round(P.energy), mag: P.mag, reserve: P.reserve, inv: { ...P.inv }, mat: { ...P.mat }, kills: P.kills, weapon: P.weapon, owned: { ...P.owned }, mags: { ...P.mags }, ammo: { ...P.ammo }, sk: { ...P.sk }, dur: { ...P.dur }, pack: { ...P.pack } }, drop,
+  return { gameMin: Math.round(gameMin * 10) / 10, p: { x: +P.pos.x.toFixed(2), y: +P.pos.y.toFixed(2), z: +P.pos.z.toFixed(2), hp: Math.round(P.hp), food: Math.round(P.food), water: Math.round(P.water), energy: Math.round(P.energy), mag: P.mag, reserve: P.reserve, inv: { ...P.inv }, mat: { ...P.mat }, kills: P.kills, weapon: P.weapon, owned: { ...P.owned }, mags: { ...P.mags }, ammo: { ...P.ammo }, sk: { ...P.sk }, dur: { ...P.dur }, pack: { ...P.pack }, guarda: ORDER.filter(k => P.guarda[k]) }, drop, suelo: suelo.map(b => ({ x: +b.x.toFixed(2), y: +b.y.toFixed(2), z: +b.z.toFixed(2), it: { ...b.it }, w: b.w.map(a => ({ k: a.k, d: a.d })) })),
     col: C.serialize(), taken: items.slice(0, NCITY).map((it, i) => it.taken ? i : -1).filter(i => i >= 0), srch: SR.serialize(), veh: D.serialize(), base: BS.serialize(), rescue: RS.serialize(), ms: MS.serialize(), shop: SHOP.serialize() };
 }
 async function writeSave(force = false) {
@@ -1126,6 +1243,7 @@ async function writeSave(force = false) {
   const ok = await ACCT.saveGame(saveBody(), force); if (force || ok) UIX.savedFlash(); return ok;
 }
 addEventListener('pagehide', () => writeSave('exit'));
+DES.vigila(renderer, () => writeSave('exit'));
 document.addEventListener('visibilitychange', () => { if (document.hidden) writeSave('exit'); });
 function applyPrefs() {
   A.setVolume(PREFS.vol);
@@ -1157,17 +1275,20 @@ function startGame(msg) {
   regenDay = Math.floor(gameMin / 1440);
   setTimeout(() => { if (player.alive) SHOP.daily(); }, 6500);
 }
-function newGame() { SHOP.load(loaded.save?.body.shop || loaded.backup?.body.shop || null, 0); BS.load(null); applyShop(); setDrop(null); RS.load(null); C.newGame(); MS.load({ c: 0, d: [] }); player.mat = SR.freshMat(); SR.load([]); D.reset(); pg.visible = true; startGame('Esta plaza puede ser tu refugio. Despéjala: elimina a los zombies y retira los escombros.'); }
+function newGame() { SHOP.load(loaded.save?.body.shop || loaded.backup?.body.shop || null, 0); BS.load(null); applyShop(); setDrop(null); RS.load(null); C.newGame(); MS.load({ c: 0, d: [] }); player.mat = SR.freshMat(); player.pack = {}; player.guarda = {}; antes = null; cargaSuelo([]); SR.load([]); D.reset(); pg.visible = true; startGame('Esta plaza puede ser tu refugio. Despéjala: elimina a los zombies y retira los escombros.'); }
 function continueGame(sv) {
   const d = sv.body; gameMin = d.gameMin; Object.assign(player, { hp: d.p.hp, food: d.p.food, water: d.p.water, energy: d.p.energy, inv: d.p.inv, kills: d.p.kills, sk: SKL.clean(d.p.sk) });
-  if (d.p.owned) { Object.assign(player.owned, d.p.owned); Object.assign(player.mags, d.p.mags); Object.assign(player.ammo, d.p.ammo); player.weapon = player.owned[d.p.weapon] ? d.p.weapon : 'pistol'; }
+  if (d.p.owned) { Object.assign(player.owned, d.p.owned); Object.assign(player.mags, d.p.mags); Object.assign(player.ammo, d.p.ammo); player.weapon = d.p.weapon === 'mano' || player.owned[d.p.weapon] ? d.p.weapon : 'mano'; }
   else { player.owned.rifle = true; player.weapon = 'rifle'; player.mags.rifle = d.p.mag; player.ammo.rifle = d.p.reserve; } // partida de antes de las armas nuevas
-  muzzleTip = gunMesh[player.weapon].userData.tip;
+  // partidas de antes del inventario: llevabas todas las armas encima. Se quedan contigo la que traías en la mano y las mejores; las demás, en la bodega
+  player.guarda = {}; const viejo = !Array.isArray(d.p.guarda); for (const k of d.p.guarda || []) if (WPN[k] && !player.owned[k]) player.guarda[k] = true;
+  const val = ['rifle', 'shotgun', 'axe', 'revolver'], or = k => k === player.weapon ? -1 : val.includes(k) ? 0 : 1; for (const c in CUPO) { const l = lleva(c).sort((a, b) => or(a) - or(b)); for (const k of l.slice(CUPO[c])) { player.owned[k] = false; player.guarda[k] = true; } }
+  muzzleTip = gunMesh[player.weapon]?.userData.tip || null;
   player.pos.set(d.p.x, Math.max(T.walkHeight(d.p.x, d.p.z), d.p.y || 0), d.p.z); player.vy = 0; fallTop = null; T.updateTerrain(player.pos, 0, 0, true); updateBuildings(player.pos);
   player.mat = SR.cleanMat(d.p.mat); SR.load(d.srch); D.load(d.veh); BS.load(d.base); RS.load(d.rescue); pg.visible = true; player.inv = { meat: 0, cooked: 0, ...player.inv };
   for (const i of d.taken) { const it = items[i]; if (it && i < NCITY && !it.taken) { it.taken = true; scene.remove(it.mesh); } }
-  player.dur = { ...(d.p.dur || {}) }; player.pack = { ...(d.p.pack || {}) }; player.inv = { kit: 0, ...player.inv };
-  SHOP.load(d.shop, player.kills); applyShop(); setDrop(d.drop || null);
+  player.dur = { ...(d.p.dur || {}) }; player.pack = { ...(d.p.pack || {}) }; player.inv = { kit: 0, ...player.inv }; antes = null;
+  SHOP.load(d.shop, player.kills); applyShop(); setDrop(d.drop || null); cargaSuelo(d.suelo); if (viejo) cargaBasico();
   try { C.load(d.col); } catch (e) { console.warn('colonia', e); C.newGame(); }
   try { MS.load(d.ms, msCtx()); } catch (e) { console.warn('misiones', e); }
   updateHUD(); startGame(`Día ${Math.floor(gameMin / 1440) + 1}. Continúas donde te quedaste.`);
@@ -1183,9 +1304,9 @@ const curFacts = () => UIX.factsOf(started ? saveBody() : loaded.save?.body);
 function paintSkills() {
   $('skills').innerHTML = Object.entries(SKL.SK).map(([k, d]) => { const l = lv(k); return `<div class="sk"><div><b>${d.name}</b><span>${l >= SKL.MAXL ? 'NIVEL MÁX.' : 'NIVEL ' + l}</span></div><i style="--p:${(SKL.progress(player.sk[k]) * 100).toFixed(0)}%"></i><small>${d.how}</small></div>`; }).join('');
 }
-function setPause(p) { if (mapOpen && !p) return; if (UIX.talkOpen()) return; if (!p && SHOP.isOpen()) SHOP.closeShop(); paused = p; if (p) { paintSkills(); paintBag(); $('bShopN').textContent = SHOP.SHOP.v.toLocaleString('es-MX'); } $('sPause').classList.toggle('hide', !p); A.suspend(p); portalPlay(!p); if (p) { writeSave(true); $('pauseNote').textContent = UIX.syncText(); paintHelp(); } else if (inMode === 'kb' && started && player.alive) lockMouse(); }
+function setPause(p) { if ((mapOpen || invOpen) && !p) return; if (invOpen) return; if (UIX.talkOpen()) return; if (!p && SHOP.isOpen()) SHOP.closeShop(); paused = p; if (p) { paintSkills(); $('bShopN').textContent = SHOP.SHOP.v.toLocaleString('es-MX'); } $('sPause').classList.toggle('hide', !p); A.suspend(p); portalPlay(!p); if (p) { writeSave(true); $('pauseNote').textContent = UIX.syncText(); paintHelp(); } else if (inMode === 'kb' && started && player.alive) lockMouse(); }
 // ---------------------------------------------------------------- tienda, perro y recursos que vuelven
-let regenDay = 0, vgainT = 0;
+let regenDay = 0, vgainT = 0, enRef = null;
 function applyShop() {
   setOutfit(SHOP.SHOP.fit); setSkin(SHOP.SHOP.skin); BS.setExtras(SHOP.SHOP.own);
   if (SHOP.SHOP.dog) DOG.spawn(SHOP.SHOP.breed); else if (DOG.has()) DOG.remove();
@@ -1199,7 +1320,7 @@ function shopApply(it, wearOnly) {
   if (it.sel === 'fit' || it.acc) { setOutfit(SHOP.SHOP.fit); return wearOnly ? '' : `Compraste: ${it.name.toLowerCase()}.`; }
   if (it.sel === 'skin') { setSkin(id); return wearOnly ? '' : `Tus armas ahora tienen ${it.name.toLowerCase()}.`; }
   if (it.sel === 'breed') { DOG.spawn(id); return wearOnly ? '' : `Tu perro ahora es ${it.name.replace('Raza: ', '')}.`; }
-  if (WPN[id]) { giveWeapon(id, true); return `¡${it.name}! Ya está en tus manos. Toca el contador de balas para cambiar de arma.`; }
+  if (WPN[id]) { giveWeapon(id, true); return `¡${it.name}! Ya está en tus manos.`; }
   if (id === 'bolts') { player.ammo.bolts += 10; updateHUD(); return '+10 flechas'; }
   if (id === 'scope') return 'Mira puesta: apunta con el rifle o el francotirador para ver más de cerca.';
   if (id === 'silencer') return 'Silenciador puesto en la pistola: casi no hace ruido.';
@@ -1216,12 +1337,12 @@ function shopApply(it, wearOnly) {
   }
   if (id === 'bag1' || id === 'bag2') { updateHUD(); return `Mochila nueva: ahora cargas ${packCap()}.`; }
   if (id === 'revive') { SHOP.SHOP.rev++; return `Tienes ${SHOP.SHOP.rev} ${SHOP.SHOP.rev === 1 ? 'segunda oportunidad' : 'segundas oportunidades'}. Si mueres, tócala para levantarte ahí mismo.`; }
-  if (id === 'kit') { player.inv.kit++; updateHUD(); return 'Kit de reparación: úsalo en la pausa, junto a tus armas.'; }
+  if (id === 'kit') { player.inv.kit++; updateHUD(); return 'Kit de reparación: abre tu mochila, toca un arma y repárala.'; }
   if (id === 'lamp') return 'Linterna potente: de noche alumbra el doble de lejos.';
   if (id === 'xp2') { SHOP.SHOP.xp2 = Math.max(SHOP.SHOP.xp2, gameMin) + 1440; return 'Doble experiencia durante un día del juego.'; }
-  if (id === 'treasure') { const ok = placeCache(); if (!ok) { SHOP.SHOP.v += it.price; return 'No encontré dónde esconderlo. No se te cobró.'; } return 'Mapa del tesoro: el escondite está marcado con una X naranja en el minimapa y en el mapa.'; }
+  if (id === 'treasure') { const ok = placeCache(); if (!ok) { SHOP.SHOP.v += it.price; return 'No encontré dónde esconderlo. No se te cobró.'; } return 'Mapa del tesoro: el escondite está marcado con una X en el minimapa y en el mapa.'; }
   if (id === 'ammo') { const add = { pistol: 24, revolver: 12, rifle: 40, sniper: 8, shotgun: 12, crossbow: 6, bow: 6 }; for (const g of guns) player.ammo[WPN[g].ammo] += add[g] || 10; updateHUD(); return 'Caja de munición: balas para ' + guns.map(g => WPN[g].name.toLowerCase()).join(', ') + '.'; }
-  if (id === 'meds') { player.inv.med += 3; updateHUD(); return '+3 botiquines (en la bodega del refugio y listos para usar)'; }
+  if (id === 'meds') { player.inv.med += 3; updateHUD(); return '+3 botiquines: en tu mochila si caben; si no, en la bodega.'; }
   if (id === 'food') { player.inv.can += 5; player.inv.water += 5; updateHUD(); return '+5 latas y +5 botellas de agua'; }
   if (id === 'mats') { const m = { metal: 6, tornillos: 12, cinta: 2, alambre: 4, cobre: 3, tela: 4 }; for (const k in m) if (player.mat[k] !== undefined) player.mat[k] += m[k]; return 'Materiales: chatarra, tornillos, cinta, alambre, cobre y tela.'; }
 }
@@ -1239,7 +1360,7 @@ function placeCache(at) {
 SHOP.initShop({
   apply: shopApply, toast: (m, s) => toast(m, s), thumb: shopThumb, save: () => writeSave(true),
   gain: (n, why) => { const el = $('vgain'); el.innerHTML = `${SHOP.VIAL}<b>+${n}</b><span>${why}</span>`; el.classList.add('show'); vgainT = 4; },
-  closed: () => { if (paused) { paintBag(); updateHUD(); } },
+  closed: () => { if (paused) updateHUD(); },
 });
 DOG.init({ player: () => player, zombies, inCar: () => !!D.cur, sound: (k, p) => A.animal(k, p),
   ground: (x, z, y) => { const g = Math.max(T.walkHeight(x, z), groundAt(x, z, y)); return g + floorOff(x, z, g); },
@@ -1323,7 +1444,7 @@ $('bMis').addEventListener('click', () => {
 $('bMisBack').addEventListener('click', () => $('sMis').classList.add('hide'));
 $('bQuit').addEventListener('click', async () => { $('bQuit').disabled = true; $('bQuit').textContent = 'GUARDANDO…'; await writeSave(true); location.hash = ''; location.reload(); });
 // arranque: sesión → partida de esa cuenta → menú
-$('sLoad').classList.add('hide');
+DES.barra(1); DES.ajuste(PJ); CI.ajuste(); $('sLoad').classList.add('hide');
 (async () => {
   const wantAcc = location.hash === '#cuenta'; if (wantAcc) history.replaceState(null, '', location.pathname + location.search);
   PREFS = await UIX.signIn(accP, wantAcc); applyPrefs();
@@ -1356,18 +1477,18 @@ if ('serviceWorker' in navigator && (location.hostname.endsWith('github.io') || 
 }
 // mapa completo: tocar el minimapa
 let mapOpen = false;
-let mapMode = 'city';
-function setMapMode(m) { mapMode = m; $('bigmap').classList.toggle('world', m === 'world'); $('bMapWorld').classList.toggle('on', m === 'world'); $('bMapCity').classList.toggle('on', m === 'city'); $('mapTitle').textContent = m === 'world' ? 'MAPA DEL MUNDO' : 'MAPA DE LA CIUDAD'; mapClamp(); if (mapOpen) drawBigMap(); }
-function setMap(o) { if (!player.alive) return; mapOpen = o; paused = o; if (o) { for (const m of ['world', 'city']) { const v = MAPV[m]; v.z = m === 'world' ? 2 : 1.4; v.cx = player.pos.x; v.cz = player.pos.z; } setMapMode(T.inCity(player.pos.x, player.pos.z, 20) ? 'city' : 'world'); mapClamp(); } $('bigmap').classList.toggle('hide', !o); if (o) { drawBigMap(); requestAnimationFrame(drawBigMap); } }
-$('bMapWorld').addEventListener('click', () => setMapMode('world'));
-$('bMapCity').addEventListener('click', () => setMapMode('city'));
+function setMap(o) {
+  if (!player.alive || invOpen || (o && paused)) return; mapOpen = o; paused = o; cancelAnimationFrame(mapAnim);
+  if (o) { MAPV.cx = player.pos.x; MAPV.cz = player.pos.z; MAPV.z = T.WORLD / (T.inCity(player.pos.x, player.pos.z, 20) ? 300 : 900); mapClamp(); }
+  $('bigmap').classList.toggle('hide', !o); if (o) { drawBigMap(); requestAnimationFrame(drawBigMap); }
+}
 $('mmBtn').addEventListener('click', () => started && setMap(true));
 $('bMapClose').addEventListener('click', () => setMap(false));
 $('bigmap').addEventListener('click', e => { if (e.target.id === 'bigmap') setMap(false); });
 $('bPause').addEventListener('click', () => setPause(true));
 $('bResume').addEventListener('click', () => setPause(false));
 $('bAgain').addEventListener('click', () => { location.hash = ''; location.reload(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && started && player.alive && !mapOpen) setPause(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && started && player.alive && !mapOpen && !invOpen) setPause(true); });
 
 // ---------------------------------------------------------------- minimapa
 const mm = $('mm'), mg = mm.getContext('2d');
@@ -1384,13 +1505,14 @@ function drawMinimap() {
   for (const s of C.survivors) if (!s.hidden) { mg.fillStyle = s.state === 'pending' ? '#ffd23a' : '#9ae08a'; mg.beginPath(); mg.arc(s.obj.position.x, s.obj.position.z, s.state === 'pending' ? 3.2 + Math.sin(t * 6) : 2, 0, 7); mg.fill(); }
   for (const m of shopMarks()) { mg.fillStyle = m.c; if (m.k === 'nose') mg.fillRect(m.x - 1.4, m.z - 1.4, 2.8, 2.8); else markX(mg, m, 3.2, 1.2); }
   mg.restore();
-  for (const m of shopMarks()) if (m.k !== 'nose') { const hx = m.x - player.pos.x, hz = m.z - player.pos.z; if (Math.hypot(hx, hz) * 1.6 > 125) { const a = Math.atan2(hx, hz) - yaw, cx = W / 2 - Math.sin(a) * 128, cy = W / 2 - Math.cos(a) * 128; mg.fillStyle = m.c; mg.beginPath(); mg.arc(cx, cy, 7, 0, 7); mg.fill(); } }
+  for (const m of shopMarks()) if (m.k !== 'nose') { const hx = m.x - player.pos.x, hz = m.z - player.pos.z; if (Math.hypot(hx, hz) * 1.6 > 104) { const a = Math.atan2(hx, hz) - yaw, cx = W / 2 - Math.sin(a) * 106, cy = W / 2 - Math.cos(a) * 106; mg.fillStyle = m.c; mg.beginPath(); mg.arc(cx, cy, 7, 0, 7); mg.fill(); } }
+  aroRumbo(W);
   mg.fillStyle = '#fff'; mg.beginPath(); mg.moveTo(W / 2, W / 2 - 9); mg.lineTo(W / 2 - 6, W / 2 + 6); mg.lineTo(W / 2 + 6, W / 2 + 6); mg.fill();
   // flecha a la zona segura
   const sx = SAFE.x - player.pos.x, sz = SAFE.z - player.pos.z; const sd = Math.hypot(sx, sz);
-  if (sd > 90) { const a = Math.atan2(sx, sz) - yaw; const r = 128; mg.fillStyle = SAFE.active ? '#9ae08a' : '#ffbe5a'; mg.beginPath(); mg.arc(W / 2 - Math.sin(a) * r, W / 2 - Math.cos(a) * r, 7, 0, 7); mg.fill(); }
+  if (sd > 65) { const a = Math.atan2(sx, sz) - yaw; const r = 106; mg.fillStyle = SAFE.active ? '#9ae08a' : '#ffbe5a'; mg.beginPath(); mg.arc(W / 2 - Math.sin(a) * r, W / 2 - Math.cos(a) * r, 7, 0, 7); mg.fill(); }
   // flecha amarilla hacia quien pide ayuda
-  for (const m of [...C.markers(), ...RS.markers(), ...MS.markers()]) if (m.kind === 'help') { const hx = m.x - player.pos.x, hz = m.z - player.pos.z; if (Math.hypot(hx, hz) * 1.6 > 125) { const a = Math.atan2(hx, hz) - yaw; const r = 128; const cx = W / 2 - Math.sin(a) * r, cy = W / 2 - Math.cos(a) * r; mg.fillStyle = '#ffd23a'; mg.beginPath(); mg.arc(cx, cy, 9, 0, 7); mg.fill(); mg.fillStyle = '#1a1208'; mg.font = '900 13px system-ui'; mg.textAlign = 'center'; mg.fillText('!', cx, cy + 5); } }
+  for (const m of [...C.markers(), ...RS.markers(), ...MS.markers()]) if (m.kind === 'help') { const hx = m.x - player.pos.x, hz = m.z - player.pos.z; if (Math.hypot(hx, hz) * 1.6 > 104) { const a = Math.atan2(hx, hz) - yaw; const r = 106; const cx = W / 2 - Math.sin(a) * r, cy = W / 2 - Math.cos(a) * r; mg.fillStyle = '#ffd23a'; mg.beginPath(); mg.arc(cx, cy, 9, 0, 7); mg.fill(); mg.fillStyle = '#1a1208'; mg.font = '900 13px system-ui'; mg.textAlign = 'center'; mg.fillText('!', cx, cy + 5); } }
 }
 
 // marcas de la tienda: tu mochila tirada, el escondite del tesoro y lo que huele tu perro
@@ -1404,14 +1526,14 @@ function shopMarks() {
 }
 function markX(g, m, r, w) { g.strokeStyle = m.c; g.lineWidth = w; g.beginPath(); g.moveTo(m.x - r, m.z - r); g.lineTo(m.x + r, m.z + r); g.moveTo(m.x + r, m.z - r); g.lineTo(m.x - r, m.z + r); g.stroke(); }
 const bm = $('bm'), bg = bm.getContext('2d');
-// vista del mapa grande: centro (cx,cz) y acercamiento z por modo; se mueve con el dedo, se acerca con dos dedos, rueda o botones
-const MAPV = { world: { cx: 0, cz: 0, z: 1, E: () => T.WORLD, zmax: 12 }, city: { cx: 0, cz: 0, z: 1, E: () => HALF + 30, zmax: 6 } };
+// el mapa grande es uno solo: centro (cx,cz) y acercamiento z (1 = todo el mundo). Se mueve con el dedo, se acerca con dos dedos, rueda o botones
+const MAPV = { cx: 0, cz: 0, z: 1, zmax: 45 }; let mapAnim = 0;
 let mapDraw = 0, mapFling = null;
 function mapGeom() {
   const box = bm.parentElement.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1), w = Math.max(50, Math.floor(box.width)), h = Math.max(50, Math.floor(box.height));
-  const v = MAPV[mapMode], E = v.E(), k0 = Math.min(w, h) * dpr / (2 * E); return { w, h, dpr, v, E, k: k0 * v.z, k0 };
+  const v = MAPV, E = T.WORLD, k0 = Math.min(w, h) * dpr / (2 * E); return { w, h, dpr, v, E, k: k0 * v.z, k0 };
 }
-function mapClamp() { const v = MAPV[mapMode], E = v.E(); v.z = clamp(v.z, 1, v.zmax); v.cx = clamp(v.cx, -E, E); v.cz = clamp(v.cz, -E, E); }
+function mapClamp() { const v = MAPV, E = T.WORLD; v.z = clamp(v.z, 1, v.zmax); v.cx = clamp(v.cx, -E, E); v.cz = clamp(v.cz, -E, E); }
 function mapRedraw() { if (!mapOpen || mapDraw) return; mapDraw = requestAnimationFrame(() => { mapDraw = 0; drawBigMap(); }); }
 // acercar o alejar dejando fijo el punto bajo (sx,sy) (pixeles CSS dentro del canvas)
 function mapZoomAt(f, sx, sy) {
@@ -1419,13 +1541,19 @@ function mapZoomAt(f, sx, sy) {
   v.z = clamp(v.z * f, 1, v.zmax); const k = G.k0 * v.z; v.cx = wx - (sx - G.w / 2) * G.dpr / k; v.cz = wz - (sy - G.h / 2) * G.dpr / k; mapClamp(); mapRedraw();
 }
 function mapPan(dx, dy) { const G = mapGeom(); G.v.cx -= dx * G.dpr / G.k; G.v.cz -= dy * G.dpr / G.k; mapClamp(); mapRedraw(); }
-function mapCenter() { const v = MAPV[mapMode]; v.cx = player.pos.x; v.cz = player.pos.z; if (v.z < 2.5) v.z = mapMode === 'world' ? 4 : 2.5; mapClamp(); mapRedraw(); }
+// con los botones el acercamiento es suave (y se puede tocar varias veces seguidas)
+let mapMeta = null;
+function mapVa(z, cx, cz) {
+  cancelAnimationFrame(mapAnim); if (mapFling) { cancelAnimationFrame(mapFling); mapFling = null; } const v = MAPV, a = { z: v.z, cx: v.cx, cz: v.cz }, T0 = performance.now(), M = mapMeta = clamp(z, 1, v.zmax);
+  const go = now => { if (mapMeta !== M) return; const q = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : Math.min(1, Math.max(0, now - T0) / 220), e = 1 - (1 - q) ** 3; v.z = a.z * (M / a.z) ** e; if (cx != null) { v.cx = a.cx + (cx - a.cx) * e; v.cz = a.cz + (cz - a.cz) * e; } mapClamp(); mapRedraw(); if (q < 1) mapAnim = requestAnimationFrame(go); else mapMeta = null; }; mapAnim = requestAnimationFrame(go);
+}
+function mapCenter() { mapVa(Math.max(MAPV.z, T.WORLD / 420), player.pos.x, player.pos.z); }
 { // gestos: 1 dedo mueve (1:1, con inercia al soltar), 2 dedos acercan, doble toque acerca
   const pts = new Map(); let last = null, vel = [0, 0], lastT = 0, tapT = 0;
   const rel = e => { const r = bm.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const pair = () => { const [a, b] = [...pts.values()]; return { m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1 }; };
   bm.addEventListener('pointerdown', e => {
-    e.preventDefault(); bm.setPointerCapture?.(e.pointerId); if (mapFling) { cancelAnimationFrame(mapFling); mapFling = null; }
+    e.preventDefault(); bm.setPointerCapture?.(e.pointerId); if (mapFling) { cancelAnimationFrame(mapFling); mapFling = null; } cancelAnimationFrame(mapAnim); mapMeta = null;
     pts.set(e.pointerId, rel(e)); vel = [0, 0]; lastT = performance.now();
     if (pts.size === 1) { const now = performance.now(); if (now - tapT < 300) { const [x, y] = rel(e); mapZoomAt(2, x, y); tapT = 0; } else tapT = now; last = rel(e); }
     else if (pts.size === 2) last = pair();
@@ -1445,8 +1573,8 @@ function mapCenter() { const v = MAPV[mapMode]; v.cx = player.pos.x; v.cz = play
   };
   bm.addEventListener('pointerup', up); bm.addEventListener('pointercancel', up);
   bm.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = rel(e); mapZoomAt(Math.exp(-e.deltaY * (e.deltaMode ? .05 : .0016)), x, y); }, { passive: false });
-  $('bMapIn').addEventListener('click', () => { const G = mapGeom(); mapZoomAt(1.6, G.w / 2, G.h / 2); });
-  $('bMapOut').addEventListener('click', () => { const G = mapGeom(); mapZoomAt(1 / 1.6, G.w / 2, G.h / 2); });
+  $('bMapIn').addEventListener('click', () => mapVa((mapMeta || MAPV.z) * 1.8));
+  $('bMapOut').addEventListener('click', () => mapVa((mapMeta || MAPV.z) / 1.8));
   $('bMapMe').addEventListener('click', mapCenter);
   addEventListener('resize', mapRedraw);
 }
@@ -1459,33 +1587,52 @@ function drawBigMap() {
   mapBase(bg); T.drawMapVectors(bg, u);
   // la ciudad: calles y manzanas (se ven al acercar)
   bg.fillStyle = '#5a5c5a'; for (let i = -HALF; i <= HALF; i += GRID) { bg.fillRect(-HALF - 9, i - ROAD / 2, 2 * HALF + 18, Math.max(ROAD, u)); bg.fillRect(i - ROAD / 2, -HALF - 9, Math.max(ROAD, u), 2 * HALF + 18); }
-  if (mapMode === 'city' || k > .5 * dpr) {
+  if (k > .3 * dpr) {
     bg.fillStyle = '#6a8a4a'; bg.fillRect(PARK.x - 46, PARK.z - 46, 92, 92);
     const colB = { b: '#86817a', o: '#c9b37a', h: '#a8906e', s: '#c98a5a' }; for (const b of blocks) { bg.fillStyle = colB[b.t]; bg.fillRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d); }
   }
   bg.fillStyle = SAFE.active ? 'rgba(120,210,110,.55)' : 'rgba(255,190,90,.35)'; bg.fillRect(SAFE.x - SAFE.r, SAFE.z - SAFE.r, SAFE.r * 2, SAFE.r * 2);
   bg.strokeStyle = SAFE.active ? '#9ae08a' : '#ffbe5a'; bg.lineWidth = 2 * u; if (!SAFE.fenced) bg.setLineDash([6 * u, 5 * u]); bg.strokeRect(SAFE.x - SAFE.r, SAFE.z - SAFE.r, SAFE.r * 2, SAFE.r * 2); bg.setLineDash([]);
-  if (mapMode === 'world') { bg.strokeStyle = 'rgba(224,80,64,.9)'; bg.lineWidth = 2 * u; bg.beginPath(); bg.arc(T.BASE.x, T.BASE.z, 200, 0, 7); bg.stroke(); }
+  { bg.strokeStyle = 'rgba(224,80,64,.9)'; bg.lineWidth = 2 * u; bg.beginPath(); bg.arc(T.BASE.x, T.BASE.z, 200, 0, 7); bg.stroke(); }
   // marcas: siempre del mismo tamaño en pantalla
   bg.setTransform(1, 0, 0, 1, 0, 0); const r = q => q * dpr, dot = (x, z, rad, c) => { const [a, b] = P(x, z); if (a < -20 || b < -20 || a > CW + 20 || b > CH + 20) return; bg.fillStyle = c; bg.beginPath(); bg.arc(a, b, r(rad), 0, 7); bg.fill(); };
   if (k > .9 * dpr) for (const it of items) if (!it.taken && Math.hypot(it.x - player.pos.x, it.z - player.pos.z) < 90) dot(it.x, it.z, 2, '#ffd36a');
-  for (const f of fires) dot(f.x, f.z, 3, '#ff9a3a');
-  for (const z of zombies) if (z.alive && (mapMode === 'world' || z.obj.position.distanceTo(player.pos) < 80)) dot(z.obj.position.x, z.obj.position.z, 2.2, '#ff4a3a');
+  if (k > .25 * dpr) for (const f of fires) dot(f.x, f.z, 3, '#ff9a3a');
+  if (k > .12 * dpr) for (const z of zombies) if (z.alive) dot(z.obj.position.x, z.obj.position.z, 2.2, '#ff4a3a');
   for (const s of C.survivors) if (!s.hidden && s.state !== 'pending') dot(s.obj.position.x, s.obj.position.z, 3, '#9ae08a');
   const help = [...C.markers(), ...RS.markers(), ...MS.markers()].filter(m => m.kind === 'help'); for (const s of C.survivors) if (!s.hidden && s.state === 'pending' && !help.some(m => Math.hypot(m.x - s.obj.position.x, m.z - s.obj.position.z) < 4)) help.push({ x: s.obj.position.x, z: s.obj.position.z });
   for (const m of help) { dot(m.x, m.z, 7, '#ffd23a'); const [a, b] = P(m.x, m.z); bg.fillStyle = '#1a1208'; bg.font = `900 ${r(10)}px system-ui`; bg.textAlign = 'center'; bg.fillText('!', a, b + r(3.5)); }
   for (const m of shopMarks()) { const [a, b] = P(m.x, m.z); if (m.k === 'nose') { if (k > .9 * dpr) { bg.fillStyle = m.c; bg.fillRect(a - r(2), b - r(2), r(4), r(4)); } } else markX(bg, { x: a, z: b, c: m.c }, r(6), r(2.4)); }
   // nombres
   bg.textAlign = 'center'; bg.lineWidth = r(3); bg.strokeStyle = 'rgba(0,0,0,.7)'; bg.lineJoin = 'round';
-  if (mapMode === 'world') {
+  {
     bg.font = `800 ${r(12)}px system-ui,sans-serif`; bg.fillStyle = '#f3efe6';
     for (const [n, x, z] of T.LABELS) { const [a, b] = P(x, z); bg.strokeText(n.toUpperCase(), a, b); bg.fillText(n.toUpperCase(), a, b); }
     bg.font = `700 ${r(10)}px system-ui,sans-serif`;
-    for (const p of T.POIS) if (p.type !== 'field' && p.type !== 'farm' && p.type !== 'base' && p.type !== 'air' && p.type !== 'town') { const [a, b] = P(p.x, p.z); if (a < -60 || b < -20 || a > CW + 60 || b > CH + 20) continue; bg.fillStyle = '#e8dcc0'; bg.beginPath(); bg.arc(a, b, r(2.8), 0, 7); bg.fill(); if (v.z >= 2 || p.type === 'gas' || p.type === 'camp') { bg.strokeText(p.name, a, b - r(7)); bg.fillText(p.name, a, b - r(7)); } }
+    for (const p of T.POIS) if (p.type !== 'field' && p.type !== 'farm' && p.type !== 'base' && p.type !== 'air' && p.type !== 'town') { const [a, b] = P(p.x, p.z); if (a < -60 || b < -20 || a > CW + 60 || b > CH + 20) continue; bg.fillStyle = '#e8dcc0'; bg.beginPath(); bg.arc(a, b, r(2.8), 0, 7); bg.fill(); if (v.z >= 2.4 || p.type === 'gas' || p.type === 'camp') { bg.strokeText(p.name, a, b - r(7)); bg.fillText(p.name, a, b - r(7)); } }
   }
   // jugador: flecha hacia donde mira la cámara
   const [px, pz] = P(player.pos.x, player.pos.z); bg.save(); bg.translate(px, pz); bg.rotate(Math.PI - yaw); bg.scale(dpr * 1.2, dpr * 1.2); bg.fillStyle = '#fff'; bg.strokeStyle = '#000'; bg.lineWidth = 1.5;
   bg.beginPath(); bg.moveTo(0, -11); bg.lineTo(-7, 8); bg.lineTo(0, 4); bg.lineTo(7, 8); bg.closePath(); bg.fill(); bg.stroke(); bg.restore();
+  rosa(bg, CW - r(58), r(58), r(38));
+}
+// rosa de los vientos: el norte siempre es arriba en el mapa grande; en el minimapa gira contigo
+const RUMBO = ['N', 'E', 'S', isEN ? 'W' : 'O'];
+function rosa(g, x, y, R) {
+  g.save(); g.translate(x, y); g.fillStyle = 'rgba(12,14,14,.72)'; g.beginPath(); g.arc(0, 0, R * 1.34, 0, 7); g.fill(); g.strokeStyle = 'rgba(243,239,230,.35)'; g.lineWidth = R * .035; g.beginPath(); g.arc(0, 0, R * .62, 0, 7); g.stroke();
+  const pico = (a, l, w, c1, c2) => { g.save(); g.rotate(a); g.fillStyle = c1; g.beginPath(); g.moveTo(0, -l); g.lineTo(-w, -w); g.lineTo(0, 0); g.fill(); g.fillStyle = c2; g.beginPath(); g.moveTo(0, -l); g.lineTo(w, -w); g.lineTo(0, 0); g.fill(); g.restore(); };
+  for (let i = 0; i < 4; i++) pico(Math.PI / 4 + i * Math.PI / 2, R * .56, R * .12, '#8d8878', '#5d594e');
+  for (let i = 3; i >= 0; i--) pico(i * Math.PI / 2, R * .84, R * .17, i ? '#f3efe6' : '#ff6a58', i ? '#a9a391' : '#b93424');
+  g.font = `800 ${R * .36}px system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; RUMBO.forEach((t, i) => { const a = i * Math.PI / 2; g.fillStyle = i ? '#f3efe6' : '#ff8a7a'; g.fillText(t, Math.sin(a) * R * 1.08, -Math.cos(a) * R * 1.08 + R * .02); });
+  g.restore();
+}
+function aroRumbo(W) {
+  const c = W / 2, r0 = c - 15; mg.lineWidth = 30; mg.strokeStyle = 'rgba(12,14,14,.66)'; mg.beginPath(); mg.arc(c, c, r0, 0, 7); mg.stroke();
+  mg.save(); mg.translate(c, c); mg.rotate(yaw - Math.PI); mg.strokeStyle = 'rgba(243,239,230,.6)'; mg.lineWidth = 2;
+  for (let i = 0; i < 24; i++) { if (i % 6 === 0) continue; const a = i * Math.PI / 12, l = i % 3 ? 6 : 13; mg.beginPath(); mg.moveTo(Math.sin(a) * (c - 5), -Math.cos(a) * (c - 5)); mg.lineTo(Math.sin(a) * (c - 5 - l), -Math.cos(a) * (c - 5 - l)); mg.stroke(); }
+  mg.fillStyle = '#ff6a58'; mg.beginPath(); mg.moveTo(0, -(c - 28) - 1); mg.lineTo(-9, -(c - 42)); mg.lineTo(9, -(c - 42)); mg.fill(); // punta del norte
+  mg.restore(); mg.font = '800 25px system-ui,sans-serif'; mg.textAlign = 'center'; mg.textBaseline = 'middle';
+  RUMBO.forEach((t, i) => { const a = i * Math.PI / 2 + yaw - Math.PI; mg.fillStyle = i ? '#f3efe6' : '#ff8a7a'; mg.fillText(t, c + Math.sin(a) * (r0 - 1), c - Math.cos(a) * (r0 - 1) + 1); }); mg.textBaseline = 'alphabetic';
 }
 
 // ---------------------------------------------------------------- bucle
@@ -1563,23 +1710,15 @@ const _fr = new THREE.Frustum(), _pv = new THREE.Matrix4(), _sph = new THREE.Sph
 function dayLight(dt, c) {
   const hr = (gameMin / 60) % 24; const dayK = clamp(Math.sin((hr - 6) / 12 * Math.PI) * 1.6, 0, 1); // 0 noche, 1 día
   const elev = (hr - 6) / 12 * Math.PI; const sunDir = new THREE.Vector3(Math.cos(elev) * .7, Math.max(.08, Math.sin(elev)), .55).normalize();
-  su.sunPosition.value.copy(sunDir);
-  sun.position.copy(c).addScaledVector(sunDir, 120); sun.target.position.copy(c);
-  sun.intensity = .15 + 2.5 * dayK; sun.color.setHSL(.09, .5 + .4 * (1 - dayK), .55 + .35 * dayK);
-  hemi.intensity = .12 + .45 * dayK; scene.environmentIntensity = .2 + .8 * dayK; T.waterTick(dt, scene.environment, dayK);
-  const fogC = new THREE.Color(0x1a2230).lerp(FOG, dayK); scene.fog.color.copy(fogC); scene.background.copy(fogC);
-  sky.visible = dayK > .05; renderer.toneMappingExposure = .9 + .2 * dayK;
-  { const dusk = clamp(1 - Math.abs(sunDir.y - .2) * 4, 0, 1) * dayK, cm = clouds.material; clouds.position.copy(camera.position); clouds.rotation.y += dt * .0015;
-    cm.color.setRGB(.1 + .9 * dayK, .1 + .85 * dayK - .25 * dusk, .12 + .85 * dayK - .45 * dusk); cm.opacity = .25 + .75 * dayK; }
-  // lluvia: más oscuro, niebla gris, relámpagos
-  if (W.rain > .01) { const r = W.rain; sun.intensity *= 1 - .7 * r; hemi.intensity = hemi.intensity * (1 - .25 * r) + W.bolt * 2.2; scene.environmentIntensity *= 1 - .4 * r; renderer.toneMappingExposure -= .12 * r; scene.fog.color.lerp(new THREE.Color(0x6a7076).multiplyScalar(.35 + .65 * dayK), .6 * r); scene.background.copy(scene.fog.color); sky.visible = sky.visible && r < .5; clouds.material.color.multiplyScalar(1 - .45 * r); clouds.material.opacity = Math.min(1, clouds.material.opacity + .5 * r); }
+  sun.position.copy(c).addScaledVector(sunDir, 120); sun.target.position.copy(c); T.waterTick(dt, scene.environment, dayK);
+  CI.luz({ dt, dia: dayK, dir: sunDir, lluvia: W.rain, rayo: W.bolt, sun, hemi, scene, renderer });
   return dayK;
 }
 function frame() {
   requestAnimationFrame(frame);
-  let dt = Math.min(clock.getDelta(), .05); perfTick();
+  let dt = Math.min(clock.getDelta(), .05); perfTick(); GE.camara(camera);
   pollPad(dt); if (started) mapTick(); if (document.pointerLockElement && !wantLock()) document.exitPointerLock?.(); // control de mando (también en menús) y soltar el mouse en menús
-  if (!started || paused) { if (!started) { t += dt; const a = t * .05; camera.position.set(SAFE.x + Math.sin(a) * 40, 22, SAFE.z + Math.cos(a) * 40); camera.lookAt(SAFE.x, 2, SAFE.z); updateWorld(t, camera.position); T.updateTerrain(camera.position, dt, t); sky.position.copy(camera.position); renderer.render(scene, camera); } return; }
+  if (!started || paused) { if (!started) { t += dt; const a = t * .05; camera.position.set(SAFE.x + Math.sin(a) * 40, 22, SAFE.z + Math.cos(a) * 40); camera.lookAt(SAFE.x, 2, SAFE.z); RE.cuadro(camera, dt); updateWorld(t, camera.position); T.updateTerrain(camera.position, dt, t); sky.position.copy(camera.position); renderer.render(scene, camera); } return; }
   t += dt;
   if (CN.active()) { cineFrame(dt); return; }
   const alive = player.alive;
@@ -1607,7 +1746,7 @@ function frame() {
   const wish = new THREE.Vector3().addScaledVector(fwd, -my).addScaledVector(right, mx);
   if (wish.lengthSq() > 1) wish.normalize();
   const wet = T.inWater(player.pos.x, player.pos.z); const stMul = [1, .55, .28][player.stance] * (wet ? .55 : 1) * (work && work.eat ? .5 : 1);
-  const speed = !alive || D.cur ? 0 : player.running ? 5.4 : (aiming ? 2.0 : 2.6) * stMul * (mag > .1 ? .45 + .55 * mag : 0);
+  const speed = !alive || D.cur ? 0 : (PJ && player.hp < 25 ? .86 : 1) * (player.running ? 5.4 : (aiming ? 2.0 : 2.6) * stMul * (mag > .1 ? .45 + .55 * mag : 0));
   const tv = wish.clone().multiplyScalar(speed * (mag > .1 ? 1 : 0));
   // en el aire casi no se puede cambiar de dirección: se conserva el impulso del salto (como una persona)
   const ctl = player.pos.y > player.ground + .05 && !D.cur ? 1.4 : 10;
@@ -1641,7 +1780,7 @@ function frame() {
   // manejando: el carro se mueve con el joystick y el jugador va sentado adentro
   if (D.cur) { D.drive(dt, alive ? -my : 0, alive ? mx : 0); D.seat(player.pos); player.vel.set(0, 0, 0); player.vy = 0; player.ground = player.pos.y; fallTop = null; }
   D.update(player.pos.x, player.pos.z);
-  if ((vhudT -= dt) <= 0) { vhudT = .15; const v = D.cur, hud = $('hud'); if (!!v !== hud.classList.contains('driving')) { hud.classList.toggle('driving', !!v); const jb = document.querySelector('[data-b=jump]'); if (jb) jb.lastChild.textContent = v ? 'CLAXON' : 'BRINCAR'; }
+  if ((vhudT -= dt) <= 0) { vhudT = .15; const v = D.cur, hud = $('hud'); if (!!v !== hud.classList.contains('driving')) { hud.classList.toggle('driving', !!v); const jb = document.querySelector('[data-b=jump]'); if (jb) { jb.lastChild.textContent = v ? 'CLAXON' : 'BRINCAR'; jb.querySelector('.ic').outerHTML = v ? IC.claxon : IC.jump; } }
     if (v) { $('vSpd').textContent = Math.round(Math.abs(v.speed) * 3.6); const f = $('vFuel'); f.querySelector('i').style.setProperty('--f', Math.round(v.fuel * 100) + '%'); f.classList.toggle('low', v.fuel < .15); const e = $('vEng'); e.textContent = v.hp <= 0 ? 'DESCOMPUESTO' : 'MOTOR ' + Math.round(v.hp) + '%'; e.classList.toggle('bad', v.hp < 35); } }
   const airborne = player.pos.y > player.ground + .05;
   const hs = Math.hypot(player.vel.x, player.vel.z);
@@ -1716,7 +1855,7 @@ function frame() {
   if (alive && work) { mateo.updateMatrixWorld(true); mateo.position.y += C.applyPose(PB, work.kind, work.t, player.heading, mateo); mateo.updateMatrixWorld(true); }
   // machetazo: el brazo derecho sube y baja en diagonal
   bladeDir = null;
-  if (alive && swingT >= 0 && !work) bladeDir = AP.meleePose(PB, swingT, player.heading, mateo, player.weapon !== 'machete', stanceK[1] > .5);
+  if (alive && swingT >= 0 && !work) bladeDir = AP.meleePose(PB, swingT, player.heading, mateo, player.weapon !== 'machete' && player.weapon !== 'mano', stanceK[1] > .5);
   // brazos apuntando (sobre la animación)
   const aimDir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch + .08), Math.sin(pitch + .08), Math.cos(yaw) * Math.cos(pitch + .08));
   const cl = new THREE.Vector3(Math.cos(player.heading), 0, -Math.sin(player.heading)); // izquierda del personaje
@@ -1766,6 +1905,8 @@ function frame() {
     }
   } else if (!alive) for (const k of ORDER) gunMesh[k].visible = false;
 
+  if (PJ && !D.cur) PJ.cuadro({ dt, hs, vivo: alive, aim: aiming ? 1 : 0, atras: aiming && player.vel.x * Math.sin(player.heading) + player.vel.z * Math.cos(player.heading) < -.4, pie: player.stance, pieK: stanceK[2], slope, corre: wRun, yaw: Math.atan2(Math.sin(yaw - player.heading), Math.cos(yaw - player.heading)), pitch: pitch + .035,
+    aire: player.stance === 2 ? 0 : jst.airW, aireCorre: jst.run, cae: player.stance === 2 ? 0 : Math.max(jst.land * Math.max(0, 1 - jst.landT / (.16 + .22 * jst.land)), jst.prep >= 0 ? clamp(jst.prep / .09, 0, 1) : 0) * (1 - jst.airW), arma: player.weapon, tiene: player.owned, sw: work ? -1 : swingT, work: alive ? work : null, hp: player.hp, PB, EAT });
   // ---- cámara (sobre el hombro) con choque contra paredes
   indoorNow = null;
   for (const r of interiors) if (player.pos.x > r.x0 && player.pos.x < r.x1 && player.pos.z > r.z0 && player.pos.z < r.z1 && player.pos.y >= (r.y0 ?? -50) - .5 && player.pos.y < r.h) { indoorNow = r; break; }
@@ -1865,7 +2006,9 @@ function frame() {
   DOG.update(dt);
   if (vgainT > 0 && (vgainT -= dt) <= 0) $('vgain').classList.remove('show');
   if (invulT > 0) invulT -= dt;
-  if (alive && Object.keys(player.pack).length && atRefuge()) { const w = Math.floor(packW()); player.pack = {}; if (w > 0) toast(`Guardaste lo que traías (${w}) en la bodega del refugio.`); updateHUD(); }
+  { const r = atRefuge(); if (r !== enRef) { // al llegar al refugio los materiales se guardan solos; la comida, el agua y lo demás se quedan contigo
+    if (r && enRef === false && alive) { let w = 0; concilia(); for (const k in player.pack) if (!PROVISION.has(k)) { w += (WGT[k] || 1) * player.pack[k]; delete player.pack[k]; } if (w > 0) { toast(`Guardaste los materiales que traías (${Math.max(1, Math.floor(w))}) en la bodega del refugio.`); updateHUD(); } }
+    enRef = r; } }
   // cada día del juego, algunas cosas lejos de ti vuelven a aparecer (otros sobrevivientes dejan provisiones)
   { const day = Math.floor(gameMin / 1440); if (day > regenDay) { regenDay = day; regenWorld(); } }
   // sobrevivientes y misión de la zona segura
@@ -1896,14 +2039,14 @@ function frame() {
   const dayK = dayLight(dt, player.pos);
   // linterna de noche
   const night = dayK < .45 || (W.rain > .6 && dayK < .7);
-  flash.intensity = damp(flash.intensity, night && alive ? (SHOP.has('lamp') ? 110 : 60) : 0, 4, dt); flash.distance = SHOP.has('lamp') ? 70 : 38;
+  flash.intensity = damp(flash.intensity, night && alive ? (SHOP.has('lamp') ? 230 : 135) : 0, 4, dt); flash.distance = SHOP.has('lamp') ? 70 : 38;
   if (flash.intensity > .5) { flash.position.set(player.pos.x, player.pos.y + 1.55, player.pos.z).addScaledVector(right, .25); flash.target.position.copy(flash.position).add(aimDir); }
 
   // ---- audio y mundo
   camera.getWorldDirection(tmpV); A.setListener(camera.position, tmpV);
   const nearFire = updateWorld(t, player.pos);
   // mundo grande: cargar lo cercano, niebla según dónde estés, la ciudad solo cuando está cerca
-  T.setPlayerStealth(player.stance > 0); T.updateTerrain(player.pos, dt, t); sky.position.copy(camera.position);
+  T.setPlayerStealth(player.stance > 0); T.updateTerrain(player.pos, dt, t); sky.position.copy(camera.position); SU.actualiza(player.pos);
   const outK = clamp((Math.max(Math.abs(player.pos.x), Math.abs(player.pos.z)) - 380) / 260, 0, 1);
   scene.fog.density = .0075 - .0042 * outK + .009 * W.rain; fitFar();
   updateRain(dt, camera.position, indoorNow);
@@ -1928,7 +2071,7 @@ function frame() {
   if (window.__cam) { camera.position.copy(window.__cam.p); camera.lookAt(window.__cam.l); sky.position.copy(camera.position); } // cámara libre (solo pruebas y fotos)
   { camera.updateMatrixWorld(); _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _fr.setFromProjectionMatrix(_pv); // los zombies fuera de cuadro no se dibujan (sus mallas no se recortan solas)
     for (const z of zombies) { _sph.center.set(z.obj.position.x, z.obj.position.y + .9, z.obj.position.z); _sph.radius = z._shFar ? 1.6 : 4; z.obj.visible = _fr.intersectsSphere(_sph); } }
-  drsTick(dt); renderer.render(scene, camera);
+  drsTick(dt); RE.cuadro(camera, dt); renderer.render(scene, camera);
   window.STATS = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, z: zombies.length };
 }
 resize();
@@ -1962,7 +2105,7 @@ function devActions() {
     ['TIENDA (VERSIÓN 2.5)', [
       ['Morir aquí (probar la mochila)', () => { if (started && player.alive) die('Prueba del menú.'); }],
       ['Darme 2 kits de reparación', () => { player.inv.kit += 2; updateHUD(); toast('+2 kits'); }],
-      ['Gastar mi arma al 15%', () => { player.dur[player.weapon] = 15; toast(`${WPN[player.weapon].name} al 15%`); }],
+      ['Gastar mi arma al 15%', () => { if (player.weapon === 'mano') return; player.dur[player.weapon] = 15; toast(`${WPN[player.weapon].name} al 15%`); }],
       ['Llenar la mochila de chatarra', () => { const n = take('metal', 99); updateHUD(); toast(`Te cupieron ${n} de chatarra`); }],
       ['Darme 3000 Viales', () => { SHOP.SHOP.v += 3000; toast('+3000 Viales para probar la tienda'); }],
       ['Abrir la tienda', () => { if (started && player.alive) { if (!paused) setPause(true); SHOP.openShop(); } else toast('Entra a tu partida primero'); }],
@@ -1990,7 +2133,7 @@ function devActions() {
       ['Patrulla', () => devSpot(['police'], 'Patrulla: suele traer munición.')],
       ['Cuerpo para revisar', () => { const a = yaw; const x = player.pos.x + Math.sin(a) * 1.4, z = player.pos.z + Math.cos(a) * 1.4; const c = spawnCorpse(x, z); if (c) corpses.push(c); toast('Un cuerpo enfrente: mantén USAR para revisarlo.', 3); }],
       ['Base militar: radios del puesto de mando', () => devGo(T.BASE.x + 32, T.BASE.z + 76, T.BASE.x + 45, T.BASE.z + 76, 'Entra por la puerta y desarma los radios (mucho cobre).')],
-      ['Ver mi mochila', () => setTimeout(() => setPause(true), 50)],
+      ['Ver mi mochila', () => setTimeout(() => setInv(true), 50)],
     ]],
     ['FINAL (VERSIÓN 2.0)', [
       ['Armar la radio y hacer la cita (en 30 minutos del juego)', () => { BS.state.radio = Math.max(1, BS.state.radio); RS.state.phase = 'wait'; RS.state.at = Math.round(gameMin + 30); BS.load(BS.serialize()); toast('Cita en la pista del aeropuerto en 30 minutos del juego.'); }],
@@ -2081,6 +2224,6 @@ function devActions() {
     ]],
   ].map(([t, l]) => [t, l.map(([n, f]) => [n, unpause(f)])]);
 }
-window.GAME = { gait: g => { gaitHold = g; }, clearWork: () => { work = null; }, consume: (k, tt) => { player.food = player.water = 50; player.hp = 50; player.inv[k] = Math.max(1, player.inv[k] | 0); work = null; useItem(k); if (work && tt != null) { work.t = tt; work.hold = true; } }, poseAt: (t) => { if (t == null) { poseHold = false; swingT = -1; } else { poseHold = true; swingT = t; swingDone = true; } }, setHeading: h => player.heading = h, MS, msCtx: () => msCtx(), cine: () => { RS.devLanded(); startEnding(); }, CN, zsim: (n, dt = .05) => { for (let i = 0; i < n; i++) updateZombies(dt, player, 0, () => { }); }, THREE, scene, renderer, D, RS, BS, SHOP, DOG, setOutfit, regenWorld, devActions, setAge: d => { devAge = d; setWorldAge(d); }, W, setRain, ZMOD, T, RA, WPN, switchWeapon, giveWeapon, swing, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; fallTop = null; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys, PB, C, SZ, setGameMin: m => gameMin = m, getWork: () => work, use, nearest: () => nearest, SR, writeSave, ACCT, UIX, saveBody, loaded: () => loaded, prefs: () => PREFS, v25: { die, take, packW, packCap, atRefuge, drop: () => drop, setDrop, placeCache, cache: () => cacheMesh, shopMarks, paintBag, lastCar: c => lastCar = c, flash } };
+window.GAME = { inv, setInv, setPause, continueGame, tira, get suelo() { return suelo; }, conmigo, sueltaArma, tomaArma, deja, take, gasta, tengo, concilia, packW, saveBody, cargaBasico, PJ, GE, CZ, RE, MU, AN, CI, PI, gait: g => { gaitHold = g; }, clearWork: () => { work = null; }, consume: (k, tt) => { player.food = player.water = 50; player.hp = 50; player.inv[k] = Math.max(1, player.inv[k] | 0); work = null; useItem(k); if (work && tt != null) { work.t = tt; work.hold = true; } }, poseAt: (t) => { if (t == null) { poseHold = false; swingT = -1; } else { poseHold = true; swingT = t; swingDone = true; } }, setHeading: h => player.heading = h, MS, msCtx: () => msCtx(), cine: () => { RS.devLanded(); startEnding(); }, CN, zsim: (n, dt = .05) => { for (let i = 0; i < n; i++) updateZombies(dt, player, 0, () => { }); }, THREE, scene, renderer, D, RS, BS, SHOP, DOG, setOutfit, regenWorld, devActions, setAge: d => { devAge = d; setWorldAge(d); }, W, setRain, ZMOD, T, RA, WPN, switchWeapon, giveWeapon, swing, setPos: (x, z) => { player.pos.set(x, T.walkHeight(x, z), z); player.vy = 0; fallTop = null; T.updateTerrain(player.pos, 0, 0, true); }, dec: { holes, wallBlood, pools, groundSplat }, setStance, jump, setMap, fires, blocks, setTime: m => gameMin = m, spawnZombie, interiors, items, player, zombies, input, camera, setYaw: v => yaw = v, setPitch: v => pitch = v, start: () => $('bPlay').click(), keys, PB, C, SZ, setGameMin: m => gameMin = m, getWork: () => work, use, nearest: () => nearest, SR, writeSave, ACCT, UIX, saveBody, loaded: () => loaded, prefs: () => PREFS, v25: { die, take, packW, packCap, atRefuge, drop: () => drop, setDrop, placeCache, cache: () => cacheMesh, shopMarks, lastCar: c => lastCar = c, flash } };
 window.READY = true;
 frame();

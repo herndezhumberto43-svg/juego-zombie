@@ -137,7 +137,7 @@ function weapons(p) {
   const o = p.owned, m = p.mags || {}, a = p.ammo || {};
   const owned = {}; for (const k of WK) owned[k] = !!o[k];
   const du = p.dur && typeof p.dur === 'object' ? p.dur : {}, dur = {}; for (const k of WK) dur[k] = num(du[k], 0, 100, 100);
-  return { weapon: WK.includes(p.weapon) ? p.weapon : 'pistol', owned,
+  return { weapon: WK.includes(p.weapon) || p.weapon === 'mano' ? p.weapon : 'pistol', owned, ...(Array.isArray(p.guarda) ? { guarda: [...new Set(p.guarda.filter(k => WK.includes(k)))] } : {}),
     mags: { pistol: num(m.pistol, 0, 12, 12) | 0, rifle: num(m.rifle, 0, 24, 24) | 0, shotgun: num(m.shotgun, 0, 6, 6) | 0, crossbow: num(m.crossbow, 0, 1, 1) | 0, revolver: num(m.revolver, 0, 6, 6) | 0, sniper: num(m.sniper, 0, 5, 5) | 0, bow: num(m.bow, 0, 1, 1) | 0 },
     ammo: { pistol: num(a.pistol, 0, 9999, 0) | 0, rifle: num(a.rifle, 0, 9999, 0) | 0, shells: num(a.shells, 0, 9999, 0) | 0, bolts: num(a.bolts, 0, 9999, 0) | 0 }, dur };
 }
@@ -154,6 +154,8 @@ function extra(b) {
   const ba = obj(b.base); if (ba) out.base = { b: Array.isArray(ba.b) ? ba.b.filter(k => typeof k === 'string' && k.length < 30).slice(0, 50) : [], w: num(ba.w, 0, 1e4, 0), r: num(ba.r, 0, 10, 0), f: num(ba.f, 0, 10, 0) };
   const re = obj(b.rescue); if (re) out.rescue = { p: RPH.includes(re.p) ? re.p : 'off', a: num(re.a, 0, 1e8, 0), t: num(re.t, 0, 100, 0) | 0 };
   const dr = obj(b.drop); if (dr && obj(dr.it)) out.drop = { x: num(dr.x, -3000, 3000, 0), y: num(dr.y, -50, 400, 0), z: num(dr.z, -3000, 3000, 0), it: counts(dr.it) };
+  // montones que dejaste en el suelo
+  if (Array.isArray(b.suelo)) out.suelo = b.suelo.slice(0, 24).filter(obj).map(o => ({ x: num(o.x, -3000, 3000, 0), y: num(o.y, -50, 400, 0), z: num(o.z, -3000, 3000, 0), it: obj(o.it) ? counts(o.it) : {}, w: (Array.isArray(o.w) ? o.w : []).filter(a => obj(a) && WK.includes(a.k)).slice(0, 10).map(a => ({ k: a.k, d: num(a.d, 0, 100, 100) })) }));
   const sh = obj(b.shop); if (sh) out.shop = { v: num(sh.v, 0, 1e7, 0) | 0, own: Array.isArray(sh.own) ? sh.own.filter(k => typeof k === 'string' && k.length < 24).slice(0, 100) : [], fit: typeof sh.fit === 'string' ? sh.fit.slice(0, 24) : '', day: num(sh.day, 0, 1e6, 0) | 0, st: num(sh.st, 0, 1e4, 0) | 0, k25: num(sh.k25, 0, 1e6, 0) | 0, dog: obj(sh.dog) ? { hp: num(sh.dog.hp, 0, 100, 100) } : null, skin: str(sh.skin), breed: str(sh.breed), acc: Array.isArray(sh.acc) ? sh.acc.filter(k => typeof k === 'string' && k.length < 24).slice(0, 20) : [], rev: num(sh.rev, 0, 999, 0) | 0, xp2: num(sh.xp2, 0, 1e7, 0), tm: obj(sh.tm) ? { x: num(sh.tm.x, -3000, 3000, 0), y: num(sh.tm.y, -50, 400, 0), z: num(sh.tm.z, -3000, 3000, 0) } : null };
   return out;
 }

@@ -41,6 +41,8 @@ if (isEN) {
 const fill = (v, caps) => { let i = 0; return v.replace(/\{(\d?)\}/g, (_, n) => { const c = caps[n ? +n - 1 : i++]; return c == null ? '' : L(c, 1); }); };
 function core(s, depth) {
   let v = exact.get(s); if (v !== undefined) return v;
+  // avance al final: "Elimina zombies (0/5)"
+  if (depth < 3) { const q = /^(.+?) (\(\d+\/\d+\))$/.exec(s); if (q) { const a = L(q[1], depth + 1); if (a !== q[1]) return a + ' ' + q[2]; } }
   // números que cambian: "Tienes 12 balas" ↔ "Tienes {} balas"
   const nums = [], k = s.replace(/-?\d+(?:[.,]\d+)*/g, m => (nums.push(m), '{}'));
   if (nums.length && (v = exact.get(k)) !== undefined) return fill(v, nums);
@@ -62,7 +64,7 @@ export function L(s, depth = 0) {
   if (!isEN || typeof s !== 'string' || !s) return s;
   if (done.has(s)) return s;
   const c = cache.get(s); if (c !== undefined) return c;
-  const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(s), body = m[2];
+  const m = /^(\s*(?:[◻☑]\s*)?)([\s\S]*?)(\s*)$/.exec(s), body = m[2];
   let r = s;
   if (body && /[A-Za-zÁÉÍÓÚáéíóúÑñ]/.test(body)) {
     // mayúsculas: "PAUSA" se busca como está y también como "Pausa"

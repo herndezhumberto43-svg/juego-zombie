@@ -4,6 +4,8 @@ import { rnd, R, pick, canvasTex, noise, std, addBox, addBoxDyn, removeBox, coll
 import * as TX from './tex.js';
 import * as V from './vehicles.js';
 import * as SR from './search.js';
+import * as MU from './mundo.js';
+import * as PI from './piel.js';
 
 export const GRID = 120, ROAD = 18, HALF = 360, WALK = 4;
 export const checkpoints = []; // retenes de policía (ahí puede haber una escopeta)
@@ -110,21 +112,21 @@ function facade(type, k) {
 const FAC = {};
 const FAKE = new Proxy({}, { get: (t, k) => k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => {}, set: () => true });
 // lleva la cuenta: muros sucios con relieve y vidrios que reflejan (el brillo lo da el mapa de rugosidad)
-const facMat = (type, k) => { if (FAC[type + k]) return FAC[type + k]; facade(type, k)(FAKE, 512, 512); const t = TX.facadeTex(type, k);
+const facMat = (type, k) => { if (FAC[type + k]) return FAC[type + k]; const ft = PI.fachada(type + k); if (ft) { facade(type, k)(FAKE, 512, 512); return (FAC[type + k] = FAC[ft] ||= PI.matFachada(ft)); } facade(type, k)(FAKE, 512, 512); const t = TX.facadeTex(type, k);
   return (FAC[type + k] = new THREE.MeshStandardMaterial({ ...t, roughness: 1, metalness: type === 'glass' ? .55 : .05, envMapIntensity: type === 'glass' ? 1.2 : 1, normalScale: new THREE.Vector2(.9, .9) })); };
 const WALLT = TX.wallTex(), ROADT = TX.asphaltTex(), WALKT = TX.sidewalkTex(), ROOFT = TX.roofTex();
-const wallMat = (extra = {}) => new THREE.MeshStandardMaterial({ ...WALLT, roughness: 1, color: 0xffffff, ...extra });
+const wallMat = (extra = {}) => PI.paredPB(new THREE.MeshStandardMaterial({ ...WALLT, roughness: 1, color: 0xffffff, ...extra }));
 
 // ---------------------------------------------------------------- lotes de geometría fusionada
 const batches = new Map();
-function push(mat, g) { if (!batches.has(mat)) batches.set(mat, []); batches.get(mat).push(g); }
+function push(mat, g) { if (MU.E.mudo) { g.dispose(); return; } if (!batches.has(mat)) batches.set(mat, []); batches.get(mat).push(g); }
 function flush(cast = true) { for (const [mat, geos] of batches) { const m = new THREE.Mesh(mergeGeometries(geos, false), mat); m.castShadow = cast; m.receiveShadow = true; scene.add(m); } batches.clear(); }
 function boxUV(w, h, d, uw, uh) { const g = new THREE.BoxGeometry(w, h, d); const uv = g.attributes.uv; for (let f = 0; f < 6; f++) { const sx = (f < 2 ? d : w) / uw, sy = (f === 2 || f === 3 ? d / uw : h / uh); for (let v = 0; v < 4; v++) { const i = f * 4 + v; uv.setXY(i, uv.getX(i) * sx, uv.getY(i) * sy); } } return g; }
 
 // Instancias: una pieza = (geometría, material) con muchas matrices
 class Parts {
-  constructor() { this.map = new Map(); }
-  add(key, geo, mat, matrix, color) { let p = this.map.get(key); if (!p) { p = { geo, mat, mats: [], cols: [] }; this.map.set(key, p); } p.mats.push(matrix.clone()); p.cols.push(color ?? null); }
+  constructor() { this.map = new Map(); this.re = []; }
+  add(key, geo, mat, matrix, color) { if (MU.cambia(key, geo, matrix, undefined, this.re)) return; let p = this.map.get(key); if (!p) { p = { geo, mat, mats: [], cols: [] }; this.map.set(key, p); } p.mats.push(matrix.clone()); p.cols.push(color ?? null); }
   build(cast = true) {
     const out = {};
     for (const [k, p] of this.map) {
@@ -148,6 +150,7 @@ function placeM(x, y, z, ry, lx, ly, lz, lry = 0, lrx = 0, lrz = 0, s = [1, 1, 1
 }
 // caja local -> caja de colisión en el mundo (ry múltiplo de 90°)
 function boxWorld(x, z, ry, lx, lz, w, d, h) {
+  if (MU.E.mudo) return;
   const c = Math.round(Math.cos(ry)), s = Math.round(Math.sin(ry));
   const wx = x + lx * c + lz * s, wz = z - lx * s + lz * c;
   const ew = Math.abs(c) ? w : d, ed = Math.abs(c) ? d : w;
@@ -193,7 +196,7 @@ function furnitureGeos() {
 // ---------------------------------------------------------------- muros con huecos reales
 // Ventanas y puertas son huecos de verdad: por fuera y por dentro se ve a través del vidrio.
 const PL = new Map();
-function pl(mat, g) { if (!PL.has(mat)) PL.set(mat, []); PL.get(mat).push(g); }
+function pl(mat, g) { if (MU.E.mudo) { g.dispose(); return; } if (!PL.has(mat)) PL.set(mat, []); PL.get(mat).push(g); }
 function flushPL(castFn = () => true) { for (const [m, gs] of PL) { const mesh = new THREE.Mesh(mergeGeometries(gs, false), m); mesh.castShadow = castFn(m); mesh.receiveShadow = true; if (m.transparent) mesh.renderOrder = 2; scene.add(mesh); } PL.clear(); }
 const _M2 = new THREE.Matrix4(), _E = new THREE.Euler();
 function frameM4(x, z, ry, lx, lz, lry) { return new THREE.Matrix4().makeRotationY(ry).setPosition(x, 0, z).multiply(new THREE.Matrix4().makeRotationY(lry).setPosition(lx, 0, lz)); }
@@ -232,6 +235,7 @@ function wall(F, len, H, T, holes, ext, int, col, trim, frameMat, uw = 3, uh = 3
 }
 // colisión de un muro con huecos de puerta (las ventanas bloquean)
 function wallBoxes(x, z, ry, lx, lz, lry, len, T, H, doors) {
+  if (MU.E.mudo) return;
   const F = frameM4(x, z, ry, lx, lz, lry); const p = new THREE.Vector3();
   let a = -len / 2; const segs = [];
   for (const d of [...doors].sort((m, n) => m.c - n.c)) { segs.push([a, d.c - d.w / 2]); a = d.c + d.w / 2; } segs.push([a, len / 2]);
@@ -275,20 +279,20 @@ export function decalGeo(cell, w, h) {
   return g;
 }
 const decals = [];
-function wallDecal(x, y, z, ry, w, h, cell) { decals.push(decalGeo(cell, w, h).rotateZ(R(-.1, .1)).applyMatrix4(_M2.makeRotationY(ry).setPosition(x, y, z))); }
+function wallDecal(x, y, z, ry, w, h, cell) { if (MU.E.mudo) { R(-.1, .1); return; } decals.push(decalGeo(cell, w, h).rotateZ(R(-.1, .1)).applyMatrix4(_M2.makeRotationY(ry).setPosition(x, y, z))); }
 function groundDecal(x, z, w, h, cell, ry = R(0, 6.28), y = .045) { decals.push(decalGeo(cell, w, h).rotateX(-Math.PI / 2).applyMatrix4(_M2.makeRotationY(ry).setPosition(x, y, z))); }
 const GRAF = [4, 5, 6, 7, 8, 10, 11], BLOODW = [0, 1, 2];
 function randomWallMark() { const k = rnd(); return k < .4 ? pick(GRAF) : k < .75 ? pick(BLOODW) : 3; }
 
 // ---------------------------------------------------------------- casas (con interiores)
 const houses = [];
-function house(x, z, ry, locked) { houses.push({ x, z, ry, locked }); }
+function house(x, z, ry, locked) { houses.push({ x, z, ry, locked }); MU.huella(x + Math.sin(ry) * 7.6, z + Math.cos(ry) * 7.6, ry, 1.25, .6); }
 function buildHouses() {
   const P = new Parts(); const H = 3.2, T = .2;
   const wallM = new THREE.MeshStandardMaterial({ map: siding, roughness: .9, vertexColors: true });
   const inM = new THREE.MeshStandardMaterial({ map: wallpaper, roughness: .95 });
   const roofM = new THREE.MeshStandardMaterial({ map: roofTex, roughness: .85 });
-  const ceilM = std(0xe8e4dc, .95); const floorM = new THREE.MeshStandardMaterial({ map: woodFloor, roughness: .7 });
+  const ceilM = PI.adentro(std(0xc8c2b6, .95), .4); const floorM = PI.pisoAdentro(new THREE.MeshStandardMaterial({ map: woodFloor, color: 0xc0b8ac, roughness: .8 }), 'tabla');
   const tileM = new THREE.MeshStandardMaterial({ map: tileFloor, roughness: .5 });
   const frameM = std(0xeeeae0, .6), trimM = std(0xdcd6ca, .8), doorM = std(0x5a3a26, .6), plankM = std(0x8a6a40, .9);
   const fabric = std(0xffffff, .95), wood = std(0x8a6040, .7), woodD = std(0x4a3222, .6), white = std(0xf0eee8, .5), black = std(0x111214, .25, .2);
@@ -307,6 +311,7 @@ function buildHouses() {
   { const uv = geo.roof.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * .25, uv.getY(i) * .25); }
   const win = (c, broken) => ({ c, w: 1.6, y0: .95, y1: 2.25, glass: true, broken });
   houses.forEach(h => {
+    MU.E.mudo = false; MU.E.mudo = MU.casa(h);
     const { x, z, ry, locked } = h; const wc = pick(wallC);
     const A = (k, g, m, lx, ly, lz, lry = 0, col) => P.add(k, g, m, placeM(x, 0, z, ry, lx, ly, lz, lry), col);
     const br = () => !locked && rnd() < .2;
@@ -371,6 +376,7 @@ function buildHouses() {
       }
     }
   });
+  MU.E.mudo = false; MU.cocheras(houses, blocks);
   flushPL(m => m !== glassMat);
   const outer = new Set(['roof', 'step', 'plank', 'door']);
   P.build(k => outer.has(k));
@@ -381,8 +387,8 @@ const shops = [];
 function buildShops() {
   const P = new Parts(); const H = 4.2, T = .25;
   const extM = wallMat({ vertexColors: true }), inM = new THREE.MeshStandardMaterial({ map: wallpaper, color: 0xf4f2ec, roughness: .9 });
-  const floorM = new THREE.MeshStandardMaterial({ map: tileFloor.clone(), roughness: .4 }); floorM.map.repeat.set(8, 6);
-  const ceilM = std(0xf2f0ea, .9), roofM = std(0x4e4b46, .95), shelfM = std(0xdedede, .4, .5), trimM = std(0x3a3c3e, .5, .5), frameM = std(0x2a2c2e, .4, .7);
+  const floorM = new THREE.MeshStandardMaterial({ map: tileFloor.clone(), color: 0xb4aea2, roughness: .5 }); PI.pisoAdentro(floorM); floorM.map.repeat.set(8, 6);
+  const ceilM = PI.adentro(std(0xcfcabf, .95), .4), roofM = std(0x4e4b46, .95), shelfM = std(0xdedede, .4, .5), trimM = std(0x3a3c3e, .5, .5), frameM = std(0x2a2c2e, .4, .7);
   const prodM = new THREE.MeshStandardMaterial({ map: productTex, roughness: .5 }), canM = new THREE.MeshStandardMaterial({ map: productTex, roughness: .35, metalness: .4 });
   const fridgeM = std(0xe8e8e8, .3, .4), glowM = new THREE.MeshBasicMaterial({ map: fridgeGlow }), counterM = std(0x6a5a4a, .6), lampM = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: .8 });
   const geo = { floor: new THREE.PlaneGeometry(20, 14).rotateX(-Math.PI / 2), ceil: new THREE.PlaneGeometry(20, 14).rotateX(Math.PI / 2), roof: new THREE.BoxGeometry(20.6, .5, 14.6),
@@ -443,9 +449,9 @@ function buildShops() {
 const offices = [];
 function buildOffices() {
   const P = new Parts(); const H = 4.6, T = .3;
-  const extM = wallMat({ vertexColors: true }), inM = std(0xe9e6df, .9);
+  const extM = wallMat({ vertexColors: true }), inM = PI.adentro(std(0xcfcabf, .95));
   const trimM = std(0x2c2e30, .5, .4), frameM = std(0x1e2022, .35, .8), floorM = new THREE.MeshStandardMaterial({ map: tileFloor.clone(), color: 0xd8d4cc, roughness: .25 }); floorM.map.repeat.set(10, 10);
-  const ceilM = std(0xf0eee8, .9), deskM = std(0xb8a890, .6), metalM = std(0x8a8e92, .4, .6), blackM = std(0x151618, .3, .3), chairM = std(0x26282a, .7), paperM = std(0xf2f0ea, .9);
+  const ceilM = PI.adentro(std(0xcfcabf, .95), .4), deskM = std(0xb8a890, .6), metalM = std(0x8a8e92, .4, .6), blackM = std(0x151618, .3, .3), chairM = std(0x26282a, .7), paperM = std(0xf2f0ea, .9);
   const plantM = std(0x3a6a30, .8), potM = std(0x6a4a3a, .8), elevM = std(0xa8acb0, .25, .9), lampM = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: .7 });
   const gDesk = mk([[1.5, .05, .75, 0, .74, 0], [.05, .72, .7, -.7, .36, 0], [.05, .72, .7, .7, .36, 0], [1.4, .4, .03, 0, .52, -.34]]);
   const gMon = mk([[.55, .34, .04, 0, 1.0, -.15], [.06, .2, .06, 0, .8, -.15], [.25, .02, .18, 0, .77, -.15], [.45, .02, .16, 0, .775, .1]]);
@@ -503,20 +509,20 @@ function buildOffices() {
 }
 
 // ---------------------------------------------------------------- edificios del centro
-const roofMat = new THREE.MeshStandardMaterial({ ...ROOFT, roughness: 1 }), awn = std(0x2a2a2a, .6);
+const roofMat = PI.azotea(new THREE.MeshStandardMaterial({ ...ROOFT, roughness: 1 })), awn = std(0x2a2a2a, .6);
 function building(x, z, w, d, h, type, k, enterable, ry = 0) {
   const m = facMat(type, k % 2); const uw = type === 'glass' ? 16 : 14, uh = type === 'glass' ? 22 : 20;
   const base = enterable ? 4.6 : F1; blocks.push({ x, z, w, d, h, t: enterable ? 'o' : 'b' });
-  const g = boxUV(w, h - base, d, uw, uh).translate(x, base + (h - base) / 2, z);
+  const ft = PI.fachada(type + k % 2), ha = MU.az(x, z, 7), g = (ft ? PI.mapea(new THREE.BoxGeometry(w, h - base, d), ft, w, h - base, d, ha, PI.tinteDe(ft, ha)) : boxUV(w, h - base, d, uw, uh)).translate(x, base + (h - base) / 2, z);
   if (!enterable) g.setIndex(Array.from(g.index.array).filter((_, i) => i < 18 || i >= 24)); // sin cara de abajo: por dentro se ve el techo propio
   push(m, g);
   push(roofMat, new THREE.BoxGeometry(w + .6, .8, d + .6).translate(x, h + .4, z));
   const tbh = R(2, 4), tbx = x + R(-w * .2, w * .2), tbz = z + R(-d * .2, d * .2);
   push(roofMat, new THREE.BoxGeometry(w * .3, tbh, d * .25).translate(tbx, h + 1.6, tbz));
   if (enterable) { push(awn, new THREE.BoxGeometry(w + .8, .4, d + .8).translate(x, 4.8, z)); offices.push({ x, z, w, d, h }); return; }
-  push(awn, new THREE.BoxGeometry(w + 1.2, .35, d + 1.2).translate(x, 4.4, z));
+  for (const s of [-1, 1]) { push(awn, new THREE.BoxGeometry(w + 1.2, .35, .85).translate(x, 4.4, z + s * (d / 2 + .175))); push(awn, new THREE.BoxGeometry(.85, .35, d - .5).translate(x + s * (w / 2 + .175), 4.4, z)); }
   const sw = Math.abs(Math.round(Math.sin(ry))) === 1;
-  BLD.push({ id: BLD.length, x, z, w, d, h, type, ry, W: sw ? d : w, D: sw ? w : d, top: { x0: tbx - w * .15, x1: tbx + w * .15, z0: tbz - d * .125, z1: tbz + d * .125, h: h + 1.6 + tbh / 2 }, loaded: null, spawned: false });
+  BLD.push({ id: BLD.length, ft, ha, x, z, w, d, h, type, ry, W: sw ? d : w, D: sw ? w : d, top: { x0: tbx - w * .15, x1: tbx + w * .15, z0: tbz - d * .125, z1: tbz + d * .125, h: h + 1.6 + tbh / 2 }, loaded: null, spawned: false });
   // grafiti, sangre y balazos en la planta baja (mismo orden de números al azar que antes: el mundo no cambia)
   const n = Math.floor(R(1, 4));
   const dx = Math.round(Math.sin(ry)), dz = Math.round(Math.cos(ry)); // hacia dónde mira la puerta
@@ -552,9 +558,9 @@ let hollowM = null;
 function hollowMats() {
   if (hollowM) return hollowM;
   hollowM = {
-    ext: wallMat({ vertexColors: true }), int: std(0xd8d2c6, .92),
-    trim: std(0x2c2e30, .5, .4), frame: std(0x1e2022, .35, .8), floor: new THREE.MeshStandardMaterial({ map: tileFloor, color: 0xcfc8bc, roughness: .35 }),
-    wood: new THREE.MeshStandardMaterial({ map: woodFloor, roughness: .7 }), ceil: std(0xece8e0, .92), hidden: new THREE.MeshBasicMaterial({ visible: false }),
+    ext: wallMat({ vertexColors: true }), int: PI.adentro(std(0xc4bcae, .95)),
+    trim: std(0x2c2e30, .5, .4), frame: std(0x1e2022, .35, .8), floor: PI.pisoAdentro(new THREE.MeshStandardMaterial({ map: tileFloor, color: 0xa8a297, roughness: .5 })),
+    wood: PI.pisoAdentro(new THREE.MeshStandardMaterial({ map: woodFloor, color: 0xc0b8ac, roughness: .8 }), 'tabla'), ceil: PI.adentro(std(0xc8c2b6, .95), .4), hidden: new THREE.MeshBasicMaterial({ visible: false }),
     stair: std(0x8e8a84, .85), rail: std(0x3a3c3e, .4, .6), rubble: std(0x6e6a64, .95), shed: std(0x5a5650, .9), door: std(0x3a3632, .6, .3),
     fabric: std(0xffffff, .95), woodF: std(0x8a6040, .7), woodD: std(0x4a3222, .6), white: std(0xf0eee8, .5), black: std(0x151618, .3, .3),
     metal: std(0x8a8e92, .4, .6), plant: std(0x3a6a30, .8), pot: std(0x6a4a3a, .8), paper: std(0xf2f0ea, .9), box: std(0x9a7a50, .9),
@@ -565,7 +571,7 @@ function hollowMats() {
 function buildHollow() {
   const M = hollowMats(); const roofEdge = [];
   for (const B of BLD) {
-    const { x, z, ry, W, D, h } = B; const r = lrng(B.id * 7919 + 13); const { sx0, bz0, lxL } = stairOf(B); const col = BCOL[B.type] || 0xb8b4ac;
+    const { x, z, ry, W, D, h } = B; const r = lrng(B.id * 7919 + 13); const { sx0, bz0, lxL } = stairOf(B); const col = PI.colorPB(B, BCOL[B.type] || 0xb8b4ac);
     const wins = (len, door) => { const out = door ? [{ c: 0, w: 2.4, y0: 0, y1: 3 }] : []; for (let c = -len / 2 + 2.6; c < len / 2 - 2.2; c += 4.4) if (!door || Math.abs(c) > 3.2) out.push({ c, w: 3, y0: .8, y1: 3.6, glass: true, broken: r() < .35, noFrame: true }); return out; };
     wall(frameM4(x, z, ry, 0, D / 2 - WT / 2, 0), W, F1, WT, wins(W, true), M.ext, M.int, col, M.trim, M.frame, 4, 4);
     wall(frameM4(x, z, ry, 0, -D / 2 + WT / 2, Math.PI), W, F1, WT, [], M.ext, M.int, col, M.trim, M.frame, 4, 4);
@@ -632,10 +638,10 @@ export function buildingUsable(p) {
 }
 const BH = {}; export function setBuildingHooks(h) { Object.assign(BH, h); }
 // ---- interiores que se cargan al acercarte
-function lazyAdd(L, mat, geo, m4) { const g = geo.clone().applyMatrix4(m4); if (!L.has(mat)) L.set(mat, []); L.get(mat).push(g); }
+function lazyAdd(L, mat, geo, m4) { if (L.grp && MU.cambia('', geo, m4, L.grp)) return; const g = geo.clone().applyMatrix4(m4); if (!L.has(mat)) L.set(mat, []); L.get(mat).push(g); }
 function loadBuilding(B) {
   const M = hollowMats(); const { x, z, ry, W, D } = B; const r = lrng(B.id * 104729 + 7); const { sx0, bz0, lxL } = stairOf(B);
-  const L = new Map(), ids = [], grp = new THREE.Group();
+  const L = new Map(), ids = [], grp = new THREE.Group(); L.grp = grp;
   const Fm = (lx, ly, lz, lry = 0, s) => placeM(x, ly, z, ry, lx, 0, lz, lry, 0, 0, s).clone();
   const A = (mat, geo, lx, ly, lz, lry = 0, s) => lazyAdd(L, mat, geo, Fm(lx, ly, lz, lry, s));
   const col = (lx, lz, w, d, y0, hh, lry = 0) => { const sw = Math.abs(Math.round(Math.sin(lry))) === 1; const ew = sw ? d : w, ed = sw ? w : d; ids.push(boxLDyn(B, lx - ew / 2, lx + ew / 2, lz - ed / 2, lz + ed / 2, y0 + hh, y0)); };
@@ -737,9 +743,9 @@ function buildRoads() {
   }
   roads.forEach(g => { const p = g.attributes.position, uv = g.attributes.uv; for (let k = 0; k < p.count; k++) uv.setXY(k, p.getX(k) / 12, p.getZ(k) / 12); });
   walks.forEach(g => { const p = g.attributes.position, uv = g.attributes.uv; for (let k = 0; k < p.count; k++) uv.setXY(k, (p.getX(k) + p.getY(k)) / 3, (p.getZ(k) + p.getY(k)) / 3); });
-  const r = new THREE.Mesh(mergeGeometries(roads), new THREE.MeshStandardMaterial({ ...ROADT, roughness: 1, envMapIntensity: .6 })); r.receiveShadow = true; scene.add(r);
-  const w = new THREE.Mesh(mergeGeometries(walks), new THREE.MeshStandardMaterial({ ...WALKT, roughness: 1 })); w.receiveShadow = true; scene.add(w);
-  const l = new THREE.Mesh(mergeGeometries(lines), std(0xe9e3cc, .6)); scene.add(l);
+  const r = new THREE.Mesh(mergeGeometries(roads), PI.calle(new THREE.MeshStandardMaterial({ map: ROADT.map, roughness: 1 }))); r.receiveShadow = true; scene.add(r);
+  const w = new THREE.Mesh(mergeGeometries(walks), PI.banqueta(new THREE.MeshStandardMaterial({ ...WALKT, roughness: 1 }))); w.receiveShadow = true; scene.add(w);
+  const l = new THREE.Mesh(mergeGeometries(lines), PI.raya(new THREE.MeshStandardMaterial({ color: 0xd9d3bc, roughness: .9 }))); scene.add(l);
 }
 
 // ---------------------------------------------------------------- árboles, autos, postes, basura
@@ -749,7 +755,7 @@ function buildTrees() {
   const crowns = []; for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, r = i ? 1.4 : 0; const g = new THREE.IcosahedronGeometry(R(1.5, 2.1), 1); g.translate(Math.cos(a) * r, R(4.6, 6) + (i ? 0 : .8), Math.sin(a) * r); crowns.push(g); }
   const crown = mergeGeometries(crowns.map(g => g.toNonIndexed ? g : g)); crown.computeVertexNormals();
   const leafT = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#4a6a32'; g.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { g.fillStyle = pick(['#2c4a20', '#4a6e32', '#5d7f3a', '#263f1c', '#6b8a40']); g.beginPath(); g.ellipse(rnd() * w, rnd() * h, R(2, 5), R(1, 3), R(0, 3), 0, 7); g.fill(); } });
-  const T = new THREE.InstancedMesh(trunk, std(0x5a4632, .95), trees.length), C = new THREE.InstancedMesh(crown, new THREE.MeshStandardMaterial({ map: leafT, roughness: .85 }), trees.length);
+  const T = new THREE.InstancedMesh(trunk, std(0x5a4632, .95), trees.length), C = new THREE.InstancedMesh(crown, PI.hoja(new THREE.MeshStandardMaterial({ map: leafT, roughness: .95 })), trees.length);
   const m = new THREE.Matrix4(), c = new THREE.Color();
   const zero = new THREE.Matrix4().makeScale(0, 0, 0), trunkM = T.material, crownM = C.material;
   trees.forEach(([x, z, s], i) => {
@@ -776,7 +782,7 @@ const CARLOD = { groups: [], x: 1e9, z: 1e9 };
 function buildCars() {
   // cada carro se puede revisar por la cajuela (patrullas, ambulancias y militares traen otras cosas)
   for (const c of cars) { const k = c.burnt ? 'wreck' : c.t === 'police' ? 'police' : c.t === 'amb' ? 'amb' : c.t === 'army' ? 'army' : 'trunk'; const [wx, wz] = toWorld(c.x, c.z, c.ry, -(V.vsize(c.t).L / 2 + .45), 0); SR.addSpot(k, wx, c.y || 0, wz, 1.4); }
-  const by = new Map(); for (const c of cars) { if (!by.has(c.t)) by.set(c.t, []); by.get(c.t).push(c); }
+  const by = new Map(); for (const c of cars) { if (MU.carro(c)) { if (c.burnt) groundDecal(c.x, c.z, V.vsize(c.t).L + 1, V.vsize(c.t).L + 1, 12, c.ry, .04); continue; } if (!by.has(c.t)) by.set(c.t, []); by.get(c.t).push(c); }
   const m = new THREE.Matrix4(), dm = new THREE.Matrix4(), col = new THREE.Color();
   for (const [t, list] of by) {
     const g = V.vehicleGeos(t), lo = V.vehicleGeos(t, true), n = list.length;
@@ -869,7 +875,7 @@ function buildProps() {
       case 'bodybag': P.add('bag', geo.bodybag, M.bodybag, at()); if (rnd() < .5) groundDecal(x + R(-.5, .5), z + R(-.5, .5), 1.4, 1.4, 14); break;
       case 'clothes': P.add('clothes', geo.clothes, M.clothes, at(0, 0, 0, 0, 0, 0, [R(.8, 1.6), 1, R(.8, 1.4)]), pick([0x3a4a6a, 0x8a2a2a, 0xd8d0c0, 0x2a2a2a, 0x6a5a3a])); break;
       case 'barrel': P.add('barrel', geo.barrel, M.barrel, at()); addBox(x - .3, x + .3, z - .3, z + .3, .9); if (v) addFire(x, z, .85, .55); break;
-      case 'rubble': for (let i = 0; i < 7; i++) P.add('rubble', geo.rubble, M.rubble, placeM(x, R(.1, .4), z, ry, R(-1.4, 1.4), 0, R(-1.4, 1.4), R(0, 6), R(0, 3), 0, [R(.4, 1.3), R(.3, .9), R(.4, 1.2)])); addBox(x - 1, x + 1, z - 1, z + 1, .7); break;
+      case 'rubble': MU.escombro(x, z, ry); for (let i = 0; i < 7; i++) P.add('rubble', geo.rubble, M.rubble, placeM(x, R(.1, .4), z, ry, R(-1.4, 1.4), 0, R(-1.4, 1.4), R(0, 6), R(0, 3), 0, [R(.4, 1.3), R(.3, .9), R(.4, 1.2)])); addBox(x - 1, x + 1, z - 1, z + 1, .7); break;
       case 'paper': for (let i = 0; i < 6; i++) P.add('nc:paper', geo.paper, M.paper, at(R(-1.5, 1.5), 0, R(-1.5, 1.5), R(0, 6))); break;
       case 'glass': for (let i = 0; i < 22; i++) { const a = R(0, 6.28), d = Math.pow(rnd(), .6) * 2.2; P.add('nc:glass', geo.glass, M.glass, at(Math.cos(a) * d, 0, Math.sin(a) * d, R(0, 6), 0, 0, [R(.5, 1.6), 1, R(.5, 1.6)])); } break;
       case 'can': for (let i = 0; i < 1 + (rnd() * 4 | 0); i++) P.add('nc:can', geo.can, M.can, at(R(-1.2, 1.2), 0, R(-1.2, 1.2), R(0, 6)), pick([0xc02020, 0xd0d0d0, 0x2050b0, 0x30a040, 0xd8a020])); break;
@@ -918,10 +924,10 @@ export const SZ = { groups: {}, fence: [], debris: [], tents: [], seats: [] };
 function buildSafeZone() {
   const { x, z } = SAFE; const r = 44;
   const root = new THREE.Group(); scene.add(root);
-  const grpOf = (P, name) => { const g = new THREE.Group(); const out = P.build(); for (const k in out) g.add(out[k]); root.add(g); if (name) SZ.groups[name] = g; return g; };
+  const grpOf = (P, name) => { const g = new THREE.Group(); const out = P.build(); for (const k in out) g.add(out[k]); root.add(g); MU.ata(P.re, g); if (name) SZ.groups[name] = g; return g; };
   const dynBoxes = (list) => ({ list, ids: [], on: false, set(on) { if (on === this.on) return; this.on = on; if (on) this.ids = this.list.map(b => addBoxDyn(...b)); else { this.ids.forEach(removeBox); this.ids = []; } } });
-  const conc = new THREE.MeshStandardMaterial({ map: concrete, roughness: .9 });
-  const plaza = new THREE.Mesh(new THREE.PlaneGeometry(2 * r + 4, 2 * r + 4).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: concrete.clone(), roughness: .9 })); plaza.material.map.repeat.set(16, 16); plaza.position.set(x, .02, z); plaza.receiveShadow = true; root.add(plaza);
+  const conc = PI.concreto(new THREE.MeshStandardMaterial({ map: concrete, roughness: .9 }));
+  const plaza = new THREE.Mesh(new THREE.PlaneGeometry(2 * r + 4, 2 * r + 4).rotateX(-Math.PI / 2), PI.banqueta(new THREE.MeshStandardMaterial({ map: concrete.clone(), roughness: .9 }))); plaza.material.map.repeat.set(16, 16); plaza.position.set(x, .02, z); plaza.receiveShadow = true; root.add(plaza);
   // ---- cerca: 4 lados que se levantan con leña
   const barrier = mergeGeometries([new THREE.BoxGeometry(3, .35, .7).translate(0, .175, 0), new THREE.BoxGeometry(3, .55, .38).translate(0, .62, 0), new THREE.BoxGeometry(3, .1, .2).translate(0, .95, 0)]);
   const fenceG = mergeGeometries([new THREE.BoxGeometry(.06, 2.2, .06).translate(-1.5, 2.1, 0), new THREE.BoxGeometry(3, .05, .05).translate(0, 3.15, 0), new THREE.BoxGeometry(3, .05, .05).translate(0, 1.05, 0)]);
@@ -954,9 +960,9 @@ function buildSafeZone() {
     for (let i = 0; i < 3; i++) gb.push(new THREE.SphereGeometry(.35, 8, 6).scale(1, .8, 1.1).translate(R(-1.2, 1.2), .25, R(-1.2, 1.2)));
     if (di % 2 === 0) gm.push(new THREE.BoxGeometry(.75, 1.6, .7).translate(0, .8, 0).rotateZ(1.25).rotateY(R(0, 3)).translate(R(-.4, .4), 0, R(-.4, .4)));
     else gm.push(new THREE.BoxGeometry(1.4, .06, .8).rotateZ(.5).translate(0, .45, 0), new THREE.CylinderGeometry(.03, .03, .8, 5).rotateZ(.5).translate(.5, .3, .3));
-    const g = new THREE.Group(); g.position.set(px, 0, pz); root.add(g);
+    const g = new THREE.Group(); g.position.set(px, 0, pz); root.add(g); if (MU.monton(g, di)) gc.length = gt.length = gm.length = 0;
     for (const [list, m] of [[gw, woodM], [gc, concM], [gt, tireM], [gb, bagM], [gm, metM]]) if (list.length) { const me = new THREE.Mesh(mergeGeometries(list.map(q => q.index ? q.toNonIndexed() : q)), m); me.castShadow = me.receiveShadow = true; g.add(me); }
-    const col = dynBoxes([[px - 1.3, px + 1.3, pz - 1.3, pz + 1.3, .9]]); col.set(true);
+    const col = dynBoxes([[px - 1.75, px + 1.75, pz - 1.75, pz + 1.75, .9]]); col.set(true);
     SZ.debris.push({ x: px, z: pz, grp: g, col, removed: false });
   });
   SZ.removeDebris = (i, instant) => { const d = SZ.debris[i]; if (d.removed) return; d.removed = true; d.col.set(false); if (instant) d.grp.visible = false; else d.t = 0; };
@@ -964,7 +970,7 @@ function buildSafeZone() {
   const P0 = new Parts();
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; P0.add('stone', new THREE.DodecahedronGeometry(.25, 0), std(0x7a7670, .9), placeM(x + Math.cos(a) * .9, .12, z + Math.sin(a) * .9, a, 0, 0, 0)); }
   P0.add('ash', new THREE.CircleGeometry(.75, 12).rotateX(-Math.PI / 2), std(0x1e1c1a, 1), placeM(x, .03, z, 0, 0, 0, 0));
-  grpOf(P0); addBox(x - .9, x + .9, z - .9, z + .9, .35);
+  grpOf(P0); addBox(x - .8, x + .8, z - .8, z + .8, .7);
   const P1 = new Parts();
   for (let i = 0; i < 4; i++) P1.add('log', new THREE.CylinderGeometry(.09, .1, 1.2, 6).rotateZ(Math.PI / 2), std(0x3a2a1a, .95), placeM(x, .15, z, i * .8, 0, 0, 0, 0, 0, .3));
   const fireG = grpOf(P1, 'fire'); const flick = fireSprites(x, z, fireG); fireG.visible = false; flick.base = 0; flick.light.intensity = 0;
@@ -981,17 +987,18 @@ function buildSafeZone() {
   SZ.setBenches = on => { benchG.visible = on; benchCol.set(on); };
   // ---- pila de leña junto a la fogata
   SZ.woodpile = { x: x + 5, z: z - 4 };
-  { const logG = new THREE.CylinderGeometry(.11, .12, 1.3, 7).rotateZ(Math.PI / 2); const im = new THREE.InstancedMesh(logG, std(0x6e4e30, .95), 24); const m4 = new THREE.Matrix4();
+  { const logG = new THREE.CylinderGeometry(.11, .12, 1.3, 7).rotateZ(Math.PI / 2); const im = new THREE.InstancedMesh(logG, PI.viste(std(0x8a7254, .95), { t: 'tabla', m: 1.5, k: .8, bump: .9, acostada: 1 }), 24); const m4 = new THREE.Matrix4();
     for (let i = 0; i < 24; i++) { const row = Math.floor(i / 6), col = i % 6 - row * .5; m4.makeRotationY(R(-.08, .08)).setPosition(SZ.woodpile.x, .12 + row * .21, SZ.woodpile.z - 1.1 + col * .23 + row * .11); im.setMatrixAt(i, m4); }
     // la esfera de recorte se calcula con los 24 troncos: si se calcula vacía, la pila desaparece según el ángulo de la cámara
     im.computeBoundingSphere(); im.computeBoundingBox(); im.count = 0; im.castShadow = im.receiveShadow = true; root.add(im);
-    SZ.setWood = n => { im.count = Math.min(24, Math.max(0, n * 2)); }; }
+    let caja = null, cv = 0; SZ.setWood = n => { const c = im.count = Math.min(24, Math.max(0, n * 2)), f = Math.ceil(c / 6), k = f * 10 + Math.min(6, c); if (k === cv) return; cv = k; if (caja !== null) removeBox(caja);
+      caja = c ? addBoxDyn(SZ.woodpile.x - .68, SZ.woodpile.x + .68, SZ.woodpile.z - 1.23, SZ.woodpile.z - .95 + (Math.min(6, c) - 1) * .23, Math.max(.6, .24 + (f - 1) * .21)) : null; }; }
   // ---- tiendas de campaña (una por sobreviviente adulto)
   const tentS = new THREE.Shape(); tentS.moveTo(-1.6, 0); tentS.lineTo(0, 2); tentS.lineTo(1.6, 0); tentS.closePath();
   const tent = new THREE.ExtrudeGeometry(tentS, { depth: 3.2, bevelEnabled: false }).translate(0, 0, -1.6);
   const tentC = [0x4a5a3a, 0x3a4a5a, 0x7a5a3a, 0x5a6a4a, 0x6a3a2a];
   [[-22, -20, .3], [-14, -26, -.2], [20, -22, -.4], [26, -12, .2], [-26, 14, 1.5], [22, 22, 2.8], [-18, 26, -1.2]].forEach(([tx, tz, r2], i) => {
-    const me = new THREE.Mesh(tent, std(tentC[i % 5], .95)); me.position.set(x + tx, 0, z + tz); me.rotation.y = r2; me.castShadow = me.receiveShadow = true; me.visible = false; root.add(me);
+    const me = MU.carpa(i) || new THREE.Mesh(tent, std(tentC[i % 5], .95)); me.position.set(x + tx, 0, z + tz); me.rotation.y = r2; me.castShadow = me.receiveShadow = true; me.visible = false; root.add(me);
     const col = dynBoxes([[x + tx - 1.7, x + tx + 1.7, z + tz - 1.7, z + tz + 1.7, 2]]);
     // la puerta queda en el frente (eje z local)
     const door = { x: x + tx + Math.sin(r2) * 2.6, z: z + tz + Math.cos(r2) * 2.6 };
@@ -1029,8 +1036,8 @@ export function updateSafeZone(dt) { for (const d of SZ.debris) if (d.removed &&
 function buildPark() {
   const { x, z } = PARK; const s = 92;
   const gt = new THREE.TextureLoader().load('./assets/grass.jpg'); gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.repeat.set(18, 18); gt.colorSpace = THREE.SRGBColorSpace;
-  const g = new THREE.Mesh(new THREE.PlaneGeometry(s, s).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: gt, color: 0xb8c49a, roughness: 1 })); g.position.set(x, .03, z); g.receiveShadow = true; scene.add(g);
-  const pathM = new THREE.MeshStandardMaterial({ map: concrete, color: 0xd8ccb0, roughness: 1 });
+  const g = new THREE.Mesh(new THREE.PlaneGeometry(s, s).rotateX(-Math.PI / 2), PI.parque(new THREE.MeshStandardMaterial({ map: gt, color: 0xb8c49a, roughness: 1 }))); g.position.set(x, .03, z); g.receiveShadow = true; scene.add(g);
+  const pathM = PI.azotea(new THREE.MeshStandardMaterial({ map: concrete, color: 0xd8ccb0, roughness: 1 }));
   for (const r of [0, Math.PI / 2]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(4, s).rotateX(-Math.PI / 2).rotateY(r), pathM); p.position.set(x, .05, z); p.receiveShadow = true; scene.add(p); }
   const P = new Parts();
   const bench = mergeGeometries([new THREE.BoxGeometry(1.9, .06, .45).translate(0, .45, 0), new THREE.BoxGeometry(1.9, .4, .05).translate(0, .72, -.22), new THREE.BoxGeometry(.06, .45, .45).translate(-.85, .22, 0), new THREE.BoxGeometry(.06, .45, .45).translate(.85, .22, 0)]);
@@ -1044,7 +1051,7 @@ function buildPark() {
 
 // ---------------------------------------------------------------- armado general
 export function buildWorld(sc) {
-  scene = sc; furnitureGeos(); buildRoads();
+  scene = sc; furnitureGeos(); MU.empieza(scene); MU.registra(G); buildRoads();
   fireLights = [0, 1, 2].map(() => { const L = new THREE.PointLight(0xff7a2a, 0, 22, 1.5); scene.add(L); return L; });
   let k = 0;
   const nearSafe = (px, pz, m = 50) => Math.abs(px - SAFE.x) < m && Math.abs(pz - SAFE.z) < m;
@@ -1193,7 +1200,7 @@ export function buildWorld(sc) {
   // grafiti en el muro de la zona segura
   wallDecal(SAFE.x - 14, 1.8, SAFE.z - SAFE.r - .5, Math.PI, 4, 2.4, 9); wallDecal(SAFE.x + 16, 1.6, SAFE.z - SAFE.r - .5, Math.PI, 3, 2, 8);
   buildTrees(); buildCars(); buildLamps(); buildProps(); buildClutter();
-  buildDetails(); buildAging();
+  buildDetails(); buildAging(); MU.decorado({ shops, offices, lamps, checkpoints, SAFE, PARK, GRID, HALF, ROAD, scene, blocks });
   // todas las calcomanías (sangre, grafiti, balazos) en una sola malla
   // botín de los edificios huecos: al final, para no mover el orden de los objetos de partidas guardadas
   for (const B of BLD) itemSpots.push(...B.loot);

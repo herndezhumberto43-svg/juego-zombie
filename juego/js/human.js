@@ -462,4 +462,4 @@ export function makeAnim(h, extra = {}) {
   return mix;
 }
 // libera la malla de una persona que ya no se usa
-export function disposeHuman(h) { if (!h) return; h.mesh.geometry.dispose(); h.mesh.material.dispose(); h.mesh.skeleton.dispose(); }
+export function disposeHuman(h) { if (!h) return; h.cu?.dispose(); h.mesh.geometry.dispose(); h.mesh.material.dispose(); h.mesh.skeleton.dispose(); }

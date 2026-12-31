@@ -7,6 +7,7 @@ const DAY = 1440, HOLD = 97, APPROACH = 50; // la música de la horda dura lo mi
 // fase: 'off' sin contacto, 'wait' cita acordada, 'hold' aguantando en la pista, 'landed', 'done' rescatado
 const st = { phase: 'off', at: 0, tries: 0, holdT: 0 };
 export const state = st;
+import * as CA from './campo.js';
 let scene, api, heli = null, rotor = null, tail = null, flare = null, puffs = [], spawnT = 0, noiseT = 0;
 export const LZ = { x: AIR.x - 120, z: AIR.z };
 
@@ -39,6 +40,7 @@ function radioMenu() {
 
 // ---- helicóptero hecho con código
 function buildHeli() {
+  const real = CA.vuelo(); if (real) { rotor = real.rotor; tail = real.tail; return real.g; }
   const g = new THREE.Group(), body = new THREE.MeshStandardMaterial({ color: 0x3f4a3a, roughness: .55, metalness: .3 }), dk = new THREE.MeshStandardMaterial({ color: 0x1c1f1d, roughness: .5, metalness: .4 }), gl = new THREE.MeshStandardMaterial({ color: 0x1a2530, roughness: .1, metalness: .5 });
   const add = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); me.castShadow = true; g.add(me); return me; };
   add(new THREE.CapsuleGeometry(1.25, 3.2, 6, 14).rotateZ(Math.PI / 2), body, 0, 1.9, 0); // cabina

@@ -6,6 +6,8 @@ import { SAFE, rampAt } from './world.js';
 import { walkHeight, WORLD, inWater } from './terrain.js';
 import { floorOff } from './floor.js';
 import * as A from './audio.js';
+import * as GE from './gente.js';
+import { viste } from './vecinos.js';
 
 let scene, SRC = {}, CLIPS = {};
 export const zombies = [];
@@ -128,7 +130,7 @@ export function makeHuman(def) {
   if (def.look) { // persona hecha con código
     const h = buildHuman({ ...def.look, lite: def.lite ?? true }); const g = new THREE.Group(); g.add(h.root); scene.add(g);
     const mx = makeAnim(h);
-    return { obj: g, model: h.root, mixer: mx, acts: mx.acts, bones: gameBones(h), human: h };
+    return viste({ obj: g, model: h.root, mixer: mx, acts: mx.acts, bones: gameBones(h), human: h }, def);
   }
   const kind = def.kind; const o = SU.clone(SRC[kind].scene);
   o.traverse(m => {
@@ -157,6 +159,14 @@ export function makeHuman(def) {
 
 export function spawnZombie(x, z, force, opt = {}) {
   const k = rnd(); const kind = opt.mil ? 'soldier' : force || (k < .55 ? 'rpm' : k < .8 ? 'soldier' : 'mich');
+  const re = GE.zombi(kind, !!opt.mil);
+  if (re) { // cuerpo realista: mismos datos que los de siempre
+    const g = new THREE.Group(), mil = !!opt.mil, runner = kind === 'mich' || (mil && rnd() < .2), mz = GE.mezclaZ(re.cu); g.add(re.cu.root); g.position.set(x, walkHeight(x, z), z); g.rotation.y = R(0, 6.28); scene.add(g);
+    const z0 = { obj: g, model: re.cu.root, cu: re.cu, kind, mixer: mz.mixer, walk: mz.walk, run: mz.run, runner, bones: re.huesos, off: { la: 0, ra: 0, lf: 0, hz: 0, hx: 0, sx: 0 },
+      hp: mil ? 180 : kind === 'soldier' ? 140 : runner ? 70 : 100, alive: true, dead: 0, mil, state: 'wander', wanderT: 0, heading: g.rotation.y, speed: 0, atkT: 0, atkPhase: -1, groanT: R(2, 9), stuck: 0,
+      walkSpeed: mil ? R(1.25, 1.5) : R(.9, 1.35), alertR: mil ? R(22, 28) : R(16, 22), lastSeen: 0, raid: opt.raid || null, horde: !!opt.raid, nav: null };
+    zombies.push(z0); return z0;
+  }
   const o = SU.clone(SRC[kind].scene);
   zombify(o, kind === 'mich' ? 1.2 : 1, kind === 'rpm' ? pick(zOutfits) : null);
   const g = new THREE.Group(); g.add(o); if (kind === 'soldier') o.rotation.y = Math.PI;
@@ -239,8 +249,7 @@ export function updateZombies(dt, player, t, onHitPlayer) {
     // ---- muerte: cae y después de un rato se hunde
     if (!z.alive) {
       z.dead += dt; const k = Math.min(1, z.dead / .55); const e = k * k;
-      z.obj.rotation.set(0, z.fallDir + Math.PI, 0); z.model.rotation.x = -e * Math.PI / 2 * .96;
-      if (z.dead < .6) z.mixer.update(dt);
+      if (z.cu) GE.muereZ(z, dt); else { z.obj.rotation.set(0, z.fallDir + Math.PI, 0); z.model.rotation.x = -e * Math.PI / 2 * .96; if (z.dead < .6) z.mixer.update(dt); }
       if (z.corpse) { if (d > 150) removeZombie(z); continue; }
       if (z.dead > 55) zp.y -= dt * .25;
       if (z.dead > 60 || d > 120) removeZombie(z);
@@ -317,7 +326,8 @@ export function updateZombies(dt, player, t, onHitPlayer) {
     if (want > .1 && moved < want * dt * .25 && !z.fenceAtk) { z.stuck += dt; if (z.stuck > .5) { z.heading = z.obj.rotation.y + R(1.2, 2.2) * (rnd() < .5 ? -1 : 1); if (z.state === 'chase') { z.detourDir = z.detourT > -1.5 ? -(z.detourDir || 1) : (rnd() < .5 ? -1 : 1); z.detourT = R(.7, 1.3); } z.stuck = 0; } } else z.stuck = 0;
     // ---- animación (cerca cada cuadro; lejos menos seguido para ahorrar, pero sin congelarse)
     z.animAcc = (z.animAcc || 0) + dt;
-    if (d < 75 || z.animAcc >= (d < 105 ? .07 : .14)) {
+    if (z.cu) { GE.animaZ(z, z.animAcc, want); z.animAcc = 0; }
+    else if (d < 75 || z.animAcc >= (d < 105 ? .07 : .14)) {
       const adt = z.animAcc; z.animAcc = 0;
       // los corredores arrancan a correr de golpe, sin aviso
       const runW = z.runner && z.speed > 2 ? 1 : 0;
@@ -338,7 +348,7 @@ export function updateZombies(dt, player, t, onHitPlayer) {
 // cadáver tirado (no se mueve ni desaparece mientras estés cerca)
 export function spawnCorpse(x, z) {
   const c = spawnZombie(x, z); c.alive = false; c.corpse = true; c.dead = 1; c.fallDir = R(0, 6.28);
-  c.obj.rotation.set(0, c.fallDir + Math.PI, 0); c.model.rotation.x = -Math.PI / 2 * .96; c.mixer.update(0);
+  if (c.cu) GE.muereZ(c, 0); else { c.obj.rotation.set(0, c.fallDir + Math.PI, 0); c.model.rotation.x = -Math.PI / 2 * .96; c.mixer.update(0); }
   return c;
 }
 export function clearZombies() { while (zombies.length) removeZombie(zombies[0]); }

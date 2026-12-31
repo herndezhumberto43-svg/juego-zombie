@@ -9,6 +9,11 @@ import * as V from './vehicles.js';
 import * as SR from './search.js';
 import * as F from './fauna.js';
 import * as MT from './metro.js';
+import * as MU from './mundo.js';
+import * as RE from './real.js';
+import * as PI from './piel.js';
+import * as CA from './campo.js';
+import * as AN from './animales.js';
 
 export const WORLD = 3000, CITY = 400, CH = 160;
 
@@ -292,7 +297,7 @@ function ns(g, w, h, n, cols, a, s = 3) { for (let i = 0; i < n; i++) { g.global
 // textura de detalle en gris (el color lo pone cada vértice): pasto, tierra y piedritas
 const detailTex = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#d4d4d4'; g.fillRect(0, 0, w, h); ns(g, w, h, 16000, ['#ffffff', '#b0b0b0', '#9a9a9a', '#e8e8e8'], .55, 3);
   for (let i = 0; i < 1400; i++) { const x = rr() * w, y = rr() * h, l = R(3, 9); g.strokeStyle = pick(['rgba(255,255,255,.35)', 'rgba(120,120,120,.35)', 'rgba(170,170,170,.4)']); g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + R(-2, 2), y - l); g.stroke(); } }, [1, 1]);
-const terrainMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: detailTex });
+const terrainMat = PI.terreno(new THREE.MeshLambertMaterial({ vertexColors: true, map: detailTex }));
 const farMat = new THREE.MeshLambertMaterial({ vertexColors: true });
 const farmK = (x, z) => sstep(700, 900, z) * sstep(-1500, -1300, x) * (1 - sstep(1000, 1150, x)) * (inCity(x, z, 110) ? 0 : 1);
 const clipU = { uC: { value: new THREE.Vector2(1e6, 1e6) }, uR: { value: 0 } };
@@ -307,13 +312,13 @@ clipShader(farMat);
 const barkTex = canvasTex(64, 128, (g, w, h) => { g.fillStyle = '#4a3a2c'; g.fillRect(0, 0, w, h); for (let i = 0; i < 30; i++) { g.strokeStyle = `rgba(${R(20, 40) | 0},${R(15, 30) | 0},10,${R(.4, .8)})`; g.lineWidth = R(1, 3); const x = R(0, w); g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + R(-6, 6), h * .3, x + R(-6, 6), h * .6, x + R(-4, 4), h); g.stroke(); } });
 const leafTex = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#4a6a34'; g.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { g.fillStyle = pick(['#3c5a2a', '#5a7e3a', '#6d8f42', '#34502a', '#7a9a48']); g.beginPath(); g.ellipse(rr() * w, rr() * h, R(1.5, 4), R(1, 2.5), R(0, 3), 0, 7); g.fill(); } });
 const barkMat = new THREE.MeshLambertMaterial({ map: barkTex });
-const leafMat = new THREE.MeshLambertMaterial({ map: leafTex });
+const leafMat = PI.hoja(new THREE.MeshLambertMaterial({ map: leafTex }));
 const farTreeMat = new THREE.MeshLambertMaterial({ color: 0x4a5e36 }); clipShader(farTreeMat);
 const rockMat = new THREE.MeshLambertMaterial({ map: canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#7d7a72'; g.fillRect(0, 0, w, h); ns(g, w, h, 2500, ['#5e5b55', '#9a968c', '#6e6a62', '#58604a'], .6, 4); }) });
 const asphaltT = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#3c3d3e'; g.fillRect(0, 0, w, h); ns(g, w, h, 9000, ['#2c2d2e', '#505152', '#45403a'], .7, 3); g.fillStyle = '#d8c34a'; g.fillRect(w / 2 - 3, 0, 2, h * .55); g.fillRect(w / 2 + 1, 0, 2, h * .55); g.fillStyle = '#dcdcd4'; g.fillRect(8, 0, 3, h); g.fillRect(w - 11, 0, 3, h); for (let i = 0; i < 6; i++) { g.strokeStyle = 'rgba(15,15,15,.5)'; g.lineWidth = 1; g.beginPath(); let x = R(0, w), y = R(0, h); g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += R(-14, 14); y += R(-14, 14); g.lineTo(x, y); } g.stroke(); } });
 const dirtT = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#8a7458'; g.fillRect(0, 0, w, h); ns(g, w, h, 12000, ['#6a5a44', '#a08a6a', '#7a6a50'], .8, 4); g.fillStyle = 'rgba(90,120,50,.55)'; g.fillRect(w * .44, 0, w * .12, h); });
-const roadMat = new THREE.MeshLambertMaterial({ map: asphaltT, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-const dirtMat = new THREE.MeshLambertMaterial({ map: dirtT, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+const roadMat = PI.calleCampo(new THREE.MeshStandardMaterial({ map: asphaltT, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+const dirtMat = PI.tierra(new THREE.MeshLambertMaterial({ map: dirtT, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
 // agua: turbia (verde-café, casi no deja ver el fondo) con oleaje fino que se mueve con la corriente
 const waterNorm = (() => { const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), im = g.createImageData(N, N), d = im.data;
   const W = []; let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
@@ -340,13 +345,14 @@ const M = {
   blood: new THREE.MeshBasicMaterial({ color: 0x4a0604, transparent: true, opacity: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
   crate: new THREE.MeshLambertMaterial({ color: 0x54583e }), bunk: new THREE.MeshLambertMaterial({ color: 0x5a5e54 }), sheet: new THREE.MeshLambertMaterial({ color: 0x6e7460 }),
 };
+for (const k of ['red', 'white', 'wood', 'fence']) PI.madera(M[k]); PI.concreto(M.conc); PI.cuarto(M.inner); M.floor.color.set(0x948e84); M.floor.roughness = .6; PI.pisoAdentro(M.floor); PI.teja(M.roof);
 // mancha de sangre en el piso (círculos irregulares)
 const bloodTex = canvasTex(128, 128, (g, w, h) => { g.clearRect(0, 0, w, h); for (let i = 0; i < 16; i++) { g.fillStyle = `rgba(${70 + Math.random() * 40 | 0},4,2,${.55 + Math.random() * .4})`; g.beginPath(); g.ellipse(64 + (Math.random() - .5) * 60, 64 + (Math.random() - .5) * 60, 4 + Math.random() * 22, 3 + Math.random() * 14, Math.random() * 3, 0, 7); g.fill(); } });
 M.blood.map = bloodTex; M.blood.color.set(0xffffff);
 const crop = (cols, tall) => canvasTex(128, 128, (g, w, h) => { g.clearRect(0, 0, w, h); for (let i = 0; i < (tall ? 18 : 60); i++) { const x = R(6, w - 6), hh = R(h * .5, h * .98), b = R(-14, 14); g.strokeStyle = pick(cols); g.lineWidth = tall ? R(3, 5) : R(1.5, 3); g.beginPath(); g.moveTo(x, h); g.quadraticCurveTo(x + b * .3, h - hh * .5, x + b, h - hh); g.stroke(); if (tall) { g.fillStyle = pick(cols); g.beginPath(); g.ellipse(x + b * .6, h - hh * .62, 6, 2.5, b / 20, 0, 7); g.fill(); } } });
 // pasto alto silvestre (manojos de hierba y espigas secas, se tiñe por instancia)
-const weedMat = new THREE.MeshLambertMaterial({ map: crop(['#d8e0b0', '#c8d098', '#e8e4c0', '#b8c088'], true), alphaTest: .45, side: THREE.DoubleSide });
-const cropMats = [new THREE.MeshLambertMaterial({ map: crop(['#7a8a3a', '#8a9a40', '#6a7a32', '#a09848'], true), alphaTest: .45, side: THREE.DoubleSide }), new THREE.MeshLambertMaterial({ map: crop(['#c8a850', '#b89840', '#d8bc68', '#a88a38'], false), alphaTest: .45, side: THREE.DoubleSide })];
+const weedMat = new THREE.MeshLambertMaterial({ map: crop(['#d8e0b0', '#c8d098', '#e8e4c0', '#b8c088'], true), alphaTest: .45, side: THREE.DoubleSide }); PI.pastoAlto(weedMat, [2.3, 1.75, 2.2]);
+const cropMats = [new THREE.MeshLambertMaterial({ map: crop(['#7a8a3a', '#8a9a40', '#6a7a32', '#a09848'], true), alphaTest: .45, side: THREE.DoubleSide }), new THREE.MeshLambertMaterial({ map: crop(['#c8a850', '#b89840', '#d8bc68', '#a88a38'], false), alphaTest: .45, side: THREE.DoubleSide })]; PI.pastoAlto(cropMats[1], [1.5, 1.35, 1.0]);
 
 // ---------------------------------------------------------------- geometrías
 function noisy(geo, amt, seed) { const r = mulberry(seed); const p = geo.attributes.position; const cache = new Map(); for (let i = 0; i < p.count; i++) { const k = p.getX(i).toFixed(3) + p.getY(i).toFixed(3) + p.getZ(i).toFixed(3); let n = cache.get(k); if (n === undefined) { n = (r() - .5) * amt; cache.set(k, n); } const x = p.getX(i), y = p.getY(i), z = p.getZ(i), l = Math.hypot(x, y, z) || 1; p.setXYZ(i, x + x / l * n, y + y / l * n * .6, z + z / l * n); } geo.computeVertexNormals(); return geo; }
@@ -362,6 +368,7 @@ const TG = {};
   TG.far = mergeGeometries([new THREE.ConeGeometry(4.5, 13, 5, 1).translate(0, 8.5, 0), new THREE.CylinderGeometry(.3, .4, 3, 4).translate(0, 1.5, 0)].map(g => g.index ? g.toNonIndexed() : g));
   TG.toolbox = mergeGeometries([new THREE.BoxGeometry(.52, .22, .24).translate(0, .11, 0), new THREE.BoxGeometry(.36, .03, .03).translate(0, .29, 0), new THREE.BoxGeometry(.03, .07, .03).translate(-.17, .25, 0), new THREE.BoxGeometry(.03, .07, .03).translate(.17, .25, 0)]);
   TG.dumpster = mergeGeometries([new THREE.BoxGeometry(1.9, 1.25, 1.1).translate(0, .72, 0), new THREE.BoxGeometry(2, .08, 1.2).translate(0, 1.38, 0)]);
+  TG.toolbox.name = 'caja-h'; TG.dumpster.name = 'contenedor';
   TG.weed = mergeGeometries([0, 1.05, 2.1].map(a => new THREE.PlaneGeometry(1.3, 1).translate(0, .5, 0).rotateY(a)));
   TG.crop = mergeGeometries([new THREE.PlaneGeometry(1, 1).translate(0, .5, 0), new THREE.PlaneGeometry(1, 1).translate(0, .5, 0).rotateY(Math.PI / 2)]);
   TG.post = new THREE.BoxGeometry(.14, 1.3, .14).translate(0, .65, 0); TG.rail = new THREE.BoxGeometry(1, .1, .06);
@@ -462,7 +469,7 @@ function groundColor(x, z, h, out) {
   const rock = sstep(70, 170, h); out.lerp(_c2.setRGB(.46, .44, .41), rock);
   if (h > 200) out.lerp(_c2.setRGB(.92, .93, .95), sstep(200, 228, h));
   const wet = 1 - sstep(-2.6, .6, h); out.lerp(_c2.setRGB(.4, .36, .28), wet);
-  if (inCity(x, z, 6)) out.setRGB(.42 + n, .48 + n, .3);
+  if (inCity(x, z, 6)) out.setRGB(.47 + n, .43 + n, .3);
   return out;
 }
 let fieldList = [];
@@ -517,6 +524,22 @@ const _zero = new THREE.Matrix4().makeScale(0, 0, 0);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _v = new THREE.Vector3();
 const mtx = (x, y, z, ry, sx, sy = sx, sz = sx, rx = 0, rz = 0) => new THREE.Matrix4().compose(_v.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _s.set(sx, sy, sz));
 
+// leña apilada: 18 troncos en tres hileras; se toma una sola vez
+const LENAS = new Set();
+function lena(ch, P, rs) {
+  const [x, z] = P(-5, -1.1), key = 'L:' + Math.round(x) + ',' + Math.round(z); if (TREES.chopped.has(key)) return; const y = heightAt(x, z), L = [];
+  for (let f = 0; f < 3; f++) for (let c = 0; c < 7 - f; c++) { const [lx, lz] = P(-5 + (MU.az(x + c, z, f) - .5) * .1, -1.97 + c * .29 + f * .145), r = .125 + MU.az(x, z + c, f) * .025; L.push(add(ch, new THREE.CylinderGeometry(r, r, 1 + MU.az(x + f, z + c) * .12, 9).rotateY(c * 1.7).rotateZ(Math.PI / 2), M.fence, lx, y + .13 + f * .245, lz, rs, true)); }
+  const g = Math.abs(Math.cos(rs)) > .5, w = g ? .56 : 1.05, d = g ? 1.05 : .56, b = addBoxDyn(x - w, x + w, z - d, z + d, y + .78, y - 1); ch.boxes.push(b);
+  const o = { x, z, w, d, n: 6, ch, toma(n) { if (!LENAS.has(o)) return false; o.n -= n; if (o.n > 0) { L.forEach((m, i) => { m.visible = i < Math.ceil(L.length * o.n / 6); }); return true; } LENAS.delete(o); for (const m of L) m.visible = false; const i = ch.boxes.indexOf(b); if (i >= 0) ch.boxes.splice(i, 1); removeBox(b); TREES.chopped.add(key); return true; } }; LENAS.add(o);
+}
+export function lenaCerca(p) { for (const o of LENAS) if (Math.hypot(Math.max(0, Math.abs(p.x - o.x) - o.w), Math.max(0, Math.abs(p.z - o.z) - o.d)) < 1.2) return o; return null; }
+// quita la hierba que quedó dentro de una construcción (se arman después que la hierba)
+function despeja(ch) {
+  const x0 = ch.cx * CH, z0 = ch.cz * CH, L = MU.huellasEn(x0 - 4, x0 + CH + 4, z0 - 4, z0 + CH + 4); if (!L.length) return;
+  for (const h of ch.hierba || []) { if (!h.im) { h.L = h.L.filter(m => { if (!MU.pisaMata(L, m.m, m.b)) return true; RE.quita(m.h); return false; }); continue; } let n = 0; h.L.forEach((q, i) => { if (q && MU.lejos(L, q[0], q[1]) < .55) { h.im.setMatrixAt(i, _zero); h.L[i] = null; n++; } }); if (n) h.im.instanceMatrix.needsUpdate = true; }
+}
+const LUG = { CH, heightAt, roadNear, fieldsNear, inCity, onPad, POIS };
+const instR = (f, geo, mat, list, cast, grp, ...o) => f(grp, list) ? null : inst(geo, mat, list, cast, grp, ...o);
 function buildChunk(cx, cz) {
   const x0 = cx * CH, z0 = cz * CH; const ch = { cx, cz, grp: new THREE.Group(), boxes: [], geos: [], animals: [], trees: [], rooms: [], spots: [] };
   rr = mulberry((cx * 73856093) ^ (cz * 19349663) ^ 12345);
@@ -566,9 +589,10 @@ function buildChunk(cx, cz) {
     weed.push([x, z]); const m4 = mtx(x, h - .05, z, R(0, 6), s * R(.8, 1.2), s * R(.55, 1.05), s * R(.8, 1.2)); weed[weed.length - 1].m = m4;
     wc.push(new THREE.Color().setRGB(.48 + dry * .36, .6 + dry * .18, .26 + dry * .1));
   }
-  inst(TG.weed, weedMat, weed.map(w => w.m), false, ch.grp, wc);
-  inst(TG.bush, leafMat, bush.map(([x, z, s = R(.6, 1.3)]) => mtx(x, heightAt(x, z) - .1, z, R(0, 6), s, s * R(.7, 1), s)), false, ch.grp, bush.map(() => new THREE.Color().setHSL(R(.2, .28), .4, R(.32, .42))));
-  inst(TG.rock, rockMat, rock, true, ch.grp);
+  ch.hierba = []; { const im = inst(TG.weed, weedMat, weed.map(w => w.m), false, ch.grp, wc); if (im) ch.hierba.push({ im, L: weed.slice() }); }
+  instR(CA.matas, TG.bush, leafMat, bush.map(([x, z, s = R(.6, 1.3)]) => mtx(x, heightAt(x, z) - .1, z, R(0, 6), s, s * R(.7, 1), s)), false, ch.grp, bush.map(() => new THREE.Color().setHSL(R(.2, .28), .4, R(.32, .42))));
+  if (ch.grp.userData.matas) ch.hierba.push({ L: ch.grp.userData.matas });
+  instR(CA.rocas, TG.rock, rockMat, rock, true, ch.grp); CA.bosque(ch, LUG, obox); CA.ruina(ch, LUG);
   cacti(ch, x0, z0);
   // carreteras
   for (const s of SEGS) {
@@ -615,12 +639,14 @@ function buildChunk(cx, cz) {
   const poiFrom = ch.grp.children.length;
   for (const pi of POIS) if (pi.x >= x0 && pi.x < x0 + CH && pi.z >= z0 && pi.z < z0 + CH) buildPOI(ch, pi);
   if (ch.needBatch) batch(ch, ch.batchFrom ?? poiFrom); // pueblo, hospital, caseta: todo el cuadro en pocas mallas
-  ch.job = MT.job(ch, x0, z0); // Nueva Aurora: se arma poco a poco en updateTerrain
+  { const j = MT.job(ch, x0, z0); ch.job = j && (function* () { yield* j; despejaCerca(ch); })(); } // Nueva Aurora: se arma poco a poco en updateTerrain
   // animales
-  spawnAnimalsFor(ch, x0, z0);
-  scene.add(ch.grp); return ch;
+  spawnAnimalsFor(ch, x0, z0); AN.extra(ch, { ...LUG, hooks, forestDensity }, beast);
+  despejaCerca(ch); scene.add(ch.grp); return ch;
 }
+function despejaCerca(ch) { despeja(ch); for (const c of chunks.values()) if (c !== ch && Math.abs(c.cx - ch.cx) < 2 && Math.abs(c.cz - ch.cz) < 2) despeja(c); }
 function disposeChunk(ch) {
+  for (const o of LENAS) if (o.ch === ch) LENAS.delete(o);
   ch.job = null;
   for (const r of ch.rooms) hooks.unroom?.(r);
   for (const o of ch.spots) SR.removeSpot(o);
@@ -632,7 +658,7 @@ function disposeChunk(ch) {
 }
 
 // ---------------------------------------------------------------- construcción de lugares
-function add(ch, geo, mat, x, y, z, ry = 0, cast = true) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = cast; m.receiveShadow = true; ch.grp.add(m); ch.geos.push(geo); return m; }
+function add(ch, geo, mat, x, y, z, ry = 0, cast = true) { if (CA.pieza(ch, geo, mat, M, x, y, z, ry)) { geo.dispose(); return CA.HUECO; } const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = cast; m.receiveShadow = true; ch.grp.add(m); ch.geos.push(geo); return m; }
 const rot = (x, z, ry, lx, lz) => { const c = Math.cos(ry), s = Math.sin(ry); return [x + lx * c + lz * s, z - lx * s + lz * c]; };
 // caja con colisión (rotación en múltiplos de 90°)
 function solid(ch, w, h, d, mat, x, z, ry = 0, y = null, collide = true) {
@@ -643,6 +669,7 @@ function solid(ch, w, h, d, mat, x, z, ry = 0, y = null, collide = true) {
 // edificio por el que se entra: paredes con colisión y huecos de puerta, piso, techo y luz de interior.
 // doors: [{ s: 'n'|'s'|'e'|'w', c: posición a lo largo del muro, w: ancho }]; glass: lados con ventanal
 function hollow(ch, cx, cz, w, d, h, y, mat, doors, opt = {}) {
+  MU.huella(cx, cz, 0, w / 2 + .3, d / 2 + .3);
   const T = .35, dh = Math.min(3, h - .6);
   const sides = { n: [cx, cz - d / 2, w, true], s: [cx, cz + d / 2, w, true], w: [cx - w / 2, cz, d, false], e: [cx + w / 2, cz, d, false] };
   for (const k of ['n', 's', 'w', 'e']) {
@@ -669,7 +696,7 @@ function hollow(ch, cx, cz, w, d, h, y, mat, doors, opt = {}) {
   ch.rooms.push(r); hooks.room?.(r); return r;
 }
 function bloodFloor(ch, x, z, y, s = 1) { const m = add(ch, new THREE.PlaneGeometry(1.8 * s, 1.8 * s).rotateX(-Math.PI / 2), M.blood, x, y + .07, z, rr() * 6, false); m.receiveShadow = false; m.castShadow = false; m.renderOrder = 1; }
-function crates(ch, x, z, y, n, mat = M.crate) { for (let i = 0; i < n; i++) { const ox = (i % 3) * 1.25, oz = Math.floor(i / 3) % 2 * 1.25, oy = Math.floor(i / 6) * 1.05; add(ch, new THREE.BoxGeometry(1.2, 1, 1.2), mat, x + ox, y + oy + .5, z + oz, 0); } const nx = Math.min(n, 3), nz = Math.min(2, Math.ceil(n / 3)); ch.boxes.push(addBoxDyn(x - .6, x + (nx - 1) * 1.25 + .6, z - .6, z + (nz - 1) * 1.25 + .6, y + (n > 6 ? 2.1 : 1.05), y - 1)); }
+function crates(ch, x, z, y, n, mat = M.crate) { for (let i = 0; i < n; i++) { const ox = (i % 3) * 1.25, oz = Math.floor(i / 3) % 2 * 1.25, oy = Math.floor(i / 6) * 1.05; if (!CA.caja(ch, x + ox, y + oy, z + oz, 1.2, 1, 1.2)) add(ch, new THREE.BoxGeometry(1.2, 1, 1.2), mat, x + ox, y + oy + .5, z + oz, 0); } const nx = Math.min(n, 3), nz = Math.min(2, Math.ceil(n / 3)); ch.boxes.push(addBoxDyn(x - .6, x + (nx - 1) * 1.25 + .6, z - .6, z + (nz - 1) * 1.25 + .6, y + (n > 6 ? 2.1 : 1.05), y - 1)); }
 function gable(w, d, h) { const s = new THREE.Shape(); s.moveTo(-w / 2 - .4, 0); s.lineTo(0, h); s.lineTo(w / 2 + .4, 0); s.lineTo(-w / 2 - .4, 0); const g = new THREE.ExtrudeGeometry(s, { depth: d + .8, bevelEnabled: false }); g.translate(0, 0, -d / 2 - .4); return g; }
 function item(kind, x, z, y = null) { hooks.item?.(kind, x, (y ?? heightAt(x, z)) + .02, z); }
 function loot(pi, list) { if (poiDone.has(pi)) return; poiDone.add(pi); for (const [k, x, z, y] of list) item(k, x, z, y); }
@@ -688,7 +715,7 @@ function car(ch, x, z, ry, burnt, o = {}) {
   const pitch = o.pitch ?? Math.atan((heightAt(x + fx * hl, z + fz * hl) - heightAt(x - fx * hl, z - fz * hl)) / (2 * hl));
   const roll = o.roll ?? -Math.atan((heightAt(x + sx * hw, z + sz2 * hw) - heightAt(x - sx * hw, z - sz2 * hw)) / (2 * hw));
   const door = !burnt && !o.flip && rr() < .3 ? (rr() < .5 ? 1 : -1) : 0;
-  const g = V.vehicleGroup(t, V.vcolor(t, rr), { burnt, broken: rr() < .35 || !!o.flip, door, doorAng: R(.6, 1.2) });
+  const g = V.vehicleGroup(t, V.vcolor(t, rr), { burnt, broken: rr() < .35 || !!o.flip, door, doorAng: R(.6, 1.2), flip: o.flip || 0, sem: MU.az(x, z) });
   V.vehicleMatrix(_cm, t, x, z, a, { y: h - .03, pitch, roll, flip: o.flip || 0, sink: burnt ? .18 : 0 }); _cm.decompose(_cp, _cq, _cs);
   g.position.copy(_cp); g.quaternion.copy(_cq); ch.grp.add(g);
   const b = V.vehicleBox(t, x, z, a, o.flip || 0); ch.boxes.push(addBoxDyn(b.x0, b.x1, b.z0, b.z1, h + b.h, h - 1));
@@ -775,8 +802,8 @@ function buildGas(ch, pi) {
     A(box(1.5, .25, 7.2), G2.grey, ix, .125, cz); for (const e of [-1, 1]) A(box(1.52, .26, .5), G2.yellow, ix, .13, cz + e * 3.45);
     for (const e of [-1, 1]) { A(new THREE.CylinderGeometry(.09, .09, 1, 8), G2.yellow, ix, .6, cz + e * 4.1); B(ix, cz + e * 4.1, .25, .25, 1); }
     for (const pz of [cz - 1.6, cz + 1.6]) {
-      A(box(.75, 1.9, .55), G2.white, ix, 1.2, pz); A(box(.77, .45, .57), G2.red, ix, 2.0, pz); A(box(.5, .3, .02), G2.screen, ix, 1.55, pz + .29, 0, false); A(box(.5, .3, .02), G2.screen, ix, 1.55, pz - .29, 0, false);
-      for (const sd2 of [-1, 1]) { A(box(.08, .18, .12), G2.black, ix + sd2 * .4, 1.2, pz); A(new THREE.TorusGeometry(.32, .025, 5, 10, Math.PI * 1.2), G2.hose, ix + sd2 * .42, .95, pz, Math.PI / 2, false); }
+      if (!CA.bomba(ch, ...P(ix, pz).flatMap((v, i) => i ? [y + .25, v] : [v]), ry, pz > cz)) { A(box(.75, 1.9, .55), G2.white, ix, 1.2, pz); A(box(.77, .45, .57), G2.red, ix, 2.0, pz); A(box(.5, .3, .02), G2.screen, ix, 1.55, pz + .29, 0, false); A(box(.5, .3, .02), G2.screen, ix, 1.55, pz - .29, 0, false);
+      for (const sd2 of [-1, 1]) { A(box(.08, .18, .12), G2.black, ix + sd2 * .4, 1.2, pz); A(new THREE.TorusGeometry(.32, .025, 5, 10, Math.PI * 1.2), G2.hose, ix + sd2 * .42, .95, pz, Math.PI / 2, false); } }
       const [px, pz2] = P(ix + 1.1, pz); spot(ch, 'pump', px, pz2, y, 1.3);
     }
     B(ix, cz, 1.5, 7.2, 2.2);
@@ -795,6 +822,7 @@ function buildGas(ch, pi) {
   B(sx + sw / 2 + 1.5, sz - 2.5, .9, .9, 1.1);
   { const [dx, dz] = P(sx + 4, sz - sd / 2 - 1.6); add(ch, TG.dumpster.clone(), M.olive, dx, y, dz, ry); B(sx + 4, sz - sd / 2 - 1.6, 2, 1.2, 1.4); spot(ch, 'dumpster', ...P(sx + 4, sz - sd / 2 - 2.6), y, 2); }
   { const [bx, bz] = P(sx - sw / 2 - 1.2, sz - 3); add(ch, new THREE.CylinderGeometry(.3, .3, .9, 12).translate(0, .45, 0), M.rust, bx, y, bz); spot(ch, 'barrel', bx, bz, y, 1.3); B(sx - sw / 2 - 1.2, sz - 3, .6, .6, .9); }
+  CA.anuncio(ch, LUG, pi.x, pi.z);
   // basura regada
   for (let i = 0; i < 10; i++) A(box(R(.15, .45), .04, R(.1, .35)), pick([G2.white, G2.red, M.dark, G2.yellow]), R(-16, 16), .03, R(-4, 16), R(0, 3), false);
   // un carro en la bomba y otro abandonado; a veces alguien no alcanzó a huir
@@ -882,11 +910,11 @@ function buildPOI(ch, pi) {
     { const [lx, lz] = P(-2.4, 4.4), [l2x, l2z] = P(2.6, 4.6), [l3x, l3z] = P(1.2, .6); loot(pi, [['can', lx, lz, y], [rr() < .5 ? 'ammo' : 'water', l2x, l2z, y], [rr() < .5 ? 'med' : 'can', l3x, l3z, y + .8]]); }
     { const [bx2, bz2] = P(3, 4.3); add(ch, TG.toolbox.clone(), M.redbox, bx2, y, bz2, k.rs + .3); spot(ch, 'toolbox', bx2, bz2, y, 1.3); }
     // leña apilada al costado y hacha en el tronco
-    { const [wx, wz] = P(-5.3, -1), wy = heightAt(wx, wz); for (let r2 = 0; r2 < 3; r2++) for (let c2 = 0; c2 < 5 - r2; c2++) { const [lx, lz] = P(-5.3, -2.4 + c2 * .55 + r2 * .27); add(ch, new THREE.CylinderGeometry(.14, .14, 1.1, 7).rotateX(Math.PI / 2).rotateY(Math.PI / 2), M.fence, lx, wy + .14 + r2 * .25, lz, k.rs + Math.PI / 2, false); } }
+    lena(ch, P, k.rs);
     { const [sx, sz] = P(-6.2, 4), sy = heightAt(sx, sz); add(ch, new THREE.CylinderGeometry(.35, .38, .5, 10), M.fence, sx, sy + .25, sz); add(ch, new THREE.BoxGeometry(.06, .8, .06), M.wood, sx + .1, sy + .75, sz, .4, false); }
     if (pi.name.includes('lago')) { const a = Math.atan2(LAKE.x - x, LAKE.z - z); for (let i = 0; i < 9; i++) add(ch, new THREE.BoxGeometry(2.4, .15, 2), M.wood, x + Math.sin(a) * (30 + i * 2), WATER_Y + .35, z + Math.cos(a) * (30 + i * 2), a); }
     { const [fx, fz] = P(-2, 9.5), fy = heightAt(fx, fz); hooks.fire?.(fx, fz, fy + .1, .5); for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28; add(ch, new THREE.DodecahedronGeometry(.22, 0), M.conc, fx + Math.cos(a) * .7, fy + .08, fz + Math.sin(a) * .7, a, false); }
-      for (const a of [.6, 2.4, 4.2]) { const lx = fx + Math.cos(a) * 1.9, lz = fz + Math.sin(a) * 1.9; add(ch, new THREE.CylinderGeometry(.22, .22, 1.4, 8).rotateZ(Math.PI / 2), M.fence, lx, heightAt(lx, lz) + .22, lz, -a, false); } }
+      for (const a of [.6, 2.4, 4.2]) { const lx = fx + Math.cos(a) * 1.9, lz = fz + Math.sin(a) * 1.9; add(ch, new THREE.CylinderGeometry(.22, .22, 1.4, 8).rotateZ(Math.PI / 2), M.fence, lx, heightAt(lx, lz) + .22, lz, -a, false); obox(ch, lx, lz, -a + Math.PI / 2, 1.4, .44, heightAt(lx, lz) + .5, heightAt(lx, lz) - 1); } }
     return;
   }
   if (pi.type === 'camp') { buildCamp(ch, pi, h0); return; }
@@ -924,10 +952,10 @@ function buildPOI(ch, pi) {
     for (const [tx, tz] of [[x + 41, z + 74], [x + 49, z + 74], [x + 45, z + 79]]) spot(ch, 'radio', tx, tz + (tz > z + 76 ? -1.2 : 1.2), y, 1.6);
     for (const [tx, tz] of [[x + 41, z + 74], [x + 49, z + 74], [x + 45, z + 79]]) { add(ch, new THREE.BoxGeometry(3, .1, 1.4), M.wood, tx, y + .85, tz); add(ch, new THREE.BoxGeometry(.6, .4, .4), M.dark, tx + .6, y + 1.1, tz); ch.boxes.push(addBoxDyn(tx - 1.5, tx + 1.5, tz - .7, tz + .7, y + .9, y - 1)); }
     bloodFloor(ch, x + 47, z + 77, y, 1.2);
-    for (const [a, b] of [[-W / 2 + 6, -D / 2 + 6], [W / 2 - 6, D / 2 - 6], [-W / 2 + 6, D / 2 - 6]]) { for (const [p2, q2] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) add(ch, new THREE.BoxGeometry(.3, 9, .3), M.metal, x + a + p2, y + 4.5, z + b + q2); add(ch, new THREE.BoxGeometry(4, 2.4, 4), M.olive2, x + a, y + 10, z + b); ch.boxes.push(addBoxDyn(x + a - 1.8, x + a + 1.8, z + b - 1.8, z + b + 1.8, y + 11, y - 1)); }
+    for (const [a, b] of [[-W / 2 + 6, -D / 2 + 6], [W / 2 - 6, D / 2 - 6], [-W / 2 + 6, D / 2 - 6]]) { if (CA.torre(ch, x + a, y, z + b, 0, 1.35)) { ch.boxes.push(addBoxDyn(x + a - 1.8, x + a + 1.8, z + b - 1.8, z + b + 1.8, y + 11, y - 1)); continue; } for (const [p2, q2] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) add(ch, new THREE.BoxGeometry(.3, 9, .3), M.metal, x + a + p2, y + 4.5, z + b + q2); add(ch, new THREE.BoxGeometry(4, 2.4, 4), M.olive2, x + a, y + 10, z + b); ch.boxes.push(addBoxDyn(x + a - 1.8, x + a + 1.8, z + b - 1.8, z + b + 1.8, y + 11, y - 1)); }
     for (let i = 0; i < 10; i++) { const sx = x - 40 + (i % 5) * 4.2, sz = z + 30 + Math.floor(i / 5) * 18; solid(ch, 4, 1.1, 1.2, M.sand, sx, sz, 0, y); }
-    for (let i = 0; i < 4; i++) { const tx = x - 10 + i * 9, tz = z + 70; const t = add(ch, new THREE.ConeGeometry(4, 3.4, 4).rotateY(Math.PI / 4), M.canvas, tx, y + 1.7, tz); t.scale.x = 1.4; ch.boxes.push(addBoxDyn(tx - 3.5, tx + 3.5, tz - 2.6, tz + 2.6, y + 2.5, y - 1)); }
-    for (let i = 0; i < 4; i++) { const tx = x + 20 + i * 12, tz = z - 20; const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.4, 7), M.olive2); b.position.y = 1.4; const cab = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.3, 2), M.olive); cab.position.set(0, 2.6, 2.4); const back = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.8, 4.6), M.canvas); back.position.set(0, 3, -1.1); g.add(b, cab, back); for (const [wx, wz] of [[-1.2, 2.4], [1.2, 2.4], [-1.2, -2.2], [1.2, -2.2]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, .4, 10).rotateZ(Math.PI / 2), M.dark); w.position.set(wx, .55, wz); g.add(w); } g.position.set(tx, y, tz); g.rotation.y = i === 3 ? .6 : 0; g.traverse(o => { if (o.isMesh) { o.castShadow = true; ch.geos.push(o.geometry); } }); ch.grp.add(g); ch.boxes.push(addBoxDyn(tx - 2.5, tx + 2.5, tz - 4, tz + 4, y + 3.8, y - 1)); }
+    for (let i = 0; i < 4; i++) { const tx = x - 10 + i * 9, tz = z + 70; if (CA.carpaG(ch, tx, y, tz, Math.PI / 2, 4.9, 7)) { ch.boxes.push(addBoxDyn(tx - 3.5, tx + 3.5, tz - 2.6, tz + 2.6, y + 2.5, y - 1)); continue; } const t = add(ch, new THREE.ConeGeometry(4, 3.4, 4).rotateY(Math.PI / 4), M.canvas, tx, y + 1.7, tz); t.scale.x = 1.4; ch.boxes.push(addBoxDyn(tx - 3.5, tx + 3.5, tz - 2.6, tz + 2.6, y + 2.5, y - 1)); }
+    for (let i = 0; i < 4; i++) { const tx = x + 20 + i * 12, tz = z - 20; if (CA.camion(ch, tx, y, tz, i === 3 ? .35 : 0)) { ch.boxes.push(addBoxDyn(tx - 1.6, tx + 1.6, tz - 3.8, tz + 3.8, y + 2.9, y - 1)); continue; } const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.4, 7), M.olive2); b.position.y = 1.4; const cab = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.3, 2), M.olive); cab.position.set(0, 2.6, 2.4); const back = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.8, 4.6), M.canvas); back.position.set(0, 3, -1.1); g.add(b, cab, back); for (const [wx, wz] of [[-1.2, 2.4], [1.2, 2.4], [-1.2, -2.2], [1.2, -2.2]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, .4, 10).rotateZ(Math.PI / 2), M.dark); w.position.set(wx, .55, wz); g.add(w); } g.position.set(tx, y, tz); g.rotation.y = i === 3 ? .6 : 0; g.traverse(o => { if (o.isMesh) { o.castShadow = true; ch.geos.push(o.geometry); } }); ch.grp.add(g); ch.boxes.push(addBoxDyn(tx - 2.5, tx + 2.5, tz - 4, tz + 4, y + 3.8, y - 1)); }
     const hp = add(ch, new THREE.CylinderGeometry(12, 12, .1, 32), M.conc, x - 80, y + .05, z + 60, 0, false); void hp;
     add(ch, new THREE.BoxGeometry(2, .02, 9), M.yellow, x - 83, y + .11, z + 60, 0, false); add(ch, new THREE.BoxGeometry(2, .02, 9), M.yellow, x - 77, y + .11, z + 60, 0, false); add(ch, new THREE.BoxGeometry(4, .02, 2), M.yellow, x - 80, y + .11, z + 60, 0, false);
     loot(pi, [['rifle', x + 104, z + 63.6, y + .05], ['shotgun', x + 106, z + 63.6, y + .05], ['ammo', x - 60, z - 70, y + .1], ['ammo', x - 2, z - 74.4, y + .55], ['ammo', x + 75, z + 40, y + 2.12], ['med', x - 62, z - 25.6, y + 1.75], ['ammo', x - 38, z + 31.5], ['med', x + 26, z - 15], ['water', x + 2, z - 30, y + .1], ['ammo', x + 94, z + 46], ['ammo', x + 41.6, z + 74, y + .92], ['med', x + 49, z + 74, y + .92], ['ammo', x + 4, z - 30, y + .1]]);
@@ -963,6 +991,7 @@ function buildPOI(ch, pi) {
       crates(ch, AIR.x - 236, AIR.z + 100, y, 6, M.wood); crates(ch, AIR.x - 207, AIR.z + 118, y, 4, M.wood);
       spot(ch, 'toolbox', AIR.x - 233, AIR.z + 103.5, y, 1.8); spot(ch, 'boxes', AIR.x - 206, AIR.z + 121, y, 1.8); spot(ch, 'barrel', AIR.x - 212, AIR.z + 100, y, 1.6); add(ch, new THREE.CylinderGeometry(.3, .3, .9, 12).translate(0, .45, 0), M.olive, AIR.x - 212, y, AIR.z + 99.4); bloodFloor(ch, AIR.x - 226, AIR.z + 106, y, 1.3);
     }
+    CA.hangar(ch, AIR.x - 268, y, AIR.z + 112, Math.PI); if (CA.helicoptero(ch, AIR.x - 268, y + .08, AIR.z + 84, .8)) obox(ch, AIR.x - 268, AIR.z + 84, .8, 9, 2.6, y + 3, y - 1);
     jet(ch, AIR.x + 210, AIR.z + 70, Math.PI / 2, false, y); jet(ch, AIR.x - 150, AIR.z - 6, 2.6, true, y);
     for (let i = 0; i < 3; i++) car(ch, AIR.x + R(-60, 120), AIR.z + R(90, 105), R(0, 6), rr() < .3);
     loot(pi, [['water', AIR.x + 10, AIR.z + 136, y + 1.18], ['can', AIR.x + 40, AIR.z + 136, y + 1.18], ['med', AIR.x - 236, AIR.z + 100, y + 1.05], ['can', AIR.x + 70, AIR.z + 136, y + 1.18], ['ammo', AIR.x + 60, AIR.z + 136, y + 1.18], ['water', AIR.x - 207, AIR.z + 118, y + 1.05]]);
@@ -1000,6 +1029,7 @@ function cottage(ch, o) {
   const ph = y - y0 + .6, [cx, cz] = P(0, 0);
   const A = (geo, mat, lx, ly, lz, rot2 = 0, cast = true) => { const [wx, wz] = P(lx, lz); return add(ch, geo, mat, wx, y + ly, wz, rs + rot2, cast); };
   const Bx = (lx, lz, bw, bd, top, bot) => { const [wx, wz] = P(lx, lz); const BW = swap ? bd : bw, BD = swap ? bw : bd; ch.boxes.push(addBoxDyn(wx - BW / 2, wx + BW / 2, wz - BD / 2, wz + BD / 2, top, bot)); };
+  MU.huella(cx, cz, 0, W / 2 + .3, D / 2 + .3); if (pd) { const [ux, uz] = P(0, d / 2 + pd / 2); MU.huella(ux, uz, 0, (swap ? pd : w) / 2 + .2, (swap ? w : pd) / 2 + .2); }
   // base de piedra/concreto (pisable)
   add(ch, new THREE.BoxGeometry(W + .5, ph, D + .5), M.conc, cx, y - ph / 2, cz); Bx(0, 0, w + .5, d + .5, y, y - Math.min(ph, 2.4));
   const side = ['s', 'e', 'n', 'w'][q4], dl = o.door || 0, dw = o.dw || 1.3; const [dx, dz] = P(dl, d / 2); const c = side === 's' || side === 'n' ? dx - cx : dz - cz;
@@ -1035,7 +1065,7 @@ function cottage(ch, o) {
   }
   // muebles: [tipo de búsqueda | null, x, z, [ancho, alto, fondo], material, giro]
   for (const [k, lx, lz, [fw, fh, fd], m, rr2 = 0] of o.furn || []) {
-    A(new THREE.BoxGeometry(fw, fh, fd), m, lx, fh / 2, lz, rr2); if (fh > .6) Bx(lx, lz, rr2 ? fd : fw, rr2 ? fw : fd, y + fh, y - .1);
+    { const [qx, qz] = P(lx, lz); if (!CA.mueble(ch, k, m, M, qx, y, qz, rs, lx, lz, fw, fh, fd, rr2, add)) A(new THREE.BoxGeometry(fw, fh, fd), m, lx, fh / 2, lz, rr2); } if (fh > .6) Bx(lx, lz, rr2 ? fd : fw, rr2 ? fw : fd, y + fh, y - .1);
     if (k) { const sx = lx * .72, sz = lz * .72; const [px, pz] = P(sx, sz); spot(ch, k, px, pz, y, 1.25); }
   }
   if (o.rug !== false) A(new THREE.BoxGeometry(Math.min(2.6, w * .4), .02, Math.min(1.8, d * .3)), C.rug, 0, .065, .2, 0, false);
@@ -1046,15 +1076,16 @@ function buildCamp(ch, pi, h0) {
   const { x, z } = pi, C = cottageMats();
   if (!C.tentO) { C.tentO = new THREE.MeshLambertMaterial({ color: 0xb8642a, side: THREE.DoubleSide }); C.tentB = new THREE.MeshLambertMaterial({ color: 0x2c4c7a, side: THREE.DoubleSide }); }
   hooks.fire?.(x, z, h0 + .05, .6);
-  for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; add(ch, new THREE.DodecahedronGeometry(.22, 0), M.conc, x + Math.cos(a) * .8, h0 + .08, z + Math.sin(a) * .8, a, false); }
-  for (let i = 0; i < 4; i++) { const a = i * 1.57 + .7, lx = x + Math.cos(a) * 2.3, lz = z + Math.sin(a) * 2.3, ly = heightAt(lx, lz); add(ch, new THREE.CylinderGeometry(.24, .24, 1.5, 8).rotateZ(Math.PI / 2), M.fence, lx, ly + .24, lz, -a + Math.PI / 2, false); }
-  { const [ax, az] = [x - .9, z], [bx, bz] = [x + .9, z]; for (const qx of [ax, bx]) add(ch, new THREE.BoxGeometry(.05, 1.1, .05), M.dark, qx, h0 + .55, az, 0, false); add(ch, new THREE.BoxGeometry(1.8, .04, .04), M.dark, x, h0 + 1.1, bz, 0, false); add(ch, new THREE.CylinderGeometry(.2, .16, .3, 10), CM.stove, x, h0 + .85, z, 0, false); } // olla colgada
+  const fg = CA.fogata(ch, x, h0, z); CA.casaRodante(ch, LUG, x, z, obox);
+  if (!fg) for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; add(ch, new THREE.DodecahedronGeometry(.22, 0), M.conc, x + Math.cos(a) * .8, h0 + .08, z + Math.sin(a) * .8, a, false); }
+  for (let i = 0; i < 4; i++) { const a = i * 1.57 + .7, lx = x + Math.cos(a) * 2.3, lz = z + Math.sin(a) * 2.3, ly = heightAt(lx, lz); add(ch, new THREE.CylinderGeometry(.24, .24, 1.5, 8).rotateZ(Math.PI / 2), M.fence, lx, ly + .24, lz, -a + Math.PI / 2, false); obox(ch, lx, lz, -a + Math.PI, 1.5, .48, ly + .5, ly - 1); }
+  if (!fg) { const [ax, az] = [x - .9, z], [bx, bz] = [x + .9, z]; for (const qx of [ax, bx]) add(ch, new THREE.BoxGeometry(.05, 1.1, .05), M.dark, qx, h0 + .55, az, 0, false); add(ch, new THREE.BoxGeometry(1.8, .04, .04), M.dark, x, h0 + 1.1, bz, 0, false); add(ch, new THREE.CylinderGeometry(.2, .16, .3, 10), CM.stove, x, h0 + .85, z, 0, false); } // olla colgada
   const mats = [M.canvas, C.tentO, C.tentB, M.canvas, C.tentO];
   for (let i = 0; i < 5; i++) {
     const a = i / 5 * 6.28 + R(-.25, .25), rad = R(7.5, 10), tx = x + Math.cos(a) * rad, tz = z + Math.sin(a) * rad, ty = heightAt(tx, tz), ry = Math.atan2(x - tx, z - tz);
     const big = i % 2 === 0, tw = big ? 1.8 : 1.3, td = big ? 2.4 : 1.9, th = big ? 1.7 : 1.3;
-    add(ch, gable(tw, td, th), mats[i], tx, ty, tz, ry); const fx = tx + Math.sin(ry) * (td / 2 + .41), fz = tz + Math.cos(ry) * (td / 2 + .41);
-    add(ch, new THREE.BoxGeometry(tw * .45, th * .7, .02), M.dark, fx, ty + th * .35, fz, ry, false);
+    const tr = CA.tienda(ch, tx, ty, tz, ry, big ? 1.12 : .88); if (!tr) add(ch, gable(tw, td, th), mats[i], tx, ty, tz, ry); const fx = tx + Math.sin(ry) * (td / 2 + .41), fz = tz + Math.cos(ry) * (td / 2 + .41);
+    if (!tr) add(ch, new THREE.BoxGeometry(tw * .45, th * .7, .02), M.dark, fx, ty + th * .35, fz, ry, false);
     for (const e of [-1, 1]) { const px = tx + Math.sin(ry) * e * (td / 2 + .7), pz = tz + Math.cos(ry) * e * (td / 2 + .7); add(ch, new THREE.BoxGeometry(.04, .3, .04), M.wood, px, heightAt(px, pz) + .12, pz, 0, false); }
     ch.boxes.push(addBoxDyn(tx - 1.2, tx + 1.2, tz - 1.2, tz + 1.2, ty + th * .8, ty - 1));
     const sx = tx + Math.sin(ry) * (td / 2 + 1.1), sz = tz + Math.cos(ry) * (td / 2 + 1.1); spot(ch, 'suitcase', sx, sz, null, 1.4);
@@ -1154,7 +1185,7 @@ function buildRanch(ch, pi) {
   { const [px, pz] = P(22, -24); fence(ch, px, pz, 10, 8, rs); herd(ch, 'pig', 2 + Math.floor(rr() * 2), px, pz, 3.2, { corral: true }); }
   // pozo y tinaco
   { const [wx, wz] = P(9, -2), wy = H(9, -2); add(ch, new THREE.CylinderGeometry(.9, .9, .9, 14, 1, true), M.conc, wx, wy + .45, wz); ch.boxes.push(addBoxDyn(wx - .9, wx + .9, wz - .9, wz + .9, wy + .9, wy - 1)); wells.push({ x: wx, z: wz, y: wy }); ch.wells = (ch.wells || []).concat(wells.at(-1)); }
-  { const [tx, tz] = P(-9, 2), ty = H(-9, 2); for (const [a, b] of [[-.8, -.8], [.8, -.8], [-.8, .8], [.8, .8]]) add(ch, new THREE.BoxGeometry(.15, 4, .15), M.metal, tx + a, ty + 2, tz + b); add(ch, new THREE.CylinderGeometry(1.1, 1.1, 1.6, 14), M.dark, tx, ty + 4.8, tz); }
+  { const [tx, tz] = P(-9, 2), ty = H(-9, 2); if (!CA.tinaco(ch, tx, ty, tz)) { for (const [a, b] of [[-.8, -.8], [.8, -.8], [-.8, .8], [.8, .8]]) add(ch, new THREE.BoxGeometry(.15, 4, .15), M.metal, tx + a, ty + 2, tz + b); add(ch, new THREE.CylinderGeometry(1.1, 1.1, 1.6, 14), M.dark, tx, ty + 4.8, tz); } }
   // camioneta, caja de herramientas, tambo
   { const [vx, vz] = P(12, 21); hooks.vehicle?.(`ranch:${pi.x | 0},${pi.z | 0}`, 'pickup', vx, vz, rs + Math.PI / 2 + R(-.3, .3), { fuel: .2 + rr() * .45 }); }
   { const [tx, tz] = P(14, 6), ty = H(14, 6); add(ch, TG.toolbox.clone(), M.redbox, tx, ty, tz, rs + .4); spot(ch, 'toolbox', tx, tz, ty, 1.3); }
@@ -1197,6 +1228,7 @@ function prepModel(name, gl, height) {
   return { gl, scale: height / sz.y };
 }
 function spawnAnimal(ch, name, x, z, opt = {}) {
+  if (AN.AN.listo) { R(0, 6); R(0, 4); if (name === 'Horse') R(0, 1); R(0, 2); return beast(ch, name === 'Horse' ? 'horse' : 'fox', x, z, { home: opt.home || [x, z, 60], corral: opt.corral }); }
   const md = models[name]; if (!md) return null;
   const o = SU.clone(md.gl.scene); o.scale.setScalar(md.scale);
   o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; } });
@@ -1410,7 +1442,7 @@ function furnish(ch, P, rs, y, list) {
       add(ch, new THREE.BoxGeometry(len, .12, dep), M.dark, wx, y + .06, wz, ry, false); add(ch, new THREE.BoxGeometry(len, fh, .05), m, wx, y + fh / 2, wz, ry, false);
       for (const e of [-1, 1]) { const [ex, ez] = rot(wx, wz, ry, e * len / 2, 0); add(ch, new THREE.BoxGeometry(.05, fh, dep), m, ex, y + fh / 2, ez, ry, false); }
       const nb = Math.max(2, Math.round(fh / .45)); for (let i = 0; i < nb; i++) { const hy = .12 + i * (fh - .3) / nb; if (i) add(ch, new THREE.BoxGeometry(len, .03, dep), m, wx, y + hy, wz, ry, false); if (dep >= .8) { for (const sd of [-1, 1]) fillShelf(pb, Pm, wx, wz, ry, len, y + hy + .02, dep, sd, prng); } else fillShelf(pb, Pm, wx, wz, ry, len, y + hy + .02, dep * 2, 0, prng); }
-    } else add(ch, new THREE.BoxGeometry(fw, fh, fd), m, wx, y + fh / 2, wz, rs + rr2);
+    } else if (!CA.mueble(ch, k, m, M, wx, y, wz, rs, lx, lz, fw, fh, fd, rr2, add)) add(ch, new THREE.BoxGeometry(fw, fh, fd), m, wx, y + fh / 2, wz, rs + rr2);
     if (fh > .6) { const sw = swap !== !!rr2, W = sw ? fd : fw, D = sw ? fw : fd; ch.boxes.push(addBoxDyn(wx - W / 2, wx + W / 2, wz - D / 2, wz + D / 2, y + fh, y - .1)); }
     if (k) { const [sx, sz] = P(lx * .8, lz * .8); spot(ch, k, sx, sz, y, 1.3); }
   }
@@ -1592,9 +1624,9 @@ function buildHospital(ch, pi) {
   // estacionamiento: ambulancias, carpas de triage, bolsas para cuerpos y costales
   { const px = x + w / 2 + 22, pz = z; add(ch, new THREE.BoxGeometry(34, .1, 40), roadMat, px, heightAt(px, pz) + .03, pz, 0, false);
     for (let i = 0; i < 4; i++) { const cz2 = pz - 14 + i * 9; car(ch, px + 8 + R(-1, 1), cz2, Math.PI / 2 + (rr() < .5 ? 0 : Math.PI) + R(-.08, .08), rr() < .15, { t: i === 0 ? 'amb' : i === 3 ? 'police' : undefined, y: heightAt(px + 8, cz2) }); }
-    for (let i = 0; i < 2; i++) { const tx = px - 8, tz = pz - 9 + i * 18, ty = heightAt(tx, tz); add(ch, gable(5, 7, 2.6), T2.tent, tx, ty, tz, Math.PI / 2); for (let j = 0; j < 3; j++) { add(ch, new THREE.BoxGeometry(2, .4, .7), M.olive, tx - 2 + j * 2, ty + .2, tz + R(-1.5, 1.5), Math.PI / 2 + R(-.1, .1), false); } spot(ch, i ? 'crate' : 'amb', tx + 3, tz, ty, 1.6); add(ch, new THREE.BoxGeometry(1, .8, .7), M.olive, tx + 3.2, ty + .4, tz + .5); hooks.spawn?.(tx, tz + 3, false); }
+    for (let i = 0; i < 2; i++) { const tx = px - 8, tz = pz - 9 + i * 18, ty = heightAt(tx, tz); if (!CA.carpaG(ch, tx, ty, tz, Math.PI / 2, 5.2, 7.4)) add(ch, gable(5, 7, 2.6), T2.tent, tx, ty, tz, Math.PI / 2); for (let j = 0; j < 3; j++) { add(ch, new THREE.BoxGeometry(2, .4, .7), M.olive, tx - 2 + j * 2, ty + .2, tz + R(-1.5, 1.5), Math.PI / 2 + R(-.1, .1), false); } spot(ch, i ? 'crate' : 'amb', tx + 3, tz, ty, 1.6); add(ch, new THREE.BoxGeometry(1, .8, .7), M.olive, tx + 3.2, ty + .4, tz + .5); hooks.spawn?.(tx, tz + 3, false); }
     for (let i = 0; i < 6; i++) { const bx = px - 3 + (i % 3) * 1.1, bz = pz + 14 + Math.floor(i / 3) * 2.4; add(ch, new THREE.CapsuleGeometry(.28, 1.4, 3, 8).rotateZ(Math.PI / 2).rotateY(Math.PI / 2), M.bag, bx, heightAt(bx, bz) + .25, bz, R(-.1, .1), false); if (i % 2) spot(ch, 'body', bx, bz, null, 1.1); }
-    for (let i = 0; i < 9; i++) { const sx = px - 15, sz = pz - 8 + i * 1.1; add(ch, new THREE.BoxGeometry(.6, .45, 1), M.sand, sx, heightAt(sx, sz) + .22 + (i % 2) * .4, sz, 0); } ch.boxes.push(addBoxDyn(px - 15.4, px - 14.6, pz - 8.6, pz + 1.6, heightAt(px - 15, pz) + .9, heightAt(px - 15, pz) - 1));
+    if (!CA.costales(ch, px - 15, pz - 8.5, px - 15, pz + 1.4, .9, heightAt)) for (let i = 0; i < 9; i++) { const sx = px - 15, sz = pz - 8 + i * 1.1; add(ch, new THREE.BoxGeometry(.6, .45, 1), M.sand, sx, heightAt(sx, sz) + .22 + (i % 2) * .4, sz, 0); } ch.boxes.push(addBoxDyn(px - 15.4, px - 14.6, pz - 8.6, pz + 1.6, heightAt(px - 15, pz) + .9, heightAt(px - 15, pz) - 1));
     for (let i = 0; i < 3; i++) hooks.corpse?.(px + R(-12, 12), pz + R(-15, 15)); }
   for (const [a, b] of [[-15, -6], [-7, 6], [1, -6], [9, 6], [-19, 0], [-3, 0], [14, 3], [16, -5]]) hooks.spawn?.(x + a, z + b, false);
   loot(pi, [['med', x - 13, z - 6, y], ['med', x + 3, z + 6, y], ['med', xl + 6, z + 3, y], ['water', xl + 8, z - 4, y], [rr() < .5 ? 'ammo' : 'med', x - 18, z + 7, y]]);
@@ -1627,9 +1659,9 @@ function buildTrailer(ch, pi) {
   // la caja descansa en lo más alto del piso bajo ella (asfalto o tierra), sin hundirse en la loma de la carretera
   const gAt = (qx, qz) => { const r2 = roadNear(qx, qz); return r2.s && r2.d < r2.s.r.w / 2 + .5 ? roadLevel(r2.x, r2.z) : -1e9; }; // solo el asfalto: sin flotar sobre el talud
   let y = roadLevel(rn.x, rn.z); for (let k = -6.5; k <= 6.5; k += 3.25) for (const w of [-1.4, 1.4]) y = Math.max(y, gAt(tx + tdx * k + Math.cos(tr) * w, tz + tdz * k - Math.sin(tr) * w));
-  add(ch, new THREE.BoxGeometry(2.9, 2.6, 13), T2.trailer, tx, y + 1.3, tz, tr); obox(ch, tx, tz, tr, 13, 2.9, y + 2.6, y - 1); // de lado: lo alto queda atravesado
-  add(ch, new THREE.BoxGeometry(.25, 1.8, 12), M.dark, tx + Math.cos(tr) * 1.55, y + 1.3, tz - Math.sin(tr) * 1.55, tr, false); // el chasís queda viendo al costado
-  for (const e of [-4.6, -3.4]) for (const v of [-.8, .8]) add(ch, new THREE.CylinderGeometry(.5, .5, .35, 14).rotateZ(Math.PI / 2), M.dark, tx + tdx * e + Math.cos(tr) * 1.85, y + 1.3 + v, tz + tdz * e - Math.sin(tr) * 1.85, tr, false);
+  const tv = CA.remolque(ch, tx, y, tz, tr); if (!tv) add(ch, new THREE.BoxGeometry(2.9, 2.6, 13), T2.trailer, tx, y + 1.3, tz, tr); obox(ch, tx, tz, tr, 13, 2.9, y + 2.6, y - 1); // de lado: lo alto queda atravesado
+  if (!tv) add(ch, new THREE.BoxGeometry(.25, 1.8, 12), M.dark, tx + Math.cos(tr) * 1.55, y + 1.3, tz - Math.sin(tr) * 1.55, tr, false); // el chasís queda viendo al costado
+  if (!tv) for (const e of [-4.6, -3.4]) for (const v of [-.8, .8]) add(ch, new THREE.CylinderGeometry(.5, .5, .35, 14).rotateZ(Math.PI / 2), M.dark, tx + tdx * e + Math.cos(tr) * 1.85, y + 1.3 + v, tz + tdz * e - Math.sin(tr) * 1.85, tr, false);
   // puertas traseras abiertas y la carga regada
   const bx = tx - tdx * 6.6, bz = tz - tdz * 6.6; add(ch, new THREE.BoxGeometry(.06, 2.4, 1.3), T2.trailer, bx - Math.cos(tr) * .6, y + 1.3, bz + Math.sin(tr) * .6 - .5, tr + 1.1, false);
   for (let i = 0; i < 12; i++) { const [cx2, cz2] = [bx - tdx * R(1, 9) + R(-4, 4), bz - tdz * R(1, 9) + R(-4, 4)]; const gy = heightAt(cx2, cz2); const rn2 = roadNear(cx2, cz2); const yy = rn2.s && rn2.d < rn2.s.r.w / 2 + .5 ? Math.max(gy, roadLevel(rn2.x, rn2.z)) : gy; add(ch, new THREE.BoxGeometry(R(.6, 1.1), R(.5, .9), R(.6, 1.1)), pick([M.wood, M.sign, M.wood]), cx2, yy + .3, cz2, R(0, 6)); if (i < 4) spot(ch, 'boxes', cx2, cz2, yy, 1.3); }
@@ -1820,11 +1852,11 @@ function buildReten(ch, pi) {
   const T2 = townMats(), rn = roadNear(pi.x, pi.z), s = rn.s, dx = (s.bx - s.ax) / s.len, dz = (s.bz - s.az) / s.len, ry = Math.atan2(dx, dz), nx = dz, nz = -dx;
   const L = (a, c) => [rn.x + dx * a + nx * c, rn.z + dz * a + nz * c], y = roadLevel(rn.x, rn.z);
   for (const [a, c0, c1] of [[0, -4.8, -.6], [7, .6, 4.8], [-14, -4.8, -2]]) for (let c = c0; c <= c1; c += 1.4) { const [bx, bz] = L(a, c); add(ch, new THREE.BoxGeometry(1.3, .85, .6), M.conc, bx, y + .42, bz, ry + Math.PI / 2); obox(ch, bx, bz, ry + Math.PI / 2, 1.3, .6, y + .85, y - 1); }
-  for (const side of [-1, 1]) for (let a = -10; a <= 12; a += 1.05) for (let lv = 0; lv < 3; lv++) { const [bx, bz] = L(a, side * 8); add(ch, new THREE.BoxGeometry(1, .34, .55), M.sand, bx, heightAt(bx, bz) + .17 + lv * .32, bz, ry + (lv % 2) * .05); }
+  for (const side of [-1, 1]) if (!CA.costales(ch, ...L(-10.5, side * 8), ...L(12.5, side * 8), 1.1, heightAt)) for (let a = -10; a <= 12; a += 1.05) for (let lv = 0; lv < 3; lv++) { const [bx, bz] = L(a, side * 8); add(ch, new THREE.BoxGeometry(1, .34, .55), M.sand, bx, heightAt(bx, bz) + .17 + lv * .32, bz, ry + (lv % 2) * .05); }
   for (const side of [-1, 1]) { const [bx, bz] = L(1, side * 8); obox(ch, bx, bz, ry, 23, .6, heightAt(bx, bz) + 1, heightAt(bx, bz) - 1); }
   { const [sx, sz] = L(-20, 4); for (const e of [-1, 1]) add(ch, new THREE.BoxGeometry(.12, 2.4, .12), M.metal, sx + nx * e * 1.4, heightAt(sx, sz) + 1.2, sz + nz * e * 1.4); add(ch, new THREE.BoxGeometry(3.4, 1.1, .08), signMat('ALTO · RETÉN MILITAR', '#c0201a', '#ffffff', 512, 96, 'bold 44px sans-serif'), sx, heightAt(sx, sz) + 2.2, sz, ry + Math.PI, false); }
-  { const [tx, tz] = L(3, 14), ty = heightAt(tx, tz); add(ch, gable(5, 8, 2.8), M.olive2, tx, ty, tz, ry); for (let j = 0; j < 3; j++) add(ch, new THREE.BoxGeometry(.8, .4, 2), M.olive, ...rot(tx, tz, ry, -1.6 + j * 1.6, 0), ty + .2, ry, false); spot(ch, 'crate', ...L(6.5, 14), ty, 1.6); crates(ch, ...L(6, 16), ty, 3); spot(ch, 'radio', ...L(0, 14), ty, 1.4); add(ch, new THREE.BoxGeometry(1, .8, .6), M.dark, ...L(0, 14.6), ty + .4, ry); }
-  { const [wx, wz] = L(-6, -13), wy = heightAt(wx, wz); for (const [a, b] of [[-1.3, -1.3], [1.3, -1.3], [-1.3, 1.3], [1.3, 1.3]]) add(ch, new THREE.BoxGeometry(.2, 4, .2), M.wood, wx + a, wy + 2, wz + b); add(ch, new THREE.BoxGeometry(3.2, .2, 3.2), M.wood, wx, wy + 4, wz); add(ch, new THREE.BoxGeometry(3.4, .2, 3.4), M.olive2, wx, wy + 6.2, wz); for (const [a, b, r2] of [[0, -1.5, 0], [0, 1.5, 0], [-1.5, 0, Math.PI / 2], [1.5, 0, Math.PI / 2]]) add(ch, new THREE.BoxGeometry(3, .9, .4), M.sand, wx + a, wy + 4.55, wz + b, r2); ch.boxes.push(addBoxDyn(wx - 1.5, wx + 1.5, wz - 1.5, wz + 1.5, wy + 4.1, wy + 3.8)); }
+  { const [tx, tz] = L(3, 14), ty = heightAt(tx, tz); if (!CA.carpaG(ch, tx, ty, tz, ry, 5.4, 8.4)) add(ch, gable(5, 8, 2.8), M.olive2, tx, ty, tz, ry); for (let j = 0; j < 3; j++) add(ch, new THREE.BoxGeometry(.8, .4, 2), M.olive, ...rot(tx, tz, ry, -1.6 + j * 1.6, 0), ty + .2, ry, false); spot(ch, 'crate', ...L(6.5, 14), ty, 1.6); crates(ch, ...L(6, 16), ty, 3); spot(ch, 'radio', ...L(0, 14), ty, 1.4); add(ch, new THREE.BoxGeometry(1, .8, .6), M.dark, ...L(0, 14.6), ty + .4, ry); }
+  { const [wx, wz] = L(-6, -13), wy = heightAt(wx, wz); if (CA.torre(ch, wx, wy, wz, ry)) ch.boxes.push(addBoxDyn(wx - 1.2, wx + 1.2, wz - 1.2, wz + 1.2, wy + 8, wy - 1)); else { for (const [a, b] of [[-1.3, -1.3], [1.3, -1.3], [-1.3, 1.3], [1.3, 1.3]]) add(ch, new THREE.BoxGeometry(.2, 4, .2), M.wood, wx + a, wy + 2, wz + b); add(ch, new THREE.BoxGeometry(3.2, .2, 3.2), M.wood, wx, wy + 4, wz); add(ch, new THREE.BoxGeometry(3.4, .2, 3.4), M.olive2, wx, wy + 6.2, wz); for (const [a, b, r2] of [[0, -1.5, 0], [0, 1.5, 0], [-1.5, 0, Math.PI / 2], [1.5, 0, Math.PI / 2]]) add(ch, new THREE.BoxGeometry(3, .9, .4), M.sand, wx + a, wy + 4.55, wz + b, r2); ch.boxes.push(addBoxDyn(wx - 1.5, wx + 1.5, wz - 1.5, wz + 1.5, wy + 4.1, wy + 3.8)); } }
   { const [cx2, cz2] = L(-4, 11); car(ch, cx2, cz2, ry + .3, false, { t: 'army', y: heightAt(cx2, cz2) }); }
   for (let i = 0; i < 3; i++) { const [bx, bz] = L(R(-8, 10), R(-5, 5)); add(ch, new THREE.CapsuleGeometry(.25, 1.2, 3, 8).rotateZ(Math.PI / 2), M.olive, bx, y + .25, bz, R(0, 6), false); spot(ch, 'soldier', bx, bz, y, 1.3); bloodFloor(ch, bx + R(-.6, .6), bz + R(-.6, .6), y, R(1, 1.6)); }
   for (let i = 0; i < 4; i++) hooks.spawn?.(...L(R(-12, 14), R(-6, 6)), true);
@@ -1838,7 +1870,7 @@ function buildHeli(ch, pi) {
   part(g, new THREE.CylinderGeometry(.32, .18, 6.2, 8).rotateX(Math.PI / 2), ol, 0, 1.7, -5.2, .12); part(g, new THREE.BoxGeometry(.14, 1.7, 1.1), ol, 0, 2.4, -8.1); part(g, new THREE.BoxGeometry(.05, 1.6, .18), M.dark, .2, 2.4, -8.2);
   for (const e of [-1, 1]) { part(g, new THREE.CylinderGeometry(.07, .07, 4.6, 6).rotateX(Math.PI / 2), M.dark, e * 1.1, .12, 0); for (const k of [-1.2, 1.2]) part(g, new THREE.BoxGeometry(.06, .7, .06), M.dark, e * 1, .45, k, 0, 0, e * .3); }
   part(g, new THREE.CylinderGeometry(.18, .18, .6, 8), M.dark, 0, 2.6, .2); for (const [a, b] of [[0, 0], [1.4, .3], [2.6, -.4]]) part(g, new THREE.BoxGeometry(.32, .05, 5.4), M.dark, Math.sin(a) * 2.6, 2.85, .2 + Math.cos(a) * 2.6, b, a, 0);
-  bake(ch, g, x, y + .55, z, .12, .7, .75); obox(ch, x, z, .7, 10, 3.2, y + 3, y - 1);
+  if (CA.helicoptero(ch, x, y, z, .7, true)) g.traverse(o => o.geometry?.dispose()); else bake(ch, g, x, y + .55, z, .12, .7, .75); obox(ch, x, z, .7, 10, 3.2, y + 3, y - 1);
   for (let i = 0; i < 2; i++) { const bx = x + R(-9, 9), bz = z + R(-9, 9); add(ch, new THREE.BoxGeometry(.32, .05, 5.4), M.dark, bx, heightAt(bx, bz) + .05, bz, R(0, 6), false); }
   { const sc = add(ch, new THREE.CircleGeometry(7, 14).rotateX(-Math.PI / 2), M.burnt, x, y + .06, z, 0, false); sc.renderOrder = 1; }
   hooks.fire?.(x - 1, z + 1, y + 1.2, 1.3);
