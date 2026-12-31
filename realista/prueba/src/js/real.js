@@ -51,6 +51,7 @@ export function pon(id, p, m4, o = {}) {
 }
 function lugar(h) { h.c.copy(h.z.c).applyMatrix4(h.m); }
 export function mueve(h, m4) { h.loc.copy(m4); if (!h.padre) { h.m.copy(m4); lugar(h); } else h.en = false; sucio = true; }
+export function ata(h, g) { h.padre = g; h.en = false; h.visto = 0; h.nac = reloj; sucio = true; }
 export function pinta(h, col) { h.col = new THREE.Color(col); sucio = true; }
 export function quita(h) { if (!h) return; TODOS.delete(h); VIVOS.delete(h); sucio = true; }
 function atado(o) { let v = true; for (; o; o = o.parent) { if (o === ESC) return v ? 2 : 1; if (!o.visible) v = false; } return 0; }

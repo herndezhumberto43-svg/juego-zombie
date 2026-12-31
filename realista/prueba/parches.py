@@ -34,6 +34,6 @@ cambia(Z, "      z.obj.rotation.set(0, z.fallDir + Math.PI, 0); z.model.rotation
 cambia(Z, "    if (d < 75 || z.animAcc >= (d < 105 ? .07 : .14)) {\n", "    if (z.cu) { GE.animaZ(z, z.animAcc, want); z.animAcc = 0; }\n    else if (d < 75 || z.animAcc >= (d < 105 ? .07 : .14)) {\n")
 cambia(Z, "  c.obj.rotation.set(0, c.fallDir + Math.PI, 0); c.model.rotation.x = -Math.PI / 2 * .96; c.mixer.update(0);\n", "  if (c.cu) GE.muereZ(c, 0); else { c.obj.rotation.set(0, c.fallDir + Math.PI, 0); c.model.rotation.x = -Math.PI / 2 * .96; c.mixer.update(0); }\n")
 
-exec((pathlib.Path(__file__).parent / 'parches2.py').read_text(encoding='utf-8')) if (pathlib.Path(__file__).parent / 'parches2.py').exists() else None
+for otro in ('parches2.py', 'parches3.py'): exec((pathlib.Path(__file__).parent / otro).read_text(encoding='utf-8'))
 for f, s in F.items(): (O / f).write_text(s, encoding='utf-8')
 print('parches listos en', len(F), 'archivos')
