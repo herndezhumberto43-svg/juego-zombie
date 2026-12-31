@@ -187,6 +187,13 @@ svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-lin
 
 #perf{position:fixed;right:max(8px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 104px);text-align:right;z-index:60;pointer-events:none;font:600 11px/1.35 ui-monospace,Menlo,monospace;color:#e8e4da;background:rgba(0,0,0,.62);padding:6px 8px;border-radius:8px;white-space:nowrap}
 #perf.hide{display:none}#perf b{font-size:14px}#perf small{opacity:.7}
+#rot{position:fixed;inset:0;z-index:95;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px;text-align:center;background:rgba(8,9,11,.96);color:#e8e4da;transition:opacity .2s ease}
+#rot.hide{opacity:0;pointer-events:none}
+#rot .ph{width:46px;height:78px;border:3px solid #ffb066;border-radius:10px;animation:rotph 2.4s cubic-bezier(.65,0,.35,1) infinite}
+@keyframes rotph{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+@media (prefers-reduced-motion:reduce){#rot .ph{animation:none;transform:rotate(-90deg)}}
+#rot h2{font-size:20px;letter-spacing:.04em}#rot p{font-size:14px;color:#cfc8b8;max-width:280px;line-height:1.45}
+#rot .bigbtn{min-width:220px}
 /* ---------- mapa completo ---------- */
 .mapov{position:fixed;inset:0;z-index:25;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:rgba(6,7,9,.86);transition:opacity .2s ease-out}
 .mapov.hide{opacity:0;pointer-events:none}
@@ -521,6 +528,7 @@ body[data-inp=pad] :focus{outline:3px solid #ffb066;outline-offset:3px}
     </form>
   </div>
 </div>
+<div id="rot" class="hide" role="dialog" aria-label="Gira tu teléfono"><div class="ph"></div><h2>Gira tu teléfono</h2><p>Último Refugio se juega en horizontal: acuesta el celular o la tablet.</p><button class="bigbtn" id="rotGo">Girar a horizontal</button><button class="line quiet" id="rotVert">Jugar en vertical</button></div>
 <div class="screen hide" id="sStart">
   <div class="chip glass" id="chip"><div class="av" id="chipAv">?</div><div class="who" style="gap:0"><div class="wt"><b id="chipName"></b><small id="chipSub"></small></div></div></div>
   <img class="appicon" src="icons/icon-192.png" alt="" width="84" height="84"><h1>Último <span>Refugio</span></h1>

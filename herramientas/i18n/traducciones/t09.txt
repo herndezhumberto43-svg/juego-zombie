@@ -144,3 +144,8 @@ K:Modelos de Mirada para el proyecto ROME (ro.me), de los ejemplos de three.js.|
 K:Zorro.|Fox.
 K:PixelMannequin, adaptado por @tomkranis (glTF Sample Models), licencia CC BY 4.0.|PixelMannequin, adapted by @tomkranis (glTF Sample Models), CC BY 4.0 license.
 K:Créditos del juego en Ajustes.|Game credits in Settings.
+K:Gira tu teléfono|Turn your phone
+K:Último Refugio se juega en horizontal: acuesta el celular o la tablet.|Último Refugio is played in landscape: turn your phone or tablet sideways.
+K:Girar a horizontal|Switch to landscape
+K:Jugar en vertical|Play in portrait
+K:Se juega en horizontal en celular y tablet (con aviso si el aparato está vertical).|Plays in landscape on phones and tablets (with a notice if the device is upright).

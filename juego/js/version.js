@@ -1,7 +1,8 @@
 // Versión del juego y novedades que ven los jugadores al entrar después de una actualización.
 // Al publicar cambios: sube VERSION y escribe las novedades (cortas, en lenguaje sencillo).
-export const VERSION = '2.17.1';
+export const VERSION = '2.18.0';
 export const NOTES = [
+  'Se juega en horizontal en celular y tablet (con aviso si el aparato está vertical).',
   'Créditos del juego en Ajustes.',
   'El juego ya está en inglés: se escoge solo según el idioma de tu dispositivo, y lo puedes cambiar en Ajustes › Idioma.',
   'Brincar como una persona: parado te agachas un instante para tomar impulso; corriendo despegas con la zancada y llegas más lejos.',

@@ -1128,10 +1128,28 @@ function applyPrefs() {
   A.setVolume(PREFS.vol);
   const q = PREFS.quality >= 0 ? PREFS.quality : q0; if (q !== quality) applyQuality(q);
 }
+// cel/tablet: el juego es horizontal. Al jugar pide pantalla completa y gira a horizontal;
+// si el aparato sigue vertical, aparece un aviso (con opción de jugar en vertical, que se recuerda)
+function goLandscape() {
+  if (!isTouch) return;
+  const lock = () => screen.orientation?.lock?.('landscape').catch(() => {});
+  const de = document.documentElement;
+  if (de.requestFullscreen && !document.fullscreenElement) de.requestFullscreen().then(lock, lock); else lock();
+}
+const portraitMQ = matchMedia('(orientation: portrait)');
+function rotCheck() {
+  let vok = false; try { vok = localStorage.getItem('ur:vert') === '1'; } catch (e) { }
+  const show = isTouch && started && portraitMQ.matches && !vok;
+  $('rot').classList.toggle('hide', !show);
+  if (show && !paused && player.alive) setPause(true);
+}
+portraitMQ.addEventListener?.('change', rotCheck);
+$('rotGo').addEventListener('click', () => { goLandscape(); setTimeout(rotCheck, 400); });
+$('rotVert').addEventListener('click', () => { try { localStorage.setItem('ur:vert', '1'); } catch (e) { } rotCheck(); });
 function startGame(msg) {
   A.initAudio(); A.setVolume(PREFS.vol); started = true; portalPlay(true); window.__started = true; $('sStart').classList.add('hide'); $('hud').classList.add('on');
   toast(msg, 6); drawObjective(); updateHUD();
-  if (document.documentElement.requestFullscreen && isTouch) document.documentElement.requestFullscreen().catch(() => {});
+  goLandscape(); setTimeout(rotCheck, 700);
   setTimeout(() => writeSave(true), 4000);
   regenDay = Math.floor(gameMin / 1440);
   setTimeout(() => { if (player.alive) SHOP.daily(); }, 6500);
