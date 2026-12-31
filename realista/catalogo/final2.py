@@ -1,0 +1,18 @@
+import json,glob,math
+D='/tmp/claude-0/s/506338123662/scratchpad/gfx/'; G=D+'ob/g/'; PH=D+'ph/m/'; Z='/home/user/osrf/gazebo_models/'; pi=math.pi
+V=[[.78,.3,.9]]; W=[[.18,.3,1]]; T=[[1.15,.3,1.4]]; TT=[[1.4,.3,1.75]]
+o=lambda k,n,**a:dict(path=G+k+'.glb',n=n,k=k,**a)
+p=lambda k,n,**a:dict(path=f'{PH}{k}/{k}.gltf',n=n,k='ph:'+k,**a)
+z=lambda k,n,**a:dict(path=glob.glob(f'{Z}{k}/meshes/*.dae')[0],n=n,k='gz:'+k,**a)
+w=dict(flat=1,len=1,vw=W)
+C={'a':[p('service_pistol','Pistola',**w),o('360c6276','Revólver',**w),o('05a6a029','Escopeta',len=1,ry=1.2),o('99734ee3','Escopeta recortada',**w),p('bolt_action_rifle_7_62','Rifle de cerrojo',**w),o('384565b1','Rifle de asalto',**w),o('924e1cc7','Carabina',**w),o('e520b234','Francotirador',**w),o('29266724','Ballesta',len=1),o('20f5a9ac','Arco',**w),o('d334c362','Subametralladora casera',**w),o('0d3ae94a','Granada'),p('machete','Machete',**w),p('wooden_axe_03','Hacha',**w),p('baseball_bat','Bate',**w),p('crowbar_01','Barreta',**w),p('pipe_wrench','Llave de tubo',**w),p('cross_pein_hammer','Martillo',**w)],
+'o':[p('portable_generator','Generador'),o('2e712c1b','Mesa de trabajo'),o('6ae46294','Torre de vigilancia',vw=TT),o('37e48b9c','Costales'),o('9006af5d','Casa de campaña'),o('016f79c8','Carpa militar'),o('fb573067','Fogata'),p('barrel_stove','Estufa de barril',vw=T),p('vintage_radio_transceiver','Radio'),p('old_bed_frame','Cama vieja'),p('sofa_02','Sofá'),p('metal_office_desk','Escritorio'),p('drawer_cabinet','Cajonera',vw=T),p('electric_stove','Estufa',vw=T),o('64a84895','Refrigerador',vw=T),o('eb605bea','Máquina de café',vw=TT),p('old_military_crate','Cajas militares'),p('ammo_box','Munición'),o('ff57f112','Botiquín'),o('5a8e5955','Maletín médico'),p('russian_food_cans_01','Latas de comida'),p('plastic_bottle_gallon','Garrafón de agua',vw=T),o('a7cdbebd','Bidón de gasolina',vw=T),p('metal_toolbox','Caja de herramientas'),p('vintage_flashlight','Linterna'),p('vintage_oil_lamp','Lámpara de aceite',vw=TT),p('old_gas_mask','Máscara de gas',vw=TT),o('4354327e','Bomba de gasolina',vw=TT),o('8e14dfe6','Bomba antigua',vw=TT),o('f80a2a0a','Contenedor de basura'),o('fc4cb15f','Carrito de súper',vw=T),o('bad8aa49','Semáforo',vw=TT),p('concrete_road_barrier_02','Barrera de concreto'),p('street_lamp_01','Farol',vw=TT),p('old_tyre','Llanta'),p('utility_box_01','Caja eléctrica',vw=T)],
+'n':[z('oak_tree','Encino',vw=T,mats=[['branch',Z+'oak_tree/materials/textures/branch_diffuse.png'],['bark',Z+'oak_tree/materials/textures/bark_diffuse.png']]),z('pine_tree','Pino',vw=T,mats=[['branch',Z+'pine_tree/materials/textures/branch_2_diffuse.png'],['bark',Z+'pine_tree/materials/textures/bark_diffuse.png']]),p('tree_small_02','Árbol chico',vw=T),p('dead_tree_trunk_02','Tronco caído'),p('tree_stump_01','Tocón'),p('shrub_04','Arbusto'),p('wild_rooibos_bush','Matas'),p('fern_02','Helechos'),p('rock_moss_set_01','Rocas con musgo'),p('namaqualand_boulder_02','Peña'),p('dry_branches_medium_01','Ramas secas'),p('concrete_road_barrier','Muro vial')],
+'f':[o('c6baa697','Lobo'),o('ce0d5eb8','Oso'),o('4e37c303','Zorro'),o('e7213589','Conejo'),o('d5a9b0df','Cuervo'),o('f47fd7f4','Rata')]}
+for s,L in C.items():
+    for i,x in enumerate(L): x['id']=f'{s}{i+1:02d}'; x['views']=x.pop('vw',V)
+if __name__=='__main__':
+    import struct
+    for x in C['f']:
+        b=open(x['path'],'rb').read(); n=struct.unpack('<I',b[12:16])[0]; j=json.loads(b[20:20+n]); print(x['n'],'huesos',[len(s['joints']) for s in j.get('skins',[])],[(a.get('name'),) for a in j.get('animations',[])][:12])
+    R=[x for x in C['o'] if x['views']!=V]+[C['a'][2]]; json.dump(R[:9],open('lg1.json','w')); json.dump(R[9:],open('lg2.json','w')); json.dump(C['n'],open('lg3.json','w'))

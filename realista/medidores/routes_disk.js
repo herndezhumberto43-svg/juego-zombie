@@ -1,0 +1,3 @@
+// sirve los archivos del juego desde el disco, sin servidor (solo lectura)
+const fs = require('fs'), path = require('path'), base = '/home/user/juego-zombie', T = { html: 'text/html', js: 'text/javascript', json: 'application/json', css: 'text/css', jpg: 'image/jpeg', png: 'image/png', wasm: 'application/wasm' };
+module.exports = async p => { await p.route('http://127.0.0.1:8765/**', r => { const f = path.normalize(base + decodeURIComponent(new URL(r.request().url()).pathname)); if (!f.startsWith(base + '/') || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: '' }); return r.fulfill({ body: fs.readFileSync(f), contentType: T[f.split('.').pop()] || 'application/octet-stream' }); }); };

@@ -1,0 +1,134 @@
+# Créditos de los modelos 3D de la versión realista
+
+Todos los modelos fueron modificados (tamaño, texturas, daño, partes quitadas).
+
+- Personajes, zombis, gente, animales de granja y clips de caminata: Microsoft Rocketbox Avatar Library, © Microsoft Corporation, licencia MIT. https://github.com/microsoft/Microsoft-Rocketbox
+- “collapsed_industrial” — Open Robotics (gazebo_models) — CC-BY 3.0 — https://github.com/osrf/gazebo_models/tree/master/collapsed_industrial
+- “collapsed_fire_station” — Open Robotics (gazebo_models) — CC-BY 3.0 — https://github.com/osrf/gazebo_models/tree/master/collapsed_fire_station
+- “collapsed_police_station” — Open Robotics (gazebo_models) — CC-BY 3.0 — https://github.com/osrf/gazebo_models/tree/master/collapsed_police_station
+- “collapsed_house” — Open Robotics (gazebo_models) — CC-BY 3.0 — https://github.com/osrf/gazebo_models/tree/master/collapsed_house
+- “law_office” — Open Robotics (gazebo_models) — CC-BY 3.0 — https://github.com/osrf/gazebo_models/tree/master/law_office
+- “school” — Open Robotics (gazebo_models) — CC-BY 3.0 — https://github.com/osrf/gazebo_models/tree/master/school
+- “oak_tree” — Open Robotics (gazebo_models) — CC-BY 3.0 — https://github.com/osrf/gazebo_models/tree/master/oak_tree
+- “pine_tree” — Open Robotics (gazebo_models) — CC-BY 3.0 — https://github.com/osrf/gazebo_models/tree/master/pine_tree
+- “Fox” — Alexei Ostapenko — CC-BY-4.0 — https://sketchfab.com/3d-models/fox-4e37c303f8a241aaa2511bd9f3019273
+- “Crow” — Alexei Ostapenko — CC-BY-4.0 — https://sketchfab.com/3d-models/crow-d5a9b0df4da3493688b63ce42c8a83e2
+- “Building Game-Ready!” — Ali haghshenas — CC-BY-4.0 — https://sketchfab.com/3d-models/building-game-ready-ccee05071ce64524adf1c28648e90ac3
+- “First AID” — Andrew_Fox — CC-BY-4.0 — https://sketchfab.com/3d-models/first-aid-ff57f112feb342aa9b87bf052e16f230
+- “heavy army truck summer version (Russia)” — Anton_M — CC-BY-4.0 — https://sketchfab.com/3d-models/heavy-army-truck-summer-version-russia-30159432e6254041803d192ab2cc0766
+- “Basic Bow” — ArnieRosemary — CC-BY-4.0 — https://sketchfab.com/3d-models/basic-bow-20f5a9ac9fca47db9a430cfad7777435
+- “Revolver .357 Magnum” — Artem Goyko — CC-BY-4.0 — https://sketchfab.com/3d-models/revolver-357-magnum-360c6276282e48109fcca66f31004d81
+- “Destroyed car” — arthur — CC-BY-4.0 — https://sketchfab.com/3d-models/destroyed-car-2964ff64db8646f1a61f3ef70092c041
+- “Damage buildings” — Ashkelon — CC-BY-4.0 — https://sketchfab.com/3d-models/damage-buildings-a704327ed28f45808f80dfdc3ff68820
+- “SandBag Group 01” — capus.design — CC-BY-4.0 — https://sketchfab.com/3d-models/sandbag-group-01-37e48b9c9c9a4056bd0bf1c604b7573a
+- “Truck Trailer” — cmitche1 — CC-BY-4.0 — https://sketchfab.com/3d-models/truck-trailer-cd9a5677626f4b648a4a3b1e0d9ca5b9
+- “Fire Station No. 1” — CommonSpence — CC-BY-4.0 — https://sketchfab.com/3d-models/fire-station-no-1-87edf04deb28434993274d9f05070865
+- “80 American Sedan - Low poly model” — Daniel Zhabotinsky — CC-BY-4.0 — https://sketchfab.com/3d-models/80-american-sedan-low-poly-model-892b2684fb37442299bfad9222cf331c
+- “80s Generic midsize sedan - Low poly model” — Daniel Zhabotinsky — CC-BY-4.0 — https://sketchfab.com/3d-models/80s-generic-midsize-sedan-low-poly-model-e2678da920cc4be68dbc193727919ffb
+- “'80s Generic USA Station wagon - Low poly model” — Daniel Zhabotinsky — CC-BY-4.0 — https://sketchfab.com/3d-models/80s-generic-usa-station-wagon-low-poly-model-aa0becb6e854422596cac6b21bf79787
+- “80s Generic police car - Low poly model” — Daniel Zhabotinsky — CC-BY-4.0 — https://sketchfab.com/3d-models/80s-generic-police-car-low-poly-model-61766c1e6e1e4b2b803c174f33433a74
+- “Foxbody police sedan - Low poly model” — Daniel Zhabotinsky — CC-BY-4.0 — https://sketchfab.com/3d-models/foxbody-police-sedan-low-poly-model-9eff77e9c5974c0d91418339eedccccd
+- “Generic 90s light pickup - Low poly model” — Daniel Zhabotinsky — CC-BY-4.0 — https://sketchfab.com/3d-models/generic-90s-light-pickup-low-poly-model-6c48c94be8974dc7a5932f697c0ba68f
+- “Compact Pickup '78 - Low poly model” — Daniel Zhabotinsky — CC-BY-4.0 — https://sketchfab.com/3d-models/compact-pickup-78-low-poly-model-30700a84311c4bea9ef722f0773ce92a
+- “60s Classic American SUV - Low poly model” — Daniel Zhabotinsky — CC-BY-4.0 — https://sketchfab.com/3d-models/60s-classic-american-suv-low-poly-model-22015d1863d6455aa31cfd738b972c50
+- “Jeep CJ6 Extended - Low poly model” — Daniel Zhabotinsky — CC-BY-4.0 — https://sketchfab.com/3d-models/jeep-cj6-extended-low-poly-model-22732575b0644cc9b65cf21857288189
+- “Old Chevy van - Low poly model” — Daniel Zhabotinsky — CC-BY-4.0 — https://sketchfab.com/3d-models/old-chevy-van-low-poly-model-09d718c9cf72401b8534d265a06a803f
+- “Old Ambulance van - Low Poly model” — Daniel Zhabotinsky — CC-BY-4.0 — https://sketchfab.com/3d-models/old-ambulance-van-low-poly-model-2856dd3c61f940909dced9a5c0379484
+- “Ford F700 Armored Truck” — Daniel Zhabotinsky — CC-BY-4.0 — https://sketchfab.com/3d-models/ford-f700-armored-truck-26e809cce40e4359a3199649f12ef295
+- “Old rusted muscle car - Low poly model” — Daniel Zhabotinsky — CC-BY-4.0 — https://sketchfab.com/3d-models/old-rusted-muscle-car-low-poly-model-6a7e19789d0d44fab0bb8b8a310da9ab
+- “Old rusted American sport car - Low poly model” — Daniel Zhabotinsky — CC-BY-4.0 — https://sketchfab.com/3d-models/old-rusted-american-sport-car-low-poly-model-52888b170c5344b09c6f86d0c4d319d6
+- “Military Tent” — dark-minaz — CC-BY-4.0 — https://sketchfab.com/3d-models/military-tent-016f79c835e7427a83c434a9d5e8165e
+- “Nyc Building” — David Buchmiller — CC-BY-4.0 — https://sketchfab.com/3d-models/nyc-building-05ad0ac87d954dd3abf7bd6f50163857
+- “Grenade” — DJMaesen — CC-BY-4.0 — https://sketchfab.com/3d-models/grenade-0d3ae94a74b747c7b725479acdd4fea2
+- “Old Rusty Van” — Emanuel — CC-BY-4.0 — https://sketchfab.com/3d-models/old-rusty-van-fa254cc7e2fd4ce2a90d6c36f206f07c
+- “Free - Water Tower” — Emanuel — CC-BY-4.0 — https://sketchfab.com/3d-models/free-water-tower-56fbfe448a2a41879c382444b9d1c8e1
+- “Low | House | Building | Apocalypse | Dirty” — Erroratten — CC-BY-4.0 — https://sketchfab.com/3d-models/low-house-building-apocalypse-dirty-a4ba41df514e447095c2106f85734093
+- “NYC 80's Traffic Light” — evgenymur — CC-BY-4.0 — https://sketchfab.com/3d-models/nyc-80s-traffic-light-bad8aa4988474919be8f48920dde7e3d
+- “Abandoned building” — Federico Paredes — CC-BY-4.0 — https://sketchfab.com/3d-models/abandoned-building-1aa481727ca54c59834a4f311b43e0cd
+- “Derby car. Free” — FelikinRuslan — CC-BY-4.0 — https://sketchfab.com/3d-models/derby-car-free-30331d8e1355492f8be6ec7bb5b556bc
+- “Rabbit Rigged” — FourthGreen — CC-BY-4.0 — https://sketchfab.com/3d-models/rabbit-rigged-e7213589744d436b9d96e2dbb31198a5
+- “Burned Car” — GAMGO — CC-BY-4.0 — https://sketchfab.com/3d-models/burned-car-3c5ee424326c44b497534c8721dfef6f
+- “Old Caffee Vending Machine” — gorzi — CC-BY-4.0 — https://sketchfab.com/3d-models/old-caffee-vending-machine-eb605bea59574e43a6abc4109798d36d
+- “SWAT Vehicle” — Javier Martín Hidalgo — CC-BY-4.0 — https://sketchfab.com/3d-models/swat-vehicle-adfc070519694b3dbf5001e6ee1c742a
+- “Graffiti Garage 02” — jimbogies — CC-BY-4.0 — https://sketchfab.com/3d-models/graffiti-garage-02-2542852d1d354170bd3f3549a0b75a96
+- “Dumpster” — jmarcos28 — CC-BY-4.0 — https://sketchfab.com/3d-models/dumpster-f80a2a0af6924562be10be7354b7a72f
+- “Motorcycle_80s” — Jorge Vazquez — CC-BY-4.0 — https://sketchfab.com/3d-models/motorcycle-80s-f623ab40922944f881caf38d057e5d9d
+- “FREE GMC Motorhome reimagined low poly” — Karol Miklas — CC-BY-4.0 — https://sketchfab.com/3d-models/free-gmc-motorhome-reimagined-low-poly-6hiH0iyDqXqtdD9wbqSbyLLhKmz
+- “AK-47” — lokeig — CC-BY-4.0 — https://sketchfab.com/3d-models/ak-47-384565b1779c450b90397232163e4e6d
+- “School Bus” — Macaroni — CC-BY-4.0 — https://sketchfab.com/3d-models/school-bus-a959ee8ce17d434f9fdbc93cad199a21
+- “Uh1” — manilov.ap — CC-BY-4.0 — https://sketchfab.com/3d-models/uh1-3131460d00184d90855e4988c7d54101
+- “Low Poly wolf” — manoeldarochadeoliveira — CC-BY-4.0 — https://sketchfab.com/3d-models/low-poly-wolf-c6baa6970e724c6a97d5e1ecb8823179
+- “Building” — Mateusz Woliński — CC-BY-4.0 — https://sketchfab.com/3d-models/building-3bac35744c344c00b63d681c58fa27f1
+- “Wooden Watchtower” — MaX3Dd — CC-BY-4.0 — https://sketchfab.com/3d-models/wooden-watchtower-6ae46294301a480c8c6d4968ec2cdb76
+- “Bus USSR - low” — Milionna — CC-BY-4.0 — https://sketchfab.com/3d-models/bus-ussr-low-c7cb694adeea44b2accb97946fb5d5e7
+- “Rusted alfa romeo old car” — mimekiru — CC-BY-4.0 — https://sketchfab.com/3d-models/rusted-alfa-romeo-old-car-83bcb308c4434646946b7ed08c154f3c
+- “Post Apocalyptic Building with Props” — nermin — CC-BY-4.0 — https://sketchfab.com/3d-models/post-apocalyptic-building-with-props-bd9ab14874804f43a18de387253953cc
+- “Ruind-building” — nermin — CC-BY-4.0 — https://sketchfab.com/3d-models/ruind-building-8f6e41b3ad3b4218919038940f8da874
+- “Hangar” — nermin — CC-BY-4.0 — https://sketchfab.com/3d-models/hangar-64f7d287f5274029bc29755a9839ebbf
+- “Bear” — Nyilonelycompany — CC-BY-4.0 — https://sketchfab.com/3d-models/bear-ce0d5eb86cf5459bb6bd20244cb44b27
+- “Rat 🐀 (Test )Free” — Nyilonelycompany — CC-BY-4.0 — https://sketchfab.com/3d-models/rat-test-free-f47fd7f41b0943359a9c7683d9bd600f
+- “Abandoned Billboard” — Pablo88 — CC-BY-4.0 — https://sketchfab.com/3d-models/abandoned-billboard-ecf559bac8174154a614a40185104495
+- “Sniper rifle GameReady Free” — pashtetuser — CC-BY-4.0 — https://sketchfab.com/3d-models/sniper-rifle-gameready-free-e520b234140049e7890db0b6c29d3925
+- “American wood house” — PetrDostal — CC-BY-4.0 — https://sketchfab.com/3d-models/american-wood-house-9b8e6ee91b664f18be1d185eeb518150
+- “Shopping_Cart” — Pr2Hack — CC-BY-4.0 — https://sketchfab.com/3d-models/shopping-cart-fc4cb15fefb44f23bb6b0cd2e8aa1609
+- “Fancy Car(Destroyed)” — rajibkc — CC-BY-4.0 — https://sketchfab.com/3d-models/fancy-cardestroyed-eb0941fd91e64707b2cc0917bff204e2
+- “Free Burned Police Cars” — Renafox — CC-BY-4.0 — https://sketchfab.com/3d-models/free-burned-police-cars-ad16f7085cb047b494997cf9efed5059
+- “Old rusty destroed pickup(my first model)” — semenivanov114 — CC-BY-4.0 — https://sketchfab.com/3d-models/old-rusty-destroed-pickupmy-first-model-5d3bf2cf3fc54b798228aed057023e8c
+- “first aid kit” — sergeykuchmin — CC-BY-4.0 — https://sketchfab.com/3d-models/first-aid-kit-5a8e5955aa1f4cab89bca44c279349a8
+- “Double-barreled shotgun” — shedmon — CC-BY-4.0 — https://sketchfab.com/3d-models/double-barreled-shotgun-99734ee367dc4872b6183412c9d76a4c
+- “Workbench” — shedmon — CC-BY-4.0 — https://sketchfab.com/3d-models/workbench-2e712c1be33b47cd86d3b1b05331fe1e
+- “Refrigerator” — shedmon — CC-BY-4.0 — https://sketchfab.com/3d-models/refrigerator-64a8489527994fb498af1cca4a6fda9f
+- “Just a truck” — Shonan — CC-BY-4.0 — https://sketchfab.com/3d-models/just-a-truck-56f462ac530840999e3f17a0163fbcac
+- “Red Brick Pile Rubble Debris” — SPACESCAN — CC-BY-4.0 — https://sketchfab.com/3d-models/red-brick-pile-rubble-debris-a61ea99ff8da40c8998741afb8a57a84
+- “Tent” — Tactical_Gamer — CC-BY-4.0 — https://sketchfab.com/3d-models/tent-9006af5d7af4491dbb573fdddaf8b30b
+- “Campfire” — Tactical_Gamer — CC-BY-4.0 — https://sketchfab.com/3d-models/campfire-fb573067b02f49e193e293b6112e7712
+- “Van game ready as a prop” — Thunder — CC-BY-4.0 — https://sketchfab.com/3d-models/van-game-ready-as-a-prop-341cafae76a74525914e55ccbfecd519
+- “PBR Viet Cong Homemade SMG” — Timothy Hsu — CC-BY-4.0 — https://sketchfab.com/3d-models/pbr-viet-cong-homemade-smg-d334c362b6534bfeaf21c0dd9dce7392
+- “Retro Rusted Gas Pump” — TriggeredTex — CC-BY-4.0 — https://sketchfab.com/3d-models/retro-rusted-gas-pump-8e14dfe6ecd7440c9a03d0e8ed3adccc
+- “Remington 870 Shotgun” — Urpo — CC-BY-4.0 — https://sketchfab.com/3d-models/remington-870-shotgun-05a6a02909ee4fcfa5cde3d76cb067f0
+- “Ar15” — wburton — CC-BY-4.0 — https://sketchfab.com/3d-models/ar15-924e1cc70ce34c8887c3031f7658889b
+- “Abandoned House” — WhamGallion — CC-BY-4.0 — https://sketchfab.com/3d-models/abandoned-house-ade10f5a52fc494d8da9db46e944132b
+- “Crossbow” — wolkoed — CC-BY-4.0 — https://sketchfab.com/3d-models/crossbow-29266724221344da8c37367f90959b81
+- “Gas Pump” — xrooshka — CC-BY-4.0 — https://sketchfab.com/3d-models/gas-pump-4354327e7c52491f9dda58bb2fc0b375
+- “Jerrycan” — Yannick Weber — CC-BY-4.0 — https://sketchfab.com/3d-models/jerrycan-a7cdbebd6ce3460d8056ecb53516a22d
+- “Old russian house” — Yury Misiyuk — CC-BY-4.0 — https://sketchfab.com/3d-models/old-russian-house-2563eceda94a4ff8b429c82ffda23fae
+- “Old garage” — Yury Misiyuk — CC-BY-4.0 — https://sketchfab.com/3d-models/old-garage-d665126c67ff4a8badec7864e2479d9f
+- “covered_car” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/covered_car
+- “service_pistol” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/service_pistol
+- “bolt_action_rifle_7_62” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/bolt_action_rifle_7_62
+- “machete” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/machete
+- “wooden_axe_03” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/wooden_axe_03
+- “baseball_bat” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/baseball_bat
+- “crowbar_01” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/crowbar_01
+- “pipe_wrench” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/pipe_wrench
+- “cross_pein_hammer” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/cross_pein_hammer
+- “portable_generator” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/portable_generator
+- “barrel_stove” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/barrel_stove
+- “vintage_radio_transceiver” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/vintage_radio_transceiver
+- “old_bed_frame” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/old_bed_frame
+- “sofa_02” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/sofa_02
+- “metal_office_desk” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/metal_office_desk
+- “drawer_cabinet” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/drawer_cabinet
+- “electric_stove” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/electric_stove
+- “old_military_crate” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/old_military_crate
+- “ammo_box” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/ammo_box
+- “russian_food_cans_01” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/russian_food_cans_01
+- “plastic_bottle_gallon” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/plastic_bottle_gallon
+- “metal_toolbox” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/metal_toolbox
+- “vintage_flashlight” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/vintage_flashlight
+- “vintage_oil_lamp” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/vintage_oil_lamp
+- “old_gas_mask” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/old_gas_mask
+- “concrete_road_barrier_02” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/concrete_road_barrier_02
+- “street_lamp_01” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/street_lamp_01
+- “old_tyre” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/old_tyre
+- “utility_box_01” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/utility_box_01
+- “tree_small_02” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/tree_small_02
+- “dead_tree_trunk_02” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/dead_tree_trunk_02
+- “tree_stump_01” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/tree_stump_01
+- “shrub_04” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/shrub_04
+- “wild_rooibos_bush” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/wild_rooibos_bush
+- “fern_02” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/fern_02
+- “rock_moss_set_01” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/rock_moss_set_01
+- “namaqualand_boulder_02” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/namaqualand_boulder_02
+- “dry_branches_medium_01” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/dry_branches_medium_01
+- “concrete_road_barrier” — Poly Haven — CC0 1.0 — https://polyhaven.com/a/concrete_road_barrier
