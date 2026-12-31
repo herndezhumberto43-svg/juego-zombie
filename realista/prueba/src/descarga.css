@@ -29,3 +29,6 @@
 @media (orientation:portrait){#sReal{grid-template-columns:minmax(0,440px);gap:24px}#sReal .prota{flex:1;height:auto;max-width:none;max-height:46dvh}}
 @media (max-height:420px){#sReal{gap:20px}#sReal h2{font-size:22px;margin-bottom:6px}#sReal .info p{font-size:14px;line-height:1.4}#sReal .pie{min-height:50px;margin:12px 0 8px}#sReal .bigbtn{padding:13px 36px;font-size:16px}#sReal .prota b{padding:30px 12px 10px;font-size:15px}}
 @media (prefers-reduced-motion:reduce){#sReal .prota,#sReal .pie>*{transform:none!important}}
+/* orilla oscura del lente (filtro de película) */
+#lente { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse 75% 78% at 50% 50%, transparent 52%, rgba(0,0,0,.36) 118%); }
+#lente.no { display: none; }

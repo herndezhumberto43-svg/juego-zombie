@@ -43,6 +43,8 @@ export async function prepara(renderer, escena, ids, av) {
 }
 // modelos cuya versión cercana y lejana usan la misma textura
 const JUNTO = new Set(['n06', 'n07', 'n08', 'o16', 'o20']), AJ = { n07: m => m.color.setRGB(1.9, 1.95, 1.7) }, FIJO = { o16: [0, 0, 0], n07: [0, 1, 1] };
+// malla lejana (ligera) de una pieza, para quien la quiera repetir por su cuenta (pasto de la ciudad)
+export const cruda = (id, p, l = 2) => { const M = MOD.get(id), x = M?.pz[p]?.lod[l][0]; return x ? { geo: x.geo, mat: x.mat, N: M.N } : null; };
 export const hay = id => MOD.has(id), medida = (id, p = 0) => MOD.get(id)?.pz[p]?.bb, piezas = id => MOD.get(id)?.pz.length || 0, sep = id => MOD.get(id)?.off;
 
 // ---- colocar y quitar

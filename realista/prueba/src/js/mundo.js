@@ -93,24 +93,6 @@ export function cajas(id, p, x, z, ry, s, y = 0, dyn = null, off = [0, 0, 0]) {
   const [sx, sy, sz] = typeof s === 'number' ? [s, s, s] : s; for (const [a, b, c, d, h] of CAJAS[id]?.[p] || []) { const [x0, z0] = gira(x, z, ry, (a + off[0]) * sx, (c + off[2]) * sz), [x1, z1] = gira(x, z, ry, (b + off[0]) * sx, (d + off[2]) * sz); if (dyn) dyn.push(addBoxDyn(x0, x1, z0, z1, y + h * sy, y - 1.5)); else addBox(x0, x1, z0, z1, y + h * sy); }
 }
 export function edif(id, x, z, ry, s = 1, o = {}) { const n = RE.piezas(id), sp = RE.sep(id) || []; for (let p = 0; p < n; p++) { const f = sp[p] || [0, 0, 0]; RE.pon(id, p, M4(x, o.y || 0, z, ry, s).multiply(M4(f[0], f[1], f[2])), { padre: E.ciudad, ...o }); cajas(id, p, x, z, ry, s, o.y || 0, o.dyn || null, f); } }
-// manzana de edificios: fila de adelante y fila de atrás; [modelo, giro]
-const G5 = ['e05', PI / 2], FILAS = [[G5], [['e19', 0], ['e19', 0], ['e19', 0]], [['e19', 0], ['e04', 0]], [['e04', 0], ['e03', 0]], [['e03', 0], ['e19', 0]], [['e19', 0], ['e04', 0], ['e19', 0]], [['e04', 0], ['e19', 0]], [['e03', 0], ['e04', 0]], [['e01', 0], ['e04', 0]]], SOLOS = ['e02', 'e06', 'e07', 'e08', 'e17', 'e20', 'e02', 'e06'];
-const ancho = ([id, r]) => { const m = mide(id); return r ? [m[2], m[0]] : [m[0], m[2]]; };
-function fila(F, x, z, ry, W, D, h) { const t = F.reduce((a, f) => a + ancho(f)[0], 0), s = Math.min(1.12, Math.max(.9, W / t)), gap = (W - t * s) / F.length; let u = -W / 2, dm = 0; for (const f of F) { const [w, d] = ancho(f), [px, pz] = gira(x, z, ry, u + gap / 2 + w * s / 2, D / 2 - d * s / 2); edif(f[0], px, pz, ry + f[1], [f[1] ? s : s, s * (.97 + h * .09), s]); u += w * s + gap; dm = Math.max(dm, d * s); } return dm; }
-// decide si este lote lleva un edificio del catálogo y lo coloca; regresa su huella o null
-export function edificio(x, z, w, d, h, enterable, ry) {
-  if (!listo() || enterable || h > 56) return null; const a = az(x, z, 11); if (a > .56) return null; const sw = Math.abs(Math.round(Math.sin(ry))) === 1, W = sw ? d : w, D = sw ? w : d, b = az(x, z, 12), c = az(x, z, 13);
-  if (a < .27 || h > 36) { const id = h > 36 ? (b < .6 ? 'e02' : 'e06') : de(SOLOS, b), m = mide(id), s = Math.min(1.08, (W + 1) / m[0], (D + 1) / m[2]); if (s > .72) { edif(id, ...gira(x, z, ry, 0, D / 2 - m[2] * s / 2), ry, s); return { w: sw ? m[2] * s : m[0] * s, d: sw ? m[0] * s : m[2] * s }; } }
-  const cab = FILAS.filter(F => F.reduce((q, f) => q + ancho(f)[0], 0) * .9 <= W + .8), F1 = de(cab, b), F2 = de(cab.filter(F => F !== F1), c); fila(F1, x, z, ry, W, D, b); fila(F2, x, z, ry + PI, W, D, c); return { w, d };
-}
-// botín de un lote con edificio del catálogo: mismas tiradas que el hueco, pero queda en la banqueta de enfrente
-export function botin(B, r, SL, WT, SW, F1) {
-  const { W, D, x, z, ry } = B, sx0 = -W / 2 + WT + 1, bz0 = -D / 2 + WT, L = []; let n = 0; const at = k => { const [wx, wz] = gira(x, z, ry, -W / 2 + 2 + (n * 3.7 + az(x, z, 5) * 5) % (W - 4), D / 2 + 1.5); n++; L.push({ x: wx, y: .03, z: wz, kind: k }); };
-  if (r() < .55) { r.R(-1.2, 1.2); r.R(-D / 2 + 5, D / 2 - 3); at(r.pick(['can', 'water', 'med', 'ammo'])); }
-  const nl = r() < .5 ? 1 : 2; for (let i = 0; i < nl; i++) { r.R(0, 1); r.R(.5, 1.1); at(r.pick(['can', 'can', 'water', 'water', 'med', 'ammo'])); }
-  if (r() < .35) { const lx = r.R(-W / 2 + 2, -W / 2 + 6), lz = r.R(-1, D / 2 - 2), [wx, wz] = gira(x, z, ry, lx, lz), t = B.top; if (wx < t.x0 - .6 || wx > t.x1 + .6 || wz < t.z0 - .6 || wz > t.z1 + .6) at(r.pick(['ammo', 'water', 'can', 'med'])); }
-  B.loot = L; void sx0; void bz0; void SL; void SW; void F1;
-}
 // casas cerradas de la colonia
 const CASAS = ['e11', 'e12', 'e13', 'e14', 'e10', 'e09', 'e11', 'e13'];
 export function casa(h) { if (!listo() || !h.locked) return false; const id = de(CASAS, az(h.x, h.z, 21)), m = mide(id), s = 1; edif(id, ...gira(h.x, h.z, h.ry, 0, 7 - m[2] * s / 2), h.ry, s); return true; }

@@ -11,15 +11,7 @@ cambia(W, "scene = sc; furnitureGeos(); buildRoads();", "scene = sc; furnitureGe
 # casas cerradas y cocheras
 cambia(W, "    const { x, z, ry, locked } = h; const wc = pick(wallC);\n", "    MU.E.mudo = false; MU.E.mudo = MU.casa(h);\n    const { x, z, ry, locked } = h; const wc = pick(wallC);\n")
 cambia(W, "  flushPL(m => m !== glassMat);\n  const outer = new Set(", "  MU.E.mudo = false; MU.cocheras(houses, blocks);\n  flushPL(m => m !== glassMat);\n  const outer = new Set(")
-# edificios
-cambia(W, "function building(x, z, w, d, h, type, k, enterable, ry = 0) {\n", "function building(x, z, w, d, h, type, k, enterable, ry = 0) {\n  MU.E.mudo = false; const real = MU.edificio(x, z, w, d, h, enterable, ry); MU.E.mudo = !!real;\n")
-cambia(W, "blocks.push({ x, z, w, d, h, t: enterable ? 'o' : 'b' });", "blocks.push({ x, z, w: real ? real.w : w, d: real ? real.d : d, h, t: enterable ? 'o' : 'b' });")
-cambia(W, "BLD.push({ id: BLD.length, x,", "BLD.push({ id: BLD.length, real: !!real, x,")
-cambia(W, "  flush();\n  buildSafeZone(); buildPark();\n", "  MU.E.mudo = false; flush();\n  buildSafeZone(); buildPark();\n")
-cambia(W, "    wall(frameM4(x, z, ry, 0, D / 2 - WT / 2, 0), W, F1, WT, wins(W, true),", "    if (B.real) { wins(W, true); wins(D, false); wins(D, false); MU.botin(B, r, SL, WT, SW, F1); continue; }\n    wall(frameM4(x, z, ry, 0, D / 2 - WT / 2, 0), W, F1, WT, wins(W, true),")
-cambia(W, "  for (const B of BLD) {\n    facadeBits(", "  for (const B of BLD) {\n    if (B.real) continue;\n    facadeBits(")
-cambia(W, "  for (const B of BLD) {\n    const door = B.rooms[0]", "  for (const B of BLD) {\n    if (B.real) continue;\n    const door = B.rooms[0]")
-tras(W, "for (const B of BLD) itemSpots.push(...B.loot);", " for (let i = BLD.length; i--;) if (BLD[i].real) BLD.splice(i, 1);")
+# edificios: los de varios pisos siguen siendo los del juego (se entra, se sube y se sale a la azotea); su fachada la pone parches5.py
 cambia(W, "  buildDetails(); buildAging();\n", "  buildDetails(); buildAging(); MU.decorado({ shops, offices, lamps, checkpoints, SAFE, PARK, GRID, HALF, ROAD, scene, blocks });\n")
 # carros
 cambia(W, "for (const c of cars) { if (!by.has(c.t)) by.set(c.t, []);", "for (const c of cars) { if (MU.carro(c)) { if (c.burnt) groundDecal(c.x, c.z, V.vsize(c.t).L + 1, V.vsize(c.t).L + 1, 12, c.ry, .04); continue; } if (!by.has(c.t)) by.set(c.t, []);")
