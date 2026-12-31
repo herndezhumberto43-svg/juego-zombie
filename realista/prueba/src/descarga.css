@@ -24,7 +24,7 @@
 #sReal .bar-load{width:100%;height:8px;border-radius:4px}
 #sReal .info .cifra{display:flex;justify-content:space-between;gap:12px;margin-top:10px;font-weight:700;color:#f3efe6;font-variant-numeric:tabular-nums}
 #sReal .cifra span+span{font-weight:400;color:#a89f8e}
-#sReal .info .nota{font-size:13px;color:#a89f8e;min-height:2.9em}
+#sReal .info .nota{font-size:13px;color:#a89f8e;min-height:3.2em}
 #sReal[data-e=corte] .nota{color:#ffb9a0}
 @media (orientation:portrait){#sReal{grid-template-columns:minmax(0,440px);gap:24px}#sReal .prota{flex:1;height:auto;max-width:none;max-height:46dvh}}
 @media (max-height:420px){#sReal{gap:20px}#sReal h2{font-size:22px;margin-bottom:6px}#sReal .info p{font-size:14px;line-height:1.4}#sReal .pie{min-height:50px;margin:12px 0 8px}#sReal .bigbtn{padding:13px 36px;font-size:16px}#sReal .prota b{padding:30px 12px 10px;font-size:15px}}
