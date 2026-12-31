@@ -92,7 +92,15 @@ export function escombro(x, z, ry) { if (listo()) pon('e24', 0, x, 0, z, ry, [.5
 export function cajas(id, p, x, z, ry, s, y = 0, dyn = null, off = [0, 0, 0]) {
   const [sx, sy, sz] = typeof s === 'number' ? [s, s, s] : s; for (const [a, b, c, d, h] of CAJAS[id]?.[p] || []) { const [x0, z0] = gira(x, z, ry, (a + off[0]) * sx, (c + off[2]) * sz), [x1, z1] = gira(x, z, ry, (b + off[0]) * sx, (d + off[2]) * sz); if (dyn) dyn.push(addBoxDyn(x0, x1, z0, z1, y + h * sy, y - 1.5)); else addBox(x0, x1, z0, z1, y + h * sy); }
 }
-export function edif(id, x, z, ry, s = 1, o = {}) { const n = RE.piezas(id), sp = RE.sep(id) || []; for (let p = 0; p < n; p++) { const f = sp[p] || [0, 0, 0]; RE.pon(id, p, M4(x, o.y || 0, z, ry, s).multiply(M4(f[0], f[1], f[2])), { padre: E.ciudad, ...o }); cajas(id, p, x, z, ry, s, o.y || 0, o.dyn || null, f); } }
+// ---- plantas de las construcciones: ahí no va hierba. Se anotan al construirlas
+const HUE = new Map();
+export function huella(x, z, ry, hw, hd) { const k = Math.round(x * 4) + ',' + Math.round(z * 4) + ',' + Math.round(hw * 4); if (HUE.has(k)) return; HUE.set(k, { x, z, c: Math.cos(ry), s: Math.sin(ry), hw, hd, r: Math.hypot(hw, hd) }); }
+export const huellasEn = (x0, x1, z0, z1) => { const L = []; for (const h of HUE.values()) if (h.x + h.r > x0 && h.x - h.r < x1 && h.z + h.r > z0 && h.z - h.r < z1) L.push(h); return L; };
+// metros hasta la construcción más cercana (negativo: adentro)
+export function lejos(L, x, z) { let d = 99; for (const h of L) { const dx = x - h.x, dz = z - h.z, a = Math.abs(dx * h.c - dz * h.s) - h.hw, b = Math.abs(dx * h.s + dz * h.c) - h.hd; d = Math.min(d, a > 0 && b > 0 ? Math.hypot(a, b) : Math.max(a, b)); } return d; }
+// una mata ancha se revisa en varios puntos de su planta
+export function pisaMata(L, m, b) { const e = m.elements; for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) { const x = b.min.x + (b.max.x - b.min.x) * i / 4, z = b.min.z + (b.max.z - b.min.z) * j / 2; if (lejos(L, e[0] * x + e[8] * z + e[12], e[2] * x + e[10] * z + e[14]) < .05) return true; } return false; }
+export function edif(id, x, z, ry, s = 1, o = {}) { if (id[0] === 'e' && id !== 'e24') { const S = typeof s === 'number' ? [s, s, s] : s; for (let p = 0; p < RE.piezas(id); p++) { const b = RE.medida(id, p), f = RE.sep(id)?.[p] || [0, 0, 0]; if (!b) continue; const [hx, hz] = gira(x, z, ry, ((b.min.x + b.max.x) / 2 + f[0]) * S[0], ((b.min.z + b.max.z) / 2 + f[2]) * S[2]); huella(hx, hz, ry, (b.max.x - b.min.x) / 2 * S[0], (b.max.z - b.min.z) / 2 * S[2]); } } const n = RE.piezas(id), sp = RE.sep(id) || []; for (let p = 0; p < n; p++) { const f = sp[p] || [0, 0, 0]; RE.pon(id, p, M4(x, o.y || 0, z, ry, s).multiply(M4(f[0], f[1], f[2])), { padre: E.ciudad, ...o }); cajas(id, p, x, z, ry, s, o.y || 0, o.dyn || null, f); } }
 // casas cerradas de la colonia
 const CASAS = ['e11', 'e12', 'e13', 'e14', 'e10', 'e09', 'e11', 'e13'];
 export function casa(h) { if (!listo() || !h.locked) return false; const id = de(CASAS, az(h.x, h.z, 21)), m = mide(id), s = 1; edif(id, ...gira(h.x, h.z, h.ry, 0, 7 - m[2] * s / 2), h.ry, s); return true; }

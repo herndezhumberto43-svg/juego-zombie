@@ -2,7 +2,7 @@
 // Cada lugar sale de su posición (az): al regresar a una calle todo sigue donde estaba. No estorba ni choca.
 import * as THREE from 'three';
 import * as RE from './real.js';
-import { az } from './mundo.js';
+import { az, huellasEn, lejos } from './mundo.js';
 import { CAL } from './modelos.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const R = [15, 21, 28][CAL], RP = [13, 19, 27][CAL], PASO = 1.5, S = { ok: false, hojas: null, pasto: [], x: 1e9, z: 1e9 };
@@ -30,18 +30,18 @@ const pon = (im, x, y, z, ry, rx, a, b, d, col) => { if (im.count >= im.instance
 export function actualiza(P) {
   if (!S.ok) return; const { M } = S, todo = [...S.hojas, ...S.pasto], E = M.HALF + M.ROAD / 2 + M.WALK, fuera = Math.max(Math.abs(P.x), Math.abs(P.z)) > E + R; if (fuera) { for (const i of todo) i.visible = false; S.x = 1e9; return; }
   if (Math.abs(P.x - S.x) < 3 && Math.abs(P.z - S.z) < 3) return; S.x = P.x; S.z = P.z; for (const i of todo) { i.count = 0; i.visible = true; }
-  const B = M.blocks.filter(b => Math.abs(b.x - P.x) < R + b.w / 2 + 2 && Math.abs(b.z - P.z) < R + b.d / 2 + 2), n = Math.ceil(R / PASO), i0 = Math.round(P.x / PASO), j0 = Math.round(P.z / PASO);
+  const B = M.blocks.filter(b => Math.abs(b.x - P.x) < R + b.w / 2 + 2 && Math.abs(b.z - P.z) < R + b.d / 2 + 2), H = [...B.map(b => ({ x: b.x, z: b.z, c: 1, s: 0, hw: b.w / 2, hd: b.d / 2 })), ...huellasEn(P.x - R - 2, P.x + R + 2, P.z - R - 2, P.z + R + 2)], n = Math.ceil(R / PASO), i0 = Math.round(P.x / PASO), j0 = Math.round(P.z / PASO);
   for (let j = j0 - n; j <= j0 + n; j++) for (let i = i0 - n; i <= i0 + n; i++) {
     const cx = i * PASO, cz = j * PASO, d = Math.hypot(cx - P.x, cz - P.z); if (d > R) continue; const h = az(cx, cz, 201), x = cx + (h - .5) * 1.3, z = cz + (az(cx, cz, 202) - .5) * 1.3; if (Math.abs(x) > E + 6 || Math.abs(z) > E + 6) continue;
-    let muro = 9; if (Math.abs(x - M.PARK.x) < 48 && Math.abs(z - M.PARK.z) < 48 && Math.min(Math.abs(x - M.PARK.x), Math.abs(z - M.PARK.z)) < 2.4) muro = 0; for (const b of B) muro = Math.min(muro, Math.max(Math.abs(x - b.x) - b.w / 2, Math.abs(z - b.z) - b.d / 2)); if (muro < .25) continue;
+    let muro = 9; if (Math.abs(x - M.PARK.x) < 48 && Math.abs(z - M.PARK.z) < 48 && Math.min(Math.abs(x - M.PARK.x), Math.abs(z - M.PARK.z)) < 2.4) muro = 0; muro = Math.min(muro, lejos(H, x, z)); if (muro < .28) continue; // cada mata se vuelve a medir donde queda: ninguna pisa una casa
     const G = M.GRID, dx = Math.abs(((x + M.HALF) % G + G * 1.5) % G - G / 2), dz = Math.abs(((z + M.HALF) % G + G * 1.5) % G - G / 2), dm = Math.min(dx, dz), calle = dm < M.ROAD / 2, acera = !calle && dm < M.ROAD / 2 + M.WALK, plaza = Math.max(Math.abs(x - M.SAFE.x), Math.abs(z - M.SAFE.z)) < M.SAFE.r + 3;
     const y = calle ? .035 : acera ? .195 : plaza ? .035 : M.alto(x, z) + .02, orilla = calle ? Math.max(0, 1 - (M.ROAD / 2 - dm) / 2.6) : acera ? .35 : .5, k = az(cx, cz, 203);
-    if (k < .10 + orilla * .5 + (muro < 1.4 ? .3 : 0)) { const cu = 1 + Math.floor(az(cx, cz, 204) * (2 + orilla * 5)); for (let u = 0; u < cu; u++) { const a = az(cx, cz, 210 + u), b = az(cx, cz, 220 + u), t = .07 + a * .085; pon(S.hojas[Math.floor(b * 2.999)], x + (a - .5) * 1.1, y + b * .012, z + (b - .5) * 1.1, a * 40, (b - .5) * .5, t * 1.2, t, t, SECAS[Math.floor(az(cx, cz, 230 + u) * 5.999)]); } }
+    if (k < .10 + orilla * .5 + (muro < 1.4 ? .3 : 0)) { const cu = 1 + Math.floor(az(cx, cz, 204) * (2 + orilla * 5)); for (let u = 0; u < cu; u++) { const a = az(cx, cz, 210 + u), b = az(cx, cz, 220 + u), t = .07 + a * .085; if (muro < 1 && lejos(H, x + (a - .5) * 1.1, z + (b - .5) * 1.1) < .08) continue; pon(S.hojas[Math.floor(b * 2.999)], x + (a - .5) * 1.1, y + b * .012, z + (b - .5) * 1.1, a * 40, (b - .5) * .5, t * 1.2, t, t, SECAS[Math.floor(az(cx, cz, 230 + u) * 5.999)]); } }
     if (k > .972 && (calle || acera || plaza)) { const g = .55 + h * .3; pon(S.hojas[3], x, y + .006, z, h * 50, 0, .24, .1, .31, c.setRGB(g, g * .97, g * .88)); }
     if (!calle && !plaza) { const tierra = !acera, w = az(cx, cz, 205), g = .8 + h * .45, t = Math.min(1, (R - d) / 5), grieta = acera && (dm > M.ROAD / 2 + M.WALK - .45 || muro < .8);
-      if (tierra) { const man = Math.sin(x * .21 + 1.3) * Math.cos(z * .17) + Math.sin((x + z) * .083), nu = w < .62 + man * .3 ? 1 + Math.floor(h * 2.6) : 0; for (let u = 0; u < nu; u++) { const a = az(cx, cz, 240 + u), b = az(cx, cz, 250 + u), px = x + (a - .5) * 1.4, pz = z + (b - .5) * 1.4, e2 = (.8 + b * .85) * t; c.setRGB(1.25 * g, 1.16 * g, .98 * g); pon(S.seco, px, M.alto(px, pz) + .01, pz, a * 6.3, 0, e2, e2 * (.8 + a * .7), e2, c); } }
+      if (tierra) { const man = Math.sin(x * .21 + 1.3) * Math.cos(z * .17) + Math.sin((x + z) * .083), nu = w < .62 + man * .3 ? 1 + Math.floor(h * 2.6) : 0; for (let u = 0; u < nu; u++) { const a = az(cx, cz, 240 + u), b = az(cx, cz, 250 + u), px = x + (a - .5) * 1.4, pz = z + (b - .5) * 1.4, e2 = Math.min((.8 + b * .85) * t, muro > 1.8 ? 9 : (lejos(H, px, pz) - .04) / .48); if (e2 < .3 * t) continue; c.setRGB(1.25 * g, 1.16 * g, .98 * g); pon(S.seco, px, M.alto(px, pz) + .01, pz, a * 6.3, 0, e2, e2 * (.8 + a * .7), e2, c); } }
       else if (grieta && w < .42) { c.setRGB(1.1 * g, 1.1 * g, .9 * g); pon(S.seco, x, y - .01, z, h * 6.3, 0, .55 * t, .75 * t, .5 * t, c); }
-      if (d < RP && (tierra ? w > .93 : grieta && w > .9)) { c.setRGB(1.25 * g, 1.0 * g, .72 * g); const k2 = Math.floor(az(cx, cz, 206) * (S.pasto.length - 1)); pon(S.pasto[k2], x, y - .01, z, h * 6.3, 0, k2 ? .8 : .5, k2 ? 1 : .85, k2 ? .8 : .7, c); } }
+      if (d < RP && (tierra ? w > .93 : grieta && w > .9)) { c.setRGB(1.25 * g, 1.0 * g, .72 * g); const k2 = Math.floor(az(cx, cz, 206) * (S.pasto.length - 1)); if (muro > (k2 ? .4 : .62)) pon(S.pasto[k2], x, y - .01, z, h * 6.3, 0, k2 ? .8 : .5, k2 ? 1 : .85, k2 ? .8 : .7, c); } }
   }
   for (const i of todo) { i.instanceMatrix.needsUpdate = true; i.instanceColor.needsUpdate = true; }
 }
