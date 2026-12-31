@@ -31,3 +31,11 @@ cambia(X, "  A.npcShot(p); noise(p, 60);\n", "  A.npcShot(p); noise(p, 60); VE.d
 cambia(X, "  r.hp -= head ? 999 : amount * .85;", "  VE.duele(r); r.hp -= head ? 999 : amount * .85;")
 cambia(X, "      r.dead += dt; const k = Math.min(1, r.dead / .55); r.obj.rotation.set(0, r.fall + Math.PI, 0); r.model.rotation.x = -k * Math.PI / 2; r.model.position.y = .15 * k;\n      if (r.dead < 1) {", "      r.dead += dt; const k = Math.min(1, r.dead / .55); if (r.cu) VE.cae(r, dt, scene); else { r.obj.rotation.set(0, r.fall + Math.PI, 0); r.model.rotation.x = -k * Math.PI / 2; r.model.position.y = .15 * k; }\n      if (r.dead < 1 && !r.cu) {")
 cambia(X, "    if (r.bones.rh) { const h = wp(r.bones.rh);", "    if (r.cu) VE.saqueador(r, dt, aim, pp); else if (r.bones.rh) { const h = wp(r.bones.rh);")
+# ---------- ropa y pinturas de la tienda
+cambia(M, "  if (!OUTFIT[id] || key === outfitNow) return; outfitNow = key;\n", "  if (!OUTFIT[id] || key === outfitNow) return; outfitNow = key; PJ?.viste(id, [...SHOP.SHOP.acc]);\n")
+cambia(M, "  if (OUTFIT[id] || ACCX[id]) { const h =", "  if ((OUTFIT[id] || ACCX[id]) && GE.GE.listo) { const h = RO.cuerpo(GE.GE.sexo, ACCX[id] ? 'mateo' : id, ACCX[id] ? [id] : []); h.setLod(0); h.base({ [h.set + '.idle']: 1 }, .1); h.avanza(.1); h.pose(); h.root.rotation.y = -.55; sc.add(h.root); cam.position.set(.35, 1.2, 3.6); cam.lookAt(0, .93, 0); done = () => h.dispose(); }\n  else if (OUTFIT[id] || ACCX[id]) { const h =")
+cambia(M, "function setSkin(id) {\n", "function setSkin(id) {\n  if (GE.GE.listo) { RO.pintaArmas(gunMesh, id); return; }\n")
+tras(M, "import { ponJugador } from './jugador.js';\n", "import * as RO from './ropa.js';\n")
+# ---------- escena final
+cambia('js/cine.js', "      if (k.z.bones.la) {", "      GE.cuelgaZ(k.z); if (k.z.bones.la) {")
+tras('js/cine.js', "import * as THREE from 'three';\n", "import * as GE from './gente.js';\n")

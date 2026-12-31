@@ -41,6 +41,8 @@ export function mezclaZ(c) {
   const a = n => ({ w: n === 'walk' ? 1 : 0, timeScale: 1, time: 0, setEffectiveWeight(v) { this.w = v; return this; }, play() { return this; }, stop() { return this; }, getClip: () => ({ duration: 1 }) }), walk = a('walk'), run = a('run');
   return { walk, run, mixer: { timeScale: 1, update(dt) { if (dt) { c.base({ [c.paso]: walk.w, 'z.run': run.w }, dt); c.avanza(dt, (walk.w * walk.timeScale * 1.1 + run.w * run.timeScale * 3.4) * this.timeScale); } c.pose(); }, stopAllAction() {}, uncacheRoot() {} } };
 }
+// colgado del patín del helicóptero (escena final): las dos manos arriba, agarradas
+export function cuelgaZ(z) { const c = z.cu; if (!c || c.metas) return; c.prev = null; c.metas = b => ['L_Hand', 'R_Hand'].map(n => { const i = CU.HU[n], S = (i - 2) * 3; return { h: i, w: 1, p: [b.wp[S] * 1.15, b.wp[S + 1] + .56 / b.m.s, b.wp[S + 2] + .06] }; }); }
 export function animaZ(z, dt, want) {
   const c = z.cu; c.fl = z.flinch > 0 ? Math.min(.3, z.flinch * 1.7) : damp(c.fl, 0, 12, dt); if (z.atkPhase >= 0 && !c.pega) { c.pega = true; c.accion('z.atk', { ent: .14, sal: .22, desde: z.atkPhase, solo: z.speed > .5 ? 'arriba' : 'todo' }); } else if (z.atkPhase < 0) c.pega = false;
   const t = toca(c, z.obj.position, dt); if (!t) return; const v = Math.max(0, z.speed), cor = z.runner && v > 2 ? 1 : .55 * cl((v - 1.35) / 1.2), par = 1 - ez(v / .45); c.base({ 'z.idle': par, [c.paso]: (1 - par) * (1 - cor), 'z.run': (1 - par) * cor }, t, 7); c.avanza(t, v); c.pose();

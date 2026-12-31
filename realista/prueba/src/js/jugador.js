@@ -1,12 +1,13 @@
 // El protagonista realista: lee el estado del juego (velocidad, postura, puntería, golpe, recarga, trabajo) y lo muestra con los movimientos aprobados.
 import * as THREE from 'three';
 import { GE, CU, DE, GOLPE, DOS, postura, empuna, guarda, tiro as tiroArma, recarga, piezas, trabajo, tala, HINCA, otra, lodArma, damp, cl } from './gente.js';
+import * as RO from './ropa.js';
 const LARGA = k => !['pistola', 'revolver', 'machete'].includes(k);
 export function ponJugador(pg, h, gunMesh) {
   if (!GE.listo) return null; let c = null; h.mesh.visible = false; const herr = {}; const her = n => herr[n] ||= GE.A[n] ? otra(n) : null; const E = { rec: 0, prevSw: -1, prevPie: 0, dolor: 0, vivo: true, arma: null };
-  const pon = sx => { const v = c; c = new CU.Cuerpo(GE.M[sx] || GE.M.m, sx === 'f' ? 'f' : 'm'); c.setLod(0); c.sombra(true); pg.add(c.root); GE.sexo = sx; if (v) { for (const k in gunMesh) gunMesh[k].removeFromParent(); for (const n in herr) herr[n]?.removeFromParent(); v.dispose(); } c.base({ [c.set + '.idle']: 1 }, 0); c.pose(); J.c = c; };
+  let fit = 'mateo', acc = []; const pon = sx => { const v = c; c = RO.cuerpo(sx === 'f' ? 'f' : 'm', fit, acc); c.setLod(0); c.sombra(true); pg.add(c.root); GE.sexo = sx; if (v) { for (const k in gunMesh) gunMesh[k].removeFromParent(); for (const n in herr) herr[n]?.removeFromParent(); v.dispose(); } c.base({ [c.set + '.idle']: 1 }, 0); c.pose(); J.c = c; };
   const J = {
-    c: null, pon, get sexo() { return GE.sexo; },
+    c: null, pon, viste(f, a) { fit = f; acc = a; pon(GE.sexo); }, get sexo() { return GE.sexo; },
     tiro(id) { if (DE[id]) tiroArma(c, DE[id]); },
     recarga(id, dur) { const k = DE[id]; if (!k) return; c.tiroT = null; if (c.acc) c.acc = null; if (k === 'ak') { c.accion(c.set + '.reload.ak', { solo: 'brazos', vel: 3.7 / dur, ent: .12, sal: .16 }); J.carg = { t: 0, v: 3.7 / dur }; } else recarga(c, k, dur); },
     golpe() { if (E.dolor > 0 || !E.vivo) return; E.dolor = .7; if (!c.acc && !c.recarga) c.accion(c.set + '.hit', { solo: 'arriba', vel: 1.35, ent: .06, sal: .2 }); },
