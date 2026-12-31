@@ -55,3 +55,92 @@ cambia(M, "  const m = new THREE.Mesh(itemGeo[s.kind], ", "  { const re = MU.art
 cambia(M, "window.GAME = { PJ, GE, CZ, gait:", "window.GAME = { PJ, GE, CZ, RE, MU, gait:")
 cambia(M, "drsTick(dt); renderer.render(scene, camera);", "drsTick(dt); RE.cuadro(camera, dt); renderer.render(scene, camera);", 2)
 cambia(M, "updateWorld(t, camera.position", "RE.cuadro(camera, dt); updateWorld(t, camera.position")
+
+# ---------- campo
+CI = "import * as CA from './campo.js';\n"
+tras(T, "import * as MU from './mundo.js';\n", CI)
+cambia(T, "function add(ch, geo, mat, x, y, z, ry = 0, cast = true) { ", "function add(ch, geo, mat, x, y, z, ry = 0, cast = true) { if (CA.pieza(ch, geo, mat, M, x, y, z, ry)) { geo.dispose(); return CA.HUECO; } ")
+antes(T, "function buildChunk(cx, cz) {\n", "const LUG = { CH, heightAt, roadNear, fieldsNear, inCity, onPad, POIS };\nconst instR = (f, geo, mat, list, cast, grp, ...o) => f(grp, list) ? null : inst(geo, mat, list, cast, grp, ...o);\n")
+cambia(T, "  inst(TG.bush, leafMat, bush.map(", "  instR(CA.matas, TG.bush, leafMat, bush.map(")
+cambia(T, "  inst(TG.rock, rockMat, rock, true, ch.grp);\n", "  instR(CA.rocas, TG.rock, rockMat, rock, true, ch.grp); CA.bosque(ch, LUG, obox); CA.ruina(ch, LUG);\n")
+cambia(T, "oy = Math.floor(i / 6) * 1.05; add(", "oy = Math.floor(i / 6) * 1.05; if (!CA.caja(ch, x + ox, y + oy, z + oz, 1.2, 1, 1.2)) add(")
+cambia(T, "    A(new THREE.BoxGeometry(fw, fh, fd), m, lx, fh / 2, lz, rr2); if (fh > .6)", "    { const [qx, qz] = P(lx, lz); if (!CA.mueble(ch, k, m, M, qx, y, qz, rs, lx, lz, fw, fh, fd, rr2, add)) A(new THREE.BoxGeometry(fw, fh, fd), m, lx, fh / 2, lz, rr2); } if (fh > .6)")
+cambia(T, "    } else add(ch, new THREE.BoxGeometry(fw, fh, fd), m, wx, y + fh / 2, wz, rs + rr2);", "    } else if (!CA.mueble(ch, k, m, M, wx, y, wz, rs, lx, lz, fw, fh, fd, rr2, add)) add(ch, new THREE.BoxGeometry(fw, fh, fd), m, wx, y + fh / 2, wz, rs + rr2);")
+cambia(T, "  TG.weed = mergeGeometries(", "  TG.toolbox.name = 'caja-h'; TG.dumpster.name = 'contenedor';\n  TG.weed = mergeGeometries(")
+# gasolinera
+cambia(T, "      A(box(.75, 1.9, .55), G2.white, ix, 1.2, pz); A(", "      if (!CA.bomba(ch, ...P(ix, pz).flatMap((v, i) => i ? [y + .25, v] : [v]), ry, pz > cz)) { A(box(.75, 1.9, .55), G2.white, ix, 1.2, pz); A(")
+cambia(T, "G2.hose, ix + sd2 * .42, .95, pz, Math.PI / 2, false); }\n", "G2.hose, ix + sd2 * .42, .95, pz, Math.PI / 2, false); } }\n")
+cambia(T, "  // basura regada\n", "  CA.anuncio(ch, LUG, pi.x, pi.z);\n  // basura regada\n")
+# campamento
+cambia(T, "  for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; add(ch, new THREE.DodecahedronGeometry(.22, 0), M.conc, x + Math.cos(a) * .8,", "  const fg = CA.fogata(ch, x, h0, z); CA.casaRodante(ch, LUG, x, z, obox);\n  if (!fg) for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; add(ch, new THREE.DodecahedronGeometry(.22, 0), M.conc, x + Math.cos(a) * .8,")
+cambia(T, "  { const [ax, az] = [x - .9, z], [bx, bz] = [x + .9, z]; for (const qx", "  if (!fg) { const [ax, az] = [x - .9, z], [bx, bz] = [x + .9, z]; for (const qx")
+cambia(T, "    add(ch, gable(tw, td, th), mats[i], tx, ty, tz, ry); const fx =", "    const tr = CA.tienda(ch, tx, ty, tz, ry, big ? 1.12 : .88); if (!tr) add(ch, gable(tw, td, th), mats[i], tx, ty, tz, ry); const fx =")
+cambia(T, "    add(ch, new THREE.BoxGeometry(tw * .45, th * .7, .02), M.dark, fx,", "    if (!tr) add(ch, new THREE.BoxGeometry(tw * .45, th * .7, .02), M.dark, fx,")
+# rancho: torre de agua
+cambia(T, "ty = H(-9, 2); for (const [a, b] of", "ty = H(-9, 2); if (!CA.tinaco(ch, tx, ty, tz)) { for (const [a, b] of")
+cambia(T, "add(ch, new THREE.CylinderGeometry(1.1, 1.1, 1.6, 14), M.dark, tx, ty + 4.8, tz); }", "add(ch, new THREE.CylinderGeometry(1.1, 1.1, 1.6, 14), M.dark, tx, ty + 4.8, tz); } }")
+# base militar
+cambia(T, "[-W / 2 + 6, D / 2 - 6]]) { for (const [p2, q2] of", "[-W / 2 + 6, D / 2 - 6]]) { if (CA.torre(ch, x + a, y, z + b, 0, 1.35)) { ch.boxes.push(addBoxDyn(x + a - 1.8, x + a + 1.8, z + b - 1.8, z + b + 1.8, y + 11, y - 1)); continue; } for (const [p2, q2] of")
+cambia(T, "tz = z + 70; const t = add(", "tz = z + 70; if (CA.carpaG(ch, tx, y, tz, Math.PI / 2, 4.9, 7)) { ch.boxes.push(addBoxDyn(tx - 3.5, tx + 3.5, tz - 2.6, tz + 2.6, y + 2.5, y - 1)); continue; } const t = add(")
+cambia(T, "tz = z - 20; const g = new THREE.Group();", "tz = z - 20; if (CA.camion(ch, tx, y, tz, i === 3 ? .35 : 0)) { ch.boxes.push(addBoxDyn(tx - 1.6, tx + 1.6, tz - 3.8, tz + 3.8, y + 2.9, y - 1)); continue; } const g = new THREE.Group();")
+# aeropuerto
+cambia(T, "    jet(ch, AIR.x + 210, AIR.z + 70,", "    CA.hangar(ch, AIR.x - 268, y, AIR.z + 112, Math.PI); if (CA.helicoptero(ch, AIR.x - 268, y + .08, AIR.z + 84, .8)) obox(ch, AIR.x - 268, AIR.z + 84, .8, 9, 2.6, y + 3, y - 1);\n    jet(ch, AIR.x + 210, AIR.z + 70,")
+# retén
+cambia(T, "  for (const side of [-1, 1]) for (let a = -10; a <= 12; a += 1.05) for (let lv = 0; lv < 3; lv++) {", "  for (const side of [-1, 1]) if (!CA.costales(ch, ...L(-10.5, side * 8), ...L(12.5, side * 8), 1.1, heightAt)) for (let a = -10; a <= 12; a += 1.05) for (let lv = 0; lv < 3; lv++) {")
+cambia(T, "ty = heightAt(tx, tz); add(ch, gable(5, 8, 2.8), M.olive2, tx, ty, tz, ry);", "ty = heightAt(tx, tz); if (!CA.carpaG(ch, tx, ty, tz, ry, 5.4, 8.4)) add(ch, gable(5, 8, 2.8), M.olive2, tx, ty, tz, ry);")
+cambia(T, "wy = heightAt(wx, wz); for (const [a, b] of [[-1.3, -1.3]", "wy = heightAt(wx, wz); if (CA.torre(ch, wx, wy, wz, ry)) ch.boxes.push(addBoxDyn(wx - 1.2, wx + 1.2, wz - 1.2, wz + 1.2, wy + 8, wy - 1)); else { for (const [a, b] of [[-1.3, -1.3]")
+cambia(T, "wz + 1.5, wy + 4.1, wy + 3.8)); }", "wz + 1.5, wy + 4.1, wy + 3.8)); } }")
+# helicóptero caído y tráiler volcado
+cambia(T, "  bake(ch, g, x, y + .55, z, .12, .7, .75); obox(", "  if (CA.helicoptero(ch, x, y, z, .7, true)) g.traverse(o => o.geometry?.dispose()); else bake(ch, g, x, y + .55, z, .12, .7, .75); obox(")
+cambia(T, "  add(ch, new THREE.BoxGeometry(2.9, 2.6, 13), T2.trailer, tx, y + 1.3, tz, tr); obox(", "  const tv = CA.remolque(ch, tx, y, tz, tr); if (!tv) add(ch, new THREE.BoxGeometry(2.9, 2.6, 13), T2.trailer, tx, y + 1.3, tz, tr); obox(")
+cambia(T, "  add(ch, new THREE.BoxGeometry(.25, 1.8, 12), M.dark, tx + Math.cos(tr)", "  if (!tv) add(ch, new THREE.BoxGeometry(.25, 1.8, 12), M.dark, tx + Math.cos(tr)")
+cambia(T, "  for (const e of [-4.6, -3.4]) for (const v of [-.8, .8]) add(", "  if (!tv) for (const e of [-4.6, -3.4]) for (const v of [-.8, .8]) add(")
+# hospital: carpas de triage y costales
+cambia(T, "ty = heightAt(tx, tz); add(ch, gable(5, 7, 2.6), T2.tent, tx, ty, tz, Math.PI / 2);", "ty = heightAt(tx, tz); if (!CA.carpaG(ch, tx, ty, tz, Math.PI / 2, 5.2, 7.4)) add(ch, gable(5, 7, 2.6), T2.tent, tx, ty, tz, Math.PI / 2);")
+cambia(T, "    for (let i = 0; i < 9; i++) { const sx = px - 15, sz = pz - 8 + i * 1.1; add(", "    if (!CA.costales(ch, px - 15, pz - 8.5, px - 15, pz + 1.4, .9, heightAt)) for (let i = 0; i < 9; i++) { const sx = px - 15, sz = pz - 8 + i * 1.1; add(")
+
+# ---------- Nueva Aurora
+tras(N, "import * as MU from './mundo.js';\n", CI)
+cambia(N, "function building(X, b, y0) {\n", "function building(X, b, y0) {\n  if (CA.edificioNA(X, b, y0)) return;\n")
+cambia(N, "  for (const k of [2.6, 5.4]) { const hx = x + dx * k, hz = z + dz * k; X.vc.box(", "  if (!CA.semaforos(X, x, y, z, ry)) for (const k of [2.6, 5.4]) { const hx = x + dx * k, hz = z + dz * k; X.vc.box(")
+cambia(N, "  const bx = gate - 10, bz = z0 + 6; for (const [a, b] of", "  const bR = CA.bastionReal(X, top, gate, x0, x1, z0, z1, P.cx, P.cz);\n  const bx = gate - 10, bz = z0 + 6; if (!bR) for (const [a, b] of")
+cambia(N, "  X.vc.box(bx, top + 7, bz, 4, .3, 4, C.wood); X.vc.box(", "  if (!bR) { X.vc.box(bx, top + 7, bz, 4, .3, 4, C.wood); X.vc.box(")
+cambia(N, "X.vc.box(bx, top + 9, bz, 4.4, .2, 4.4, C.rust);\n", "X.vc.box(bx, top + 9, bz, 4.4, .2, 4.4, C.rust); }\n")
+cambia(N, "  for (let k = 0; k < 7; k++) X.vc.box(gate - 4.5", "  if (!bR) for (let k = 0; k < 7; k++) X.vc.box(gate - 4.5")
+cambia(N, "  for (const [tx, tz] of tents) {", "  if (!bR) for (const [tx, tz] of tents) {")
+cambia(N, "  X.vc.geo(geos().cyl, mtx(P.cx, top, P.cz, .5, .9, .5).clone(), C.rust); K.", "  if (!bR) X.vc.geo(geos().cyl, mtx(P.cx, top, P.cz, .5, .9, .5).clone(), C.rust); K.")
+
+# ---------- lo que se construye en la plaza
+B = 'js/base.js'
+tras(B, "import * as THREE from 'three';\n", CI)
+cambia(B, "function box(g, w, h, d, m, x, y, z, ry = 0) { ", "let nb = false; // la pieza ya tiene su modelo\nfunction box(g, w, h, d, m, x, y, z, ry = 0) { ")
+cambia(B, "me.castShadow = me.receiveShadow = true; g.add(me); return me; }\nfunction cyl(", "me.castShadow = me.receiveShadow = true; if (!nb) g.add(me); return me; }\nfunction cyl(")
+cambia(B, "me.castShadow = me.receiveShadow = true; g.add(me); return me; }\nconst solid", "me.castShadow = me.receiveShadow = true; if (!nb) g.add(me); return me; }\nconst solid")
+cambia(B, "g.position.set(BENCH.x, 0, BENCH.z);\n", "g.position.set(BENCH.x, 0, BENCH.z); nb = CA.base('mesa', g);\n")
+cambia(B, "radio.position.set(-.15, .95, -.15); ", "radio.position.set(-.15, .95, -.15); CA.base('radio', radio); ")
+cambia(B, "    scene.add(g); solid(BENCH.x - 1.15,", "    nb = false; scene.add(g); solid(BENCH.x - 1.15,")
+cambia(B, "P(...BUILD.tower.at), g = new THREE.Group(); g.position.set(x, 0, z);", "P(...BUILD.tower.at), g = new THREE.Group(); g.position.set(x, 0, z); nb = CA.base('torre', g);")
+cambia(B, "    g.visible = false; scene.add(g); grp.tower = g; }", "    nb = false; g.visible = false; scene.add(g); grp.tower = g; }")
+cambia(B, "P(...BUILD.lights.at), g = new THREE.Group(); g.position.set(x, 0, z);", "P(...BUILD.lights.at), g = new THREE.Group(); g.position.set(x, 0, z); nb = CA.base('planta', g);")
+cambia(B, "    g.visible = false; scene.add(g); grp.gen = g;", "    nb = false; g.visible = false; scene.add(g); grp.gen = g;")
+cambia(B, "const cx = -2.2 + i * 2.2; box(", "const cx = -2.2 + i * 2.2; nb = CA.base('catre', g, cx); box(")
+cambia(B, "    for (const [a, b] of [[-3.6, -1.6], [3.6, -1.6], [-3.6, 1.6], [3.6, 1.6]]) box(", "    nb = false; for (const [a, b] of [[-3.6, -1.6], [3.6, -1.6], [-3.6, 1.6], [3.6, 1.6]]) box(")
+cambia(B, "const sofa = (x, ry, m) => { ", "const sofa = (x, ry, m) => { if (CA.base('sofa', g, x, ry)) return; ")
+
+# ---------- animales
+U = 'js/fauna.js'
+cambia(U, "legL: Math.max(.08,", "label: built.label || S.label, legL: Math.max(.08,")
+cambia(U, "name: kind, label: S.label, S,", "name: kind, S,")
+cambia(U, "export function removeAnimal(a) { CTX.scene.remove(a.obj); ", "export function removeAnimal(a) { CTX.scene.remove(a.obj); if (a.rig.real) { a.rig.sk.dispose(); return; } ")
+cambia(U, "export function animate(a, dt, d) {\n", "export function animate(a, dt, d) {\n  a.rig.lod?.(d);\n")
+cambia(U, "  rest(a.rig);\n  if (!a.alive)", "  rest(a.rig); a.rig.pliega?.(a.state === 'fly' && a.alive, dt);\n  if (!a.alive)")
+V = 'js/rescue.js'
+antes(V, "let scene, api, heli = null", "import * as CA from './campo.js';\n")
+cambia(V, "function buildHeli() {\n", "function buildHeli() {\n  const real = CA.vuelo(); if (real) { rotor = real.rotor; tail = real.tail; return real.g; }\n")
+cambia(T, "  spawnAnimalsFor(ch, x0, z0);\n  scene.add(ch.grp); return ch;", "  spawnAnimalsFor(ch, x0, z0); AN.extra(ch, { ...LUG, hooks, forestDensity }, beast);\n  scene.add(ch.grp); return ch;")
+tras(T, "import * as CA from './campo.js';\n", "import * as AN from './animales.js';\n")
+cambia(T, "function spawnAnimal(ch, name, x, z, opt = {}) {\n", "function spawnAnimal(ch, name, x, z, opt = {}) {\n  if (AN.AN.listo) { R(0, 6); R(0, 4); if (name === 'Horse') R(0, 1); R(0, 2); return beast(ch, name === 'Horse' ? 'horse' : 'fox', x, z, { home: opt.home || [x, z, 60], corral: opt.corral }); }\n")
+tras(M, "import * as MU from './mundo.js';\n", "import * as AN from './animales.js';\n")
+cambia(M, "try { await RE.prepara(renderer, scene, MU.IDS); }", "try { await AN.prepara(renderer); await RE.prepara(renderer, scene, MU.IDS); }")
+cambia(M, "CZ, RE, MU, gait:", "CZ, RE, MU, AN, gait:")
+tras('js/en.js', '"cuervo": "crow",\n', '"lobo": "wolf",\n"toro": "bull",\n"gallo": "rooster",\n"chivo": "goat",\n"rata": "rat",\n"oso": "bear",\n')

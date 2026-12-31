@@ -72,7 +72,7 @@ const lugar = m => [m.elements[12], m.elements[14]];
 Object.entries({
   books: QUITA, rubble: QUITA,
   odesk: sit('o12', 0, M4(0, 0, 0, PI, [.8, .96, .86]), { dmax: 34 }), cooler: sit('o16', 0, M4(0, 0, 0, 0), { dmax: 40 }),
-  barrel: sit('o08', 0, M4(0, 0, 0, 0, [1.02, 1.05, 1.02]), { dmax: 90 }), tire: sit('o35', 0, M4(0, .09, .32, 0, 1, PI / 2).premultiply(M4(0, 0, -.32)), { dmax: 60 }), cart: sit('o31', 0, M4(0, 0, 0, PI / 2), { dmax: 80 }),
+  barrel: sit('o08', 0, M4(0, 0, 0, 0, [1.02, 1.05, 1.02]), { dmax: 90 }), tire: sit('o35', 0, M4(0, .09, -.32, 0, 1, PI / 2), { dmax: 60 }), cart: sit('o31', 0, M4(0, 0, 0, PI / 2), { dmax: 80 }),
   sawTop: m => { const [x, z] = lugar(m); return az(x, z) < .6; },
   saw: (m, padre) => { const [x, z] = lugar(m); return az(x, z) < .6 && (RE.pon('o33', 0, _m.multiplyMatrices(m, M4(0, 0, 0, 0, [1.05, .9, 1])), { padre }) || true); },
   box: (m, padre) => { const [x, z] = lugar(m), h = az(x, z); return h < .3 && (RE.pon('o17', h < .15 ? 0 : 1, _m.multiplyMatrices(m, M4(0, 0, 0, 0, h < .15 ? .85 : .7)), { padre, dmax: 60 }) || true); },
