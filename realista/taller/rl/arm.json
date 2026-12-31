@@ -1,0 +1,308 @@
+[
+{
+"id": "w_ak",
+"nombre": "ak",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/rl/arm/ak.glb",
+"S": 1024,
+"T0": 9000,
+"T1": 2500,
+"T2": 500,
+"planta": 1,
+"cull": 0,
+"pcs": [
+"__(cerrojo|cargador|bomba)$"
+],
+"marco": 1,
+"dirt": 0,
+"Sn": 1024
+},
+{
+"id": "w_rifle",
+"nombre": "rifle",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/rl/arm/rifle.glb",
+"S": 1024,
+"T0": 11000,
+"T1": 2500,
+"T2": 500,
+"planta": 1,
+"cull": 0,
+"pcs": [
+"__(cerrojo|cargador|bomba)$"
+],
+"marco": 1,
+"dirt": 0,
+"Sn": 1024
+},
+{
+"id": "w_pistola",
+"nombre": "pistola",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/rl/arm/pistola.glb",
+"S": 1024,
+"T0": 8000,
+"T1": 2000,
+"T2": 400,
+"planta": 1,
+"cull": 0,
+"pcs": [
+"__(cerrojo|cargador|bomba)$"
+],
+"marco": 1,
+"dirt": 0,
+"Sn": 1024
+},
+{
+"id": "w_escopeta",
+"nombre": "escopeta",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/rl/arm/escopeta.glb",
+"S": 1024,
+"T0": 8000,
+"T1": 2000,
+"T2": 400,
+"planta": 1,
+"cull": 0,
+"pcs": [
+"__(cerrojo|cargador|bomba)$"
+],
+"marco": 1,
+"dirt": 0,
+"Sn": 1024
+},
+{
+"id": "w_machete",
+"nombre": "machete",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/rl/arm/machete.glb",
+"S": 1024,
+"T0": 8000,
+"T1": 2000,
+"T2": 400,
+"planta": 1,
+"cull": 0,
+"pcs": [
+"__(cerrojo|cargador|bomba)$"
+],
+"marco": 1,
+"dirt": 0,
+"Sn": 1024
+},
+{
+"id": "w_revolver",
+"nombre": "revolver",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/rl/arm/revolver.glb",
+"S": 1024,
+"T0": 8000,
+"T1": 2000,
+"T2": 400,
+"planta": 1,
+"cull": 0,
+"pcs": [
+"__(cerrojo|cargador|bomba)$"
+],
+"marco": 1,
+"dirt": 0,
+"Sn": 1024
+},
+{
+"id": "w_franco",
+"nombre": "franco",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/rl/arm/franco.glb",
+"S": 1024,
+"T0": 9000,
+"T1": 2500,
+"T2": 500,
+"planta": 1,
+"cull": 0,
+"pcs": [
+"__(cerrojo|cargador|bomba)$"
+],
+"marco": 1,
+"dirt": 0,
+"Sn": 1024
+},
+{
+"id": "w_carabina",
+"nombre": "carabina",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/rl/arm/carabina.glb",
+"S": 1024,
+"T0": 8000,
+"T1": 2000,
+"T2": 400,
+"planta": 1,
+"cull": 0,
+"pcs": [
+"__(cerrojo|cargador|bomba)$"
+],
+"marco": 1,
+"dirt": 0,
+"Sn": 1024
+},
+{
+"id": "w_subfusil",
+"nombre": "subfusil",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/rl/arm/subfusil.glb",
+"S": 1024,
+"T0": 8000,
+"T1": 2000,
+"T2": 400,
+"planta": 1,
+"cull": 0,
+"pcs": [
+"__(cerrojo|cargador|bomba)$"
+],
+"marco": 1,
+"dirt": 0,
+"Sn": 1024
+},
+{
+"id": "w_recortada",
+"nombre": "recortada",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/rl/arm/recortada.glb",
+"S": 1024,
+"T0": 8000,
+"T1": 2000,
+"T2": 400,
+"planta": 1,
+"cull": 0,
+"pcs": [
+"__(cerrojo|cargador|bomba)$"
+],
+"marco": 1,
+"dirt": 0,
+"Sn": 1024
+},
+{
+"id": "w_ballesta",
+"nombre": "ballesta",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/rl/arm/ballesta.glb",
+"S": 1024,
+"T0": 8000,
+"T1": 2000,
+"T2": 400,
+"planta": 1,
+"cull": 0,
+"pcs": [
+"__(cerrojo|cargador|bomba)$"
+],
+"marco": 1,
+"dirt": 0,
+"Sn": 1024
+},
+{
+"id": "w_arco",
+"nombre": "arco",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/rl/arm/arco.glb",
+"S": 1024,
+"T0": 8000,
+"T1": 2000,
+"T2": 400,
+"planta": 1,
+"cull": 0,
+"pcs": [
+"__(cerrojo|cargador|bomba)$"
+],
+"marco": 1,
+"dirt": 0,
+"Sn": 1024
+},
+{
+"id": "w_hacha",
+"nombre": "hacha",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/rl/arm/hacha.glb",
+"S": 1024,
+"T0": 8000,
+"T1": 2000,
+"T2": 400,
+"planta": 1,
+"cull": 0,
+"pcs": [
+"__(cerrojo|cargador|bomba)$"
+],
+"marco": 1,
+"dirt": 0,
+"Sn": 1024
+},
+{
+"id": "w_bate",
+"nombre": "bate",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/rl/arm/bate.glb",
+"S": 512,
+"T0": 8000,
+"T1": 2000,
+"T2": 400,
+"planta": 1,
+"cull": 0,
+"pcs": [
+"__(cerrojo|cargador|bomba)$"
+],
+"marco": 1,
+"dirt": 0,
+"Sn": 512
+},
+{
+"id": "w_barreta",
+"nombre": "barreta",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/rl/arm/barreta.glb",
+"S": 512,
+"T0": 8000,
+"T1": 2000,
+"T2": 400,
+"planta": 1,
+"cull": 0,
+"pcs": [
+"__(cerrojo|cargador|bomba)$"
+],
+"marco": 1,
+"dirt": 0,
+"Sn": 512
+},
+{
+"id": "w_martillo",
+"nombre": "martillo",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/rl/arm/martillo.glb",
+"S": 512,
+"T0": 8000,
+"T1": 2000,
+"T2": 400,
+"planta": 1,
+"cull": 0,
+"pcs": [
+"__(cerrojo|cargador|bomba)$"
+],
+"marco": 1,
+"dirt": 0,
+"Sn": 512
+},
+{
+"id": "w_llave",
+"nombre": "llave",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/rl/arm/llave.glb",
+"S": 512,
+"T0": 8000,
+"T1": 2000,
+"T2": 400,
+"planta": 1,
+"cull": 0,
+"pcs": [
+"__(cerrojo|cargador|bomba)$"
+],
+"marco": 1,
+"dirt": 0,
+"Sn": 512
+},
+{
+"id": "w_granada",
+"nombre": "granada",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/rl/arm/granada.glb",
+"S": 512,
+"T0": 8000,
+"T1": 2000,
+"T2": 400,
+"planta": 1,
+"cull": 0,
+"pcs": [
+"__(cerrojo|cargador|bomba)$"
+],
+"marco": 1,
+"dirt": 0,
+"Sn": 512
+}
+]

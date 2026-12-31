@@ -1,0 +1,3 @@
+#!/bin/bash
+# run3.sh base.js toma.js arg dir cuadros...
+f=_t_$(basename "$2" .js)_$$.js; cat "$1" "$2" > $f; shift 2; a="$1"; d="$2"; shift 2; exec timeout -s KILL ${LIM:-70} node an3.js $f "$a" "$d" "$@"

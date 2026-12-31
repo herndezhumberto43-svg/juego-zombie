@@ -1,0 +1,2694 @@
+[
+{
+"id": "v01",
+"nombre": "Sed\u00e1n verde",
+"clave": "892b2684",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/892b2684.glb",
+"len": 5,
+"dirt": 0.55,
+"autor": "Daniel Zhabotinsky",
+"autor_url": "https://sketchfab.com/DanielZhabotinsky",
+"titulo": "80 American Sedan - Low poly model",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/80-american-sedan-low-poly-model-892b2684fb37442299bfad9222cf331c",
+"S": 2048,
+"T0": 12000,
+"T1": 3200,
+"T2": 800,
+"drop": "BADGES",
+"mat": [
+[
+"BOTTOM",
+{
+"d": 0.8
+}
+],
+[
+"INTERIOR",
+{
+"d": 0.45
+}
+],
+[
+"^body_?colou?r|^body$|F700V_body",
+{
+"d": 1.45,
+"ro": 0.4,
+"me": 0.1
+}
+],
+[
+"TIRE|RIM|tire|RO2|RB\\d|RM4",
+{
+"d": 0.75
+}
+]
+],
+"tint": "^body_?colou?r|^Body$|^F700V_body$"
+},
+{
+"id": "v02",
+"nombre": "Sed\u00e1n gris",
+"clave": "e2678da9",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/e2678da9.glb",
+"len": 4.9,
+"dirt": 0.55,
+"ry": 3.141592653589793,
+"autor": "Daniel Zhabotinsky",
+"autor_url": "https://sketchfab.com/DanielZhabotinsky",
+"titulo": "80s Generic midsize sedan - Low poly model",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/80s-generic-midsize-sedan-low-poly-model-e2678da920cc4be68dbc193727919ffb",
+"S": 2048,
+"T0": 12000,
+"T1": 3200,
+"T2": 800,
+"drop": "BADGES",
+"mat": [
+[
+"BOTTOM",
+{
+"d": 0.8
+}
+],
+[
+"INTERIOR",
+{
+"d": 0.45
+}
+],
+[
+"^body_?colou?r|^body$|F700V_body",
+{
+"d": 1.45,
+"ro": 0.4,
+"me": 0.1
+}
+],
+[
+"TIRE|RIM|tire|RO2|RB\\d|RM4",
+{
+"d": 0.75
+}
+]
+],
+"tint": "^body_?colou?r|^Body$|^F700V_body$"
+},
+{
+"id": "v03",
+"nombre": "Vagoneta familiar",
+"clave": "aa0becb6",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/aa0becb6.glb",
+"len": 5,
+"dirt": 0.55,
+"ry": 3.141592653589793,
+"autor": "Daniel Zhabotinsky",
+"autor_url": "https://sketchfab.com/DanielZhabotinsky",
+"titulo": "'80s Generic USA Station wagon - Low poly model",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/80s-generic-usa-station-wagon-low-poly-model-aa0becb6e854422596cac6b21bf79787",
+"S": 2048,
+"T0": 12000,
+"T1": 3200,
+"T2": 800,
+"drop": "BADGES",
+"mat": [
+[
+"BOTTOM",
+{
+"d": 0.8
+}
+],
+[
+"INTERIOR",
+{
+"d": 0.45
+}
+],
+[
+"^body_?colou?r|^body$|F700V_body",
+{
+"d": 1.45,
+"ro": 0.4,
+"me": 0.1
+}
+],
+[
+"TIRE|RIM|tire|RO2|RB\\d|RM4",
+{
+"d": 0.75
+}
+]
+],
+"tint": "^body_?colou?r|^Body$|^F700V_body$"
+},
+{
+"id": "v07",
+"nombre": "Pickup compacta",
+"clave": "30700a84",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/30700a84.glb",
+"len": 4.5,
+"dirt": 0.55,
+"ry": 3.141592653589793,
+"autor": "Daniel Zhabotinsky",
+"autor_url": "https://sketchfab.com/DanielZhabotinsky",
+"titulo": "Compact Pickup '78 - Low poly model",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/compact-pickup-78-low-poly-model-30700a84311c4bea9ef722f0773ce92a",
+"S": 2048,
+"T0": 12000,
+"T1": 3200,
+"T2": 800,
+"drop": "BADGES",
+"mat": [
+[
+"BOTTOM",
+{
+"d": 0.8
+}
+],
+[
+"INTERIOR",
+{
+"d": 0.45
+}
+],
+[
+"^body_?colou?r|^body$|F700V_body",
+{
+"d": 1.45,
+"ro": 0.4,
+"me": 0.1
+}
+],
+[
+"TIRE|RIM|tire|RO2|RB\\d|RM4",
+{
+"d": 0.75
+}
+]
+],
+"tint": "^body_?colou?r|^Body$|^F700V_body$"
+},
+{
+"id": "v08",
+"nombre": "Camioneta 4x4",
+"clave": "22015d18",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/22015d18.glb",
+"len": 4.6,
+"dirt": 0.6,
+"ry": 3.141592653589793,
+"autor": "Daniel Zhabotinsky",
+"autor_url": "https://sketchfab.com/DanielZhabotinsky",
+"titulo": "60s Classic American SUV - Low poly model",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/60s-classic-american-suv-low-poly-model-22015d1863d6455aa31cfd738b972c50",
+"S": 2048,
+"T0": 12000,
+"T1": 3200,
+"T2": 800,
+"drop": "BADGES",
+"mat": [
+[
+"BOTTOM",
+{
+"d": 0.8
+}
+],
+[
+"INTERIOR",
+{
+"d": 0.45
+}
+],
+[
+"^body_?colou?r|^body$|F700V_body",
+{
+"d": 1.45,
+"ro": 0.4,
+"me": 0.1
+}
+],
+[
+"TIRE|RIM|tire|RO2|RB\\d|RM4",
+{
+"d": 0.75
+}
+]
+],
+"tint": "^body_?colou?r|^Body$|^F700V_body$"
+},
+{
+"id": "v06",
+"nombre": "Pickup todoterreno",
+"clave": "6c48c94b",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/6c48c94b.glb",
+"len": 4.9,
+"dirt": 0.6,
+"ry": 3.141592653589793,
+"autor": "Daniel Zhabotinsky",
+"autor_url": "https://sketchfab.com/DanielZhabotinsky",
+"titulo": "Generic 90s light pickup - Low poly model",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/generic-90s-light-pickup-low-poly-model-6c48c94be8974dc7a5932f697c0ba68f",
+"S": 2048,
+"T0": 12000,
+"T1": 3200,
+"T2": 800,
+"drop": "BADGES",
+"mat": [
+[
+"BOTTOM",
+{
+"d": 0.8
+}
+],
+[
+"INTERIOR",
+{
+"d": 0.45
+}
+],
+[
+"^body_?colou?r|^body$|F700V_body",
+{
+"d": 1.45,
+"ro": 0.4,
+"me": 0.1
+}
+],
+[
+"TIRE|RIM|tire|RO2|RB\\d|RM4",
+{
+"d": 0.75
+}
+]
+],
+"tint": "^body$"
+},
+{
+"id": "v10",
+"nombre": "Van negra",
+"clave": "09d718c9",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/09d718c9.glb",
+"len": 5,
+"dirt": 0.55,
+"ry": 3.141592653589793,
+"autor": "Daniel Zhabotinsky",
+"autor_url": "https://sketchfab.com/DanielZhabotinsky",
+"titulo": "Old Chevy van - Low poly model",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/old-chevy-van-low-poly-model-09d718c9cf72401b8534d265a06a803f",
+"S": 2048,
+"T0": 12000,
+"T1": 3200,
+"T2": 800,
+"drop": "BADGES",
+"mat": [
+[
+"BOTTOM",
+{
+"d": 0.8
+}
+],
+[
+"INTERIOR",
+{
+"d": 0.45
+}
+],
+[
+"^body_?colou?r|^body$|F700V_body",
+{
+"d": 1.45,
+"ro": 0.4,
+"me": 0.1
+}
+],
+[
+"TIRE|RIM|tire|RO2|RB\\d|RM4",
+{
+"d": 0.75
+}
+]
+],
+"tint": "^Body$"
+},
+{
+"id": "v12",
+"nombre": "Cami\u00f3n blindado",
+"clave": "26e809cc",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/26e809cc.glb",
+"len": 6.4,
+"dirt": 0.55,
+"autor": "Daniel Zhabotinsky",
+"autor_url": "https://sketchfab.com/DanielZhabotinsky",
+"titulo": "Ford F700 Armored Truck",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/ford-f700-armored-truck-26e809cce40e4359a3199649f12ef295",
+"S": 2048,
+"T0": 12000,
+"T1": 3200,
+"T2": 800,
+"drop": "BADGES",
+"mat": [
+[
+"BOTTOM",
+{
+"d": 0.8
+}
+],
+[
+"INTERIOR",
+{
+"d": 0.45
+}
+],
+[
+"^body_?colou?r|^body$|F700V_body",
+{
+"d": 1.45,
+"ro": 0.4,
+"me": 0.1
+}
+],
+[
+"TIRE|RIM|tire|RO2|RB\\d|RM4",
+{
+"d": 0.75
+}
+]
+],
+"tint": "^F700V_body$"
+},
+{
+"id": "v04",
+"nombre": "Patrulla de ciudad",
+"clave": "61766c1e",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/61766c1e.glb",
+"len": 5.05,
+"dirt": 0.5,
+"ry": 3.141592653589793,
+"autor": "Daniel Zhabotinsky",
+"autor_url": "https://sketchfab.com/DanielZhabotinsky",
+"titulo": "80s Generic police car - Low poly model",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/80s-generic-police-car-low-poly-model-61766c1e6e1e4b2b803c174f33433a74",
+"S": 2048,
+"T0": 12000,
+"T1": 3200,
+"T2": 800,
+"drop": "BADGES",
+"mat": [
+[
+"BOTTOM",
+{
+"d": 0.8
+}
+],
+[
+"INTERIOR",
+{
+"d": 0.45
+}
+],
+[
+"^body_?colou?r|^body$|F700V_body",
+{
+"d": 1.45,
+"ro": 0.4,
+"me": 0.1
+}
+],
+[
+"TIRE|RIM|tire|RO2|RB\\d|RM4",
+{
+"d": 0.75
+}
+]
+]
+},
+{
+"id": "v09",
+"nombre": "Jeep largo",
+"clave": "22732575",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/22732575.glb",
+"len": 4.4,
+"dirt": 0.6,
+"ry": 3.141592653589793,
+"autor": "Daniel Zhabotinsky",
+"autor_url": "https://sketchfab.com/DanielZhabotinsky",
+"titulo": "Jeep CJ6 Extended - Low poly model",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/jeep-cj6-extended-low-poly-model-22732575b0644cc9b65cf21857288189",
+"S": 2048,
+"T0": 12000,
+"T1": 3200,
+"T2": 800,
+"drop": "BADGES",
+"mat": [
+[
+"BOTTOM",
+{
+"d": 0.8
+}
+],
+[
+"INTERIOR",
+{
+"d": 0.45
+}
+],
+[
+"^body_?colou?r|^body$|F700V_body",
+{
+"d": 1.45,
+"ro": 0.4,
+"me": 0.1
+}
+],
+[
+"TIRE|RIM|tire|RO2|RB\\d|RM4",
+{
+"d": 0.75
+}
+]
+]
+},
+{
+"id": "v11",
+"nombre": "Ambulancia",
+"clave": "2856dd3c",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/2856dd3c.glb",
+"len": 5.6,
+"dirt": 0.55,
+"ry": 3.141592653589793,
+"autor": "Daniel Zhabotinsky",
+"autor_url": "https://sketchfab.com/DanielZhabotinsky",
+"titulo": "Old Ambulance van - Low Poly model",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/old-ambulance-van-low-poly-model-2856dd3c61f940909dced9a5c0379484",
+"S": 2048,
+"T0": 12000,
+"T1": 3200,
+"T2": 800,
+"drop": "BADGES",
+"mat": [
+[
+"BOTTOM",
+{
+"d": 0.8
+}
+],
+[
+"INTERIOR",
+{
+"d": 0.45
+}
+],
+[
+"^body_?colou?r|^body$|F700V_body",
+{
+"d": 1.45,
+"ro": 0.4,
+"me": 0.1
+}
+],
+[
+"TIRE|RIM|tire|RO2|RB\\d|RM4",
+{
+"d": 0.75
+}
+]
+]
+},
+{
+"id": "v05",
+"nombre": "Patrulla de caminos",
+"clave": "9eff77e9",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/9eff77e9.glb",
+"len": 4.7,
+"dirt": 0.5,
+"ry": 3.141592653589793,
+"autor": "Daniel Zhabotinsky",
+"autor_url": "https://sketchfab.com/DanielZhabotinsky",
+"titulo": "Foxbody police sedan - Low poly model",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/foxbody-police-sedan-low-poly-model-9eff77e9c5974c0d91418339eedccccd",
+"S": 2048,
+"T0": 12000,
+"T1": 3200,
+"T2": 800,
+"drop": "BADGES|05_-_Default",
+"mat": [
+[
+"BOTTOM",
+{
+"d": 0.8
+}
+],
+[
+"INTERIOR",
+{
+"d": 0.45
+}
+],
+[
+"^body_?colou?r|^body$|F700V_body",
+{
+"d": 1.45,
+"ro": 0.4,
+"me": 0.1
+}
+],
+[
+"TIRE|RIM|tire|RO2|RB\\d|RM4",
+{
+"d": 0.75
+}
+]
+]
+},
+{
+"id": "v13",
+"nombre": "Cami\u00f3n militar",
+"clave": "30159432",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/30159432.glb",
+"len": 7.4,
+"dirt": 0.3,
+"ry": 3.141592653589793,
+"autor": "Anton_M",
+"autor_url": "https://sketchfab.com/AntonMalykh",
+"titulo": "heavy army truck summer version (Russia)",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/heavy-army-truck-summer-version-russia-30159432e6254041803d192ab2cc0766",
+"S": 2048,
+"T0": 13000,
+"T1": 3500,
+"T2": 900
+},
+{
+"id": "v14",
+"nombre": "Cami\u00f3n de carga chico",
+"clave": "56f462ac",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/56f462ac.glb",
+"len": 4.8,
+"dirt": 0.3,
+"autor": "Shonan",
+"autor_url": "https://sketchfab.com/shonan",
+"titulo": "Just a truck",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/just-a-truck-56f462ac530840999e3f17a0163fbcac",
+"S": 2048,
+"T0": 13000,
+"T1": 3500,
+"T2": 2000,
+"fy": 1.5707963267948966,
+"fix": [
+[
+"^MatMetal$",
+[
+[
+[
+0.52,
+0.34,
+0.55,
+0.37
+],
+"med"
+]
+]
+]
+]
+},
+{
+"id": "v15",
+"nombre": "Casa rodante",
+"clave": "6hiH0iyD",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/6hiH0iyD.glb",
+"len": 9.3,
+"dirt": 0.5,
+"autor": "Karol Miklas",
+"autor_url": "https://sketchfab.com/karolmiklas",
+"titulo": "FREE GMC Motorhome reimagined low poly",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/free-gmc-motorhome-reimagined-low-poly-6hiH0iyDqXqtdD9wbqSbyLLhKmz",
+"S": 2048,
+"T0": 16000,
+"T1": 3500,
+"T2": 2000,
+"fy": 1.5707963267948966,
+"glass": "^windows$",
+"swap": [
+[
+"^clay\\.001$",
+"^clay$"
+]
+],
+"fix": [
+[
+"^clay$",
+[
+[
+[
+0.195,
+0.72,
+0.235,
+0.81
+],
+"#0a0a0a"
+],
+[
+[
+0.845,
+0.68,
+0.885,
+0.79
+],
+"med"
+]
+]
+],
+[
+"^windows$",
+[
+[
+[
+0.4,
+0,
+0.46,
+0.06
+],
+"#030303"
+],
+[
+[
+0.93,
+0.21,
+1,
+0.3
+],
+"#030303"
+],
+[
+[
+0.61,
+0.26,
+0.68,
+0.35
+],
+"#030303"
+],
+[
+[
+0.03,
+0.73,
+0.11,
+0.84
+],
+"#030303"
+],
+[
+[
+0.04,
+0.91,
+0.11,
+0.98
+],
+"#030303"
+]
+]
+]
+]
+},
+{
+"id": "v16",
+"nombre": "Autob\u00fas escolar",
+"clave": "a959ee8c",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/a959ee8c.glb",
+"len": 10,
+"dirt": 0.6,
+"autor": "Macaroni",
+"autor_url": "https://sketchfab.com/Macaroniii",
+"titulo": "School Bus",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/school-bus-a959ee8ce17d434f9fdbc93cad199a21",
+"keep": 1,
+"S": 1024,
+"T0": 12000,
+"T1": 3500,
+"T2": 900,
+"fy": 1.5707963267948966,
+"Sf": 512
+},
+{
+"id": "v17",
+"nombre": "Autob\u00fas viejo",
+"clave": "c7cb694a",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/c7cb694a.glb",
+"len": 8.4,
+"autor": "Milionna",
+"autor_url": "https://sketchfab.com/milionna",
+"titulo": "Bus USSR - low",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/bus-ussr-low-c7cb694adeea44b2accb97946fb5d5e7",
+"keep": 1,
+"S": 1024,
+"T0": 6300,
+"T1": 2500,
+"T2": 800,
+"fy": 1.5707963267948966,
+"Sf": 512
+},
+{
+"id": "v18",
+"nombre": "Motocicleta",
+"clave": "f623ab40",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/f623ab40.glb",
+"len": 2.4,
+"dirt": 0.4,
+"autor": "Jorge Vazquez",
+"autor_url": "https://sketchfab.com/Maidenlel09",
+"titulo": "Motorcycle_80s",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/motorcycle-80s-f623ab40922944f881caf38d057e5d9d",
+"keep": 1,
+"S": 1024,
+"T0": 11000,
+"T1": 3000,
+"T2": 800,
+"fy": 3.141592653589793,
+"fix": [
+[
+".*",
+[
+[
+[
+0.515,
+0.435,
+0.595,
+0.52
+],
+"#b08a30"
+]
+]
+]
+]
+},
+{
+"id": "v19",
+"nombre": "Cami\u00f3n SWAT",
+"clave": "adfc0705",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/adfc0705.glb",
+"len": 5.8,
+"dirt": 0.4,
+"hide": "sombra",
+"autor": "Javier Mart\u00edn Hidalgo",
+"autor_url": "https://sketchfab.com/Jj.Mmhh",
+"titulo": "SWAT Vehicle",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/swat-vehicle-adfc070519694b3dbf5001e6ee1c742a",
+"S": 2048,
+"T0": 14000,
+"T1": 3500,
+"T2": 900,
+"fy": 1.5707963267948966,
+"fix": [
+[
+"^carroceria$",
+[
+[
+[
+0.19,
+0.035,
+0.29,
+0.075
+],
+"med"
+],
+[
+[
+0.59,
+0.035,
+0.7,
+0.075
+],
+"med"
+],
+[
+[
+0.735,
+0.82,
+0.89,
+0.85
+],
+"med"
+]
+]
+]
+]
+},
+{
+"id": "v20",
+"nombre": "Helic\u00f3ptero",
+"clave": "3131460d",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/3131460d.glb",
+"len": 15.8,
+"dirt": 0.4,
+"autor": "manilov.ap",
+"autor_url": "https://sketchfab.com/manilov.ap",
+"titulo": "Uh1",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/uh1-3131460d00184d90855e4988c7d54101",
+"S": 2048,
+"T0": 13000,
+"T1": 3500,
+"T2": 900,
+"fy": 1.5707963267948966,
+"Sf": 512,
+"fix": [
+[
+"^Cylinder01\\-FACES$",
+[
+[
+[
+0.42,
+0.11,
+0.6,
+0.27
+],
+[
+0.02,
+0.01
+]
+],
+[
+[
+0.39,
+0.57,
+0.57,
+0.75
+],
+[
+0.02,
+0.3
+]
+]
+]
+],
+[
+"^LineG05\\-FACES$",
+[
+[
+[
+0.52,
+0.445,
+0.75,
+0.505
+],
+"med"
+],
+[
+[
+0.52,
+0.79,
+0.75,
+0.845
+],
+"med"
+]
+]
+]
+]
+},
+{
+"id": "v21",
+"nombre": "Remolque de tr\u00e1iler",
+"clave": "cd9a5677",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/cd9a5677.glb",
+"len": 13,
+"dirt": 0.5,
+"autor": "cmitche1",
+"autor_url": "https://sketchfab.com/cmitche1",
+"titulo": "Truck Trailer",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/truck-trailer-cd9a5677626f4b648a4a3b1e0d9ca5b9",
+"S": 2048,
+"T0": 7200,
+"T1": 2500,
+"T2": 700,
+"Sf": 512
+},
+{
+"id": "c01",
+"nombre": "Sed\u00e1n chocado",
+"clave": "892b2684",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/892b2684.glb",
+"len": 5,
+"dirt": 0.85,
+"crash": {
+"front": 1,
+"depth": 0.8,
+"side": 1
+},
+"autor": "Daniel Zhabotinsky",
+"autor_url": "https://sketchfab.com/DanielZhabotinsky",
+"titulo": "80 American Sedan - Low poly model",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/80-american-sedan-low-poly-model-892b2684fb37442299bfad9222cf331c",
+"S": 2048,
+"T0": 11000,
+"T1": 3000,
+"T2": 800,
+"drop": "BADGES",
+"mat": [
+[
+"BOTTOM",
+{
+"d": 0.8
+}
+],
+[
+"INTERIOR",
+{
+"d": 0.45
+}
+],
+[
+"^body_?colou?r|^body$|F700V_body",
+{
+"d": 1.45,
+"ro": 0.4,
+"me": 0.1
+}
+],
+[
+"TIRE|RIM|tire|RO2|RB\\d|RM4",
+{
+"d": 0.75
+}
+]
+]
+},
+{
+"id": "c02",
+"nombre": "Patrulla chocada",
+"clave": "61766c1e",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/61766c1e.glb",
+"len": 5.05,
+"dirt": 0.8,
+"ry": 3.141592653589793,
+"crash": {
+"front": 1,
+"depth": 0.85,
+"side": -1
+},
+"autor": "Daniel Zhabotinsky",
+"autor_url": "https://sketchfab.com/DanielZhabotinsky",
+"titulo": "80s Generic police car - Low poly model",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/80s-generic-police-car-low-poly-model-61766c1e6e1e4b2b803c174f33433a74",
+"S": 2048,
+"T0": 11000,
+"T1": 3000,
+"T2": 800,
+"drop": "BADGES",
+"mat": [
+[
+"BOTTOM",
+{
+"d": 0.8
+}
+],
+[
+"INTERIOR",
+{
+"d": 0.45
+}
+],
+[
+"^body_?colou?r|^body$|F700V_body",
+{
+"d": 1.45,
+"ro": 0.4,
+"me": 0.1
+}
+],
+[
+"TIRE|RIM|tire|RO2|RB\\d|RM4",
+{
+"d": 0.75
+}
+]
+]
+},
+{
+"id": "c03",
+"nombre": "Pickup chocada y oxidada",
+"clave": "6c48c94b",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/6c48c94b.glb",
+"len": 4.9,
+"dirt": 0.9,
+"rust": 0.8,
+"ry": 3.141592653589793,
+"crash": {
+"front": 1,
+"depth": 0.8,
+"side": 1
+},
+"autor": "Daniel Zhabotinsky",
+"autor_url": "https://sketchfab.com/DanielZhabotinsky",
+"titulo": "Generic 90s light pickup - Low poly model",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/generic-90s-light-pickup-low-poly-model-6c48c94be8974dc7a5932f697c0ba68f",
+"S": 2048,
+"T0": 11000,
+"T1": 3000,
+"T2": 800,
+"drop": "BADGES",
+"mat": [
+[
+"BOTTOM",
+{
+"d": 0.8
+}
+],
+[
+"INTERIOR",
+{
+"d": 0.45
+}
+],
+[
+"^body_?colou?r|^body$|F700V_body",
+{
+"d": 1.45,
+"ro": 0.4,
+"me": 0.1
+}
+],
+[
+"TIRE|RIM|tire|RO2|RB\\d|RM4",
+{
+"d": 0.75
+}
+]
+]
+},
+{
+"id": "c04",
+"nombre": "Ambulancia chocada",
+"clave": "2856dd3c",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/2856dd3c.glb",
+"len": 5.6,
+"dirt": 0.85,
+"ry": 3.141592653589793,
+"crash": {
+"front": 1,
+"depth": 0.7,
+"side": 1
+},
+"autor": "Daniel Zhabotinsky",
+"autor_url": "https://sketchfab.com/DanielZhabotinsky",
+"titulo": "Old Ambulance van - Low Poly model",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/old-ambulance-van-low-poly-model-2856dd3c61f940909dced9a5c0379484",
+"S": 2048,
+"T0": 11000,
+"T1": 3000,
+"T2": 800,
+"drop": "BADGES",
+"mat": [
+[
+"BOTTOM",
+{
+"d": 0.8
+}
+],
+[
+"INTERIOR",
+{
+"d": 0.45
+}
+],
+[
+"^body_?colou?r|^body$|F700V_body",
+{
+"d": 1.45,
+"ro": 0.4,
+"me": 0.1
+}
+],
+[
+"TIRE|RIM|tire|RO2|RB\\d|RM4",
+{
+"d": 0.75
+}
+]
+]
+},
+{
+"id": "c05",
+"nombre": "Van chocada",
+"clave": "09d718c9",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/09d718c9.glb",
+"len": 5,
+"dirt": 0.8,
+"rust": 0.55,
+"ry": 3.141592653589793,
+"crash": {
+"front": 1,
+"depth": 0.7,
+"side": -1
+},
+"autor": "Daniel Zhabotinsky",
+"autor_url": "https://sketchfab.com/DanielZhabotinsky",
+"titulo": "Old Chevy van - Low poly model",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/old-chevy-van-low-poly-model-09d718c9cf72401b8534d265a06a803f",
+"S": 2048,
+"T0": 11000,
+"T1": 3000,
+"T2": 800,
+"drop": "BADGES",
+"mat": [
+[
+"BOTTOM",
+{
+"d": 0.8
+}
+],
+[
+"INTERIOR",
+{
+"d": 0.45
+}
+],
+[
+"^body_?colou?r|^body$|F700V_body",
+{
+"d": 1.45,
+"ro": 0.4,
+"me": 0.1
+}
+],
+[
+"TIRE|RIM|tire|RO2|RB\\d|RM4",
+{
+"d": 0.75
+}
+]
+]
+},
+{
+"id": "c06",
+"nombre": "Autob\u00fas escolar chocado",
+"clave": "a959ee8c",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/a959ee8c.glb",
+"len": 10,
+"dirt": 0.9,
+"rust": 0.6,
+"crash": {
+"front": 1,
+"depth": 1.0,
+"side": 1,
+"zone": 2.3
+},
+"autor": "Macaroni",
+"autor_url": "https://sketchfab.com/Macaroniii",
+"titulo": "School Bus",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/school-bus-a959ee8ce17d434f9fdbc93cad199a21",
+"keep": 1,
+"S": 1024,
+"T0": 12000,
+"T1": 3500,
+"T2": 900,
+"fy": 1.5707963267948966,
+"Sf": 512
+},
+{
+"id": "c07",
+"nombre": "Patrullas quemadas (una volcada)",
+"clave": "ad16f708",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/ad16f708.glb",
+"len": 6.9,
+"autor": "Renafox",
+"autor_url": "https://sketchfab.com/kryik1023",
+"titulo": "Free Burned Police Cars",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/free-burned-police-cars-ad16f7085cb047b494997cf9efed5059",
+"S": 2048,
+"T0": 18000,
+"T1": 5000,
+"T2": 1500,
+"split": 0.12
+},
+{
+"id": "c08",
+"nombre": "Sed\u00e1n desmantelado",
+"clave": "2964ff64",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/2964ff64.glb",
+"len": 4.7,
+"autor": "arthur",
+"autor_url": "https://sketchfab.com/Arthur_mf",
+"titulo": "Destroyed car",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/destroyed-car-2964ff64db8646f1a61f3ef70092c041",
+"keep": 1,
+"S": 1024,
+"T0": 8700,
+"T1": 2800,
+"T2": 800,
+"fy": 1.5707963267948966
+},
+{
+"id": "c09",
+"nombre": "Tres deportivos oxidados",
+"clave": "6a7e1978",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/6a7e1978.glb",
+"len": 7,
+"autor": "Daniel Zhabotinsky",
+"autor_url": "https://sketchfab.com/DanielZhabotinsky",
+"titulo": "Old rusted muscle car - Low poly model",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/old-rusted-muscle-car-low-poly-model-6a7e19789d0d44fab0bb8b8a310da9ab",
+"S": 2048,
+"T0": 10300,
+"T1": 5400,
+"T2": 1800,
+"split": 0.12,
+"fy": 3.141592653589793
+},
+{
+"id": "c10",
+"nombre": "Tres cl\u00e1sicos podridos",
+"clave": "52888b17",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/52888b17.glb",
+"len": 7.1,
+"autor": "Daniel Zhabotinsky",
+"autor_url": "https://sketchfab.com/DanielZhabotinsky",
+"titulo": "Old rusted American sport car - Low poly model",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/old-rusted-american-sport-car-low-poly-model-52888b170c5344b09c6f86d0c4d319d6",
+"S": 2048,
+"T0": 8500,
+"T1": 5000,
+"T2": 1800,
+"split": 0.12,
+"fy": 3.141592653589793
+},
+{
+"id": "c11",
+"nombre": "Cl\u00e1sico oxidado",
+"clave": "83bcb308",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/83bcb308.glb",
+"len": 4.4,
+"autor": "mimekiru",
+"autor_url": "https://sketchfab.com/mimekiru",
+"titulo": "Rusted alfa romeo old car",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/rusted-alfa-romeo-old-car-83bcb308c4434646946b7ed08c154f3c",
+"S": 2048,
+"T0": 12000,
+"T1": 3000,
+"T2": 800,
+"fy": 3.141592653589793,
+"glass": "^windows$"
+},
+{
+"id": "c12",
+"nombre": "Furgoneta podrida",
+"clave": "341cafae",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/341cafae.glb",
+"len": 5.2,
+"autor": "Thunder",
+"autor_url": "https://sketchfab.com/thunderpwn",
+"titulo": "Van game ready as a prop",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/van-game-ready-as-a-prop-341cafae76a74525914e55ccbfecd519",
+"keep": 1,
+"S": 1024,
+"T0": 8500,
+"T1": 2800,
+"T2": 800,
+"fy": 3.141592653589793,
+"fix": [
+[
+".*",
+[
+[
+[
+0.345,
+0.2,
+0.385,
+0.34
+],
+"med"
+]
+]
+]
+]
+},
+{
+"id": "c13",
+"nombre": "Van con llantas ponchadas",
+"clave": "fa254cc7",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/fa254cc7.glb",
+"len": 4.9,
+"autor": "Emanuel",
+"autor_url": "https://sketchfab.com/thismanuel",
+"titulo": "Old Rusty Van",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/old-rusty-van-fa254cc7e2fd4ce2a90d6c36f206f07c",
+"keep": 1,
+"S": 1024,
+"T0": 2900,
+"T1": 1500,
+"T2": 600,
+"fy": 3.141592653589793
+},
+{
+"id": "c14",
+"nombre": "Carrocer\u00eda quemada",
+"clave": "3c5ee424",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/3c5ee424.glb",
+"len": 4.6,
+"autor": "GAMGO",
+"autor_url": "https://sketchfab.com/gamgo_studio",
+"titulo": "Burned Car",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/burned-car-3c5ee424326c44b497534c8721dfef6f",
+"keep": 1,
+"S": 1024,
+"T0": 2800,
+"T1": 1600,
+"T2": 700,
+"fy": 3.141592653589793
+},
+{
+"id": "c15",
+"nombre": "Restos de pickup",
+"clave": "5d3bf2cf",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/5d3bf2cf.glb",
+"len": 5,
+"autor": "semenivanov114",
+"autor_url": "https://sketchfab.com/semenivanov114",
+"titulo": "Old rusty destroed pickup(my first model)",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/old-rusty-destroed-pickupmy-first-model-5d3bf2cf3fc54b798228aed057023e8c",
+"S": 2048,
+"T0": 9000,
+"T1": 3000,
+"T2": 800,
+"fy": 3.141592653589793
+},
+{
+"id": "c16",
+"nombre": "Antiguo con vidrios rotos",
+"clave": "eb0941fd",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/eb0941fd.glb",
+"len": 4.4,
+"autor": "rajibkc",
+"autor_url": "https://sketchfab.com/rajibkc",
+"titulo": "Fancy Car(Destroyed)",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/fancy-cardestroyed-eb0941fd91e64707b2cc0917bff204e2",
+"S": 1024,
+"T0": 8500,
+"T1": 2800,
+"T2": 800
+},
+{
+"id": "c17",
+"nombre": "Carro de demolici\u00f3n",
+"clave": "30331d8e",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/30331d8e.glb",
+"len": 4.5,
+"dirt": 0.5,
+"autor": "FelikinRuslan",
+"autor_url": "https://sketchfab.com/FelikinRuslan",
+"titulo": "Derby car. Free",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/derby-car-free-30331d8e1355492f8be6ec7bb5b556bc",
+"S": 2048,
+"T0": 9000,
+"T1": 3000,
+"T2": 800,
+"fy": 1.5707963267948966,
+"cut": "details"
+},
+{
+"id": "c18",
+"nombre": "Carro con lona",
+"clave": "ph:covered_car",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ph/m/covered_car/covered_car.gltf",
+"autor": "Poly Haven",
+"titulo": "covered_car",
+"licencia": "CC0 1.0",
+"fuente": "https://polyhaven.com/a/covered_car",
+"S": 2048,
+"T0": 8000,
+"T1": 2500,
+"T2": 700,
+"fy": 1.5707963267948966
+},
+{
+"id": "e01",
+"nombre": "Edificio abandonado",
+"clave": "1aa48172",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/1aa48172.glb",
+"autor": "Federico Paredes",
+"autor_url": "https://sketchfab.com/EmilioPa",
+"titulo": "Abandoned building",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/abandoned-building-1aa481727ca54c59834a4f311b43e0cd",
+"tile": 1,
+"ext": 1,
+"cull": 0,
+"S": 1024,
+"T0": 14000,
+"T1": 3000,
+"T2": 700,
+"hgt": 27,
+"Sf": 1024
+},
+{
+"id": "e02",
+"nombre": "Torre con plantas",
+"clave": "bd9ab148",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/bd9ab148.glb",
+"autor": "nermin",
+"autor_url": "https://sketchfab.com/nermin",
+"titulo": "Post Apocalyptic Building with Props",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/post-apocalyptic-building-with-props-bd9ab14874804f43a18de387253953cc",
+"tile": 1,
+"ext": 1,
+"cull": 0,
+"S": 1024,
+"T0": 36000,
+"T1": 6000,
+"T2": 1200,
+"hgt": 42,
+"Sf": 1024,
+"fix": [
+[
+"^Meshpart4Mtl$",
+[
+[
+[
+0.38,
+0.555,
+0.64,
+0.695
+],
+"#dfe2e4"
+]
+]
+]
+]
+},
+{
+"id": "e03",
+"nombre": "Edificio de Nueva York",
+"clave": "05ad0ac8",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/05ad0ac8.glb",
+"autor": "David Buchmiller",
+"autor_url": "https://sketchfab.com/dwbuchmiller",
+"titulo": "Nyc Building",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/nyc-building-05ad0ac87d954dd3abf7bd6f50163857",
+"tile": 1,
+"ext": 1,
+"cull": 0,
+"S": 1024,
+"T0": 14000,
+"T1": 3000,
+"T2": 700,
+"hgt": 17,
+"Sf": 1024
+},
+{
+"id": "e04",
+"nombre": "Edificio de esquina",
+"clave": "ccee0507",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/ccee0507.glb",
+"autor": "Ali haghshenas",
+"autor_url": "https://sketchfab.com/alihaghshenas821",
+"titulo": "Building Game-Ready!",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/building-game-ready-ccee05071ce64524adf1c28648e90ac3",
+"tile": 1,
+"ext": 1,
+"cull": 0,
+"S": 1024,
+"T0": 14000,
+"T1": 3000,
+"T2": 700,
+"hgt": 9.6,
+"Sf": 1024
+},
+{
+"id": "e05",
+"nombre": "Multifamiliar",
+"clave": "3bac3574",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/3bac3574.glb",
+"autor": "Mateusz Woli\u0144ski",
+"autor_url": "https://sketchfab.com/jeandiz",
+"titulo": "Building",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/building-3bac35744c344c00b63d681c58fa27f1",
+"tile": 1,
+"ext": 1,
+"cull": 0,
+"S": 1024,
+"T0": 14000,
+"T1": 3000,
+"T2": 700,
+"hgt": 14,
+"Sf": 1024
+},
+{
+"id": "e06",
+"nombre": "Oficinas derrumbadas",
+"clave": "gz:collapsed_industrial",
+"archivo": "/home/user/osrf/gazebo_models/collapsed_industrial/meshes/collapsed_industrial.dae",
+"autor": "Open Robotics (gazebo_models)",
+"titulo": "collapsed_industrial",
+"licencia": "CC-BY 3.0",
+"fuente": "https://github.com/osrf/gazebo_models/tree/master/collapsed_industrial",
+"tile": 1,
+"ext": 1,
+"cull": 0,
+"S": 1024,
+"T0": 14000,
+"T1": 3000,
+"T2": 700,
+"Sf": 1024
+},
+{
+"id": "e07",
+"nombre": "Bomberos derrumbado",
+"clave": "gz:collapsed_fire_station",
+"archivo": "/home/user/osrf/gazebo_models/collapsed_fire_station/meshes/collapsed_fire_station.dae",
+"autor": "Open Robotics (gazebo_models)",
+"titulo": "collapsed_fire_station",
+"licencia": "CC-BY 3.0",
+"fuente": "https://github.com/osrf/gazebo_models/tree/master/collapsed_fire_station",
+"tile": 1,
+"ext": 1,
+"cull": 0,
+"S": 1024,
+"T0": 14000,
+"T1": 3000,
+"T2": 700,
+"Sf": 1024
+},
+{
+"id": "e08",
+"nombre": "Comisar\u00eda derrumbada",
+"clave": "gz:collapsed_police_station",
+"archivo": "/home/user/osrf/gazebo_models/collapsed_police_station/meshes/collapsed_police_station.dae",
+"autor": "Open Robotics (gazebo_models)",
+"titulo": "collapsed_police_station",
+"licencia": "CC-BY 3.0",
+"fuente": "https://github.com/osrf/gazebo_models/tree/master/collapsed_police_station",
+"tile": 1,
+"ext": 1,
+"cull": 0,
+"S": 1024,
+"T0": 14000,
+"T1": 3000,
+"T2": 700,
+"Sf": 1024
+},
+{
+"id": "e09",
+"nombre": "Casa quemada",
+"clave": "gz:collapsed_house",
+"archivo": "/home/user/osrf/gazebo_models/collapsed_house/meshes/collapsed_house.dae",
+"autor": "Open Robotics (gazebo_models)",
+"titulo": "collapsed_house",
+"licencia": "CC-BY 3.0",
+"fuente": "https://github.com/osrf/gazebo_models/tree/master/collapsed_house",
+"tile": 1,
+"ext": 1,
+"cull": 0,
+"S": 1024,
+"T0": 14000,
+"T1": 3000,
+"T2": 700,
+"Sf": 1024
+},
+{
+"id": "e10",
+"nombre": "Casa sin techo",
+"clave": "8f6e41b3",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/8f6e41b3.glb",
+"autor": "nermin",
+"autor_url": "https://sketchfab.com/nermin",
+"titulo": "Ruind-building",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/ruind-building-8f6e41b3ad3b4218919038940f8da874",
+"tile": 1,
+"ext": 1,
+"cull": 0,
+"S": 1024,
+"T0": 20000,
+"T1": 3000,
+"T2": 700,
+"hgt": 7,
+"Sf": 1024
+},
+{
+"id": "e11",
+"nombre": "Casa de l\u00e1mina",
+"clave": "a4ba41df",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/a4ba41df.glb",
+"autor": "Erroratten",
+"autor_url": "https://sketchfab.com/erroratten",
+"titulo": "Low | House | Building | Apocalypse | Dirty",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/low-house-building-apocalypse-dirty-a4ba41df514e447095c2106f85734093",
+"tile": 1,
+"ext": 1,
+"cull": 0,
+"S": 1024,
+"T0": 14000,
+"T1": 3000,
+"T2": 1680,
+"Sf": 1024
+},
+{
+"id": "e12",
+"nombre": "Casa americana",
+"clave": "9b8e6ee9",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/9b8e6ee9.glb",
+"autor": "PetrDostal",
+"autor_url": "https://sketchfab.com/PetrDostal",
+"titulo": "American wood house",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/american-wood-house-9b8e6ee91b664f18be1d185eeb518150",
+"keep": 1,
+"ext": 1,
+"cull": 0,
+"S": 1024,
+"T0": 9000,
+"T1": 2600,
+"T2": 700,
+"lon": 17,
+"Sf": 1024
+},
+{
+"id": "e13",
+"nombre": "Casa de madera",
+"clave": "2563eced",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/2563eced.glb",
+"autor": "Yury Misiyuk",
+"autor_url": "https://sketchfab.com/Tim0",
+"titulo": "Old russian house",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/old-russian-house-2563eceda94a4ff8b429c82ffda23fae",
+"tile": 1,
+"ext": 1,
+"cull": 0,
+"S": 1024,
+"T0": 14000,
+"T1": 3000,
+"T2": 700,
+"lon": 11.5,
+"Sf": 1024
+},
+{
+"id": "e14",
+"nombre": "Casa de ladrillo da\u00f1ada",
+"clave": "ade10f5a",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/ade10f5a.glb",
+"autor": "WhamGallion",
+"autor_url": "https://sketchfab.com/WhamGallion",
+"titulo": "Abandoned House",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/abandoned-house-ade10f5a52fc494d8da9db46e944132b",
+"tile": 1,
+"ext": 1,
+"cull": 0,
+"S": 1024,
+"T0": 14000,
+"T1": 3000,
+"T2": 700,
+"hgt": 8.2,
+"drop": "^phong20$",
+"Sf": 1024
+},
+{
+"id": "e15",
+"nombre": "Cochera vieja",
+"clave": "d665126c",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/d665126c.glb",
+"autor": "Yury Misiyuk",
+"autor_url": "https://sketchfab.com/Tim0",
+"titulo": "Old garage",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/old-garage-d665126c67ff4a8badec7864e2479d9f",
+"tile": 1,
+"ext": 1,
+"cull": 0,
+"S": 1024,
+"T0": 14000,
+"T1": 3000,
+"T2": 700,
+"lon": 11.3,
+"Sf": 1024
+},
+{
+"id": "e16",
+"nombre": "Cochera con grafiti",
+"clave": "2542852d",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/2542852d.glb",
+"autor": "jimbogies",
+"autor_url": "https://sketchfab.com/jimbogies",
+"titulo": "Graffiti Garage 02",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/graffiti-garage-02-2542852d1d354170bd3f3549a0b75a96",
+"tile": 1,
+"ext": 1,
+"cull": 0,
+"S": 1024,
+"T0": 14000,
+"T1": 3000,
+"T2": 700,
+"hgt": 3.7,
+"Sf": 1024
+},
+{
+"id": "e17",
+"nombre": "Estaci\u00f3n de bomberos",
+"clave": "87edf04d",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/87edf04d.glb",
+"autor": "CommonSpence",
+"autor_url": "https://sketchfab.com/commonspence",
+"titulo": "Fire Station No. 1",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/fire-station-no-1-87edf04deb28434993274d9f05070865",
+"keep": 1,
+"ext": 1,
+"cull": 0,
+"S": 1024,
+"T0": 9000,
+"T1": 2600,
+"T2": 700,
+"Sf": 1024
+},
+{
+"id": "e18",
+"nombre": "Hangar",
+"clave": "64f7d287",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/64f7d287.glb",
+"autor": "nermin",
+"autor_url": "https://sketchfab.com/nermin",
+"titulo": "Hangar",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/hangar-64f7d287f5274029bc29755a9839ebbf",
+"tile": 1,
+"ext": 1,
+"cull": 0,
+"S": 1024,
+"T0": 14000,
+"T1": 3000,
+"T2": 700,
+"lon": 27,
+"Sf": 1024
+},
+{
+"id": "e19",
+"nombre": "Local de tres pisos",
+"clave": "gz:law_office",
+"archivo": "/home/user/osrf/gazebo_models/law_office/meshes/law_office.dae",
+"autor": "Open Robotics (gazebo_models)",
+"titulo": "law_office",
+"licencia": "CC-BY 3.0",
+"fuente": "https://github.com/osrf/gazebo_models/tree/master/law_office",
+"tile": 1,
+"ext": 1,
+"cull": 0,
+"S": 1024,
+"T0": 14000,
+"T1": 3000,
+"T2": 700,
+"hgt": 13,
+"Sf": 1024
+},
+{
+"id": "e20",
+"nombre": "Escuela",
+"clave": "gz:school",
+"archivo": "/home/user/osrf/gazebo_models/school/meshes/school.dae",
+"autor": "Open Robotics (gazebo_models)",
+"titulo": "school",
+"licencia": "CC-BY 3.0",
+"fuente": "https://github.com/osrf/gazebo_models/tree/master/school",
+"tile": 1,
+"ext": 1,
+"cull": 0,
+"S": 1024,
+"T0": 14000,
+"T1": 3000,
+"T2": 700,
+"Sf": 1024
+},
+{
+"id": "e21",
+"nombre": "Tanque de agua",
+"clave": "56fbfe44",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/56fbfe44.glb",
+"autor": "Emanuel",
+"autor_url": "https://sketchfab.com/thismanuel",
+"titulo": "Free - Water Tower",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/free-water-tower-56fbfe448a2a41879c382444b9d1c8e1",
+"keep": 1,
+"ext": 1,
+"cull": 0,
+"S": 1024,
+"T0": 9000,
+"T1": 2600,
+"T2": 700,
+"hgt": 20,
+"Sf": 1024
+},
+{
+"id": "e22",
+"nombre": "Espectacular roto",
+"clave": "ecf559ba",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/ecf559ba.glb",
+"autor": "Pablo88",
+"autor_url": "https://sketchfab.com/Pablo88",
+"titulo": "Abandoned Billboard",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/abandoned-billboard-ecf559bac8174154a614a40185104495",
+"tile": 1,
+"ext": 1,
+"cull": 0,
+"S": 1024,
+"T0": 14000,
+"T1": 3000,
+"T2": 700,
+"hgt": 13,
+"Sf": 1024
+},
+{
+"id": "e23",
+"nombre": "Muros en ruinas",
+"clave": "a704327e",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/a704327e.glb",
+"autor": "Ashkelon",
+"autor_url": "https://sketchfab.com/Ashkelon",
+"titulo": "Damage buildings",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/damage-buildings-a704327ed28f45808f80dfdc3ff68820",
+"keep": 1,
+"ext": 1,
+"cull": 0,
+"S": 1024,
+"T0": 9000,
+"T1": 2600,
+"T2": 700,
+"split": 0.15,
+"hgt": 4.6,
+"Sf": 1024
+},
+{
+"id": "e24",
+"nombre": "Mont\u00f3n de escombro",
+"clave": "a61ea99f",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/a61ea99f.glb",
+"autor": "SPACESCAN",
+"autor_url": "https://sketchfab.com/spacescan",
+"titulo": "Red Brick Pile Rubble Debris",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/red-brick-pile-rubble-debris-a61ea99ff8da40c8998741afb8a57a84",
+"keep": 1,
+"ext": 1,
+"cull": 0,
+"S": 1024,
+"T0": 9000,
+"T1": 2600,
+"T2": 700,
+"lon": 4.5,
+"Sf": 1024
+},
+{
+"id": "o01",
+"nombre": "Generador",
+"clave": "ph:portable_generator",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ph/m/portable_generator/portable_generator.gltf",
+"autor": "Poly Haven",
+"titulo": "portable_generator",
+"licencia": "CC0 1.0",
+"fuente": "https://polyhaven.com/a/portable_generator",
+"keep": 0,
+"S": 1024,
+"T0": 9000,
+"T1": 1400,
+"T2": 400
+},
+{
+"id": "o02",
+"nombre": "Mesa de trabajo",
+"clave": "2e712c1b",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/2e712c1b.glb",
+"autor": "shedmon",
+"autor_url": "https://sketchfab.com/shedmon",
+"titulo": "Workbench",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/workbench-2e712c1be33b47cd86d3b1b05331fe1e",
+"keep": 1,
+"S": 1024,
+"T0": 5000,
+"T1": 1400,
+"T2": 400
+},
+{
+"id": "o03",
+"nombre": "Torre de vigilancia",
+"clave": "6ae46294",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/6ae46294.glb",
+"autor": "MaX3Dd",
+"autor_url": "https://sketchfab.com/MaX3Dd",
+"titulo": "Wooden Watchtower",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/wooden-watchtower-6ae46294301a480c8c6d4968ec2cdb76",
+"keep": 1,
+"S": 1024,
+"T0": 5000,
+"T1": 1400,
+"T2": 400,
+"hgt": 8.5
+},
+{
+"id": "o04",
+"nombre": "Costales",
+"clave": "37e48b9c",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/37e48b9c.glb",
+"autor": "capus.design",
+"autor_url": "https://sketchfab.com/capus.design",
+"titulo": "SandBag Group 01",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/sandbag-group-01-37e48b9c9c9a4056bd0bf1c604b7573a",
+"keep": 1,
+"S": 1024,
+"T0": 4500,
+"T1": 1400,
+"T2": 400
+},
+{
+"id": "o05",
+"nombre": "Casa de campa\u00f1a",
+"clave": "9006af5d",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/9006af5d.glb",
+"autor": "Tactical_Gamer",
+"autor_url": "https://sketchfab.com/Tactical_Beard",
+"titulo": "Tent",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/tent-9006af5d7af4491dbb573fdddaf8b30b",
+"keep": 1,
+"S": 1024,
+"T0": 5000,
+"T1": 1400,
+"T2": 400,
+"lon": 2.5
+},
+{
+"id": "o06",
+"nombre": "Carpa militar",
+"clave": "016f79c8",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/016f79c8.glb",
+"autor": "dark-minaz",
+"autor_url": "https://sketchfab.com/dark-minaz",
+"titulo": "Military Tent",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/military-tent-016f79c835e7427a83c434a9d5e8165e",
+"keep": 0,
+"S": 1024,
+"T0": 8000,
+"T1": 2500,
+"T2": 400,
+"drop": "^initialShadingGroup$",
+"lon": 9
+},
+{
+"id": "o07",
+"nombre": "Fogata",
+"clave": "fb573067",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/fb573067.glb",
+"autor": "Tactical_Gamer",
+"autor_url": "https://sketchfab.com/Tactical_Beard",
+"titulo": "Campfire",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/campfire-fb573067b02f49e193e293b6112e7712",
+"keep": 1,
+"S": 1024,
+"T0": 5000,
+"T1": 1400,
+"T2": 400,
+"lon": 1.2
+},
+{
+"id": "o08",
+"nombre": "Estufa de barril",
+"clave": "ph:barrel_stove",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ph/m/barrel_stove/barrel_stove.gltf",
+"autor": "Poly Haven",
+"titulo": "barrel_stove",
+"licencia": "CC0 1.0",
+"fuente": "https://polyhaven.com/a/barrel_stove",
+"keep": 1,
+"S": 1024,
+"T0": 5000,
+"T1": 1400,
+"T2": 400
+},
+{
+"id": "o09",
+"nombre": "Radio",
+"clave": "ph:vintage_radio_transceiver",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ph/m/vintage_radio_transceiver/vintage_radio_transceiver.gltf",
+"autor": "Poly Haven",
+"titulo": "vintage_radio_transceiver",
+"licencia": "CC0 1.0",
+"fuente": "https://polyhaven.com/a/vintage_radio_transceiver",
+"keep": 0,
+"S": 1024,
+"T0": 9000,
+"T1": 1400,
+"T2": 400
+},
+{
+"id": "o10",
+"nombre": "Cama vieja",
+"clave": "ph:old_bed_frame",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ph/m/old_bed_frame/old_bed_frame.gltf",
+"autor": "Poly Haven",
+"titulo": "old_bed_frame",
+"licencia": "CC0 1.0",
+"fuente": "https://polyhaven.com/a/old_bed_frame",
+"keep": 1,
+"S": 1024,
+"T0": 9000,
+"T1": 3000,
+"T2": 900
+},
+{
+"id": "o11",
+"nombre": "Sof\u00e1",
+"clave": "ph:sofa_02",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ph/m/sofa_02/sofa_02.gltf",
+"autor": "Poly Haven",
+"titulo": "sofa_02",
+"licencia": "CC0 1.0",
+"fuente": "https://polyhaven.com/a/sofa_02",
+"keep": 1,
+"S": 1024,
+"T0": 5000,
+"T1": 1400,
+"T2": 400
+},
+{
+"id": "o12",
+"nombre": "Escritorio",
+"clave": "ph:metal_office_desk",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ph/m/metal_office_desk/metal_office_desk.gltf",
+"autor": "Poly Haven",
+"titulo": "metal_office_desk",
+"licencia": "CC0 1.0",
+"fuente": "https://polyhaven.com/a/metal_office_desk",
+"keep": 1,
+"S": 1024,
+"T0": 5000,
+"T1": 1400,
+"T2": 400
+},
+{
+"id": "o13",
+"nombre": "Cajonera",
+"clave": "ph:drawer_cabinet",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ph/m/drawer_cabinet/drawer_cabinet.gltf",
+"autor": "Poly Haven",
+"titulo": "drawer_cabinet",
+"licencia": "CC0 1.0",
+"fuente": "https://polyhaven.com/a/drawer_cabinet",
+"keep": 1,
+"S": 1024,
+"T0": 5000,
+"T1": 1400,
+"T2": 400
+},
+{
+"id": "o14",
+"nombre": "Estufa",
+"clave": "ph:electric_stove",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ph/m/electric_stove/electric_stove.gltf",
+"autor": "Poly Haven",
+"titulo": "electric_stove",
+"licencia": "CC0 1.0",
+"fuente": "https://polyhaven.com/a/electric_stove",
+"keep": 0,
+"S": 1024,
+"T0": 5000,
+"T1": 1400,
+"T2": 400
+},
+{
+"id": "o15",
+"nombre": "Refrigerador",
+"clave": "64a84895",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/64a84895.glb",
+"autor": "shedmon",
+"autor_url": "https://sketchfab.com/shedmon",
+"titulo": "Refrigerator",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/refrigerator-64a8489527994fb498af1cca4a6fda9f",
+"keep": 0,
+"S": 1024,
+"T0": 5000,
+"T1": 1400,
+"T2": 400,
+"hgt": 1.55,
+"alphaglass": ".*"
+},
+{
+"id": "o16",
+"nombre": "M\u00e1quina de caf\u00e9",
+"clave": "eb605bea",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/eb605bea.glb",
+"autor": "gorzi",
+"autor_url": "https://sketchfab.com/gorzi90",
+"titulo": "Old Caffee Vending Machine",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/old-caffee-vending-machine-eb605bea59574e43a6abc4109798d36d",
+"keep": 0,
+"S": 1024,
+"T0": 5000,
+"T1": 1400,
+"T2": 400,
+"hgt": 1.8,
+"planta": 1,
+"cull": 0
+},
+{
+"id": "o17",
+"nombre": "Cajas militares",
+"clave": "ph:old_military_crate",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ph/m/old_military_crate/old_military_crate.gltf",
+"autor": "Poly Haven",
+"titulo": "old_military_crate",
+"licencia": "CC0 1.0",
+"fuente": "https://polyhaven.com/a/old_military_crate",
+"keep": 1,
+"S": 1024,
+"T0": 8000,
+"T1": 2400,
+"T2": 700,
+"split": 0.03
+},
+{
+"id": "o18",
+"nombre": "Munici\u00f3n",
+"clave": "ph:ammo_box",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ph/m/ammo_box/ammo_box.gltf",
+"autor": "Poly Haven",
+"titulo": "ammo_box",
+"licencia": "CC0 1.0",
+"fuente": "https://polyhaven.com/a/ammo_box",
+"keep": 1,
+"S": 1024,
+"T0": 5000,
+"T1": 1400,
+"T2": 400
+},
+{
+"id": "o19",
+"nombre": "Botiqu\u00edn",
+"clave": "ff57f112",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/ff57f112.glb",
+"autor": "Andrew_Fox",
+"autor_url": "https://sketchfab.com/Andrew_Fox",
+"titulo": "First AID",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/first-aid-ff57f112feb342aa9b87bf052e16f230",
+"keep": 1,
+"S": 1024,
+"T0": 5000,
+"T1": 1400,
+"T2": 400,
+"lon": 0.36,
+"fix": [
+[
+".*",
+[
+[
+[
+0.41,
+0.71,
+0.54,
+0.84
+],
+"hueg"
+]
+]
+]
+]
+},
+{
+"id": "o20",
+"nombre": "Malet\u00edn m\u00e9dico",
+"clave": "5a8e5955",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/5a8e5955.glb",
+"autor": "sergeykuchmin",
+"autor_url": "https://sketchfab.com/sergeykuchmin",
+"titulo": "first aid kit",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/first-aid-kit-5a8e5955aa1f4cab89bca44c279349a8",
+"keep": 1,
+"S": 1024,
+"T0": 5000,
+"T1": 1400,
+"T2": 400,
+"lon": 0.42,
+"fix": [
+[
+".*",
+[
+[
+[
+0.1,
+0.64,
+0.2,
+0.73
+],
+"hueg"
+]
+]
+]
+],
+"planta": 1,
+"cull": 0
+},
+{
+"id": "o21",
+"nombre": "Latas de comida",
+"clave": "ph:russian_food_cans_01",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ph/m/russian_food_cans_01/russian_food_cans_01.gltf",
+"autor": "Poly Haven",
+"titulo": "russian_food_cans_01",
+"licencia": "CC0 1.0",
+"fuente": "https://polyhaven.com/a/russian_food_cans_01",
+"keep": 1,
+"S": 1024,
+"T0": 5000,
+"T1": 1400,
+"T2": 400,
+"split": 0.006,
+"free": 1
+},
+{
+"id": "o22",
+"nombre": "Garraf\u00f3n de agua",
+"clave": "ph:plastic_bottle_gallon",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ph/m/plastic_bottle_gallon/plastic_bottle_gallon.gltf",
+"autor": "Poly Haven",
+"titulo": "plastic_bottle_gallon",
+"licencia": "CC0 1.0",
+"fuente": "https://polyhaven.com/a/plastic_bottle_gallon",
+"keep": 1,
+"S": 1024,
+"T0": 5000,
+"T1": 1400,
+"T2": 400
+},
+{
+"id": "o23",
+"nombre": "Bid\u00f3n de gasolina",
+"clave": "a7cdbebd",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/a7cdbebd.glb",
+"autor": "Yannick Weber",
+"autor_url": "https://sketchfab.com/snowykov",
+"titulo": "Jerrycan",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/jerrycan-a7cdbebd6ce3460d8056ecb53516a22d",
+"keep": 1,
+"S": 1024,
+"T0": 5000,
+"T1": 1400,
+"T2": 400
+},
+{
+"id": "o24",
+"nombre": "Caja de herramientas",
+"clave": "ph:metal_toolbox",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ph/m/metal_toolbox/metal_toolbox.gltf",
+"autor": "Poly Haven",
+"titulo": "metal_toolbox",
+"licencia": "CC0 1.0",
+"fuente": "https://polyhaven.com/a/metal_toolbox",
+"keep": 1,
+"S": 1024,
+"T0": 5000,
+"T1": 1400,
+"T2": 400
+},
+{
+"id": "o25",
+"nombre": "Linterna",
+"clave": "ph:vintage_flashlight",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ph/m/vintage_flashlight/vintage_flashlight.gltf",
+"autor": "Poly Haven",
+"titulo": "vintage_flashlight",
+"licencia": "CC0 1.0",
+"fuente": "https://polyhaven.com/a/vintage_flashlight",
+"keep": 0,
+"S": 1024,
+"T0": 5000,
+"T1": 1400,
+"T2": 400
+},
+{
+"id": "o26",
+"nombre": "L\u00e1mpara de aceite",
+"clave": "ph:vintage_oil_lamp",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ph/m/vintage_oil_lamp/vintage_oil_lamp.gltf",
+"autor": "Poly Haven",
+"titulo": "vintage_oil_lamp",
+"licencia": "CC0 1.0",
+"fuente": "https://polyhaven.com/a/vintage_oil_lamp",
+"keep": 0,
+"S": 1024,
+"T0": 5000,
+"T1": 1400,
+"T2": 400,
+"drop": "flame",
+"glass": "glass"
+},
+{
+"id": "o27",
+"nombre": "M\u00e1scara de gas",
+"clave": "ph:old_gas_mask",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ph/m/old_gas_mask/old_gas_mask.gltf",
+"autor": "Poly Haven",
+"titulo": "old_gas_mask",
+"licencia": "CC0 1.0",
+"fuente": "https://polyhaven.com/a/old_gas_mask",
+"keep": 1,
+"S": 1024,
+"T0": 5000,
+"T1": 1400,
+"T2": 400
+},
+{
+"id": "o28",
+"nombre": "Bomba de gasolina",
+"clave": "4354327e",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/4354327e.glb",
+"autor": "xrooshka",
+"autor_url": "https://sketchfab.com/xrooshka",
+"titulo": "Gas Pump",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/gas-pump-4354327e7c52491f9dda58bb2fc0b375",
+"keep": 1,
+"S": 1024,
+"T0": 5000,
+"T1": 1400,
+"T2": 400,
+"hgt": 1.6
+},
+{
+"id": "o29",
+"nombre": "Bomba antigua",
+"clave": "8e14dfe6",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/8e14dfe6.glb",
+"autor": "TriggeredTex",
+"autor_url": "https://sketchfab.com/TriggeredTex",
+"titulo": "Retro Rusted Gas Pump",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/retro-rusted-gas-pump-8e14dfe6ecd7440c9a03d0e8ed3adccc",
+"keep": 1,
+"S": 1024,
+"T0": 5000,
+"T1": 1400,
+"T2": 400,
+"hgt": 2.2
+},
+{
+"id": "o30",
+"nombre": "Contenedor de basura",
+"clave": "f80a2a0a",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/f80a2a0a.glb",
+"autor": "jmarcos28",
+"autor_url": "https://sketchfab.com/jmarcos28",
+"titulo": "Dumpster",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/dumpster-f80a2a0af6924562be10be7354b7a72f",
+"keep": 1,
+"S": 1024,
+"T0": 5000,
+"T1": 1400,
+"T2": 400
+},
+{
+"id": "o31",
+"nombre": "Carrito de s\u00faper",
+"clave": "fc4cb15f",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/fc4cb15f.glb",
+"autor": "Pr2Hack",
+"autor_url": "https://sketchfab.com/Pr2Hack",
+"titulo": "Shopping_Cart",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/shopping-cart-fc4cb15fefb44f23bb6b0cd2e8aa1609",
+"keep": 1,
+"S": 1024,
+"T0": 7000,
+"T1": 2500,
+"T2": 900,
+"hgt": 1.02
+},
+{
+"id": "o32",
+"nombre": "Sem\u00e1foro",
+"clave": "bad8aa49",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ob/g/bad8aa49.glb",
+"autor": "evgenymur",
+"autor_url": "https://sketchfab.com/evgenymur",
+"titulo": "NYC 80's Traffic Light",
+"licencia": "CC-BY-4.0",
+"fuente": "https://sketchfab.com/3d-models/nyc-80s-traffic-light-bad8aa4988474919be8f48920dde7e3d",
+"keep": 1,
+"S": 1024,
+"T0": 5000,
+"T1": 1400,
+"T2": 400
+},
+{
+"id": "o33",
+"nombre": "Barrera de concreto",
+"clave": "ph:concrete_road_barrier_02",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ph/m/concrete_road_barrier_02/concrete_road_barrier_02.gltf",
+"autor": "Poly Haven",
+"titulo": "concrete_road_barrier_02",
+"licencia": "CC0 1.0",
+"fuente": "https://polyhaven.com/a/concrete_road_barrier_02",
+"keep": 1,
+"S": 1024,
+"T0": 2500,
+"T1": 700,
+"T2": 250
+},
+{
+"id": "o34",
+"nombre": "Farol",
+"clave": "ph:street_lamp_01",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ph/m/street_lamp_01/street_lamp_01.gltf",
+"autor": "Poly Haven",
+"titulo": "street_lamp_01",
+"licencia": "CC0 1.0",
+"fuente": "https://polyhaven.com/a/street_lamp_01",
+"keep": 0,
+"S": 1024,
+"T0": 6000,
+"T1": 1400,
+"T2": 400,
+"noglass": 1
+},
+{
+"id": "o35",
+"nombre": "Llanta",
+"clave": "ph:old_tyre",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ph/m/old_tyre/old_tyre.gltf",
+"autor": "Poly Haven",
+"titulo": "old_tyre",
+"licencia": "CC0 1.0",
+"fuente": "https://polyhaven.com/a/old_tyre",
+"keep": 1,
+"S": 1024,
+"T0": 2500,
+"T1": 800,
+"T2": 250,
+"lon": 0.64
+},
+{
+"id": "o36",
+"nombre": "Caja el\u00e9ctrica",
+"clave": "ph:utility_box_01",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ph/m/utility_box_01/utility_box_01.gltf",
+"autor": "Poly Haven",
+"titulo": "utility_box_01",
+"licencia": "CC0 1.0",
+"fuente": "https://polyhaven.com/a/utility_box_01",
+"keep": 1,
+"S": 1024,
+"T0": 5000,
+"T1": 1400,
+"T2": 400
+},
+{
+"id": "n04",
+"nombre": "Tronco ca\u00eddo",
+"clave": "ph:dead_tree_trunk_02",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ph/m/dead_tree_trunk_02/dead_tree_trunk_02.gltf",
+"autor": "Poly Haven",
+"titulo": "dead_tree_trunk_02",
+"licencia": "CC0 1.0",
+"fuente": "https://polyhaven.com/a/dead_tree_trunk_02",
+"keep": 1,
+"S": 1024,
+"T0": 6000,
+"T1": 1500,
+"T2": 400
+},
+{
+"id": "n05",
+"nombre": "Toc\u00f3n",
+"clave": "ph:tree_stump_01",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ph/m/tree_stump_01/tree_stump_01.gltf",
+"autor": "Poly Haven",
+"titulo": "tree_stump_01",
+"licencia": "CC0 1.0",
+"fuente": "https://polyhaven.com/a/tree_stump_01",
+"keep": 1,
+"S": 1024,
+"T0": 5000,
+"T1": 1200,
+"T2": 300
+},
+{
+"id": "n06",
+"nombre": "Arbusto",
+"clave": "ph:shrub_04",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ph/m/shrub_04/shrub_04.gltf",
+"autor": "Poly Haven",
+"titulo": "shrub_04",
+"licencia": "CC0 1.0",
+"fuente": "https://polyhaven.com/a/shrub_04",
+"keep": 1,
+"S": 1024,
+"split": 0.03,
+"T0": 9000,
+"T1": 4000,
+"T2": 1600,
+"cull": 0,
+"cut": ".*",
+"planta": 1
+},
+{
+"id": "n07",
+"nombre": "Matas",
+"clave": "ph:wild_rooibos_bush",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ph/m/wild_rooibos_bush/wild_rooibos_bush.gltf",
+"autor": "Poly Haven",
+"titulo": "wild_rooibos_bush",
+"licencia": "CC0 1.0",
+"fuente": "https://polyhaven.com/a/wild_rooibos_bush",
+"keep": 0,
+"S": 1024,
+"T0": 12000,
+"T1": 4000,
+"T2": 1500,
+"cull": 0,
+"cut": ".*",
+"planta": 1,
+"mat": [
+[
+".",
+{
+"d": 2.6
+}
+]
+]
+},
+{
+"id": "n08",
+"nombre": "Helechos",
+"clave": "ph:fern_02",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ph/m/fern_02/fern_02.gltf",
+"autor": "Poly Haven",
+"titulo": "fern_02",
+"licencia": "CC0 1.0",
+"fuente": "https://polyhaven.com/a/fern_02",
+"keep": 1,
+"S": 1024,
+"split": 0.05,
+"T0": 6200,
+"T1": 3000,
+"T2": 1400,
+"cull": 0,
+"cut": ".*",
+"planta": 1
+},
+{
+"id": "n09",
+"nombre": "Rocas con musgo",
+"clave": "ph:rock_moss_set_01",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ph/m/rock_moss_set_01/rock_moss_set_01.gltf",
+"autor": "Poly Haven",
+"titulo": "rock_moss_set_01",
+"licencia": "CC0 1.0",
+"fuente": "https://polyhaven.com/a/rock_moss_set_01",
+"keep": 1,
+"S": 1024,
+"split": 0.1,
+"T0": 12000,
+"T1": 3600,
+"T2": 1100
+},
+{
+"id": "n10",
+"nombre": "Pe\u00f1a",
+"clave": "ph:namaqualand_boulder_02",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ph/m/namaqualand_boulder_02/namaqualand_boulder_02.gltf",
+"autor": "Poly Haven",
+"titulo": "namaqualand_boulder_02",
+"licencia": "CC0 1.0",
+"fuente": "https://polyhaven.com/a/namaqualand_boulder_02",
+"keep": 1,
+"S": 1024,
+"T0": 7000,
+"T1": 1800,
+"T2": 450
+},
+{
+"id": "n11",
+"nombre": "Ramas secas",
+"clave": "ph:dry_branches_medium_01",
+"archivo": "/tmp/claude-0/s/506338123662/scratchpad/gfx/ph/m/dry_branches_medium_01/dry_branches_medium_01.gltf",
+"autor": "Poly Haven",
+"titulo": "dry_branches_medium_01",
+"licencia": "CC0 1.0",
+"fuente": "https://polyhaven.com/a/dry_branches_medium_01",
+"keep": 1,
+"S": 1024,
+"split": 0.04,
+"T0": 6000,
+"T1": 2000,
+"T2": 700
+}
+]
