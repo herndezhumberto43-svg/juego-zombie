@@ -1,7 +1,7 @@
 // Gente realista: pone los cuerpos nuevos (zombis, protagonista, sobrevivientes, saqueadores) encima de la lógica del juego.
 // El juego sigue decidiendo qué hace cada quien; aquí solo se ve. Si los modelos no están, el juego se ve como siempre.
 import * as THREE from 'three';
-import { gltf, baja, preparaCargador } from './modelos.js';
+import { gltf, baja, preparaCargador, aliviaTodo, sube, CAL } from './modelos.js';
 import * as CU from './cuerpo.js';
 import { arma, copiaArma, lodArma } from './armas.js';
 
@@ -10,9 +10,10 @@ const giro = (a, b) => ((b - a + Math.PI) % 6.283185 + 6.283185) % 6.283185 - Ma
 export const GE = { listo: false, M: {}, A: {}, det: 1, cam: new THREE.Vector3(), n: 0, vista: new THREE.Frustum(), sexo: 'm' };
 export const IDS = ['m', 'f', 'z1', 'z2', 'z3', 'z4', 'z5', 'z6', 'z7', 'z8', 'n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7', 'n8', 'h2', 'h3', 'h4', 'h5', 'h7'];
 const ARM = ['pistola', 'revolver', 'rifle', 'ak', 'carabina', 'subfusil', 'franco', 'escopeta', 'recortada', 'ballesta', 'arco', 'machete', 'hacha', 'bate', 'barreta', 'martillo', 'llave'];
-export async function prepara(renderer, ids = IDS, armas = ARM) {
-  preparaCargador(renderer); CU.cargaMov(await baja('mov.bin')); await Promise.all([...ids.map(async i => { try { GE.M[i] = CU.modeloDe(await gltf('p_' + i)); } catch (e) { console.warn('persona', i, e); } }), ...armas.map(async n => { try { GE.A[n] = await arma(n); mide(GE.A[n]); } catch (e) { console.warn('arma', n, e); } })]);
-  GE.listo = !!GE.M.m; return GE.listo;
+export async function prepara(renderer, ids = IDS, armas = ARM, av) {
+  let hechos = 0; const uno = () => av?.(++hechos / (ids.length + armas.length));
+  preparaCargador(renderer); CU.cargaMov(await baja('mov.bin')); await Promise.all([...ids.map(async i => { try { const g = await gltf('p_' + i); aliviaTodo(g.scene, i === 'm' || i === 'f' ? [1536, 3072, 3072][CAL] : [1024, 1024, 2048][CAL]); GE.M[i] = CU.modeloDe(g); } catch (e) { console.warn('persona', i, e); } uno(); }), ...armas.map(async n => { try { GE.A[n] = await arma(n); mide(GE.A[n]); aliviaTodo(GE.A[n], [512, 1024, 1024][CAL]); } catch (e) { console.warn('arma', n, e); } uno(); })]);
+  await sube(renderer); GE.listo = !!GE.M.m; return GE.listo;
 }
 const _b = new THREE.Box3(); function mide(g) { _b.makeEmpty(); for (const p of g.userData.piezas) if (p) for (const e of p.children) if (e.userData.lod === 0) { e.geometry.computeBoundingBox(); _b.union(e.geometry.boundingBox.clone().applyMatrix4(e.matrix).translate(p.position)); } g.userData.cen = _b.getCenter(new THREE.Vector3()); g.userData.tam = _b.getSize(new THREE.Vector3()); }
 const otra = n => { const g = copiaArma(GE.A[n]); g.userData.cen = GE.A[n].userData.cen; g.userData.tam = GE.A[n].userData.tam; return g; };

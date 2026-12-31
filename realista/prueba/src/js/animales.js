@@ -1,6 +1,6 @@
 // Animales del catálogo con el mismo esqueleto que usa fauna.js: la conducta y los pasos del juego siguen igual, solo cambia el cuerpo.
 import * as THREE from 'three';
-import { gltf, preparaCargador } from './modelos.js';
+import { gltf, preparaCargador, aliviaTodo, sube, CAL } from './modelos.js';
 import { SPECIES as SP } from './fauna.js';
 import { az } from './mundo.js';
 export const AN = { listo: false, det: 1 };
@@ -16,10 +16,10 @@ const RAZA = { pastor: ['dog', [.66, .5, .38], 1.08], husky: ['wolf', [1.25, 1.2
 
 export async function prepara(renderer) {
   preparaCargador(renderer); await Promise.all(IDS.map(async id => { try {
-    const g = await gltf('d_' + id), e = g.scene.userData.at ? g.scene.userData : g.scenes[0].userData, M = { id, e, L: [[], [], []], mats: new Map() }; g.scene.updateMatrixWorld(true);
+    const g = await gltf('d_' + id); aliviaTodo(g.scene, [512, 1024, 1024][CAL]); const e = g.scene.userData.at ? g.scene.userData : g.scenes[0].userData, M = { id, e, L: [[], [], []], mats: new Map() }; g.scene.updateMatrixWorld(true);
     g.scene.traverse(o => { if (!o.isMesh) return; let q = o, k = null; while (q && !(k = /^([SC])(\d)$/.exec(q.name))) q = q.parent; if (!k) return; const b = o.geometry; if (!b.boundingSphere) b.computeBoundingSphere(); const s = b.boundingSphere.clone().applyMatrix4(o.matrixWorld); s.radius *= 1.5; M.N = o.matrixWorld.clone(); M.s ||= s; for (const t of ['map', 'normalMap']) if (o.material[t]) { o.material[t].anisotropy = 2; renderer.initTexture(o.material[t]); } M.L[+k[2]].push({ g: b, m: o.material, c: k[1] }); });
     if (M.L[0].length) MOD.set(id, M); } catch (x) { console.warn('animal', id, x?.message || x); } }));
-  AN.listo = MOD.size > 0; if (AN.listo) especies();
+  await sube(renderer); AN.listo = MOD.size > 0; if (AN.listo) especies();
 }
 const matDe = (M, m, t) => { if (!t || t.every(v => v === 1)) return m; const k = m.uuid + t.join(); let c = M.mats.get(k); if (!c) { c = m.clone(); c.color.setRGB(...t); M.mats.set(k, c); } return c; };
 // arma el cuerpo: huesos con los nombres del juego y una malla por nivel de detalle

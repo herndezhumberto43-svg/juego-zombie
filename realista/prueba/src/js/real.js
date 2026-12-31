@@ -1,7 +1,7 @@
 // Modelos fijos (carros, edificios, muebles, cosas): se dibujan juntos por modelo, con tres niveles de detalle según la distancia.
 // La versión lejana de todos queda cargada; la textura fina solo se carga de lo que está cerca y se suelta al alejarse.
 import * as THREE from 'three';
-import { baja, preparaCargador } from './modelos.js';
+import { baja, preparaCargador, CAL } from './modelos.js';
 export const RE = { listo: false, det: 1, sombra: 62, tope: 110e6, uso: 0, tri: 0, dib: 0 };
 const MOD = new Map(), TODOS = new Set(), COLA = [], VIVOS = new Set(); let ESC = null, REN = null, GL = null, GR = null, activos = [], sucio = true, px = 1e9, pz = 1e9, turno = 0, reloj = 0;
 const td = new TextDecoder(), te = new TextEncoder(), _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _f = new THREE.Frustum(), _s = new THREE.Sphere(), _c = new THREE.Color(), BL = new THREE.Color(1, 1, 1);
@@ -14,6 +14,7 @@ function parte(buf, cerca) {
 }
 const matsDe = m => Array.isArray(m) ? m : [m], TX = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap'];
 const pesoT = t => (t.mipmaps || []).reduce((a, m) => a + (m.data?.byteLength || 0), 0);
+const MAXT = [512, 1024, 2048][CAL]; function recorta(t) { const M = t.mipmaps; if (!t.isCompressedTexture || !M) return; while (M.length > 1 && Math.max(M[0].width, M[0].height) > MAXT) M.shift(); t.image = { width: M[0].width, height: M[0].height }; }
 // al subirla a la tarjeta gráfica ya no hace falta la copia en memoria
 export function sueltaCopia(t) { t.onUpdate = () => { for (const m of t.mipmaps || []) if (m.data) m.data = null; t.onUpdate = null; }; }
 export function sueltaGeo(g) { if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox(); const f = function () { this.array = null; }; for (const a of [...Object.values(g.attributes), g.index]) if (a) (a.isInterleavedBufferAttribute ? a.data : a).onUpload?.(f); }
@@ -29,7 +30,7 @@ async function carga(M, cerca) {
   g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (!o.isMesh) return; let nm = o.name, q = o; while (q && !/^[SCG]\d_\d/.test(nm)) { q = q.parent; nm = q?.name || ''; } const k = /^([SCG])(\d)_(\d+)/.exec(nm); if (!k) return; const m = o.material; M.N ||= o.matrixWorld.clone();
     if (!m.userData.ya) { m.userData.ya = 1; if (k[1] === 'G') { m.transparent = true; m.depthWrite = false; } if (tint && (o.geometry.attributes._paint || m.name === 'f')) pintable(m, !!o.geometry.attributes._paint); M.ajusta?.(m); for (const t of TX) if (m[t]) { tx.add(m[t]); m[t].anisotropy = 2; } }
     if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); sueltaGeo(o.geometry); bytes += 4e5; L.push({ t: k[1], l: +k[2], p: +k[3], geo: o.geometry, mat: m }); });
-  for (const t of tx) { bytes += pesoT(t); sueltaCopia(t); COLA.push(t); } return { L, tx: [...tx], bytes };
+  for (const t of tx) { recorta(t); bytes += pesoT(t); sueltaCopia(t); COLA.push(t); } return { L, tx: [...tx], bytes };
 }
 function mete(M, D) { // reparte las mallas por pieza y nivel
   for (const x of D.L) { const z = (M.pz[x.p] ||= { lod: [[], [], []], c: null, r: 0 }); z.lod[x.l].push(x); }
