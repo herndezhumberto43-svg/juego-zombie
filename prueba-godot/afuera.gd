@@ -1,22 +1,28 @@
 class_name Afuera extends Node3D
 # Todo lo que hay fuera de la ciudad: suelo, caminos, agua, árboles, construcciones, piedras y hierba. También lo que estorba
 # (paredes y troncos), que se pone al acercarse y se quita al alejarse.
-const BORDE := 373.0; const LIM := Rect2(-2985, -2985, 5970, 5970); const CERRADO := Rect2(-3000, 625, 1562, 2400) # Nueva Aurora llega en otra versión
+const BORDE := 373.0; const LIM := Rect2(-2985, -2985, 5970, 5970)
 const AGUA := -.42; const FONDO := -1.3; const CUADRO := 160.0; const MITAD := 3200.0
 class Bloque:
 	var ce := 0; var r := Rect2(); var L: Array[Mundo.Caja] = []; var i := 0; var n := 0; var nc := 0; var c := PackedFloat32Array(); var sale := false
-var M: Mundo; var T: Terreno; var K: Caminos; var C: Campo; var Z: Sitios; var Q: Matas; var H: Pasto; var agua := MeshInstance3D.new(); var bloques := {}; var turno := 0; var nombres := {}; var fuera := 0.0
+var M: Mundo; var T: Terreno; var K: Caminos; var C: Campo; var Z: Sitios; var Q: Matas; var H: Pasto; var agua := MeshInstance3D.new(); var bloques := {}; var turno := 0; var nombres := {}; var fuera := 0.0; var nb := PackedByteArray(); var no := Vector2(); var np := 2.0; var nw := 0; var nh := 0 # el piso de Nueva Aurora en cuadritos
 func _init(m: Mundo) -> void: M = m
 func prepara(avance: Callable) -> void:
 	T = Terreno.new(); add_child(T); avance.call(.1); await get_tree().process_frame
 	K = Caminos.new(); add_child(K); C = Campo.new(T); add_child(C); await C.prepara(func(_x): pass); avance.call(.2); await get_tree().process_frame
 	Z = Sitios.new(); add_child(Z); await Z.prepara(Sitios.lee(), func(x: float): avance.call(.2 + .6 * x)); Q = Matas.new(); add_child(Q); Q.prepara(); avance.call(.9); await get_tree().process_frame
 	H = Pasto.new(T); add_child(H); agua.mesh = load("res://campo/agua.res"); var w := ShaderMaterial.new(); w.shader = load("res://sombreado/agua.gdshader"); w.set_shader_parameter("ondas", load("res://tex/ondas.png")); agua.material_override = w; agua.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(agua)
-	var f := FileAccess.open_compressed("res://campo/nombres.dat", FileAccess.READ, FileAccess.COMPRESSION_ZSTD); nombres = f.get_var(); avance.call(1.0)
+	var f := FileAccess.open_compressed("res://campo/nombres.dat", FileAccess.READ, FileAccess.COMPRESSION_ZSTD); nombres = f.get_var(); f = FileAccess.open_compressed("res://campo/aurora.dat", FileAccess.READ, FileAccess.COMPRESSION_ZSTD); var a: Dictionary = f.get_var(); nb = a.b; no = Vector2(a.x, a.z); np = 1.0 / a.p; nw = a.w; nh = a.h; avance.call(1.0)
 # ---------------------------------------------------------------- el suelo que se pisa
 func alto(p: Vector2, y := 1e9) -> float: # el fondo del agua llega a la cintura; el puente solo cuenta si estás a su altura
-	var t := maxf(T.alto(p), FONDO); var c := K.alto(p); return c if c > t and (c < t + 1.5 or c < y + .7) else t
-func normal(p: Vector2, y := 1e9) -> Vector3: return Vector3(alto(p - Vector2(.5, 0), y) - alto(p + Vector2(.5, 0), y), 1.0, alto(p - Vector2(0, .5), y) - alto(p + Vector2(0, .5), y)).normalized()
+	var t := maxf(T.alto(p), FONDO); if p.x < -1420.0 and p.y > 620.0: t = maxf(t, losa(p))
+	var c := K.alto(p); return c if c > t and (c < t + 1.5 or c < y + .7) else t
+func losa(p: Vector2) -> float: # calle, banqueta, pórtico o cuarto de Nueva Aurora; muy abajo si ahí no hay piso hecho
+	var i := int((p.x - no.x) * np); var k := int((p.y - no.y) * np); if i < 0 or k < 0 or i >= nw or k >= nh: return -99.0
+	var v := nb[k * nw + i]; return 2.9 + v * .004 if v else -99.0
+func normal(p: Vector2, y := 1e9) -> Vector3:
+	if p.x < -1420.0 and p.y > 620.0 and losa(p) > 0.0: return Vector3.UP
+	return Vector3(alto(p - Vector2(.5, 0), y) - alto(p + Vector2(.5, 0), y), 1.0, alto(p - Vector2(0, .5), y) - alto(p + Vector2(0, .5), y)).normalized()
 func _en(p: Vector2) -> int: return clampi(int((p.y + MITAD) / 20.0), 0, 319) * 320 + clampi(int((p.x + MITAD) / 20.0), 0, 319)
 func nombre(p: Vector2) -> String: return nombres.n[nombres.z[_en(p)]]
 func peligro(p: Vector2) -> float: return nombres.m[_en(p)] * .01 # cuántos infectados hay comparado con la ciudad

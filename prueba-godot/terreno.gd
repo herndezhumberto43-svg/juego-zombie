@@ -10,6 +10,7 @@ func _init() -> void:
 	for k in 2:
 		var q := MultiMesh.new(); q.transform_format = MultiMesh.TRANSFORM_3D; q.mesh = _cuadro(16 if k == 0 else 8); q.instance_count = TOPE[k]; q.visible_instance_count = 0; q.custom_aabb = AABB(Vector3(-3300, -20, -3300), Vector3(6600, 400, 6600)); mm.append(q)
 		var nd := MultiMeshInstance3D.new(); nd.multimesh = q; nd.material_override = mat; nd.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; nd.ignore_occlusion_culling = true; add_child(nd); nodos.append(nd)
+	var f := MeshInstance3D.new(); var pl := PlaneMesh.new(); pl.size = Vector2(1112, 1946); f.mesh = pl; f.position = Vector3(-2130, 2.55, 1750); var mf := ShaderMaterial.new(); mf.shader = load("res://sombreado/fondo.gdshader"); f.material_override = mf; f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(f) # debajo de Nueva Aurora, para que entre pieza y pieza no se asome el cielo
 func _cuadro(n: int) -> Mesh:
 	var v := PackedVector3Array(); var ix := PackedInt32Array(); for j in n + 1: for i in n + 1: v.append(Vector3(i / 16.0, 0, j / 16.0))
 	for j in n:
@@ -36,7 +37,7 @@ func _lejos(x: float, z: float, s: float) -> float: return Vector2(maxf(maxf(x -
 func _reparte() -> void:
 	var s := LADO * pow(2, NIV); var n := int(MITAD * 2 / s)
 	for k in n: for i in n: if _lejos(i * s - MITAD, k * s - MITAD, s) < vista: _baja(i * s - MITAD, k * s - MITAD, NIV)
-func _dentro(x: float, z: float, s: float) -> bool: return x >= -371.0 and z >= -371.0 and x + s <= 371.0 and z + s <= 371.0
+func _dentro(x: float, z: float, s: float) -> bool: return (x >= -371.0 and z >= -371.0 and x + s <= 371.0 and z + s <= 371.0) or (x >= -2686.0 and z >= 777.0 and x + s <= -1574.0 and z + s <= 2723.0) # las dos ciudades tienen su propio piso
 func _baja(x: float, z: float, n: int) -> void:
 	var s := LADO * pow(2, n); if _dentro(x, z, s): return
 	if n == 0: L.append(Vector4(x, z, s, n)); return

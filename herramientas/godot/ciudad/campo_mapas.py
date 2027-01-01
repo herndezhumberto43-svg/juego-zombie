@@ -14,8 +14,11 @@ def ruido(m,sem,paso): # ruido suave de tamaño m metros, de -1 a 1
     r=np.random.default_rng(sem); o=0; a=1
     for k in range(3): n=int(6400/(m/2**k))+4; q=zoom(r.normal(size=(n,n)),1281/(n-3)*1.0,order=3)[:1281,:1281]; o=o+a*q; a*=.5
     return o/np.abs(o).max()*1.6
+def prados(): # en los pastos de Nueva Aurora (parque y patios) el terreno sube hasta la hierba que se ve; devuelve qué esquinas subieron
+    from scipy.ndimage import uniform_filter as uf; Q=np.load(D+'n_suelo.npz'); pr=json.load(open('/ruta/al/taller/mapa/capas.json'))['capas']['prado']['i']; g=uf(((Q['c']==pr)&(Q['h']>3.19)&(Q['h']<3.25)).astype(np.float32),21); m=np.zeros(H.shape,bool); k,i=np.mgrid[0:N,0:N]; z=((k*2.5-3200-620)/.25).astype(int); x=((i*2.5-3200+2860)/.25).astype(int); w=(z>=0)&(x>=0)&(z<g.shape[0])&(x<g.shape[1]); m[w]=g[z[w],x[w]]>.97; return m
 def alturas():
-    q=np.round((H+8)*100).clip(0,65535).astype(np.uint16); o=np.concatenate([(q>>8).astype(np.uint8),(q&255).astype(np.uint8)],1); b=io.BytesIO(); Image.fromarray(o).save(b,'PNG',optimize=True); open(C+'alturas.dat','wb').write(b.getvalue()); H[::2,::2].astype(np.float16).tofile(C+'alturas5.raw'); print('alturas',len(b.getvalue())/1e6,'%.1f'%(time.time()-t0))
+    m=prados(); H[m]=3.2; print('esquinas con pasto de la ciudad nueva',m.sum())
+    q=np.round((H+8)*100).clip(0,65535).astype(np.uint16); o=np.concatenate([(q>>8).astype(np.uint8),(q&255).astype(np.uint8)],1); b=io.BytesIO(); Image.fromarray(o).save(b,'PNG',optimize=True); open(C+'alturas.dat','wb').write(b.getvalue()); H[::2,::2].astype(np.float16).tofile(C+'alturas5.dat'); print('alturas',len(b.getvalue())/1e6,'%.1f'%(time.time()-t0))
 def suelos():
     h5=H[::2,::2]; gx=np.gradient(gf(h5,.7),5,axis=1); gz=np.gradient(gf(h5,.7),5,axis=0); pend=np.hypot(gx,gz); fd=F[...,3]; des=F[...,4]; far=F[...,5]; campo=np.round(F[...,6]).astype(int); lx=F[...,7]; dr=F[...,8]; cl=F[...,9]; pad=F[...,10]; costa=F[...,11]; g=np.arange(1281)*5.-3200; X,Z=np.meshgrid(g,g)
     n1,n2,n3,n4=ruido(150,1,5),ruido(60,2,5),ruido(26,3,5),ruido(320,4,5)
@@ -45,7 +48,7 @@ def luz(extra=None):
     while p<1400: 
         ix,iz=int(round(DI[0]*p/2.5)),int(round(DI[1]*p/2.5)); q=np.full_like(H,-99.); a0,a1=max(0,-iz),min(N,N-iz); b0,b1=max(0,-ix),min(N,N-ix); q[a0:a1,b0:b1]=Hc[a0+iz:a1+iz,b0+ix:b1+ix]-p*TG; S=np.maximum(S,q); p*=1.045 if p>60 else 1.12
     d=gf(S-H,.8); R=1-ss(-.6,1.6,d); print('cerros tapan',1-R.mean(),'%.1f'%(time.time()-t0))
-    d=json.load(open(D+'k0_datos.json')); T=np.array([t for c in d['cuadros'] for t in c['ar']]); som=np.zeros((N,N),np.float32); den=np.zeros((N,N),np.float32); r=np.random.default_rng(2)
+    d=json.load(open(D+'k0_datos.json')); T=np.array([t for c in d['cuadros'] for t in c['ar']]+json.load(open(D+'n_arboles.json'))); som=np.zeros((N,N),np.float32); den=np.zeros((N,N),np.float32); r=np.random.default_rng(2)
     def pon(M,x,z,v): i=((z+3200)/2.5); j=((x+3200)/2.5); i0=np.floor(i).astype(int); j0=np.floor(j).astype(int); fi=i-i0; fj=j-j0; \
         [np.add.at(M,((i0+a).clip(0,N-1),(j0+b).clip(0,N-1)),v*(fi if a else 1-fi)*(fj if b else 1-fj)) for a in (0,1) for b in (0,1)]
     pi=T[:,6]>0; s=T[:,3]*.5+T[:,4]*.5

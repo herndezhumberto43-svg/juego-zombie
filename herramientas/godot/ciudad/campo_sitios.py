@@ -19,6 +19,7 @@ def escena_lugares():
     q=np.arange(0,161,5.); x,z=np.meshgrid(q,q); i=np.arange(32*33).reshape(32,33)[:,:-1].ravel(); I=np.concatenate([np.stack([i,i+33,i+34],1),np.stack([i,i+34,i+1],1)])
     for c in U: X=x+c%40*CU-MI; Z=z+c//40*CU-MI; L.append(np.stack([X,alto(X,Z),Z],-1).reshape(-1,3)[I].astype(np.float32))
     return np.concatenate(L),U
+LEJ=None; cod=lambda q:1-np.where(q<80,.9*np.sqrt(np.clip(q,0,80)/80),.9+np.clip(q-80,0,200)/2000) # altura de la sombra: fina hasta 80 m y gruesa hasta 280
 _=None
 def escena():
     global _
@@ -41,11 +42,12 @@ def mapa(c): # cuadro de 160 m a medio metro: sombra, cielo y techo
     for t in np.arange(px,62,px): # el sol entra por DI: lo que está hacia el sol tapa hasta su altura menos lo que baja el rayo
         i,j=int(round(DI[1]*t/px)),int(round(DI[0]*t/px)); q=np.zeros_like(s); a0,a1=max(0,-i),min(len(s),len(s)-i); b0,b1=max(0,-j),min(len(s),len(s)-j); q[a0:a1,b0:b1]=(H-t*TG)[a0+i:a1+i,b0+j:b1+j]; q=np.where(q-h>.05,q-h,0); s=np.maximum(s,np.where(S.max()>0,q,0))
     k=slice(2*M,2*M+n); s=s[k,k]; h=h[k,k]; X=X[k,k]; Z=Z[k,k]
+    if LEJ is not None: f=mc(LEJ[0],[(Z-LEJ[2])/LEJ[3]-.5,(X-LEJ[1])/LEJ[3]-.5],order=1,mode='nearest')-h; s=np.maximum(s,np.where(f>.05,f,0))
     # los cerros ya están en el mapa grande: solo cuenta la sombra de cosas
     hs=alto(X[...,None]+DI[0]*np.arange(5,62,5.),Z[...,None]+DI[1]*np.arange(5,62,5.))-np.arange(5,62,5.)*TG-h[...,None]; s=np.where(s<=hs.max(-1)+.1,0,s)
     b=base(X,Z,h); Q=np.stack([X.ravel(),b.ravel()+.25,Z.ravel()],1); te=rayos(Q,(0,1,0)).reshape(n,n)+.25; te=np.where(te>70,0,te+b-h)
     X2,Z2=np.meshgrid(x0+np.arange(0,160.1,1.),z0+np.arange(0,160.1,1.)); P2=np.stack([X2.ravel(),base(X2,Z2,alto(X2,Z2)).ravel()+.12,Z2.ravel()],1); a=ao((P2,np.tile([0.,1,0],(len(P2),1)))).reshape(161,161); y=(np.arange(n)+.5)/2; a=mc(a,np.meshgrid(y,y,indexing='ij'),order=1)
-    a=np.clip(a*1.06,0,1); v=lambda q:1-np.sqrt(np.clip(q,0,80)/80); s=gf(s,.5); o=(np.dstack([v(s),a,v(te)])*255).round().astype(np.uint8); e=6
+    a=np.clip(a*1.06,0,1); v=lambda q:1-np.sqrt(np.clip(q,0,80)/80); s=gf(s,.5); o=(np.dstack([cod(s),a,v(te)])*255).round().astype(np.uint8); e=6
     return c,o
 if __name__=='__main__':
     O,U=escena_lugares(); np.save(D+'k_tapa.npy',O); print('tapan',len(O),'cuadros',len(U),'%.1f'%(time.time()-t0)); del O

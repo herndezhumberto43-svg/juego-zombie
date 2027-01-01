@@ -46,11 +46,18 @@ for p in W['pois']:
 n=0
 for b in S['cajas'].values():
     for x0,x1,z0,z1,y1,y0 in b:
-        if min(x1-x0,z1-z0)>3.4 and y1-y0>1.8 and max(x1-x0,z1-z0)<160 and max(abs(x0),abs(z0))>380: g.rectangle([q(x0,z0),q(x1,z1)],fill=(150,140,126),outline=(66,60,54)); n+=1
-for c in S['cuartos']: g.rectangle([q(c['x0'],c['z0']),q(c['x1'],c['z1'])],fill=(206,190,166),outline=(66,58,50),width=2)
+        if not(-2860<x0<-1420 and 620<z0<2960) and min(x1-x0,z1-z0)>3.4 and y1-y0>1.8 and max(x1-x0,z1-z0)<160 and max(abs(x0),abs(z0))>380: g.rectangle([q(x0,z0),q(x1,z1)],fill=(150,140,126),outline=(66,60,54)); n+=1
+for c in S['cuartos'][:82]: g.rectangle([q(c['x0'],c['z0']),q(c['x1'],c['z1'])],fill=(206,190,166),outline=(66,58,50),width=2)
 im=im.resize((N,N),Image.LANCZOS) if E2>1 else im
 # la ciudad de siempre, más chica, en su lugar; y la parte que aún no se abre, apagada
 c=Image.open(G+'ui/mapa_ciudad.png').convert('RGB'); s=c.size[0]/840; c=c.crop((int((420-374)*s),)*2+(int((420+374)*s),)*2).resize((374,374),Image.LANCZOS); im.paste(c,(1500-187,1500-187))
-a=np.array(im).astype(np.float32); x0,z0,x1,z1=0,(625+3000)//2,(-1438+3000)//2,(3025+3000)//2; r=a[z0:z1,x0:x1]; y,x=np.mgrid[0:r.shape[0],0:r.shape[1]]; ra=((x+y)%24<3)[...,None]; gr=r.mean(-1,keepdims=True); a[z0:z1,x0:x1]=np.where(ra,92,(gr*.45+np.array([70,70,68])*.55)*.86)
+a=np.array(im).astype(np.float32)
+# Nueva Aurora: calles, banquetas, pastos y techos como se ven desde arriba
+Q=np.load(D+'n_suelo.npz'); T_=json.load(open('/ruta/al/taller/mapa/capas.json'))['capas']; c4=Q['c'][1::4,1::4]; h4=Q['h'][1::4,1::4]; U=np.load(D+'n_arriba.npy'); en=lambda *k:np.isin(c4,[T_[x]['i'] for x in k])&(h4>0); col=np.zeros(c4.shape+(4,),np.float32)
+for m_,c_ in ((h4>0,(150,146,132)),(en('asfalto','pintura')&(h4<3.1),(196,188,162)),(en('prado'),(112,128,82))): col[m_]=c_+(1,)
+te=gf((U>6.2).astype(np.float32),.6)>.5; col[te]=(150,140,126,1); al=np.clip((U-20)/120,0,1)[...,None]; col[te]=(col*(1-al*.34)+np.array([0,0,0,1])*al*.34)[te]; col[te,3]=1
+from scipy.ndimage import binary_erosion as be; col[te&~be(te)]=(70,64,58,1)
+ar=np.zeros(te.shape,np.float32); w=(px>-2860)&(px<-1420)&(pz>620)&(pz<2960); np.add.at(ar,((pz[w]-620).astype(int),(px[w]+2860).astype(int)),1); ar=np.clip(gf(ar,1.8)*9,0,1)[...,None]*(~te)[...,None]; col[...,:3]=col[...,:3]*(1-ar*.6)+np.array([62,84,52])*ar*.6
+k=col.reshape(col.shape[0]//2,2,col.shape[1]//2,2,4); al=k[...,3:].mean((1,3)); rgb=(k[...,:3]*k[...,3:]).sum((1,3))/np.maximum(k[...,3:].sum((1,3)),1e-6); y0,x0=(620+3000)//2,(3000-2860)//2; r=a[y0:y0+al.shape[0],x0:x0+al.shape[1]]; r[:]=r*(1-al)+rgb*al
 Image.fromarray(a.clip(0,255).astype(np.uint8)).save(G+'ui/mapa_mundo.png',optimize=True); print('cajas',n)
 Image.fromarray(a.clip(0,255).astype(np.uint8)).resize((1400,1400),Image.LANCZOS).save('/ruta/al/taller/nuevo/mm.jpg',quality=90)

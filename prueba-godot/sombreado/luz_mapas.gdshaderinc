@@ -11,8 +11,9 @@ global uniform vec4 campo_ahi; // esquina, 1 / medida
 bool en_ciudad(highp vec3 p) { return max(abs(p.x), abs(p.z)) < 383.5; }
 float a_la_mano(highp vec2 q) { vec2 b = abs((q - campo_ahi.xy) * campo_ahi.z - 0.5); return 1.0 - smoothstep(0.42, 0.49, max(b.x, b.y)); } // 1 donde alcanza el mapa fino
 float sobre(highp vec3 p) { return p.y - textureLod(campo_alto, (p.xz + 3202.5) / 6405.0, 0.0).r; }
+float alto_sombra(float r) { float v = 1.0 - r; return v < 0.9 ? 98.765 * v * v : 80.0 + (v - 0.9) * 2000.0; } // hasta 80 m ocupa casi toda la cuenta; lo demás es para las torres
 float sol_campo(highp vec3 p, float h, vec3 l) {
-	float a = a_la_mano(p.xz); float v = 1.0 - textureLod(campo_cerca, (p.xz - campo_ahi.xy) * campo_ahi.z, 0.0).r; return mix(l.r, 1.0, smoothstep(0.0, 30.0, h) * 0.6) * mix(mix(l.g, 1.0, smoothstep(1.0, 7.0, h)), smoothstep(-0.25, 0.35, h - 80.0 * v * v), a);
+	float a = a_la_mano(p.xz); float s = alto_sombra(textureLod(campo_cerca, (p.xz - campo_ahi.xy) * campo_ahi.z, 0.0).r); return mix(l.r, 1.0, smoothstep(0.0, 30.0, h) * 0.6) * mix(mix(l.g, 1.0, smoothstep(1.0, 7.0, h)), smoothstep(-0.25, 0.35, h - s), a);
 }
 float cielo_campo(highp vec3 p, float h, vec3 l) {
 	vec2 t = textureLod(campo_cerca, (p.xz - campo_ahi.xy) * campo_ahi.z, 0.0).gb; float te = 80.0 * (1.0 - t.y) * (1.0 - t.y); float c = mix(l.b, min(t.x, mix(l.b, 1.0, 0.5)), a_la_mano(p.xz)); if (te > 1.5) { return h < te - 0.4 ? mix(max(0.24, t.x), 0.24, smoothstep(2.2, 3.0, h)) : 1.0; } return mix(c, 1.0, smoothstep(1.5, 9.0, h) * 0.8); // bajo techo, encima de él, o afuera

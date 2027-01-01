@@ -1,0 +1,19 @@
+class_name Pieza extends ResourceFormatLoader
+# Las piezas del mapa (.zm) van apretadas: cada byte de cada esquina en su propio renglón de una imagen PNG, porque así se parecen entre vecinos y pesan
+# la mitad. Aquí se vuelven a armar: la imagen se abre, se gira y queda la malla tal como la quiere la tarjeta gráfica, sin perder nada.
+func _get_recognized_extensions() -> PackedStringArray: return ["zm"]
+func _handles_type(t: StringName) -> bool: return t == &"" or t == &"Resource" or t == &"Mesh" or t == &"ArrayMesh" or t == &"Shape3D" or t == &"ConcavePolygonShape3D"
+func _get_resource_type(p: String) -> String: return "Resource" if p.get_extension() == "zm" else ""
+func _load(p: String, _o: String, _h: bool, _c: int) -> Variant: return abre(FileAccess.get_file_as_bytes(p))
+static func _filas(im: Image, y: int, h: int, n: int) -> PackedByteArray: var g := im.get_region(Rect2i(0, y, n, h)); g.rotate_90(ClockDirection.CLOCKWISE); return g.get_data()
+static func abre(b: PackedByteArray) -> Resource:
+	if b.size() < 8: return null
+	var n := b.decode_u32(0); var d: Dictionary = bytes_to_var(b.slice(4, 4 + n)); var im := Image.new(); if im.load_png_from_buffer(b.slice(4 + n)) != OK: return null
+	if d.has("t"): # superficie para las balas: esquinas sin repetir y tres números por triángulo
+		var V := _filas(im, 0, 12, d.v).to_vector3_array(); var I := _filas(im, 12, 12, d.t).to_int32_array(); var F := PackedVector3Array(); F.resize(I.size()); var k := 0
+		for i in I: F[k] = V[i]; k += 1
+		var s := ConcavePolygonShape3D.new(); s.set_faces(F); return s
+	var w: Array = d.w; var vd := _filas(im, 0, w[0], d.v); if w[1]: vd.append_array(_filas(im, w[0], w[1], d.v))
+	var S := {"format": d.f, "primitive": Mesh.PRIMITIVE_TRIANGLES, "vertex_data": vd, "vertex_count": d.v, "aabb": d.b, "uv_scale": d.u, "index_data": _filas(im, w[0] + w[1] + w[2], w[3] * 3, d.i / 3), "index_count": d.i, "material": load("res://mat/%s.res" % d.m)}
+	if w[2]: S.attribute_data = _filas(im, w[0] + w[1], w[2], d.v)
+	var m := ArrayMesh.new(); m.set("_surfaces", [S]); return m

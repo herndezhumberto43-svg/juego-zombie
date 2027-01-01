@@ -9,6 +9,7 @@ func todos(c: String, L: PackedStringArray) -> void:
 	for f in DirAccess.get_files_at(c): L.append(c.path_join(f))
 	for s in DirAccess.get_directories_at(c): if not s in [".godot", "taller"]: todos(c.path_join(s), L)
 func _init() -> void:
+	ResourceLoader.add_resource_format_loader(Pieza.new()) # los programas del taller arrancan antes de que Godot registre el lector de piezas
 	var L := PackedStringArray(); todos("res://", L); var d := Ciudad.lee(); var rx := RegEx.create_from_string("res://[A-Za-z0-9_/.-]+")
 	for f in L:
 		if f.get_base_dir() == "res://" and f.get_extension() in ["gd", "tscn", "godot", "cfg"] or f.begins_with("res://sombreado/"):
@@ -16,7 +17,12 @@ func _init() -> void:
 			if f.get_extension() in ["gd", "tscn", "godot", "gdshader", "gdshaderinc"] and f.get_file() != "datos.gd": for m in rx.search_all(FileAccess.get_file_as_string(f)): sigue(m.get_string())
 		elif f.begins_with("res://sonido/") or f.begins_with("res://ui/"): V[f] = true
 	for k in d.ids: for l in "abct": sigue("res://malla/c/%s%s.res" % [k, l])
-	for k in d.zonas: sigue("res://ciudad/%s.res" % k); sigue("res://ciudad/t%s.res" % k)
+	for k in d.zonas: sigue("res://ciudad/%s.zm" % k); sigue("res://ciudad/t%s.zm" % k)
+	for w in DirAccess.get_files_at("res://campo"):
+		if not w.ends_with(".dat"): V["res://campo/" + w] = true; continue
+		sigue("res://campo/" + w); if w != "sitios.dat": continue
+		var q: Dictionary = Sitios.lee(); for k in q.ids: for l in "abcdt": sigue("res://malla/c/%s%s.res" % [k, l])
+		for k in q.zonas: sigue("res://campo/z/%s.zm" % k); sigue("res://campo/z/t%s.zm" % k)
 	for k in d.muestra: if k is String: sigue(k.get_slice("|", 0))
 	for f in L: if f.get_file().begins_with("w_") or f.get_file().begins_with("c_") and f.get_base_dir() == "res://malla" or f.get_file().begins_with("p_") and f.get_base_dir() == "res://malla" or f.get_file() == "ciudad.dat": sigue(f)
 	for k in Zombies.ID: sigue("res://malla/%s.res" % k)

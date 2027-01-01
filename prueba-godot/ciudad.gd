@@ -10,10 +10,13 @@ class Zona:
 class Celda:
 	var r := Rect2(); var zs: Array[Zona] = []; var g: Zona; var l: Zona; var m: Zona; var viva := false
 class Puesto:
-	var i := 0; var t := Transform3D(); var p := Vector2(); var id := 0; var inst := RID(); var som := RID(); var niv := -1; var lejos := 90.0; var casa := -1; var pint := Vector3.ONE; var grande := 1.0; var cuerpo := RID()
+	var i := 0; var t := Transform3D(); var p := Vector2(); var id := 0; var inst := RID(); var som := RID(); var niv := -1; var lejos := 90.0; var casa := -1; var pint := Vector3.ONE; var grande := 1.0; var cuerpo := RID(); var lote: Lote; var li := 0
+class Lote: # edificios iguales de una misma parte del mapa, vistos de muy lejos: un solo dibujo para todos
+	var r := Rect2(); var mm: MultiMesh; var inst := RID(); var qs: Array[Puesto] = []; var ve := false
+	func quita(q: Puesto, si: bool) -> void: mm.set_instance_transform(q.li, Transform3D(Basis.from_scale(Vector3.ZERO), q.t.origin) if si else q.t)
 class Grupo:
 	var r := Rect2(); var qs: Array[Puesto] = []; var hasta := 0.0; var viva := false
-var dat := {}; var cuadros: Array[Celda] = []; var fijas: Array[Zona] = []; var siluetas: Array[Zona] = []; var casas := {}; var grupos: Array[Grupo] = []; var esc := RID(); var espacio := RID(); var mallas := {}; var usada := {}; var formas := {}; var metales := {}; var P := Vector2(1e9, 1e9); var turno := 0; var alcance := 1.0; var pidiendo := {}; var ids: PackedStringArray; var nuevas := 0
+var dat := {}; var cuadros: Array[Celda] = []; var fijas: Array[Zona] = []; var siluetas: Array[Zona] = []; var lotes: Array[Lote] = []; var casas := {}; var grupos: Array[Grupo] = []; var esc := RID(); var espacio := RID(); var mallas := {}; var usada := {}; var formas := {}; var metales := {}; var P := Vector2(1e9, 1e9); var turno := 0; var alcance := 1.0; var pidiendo := {}; var ids: PackedStringArray; var nuevas := 0
 var fogatas := MultiMeshInstance3D.new(); var luz := OmniLight3D.new(); var fuegos: Array[Vector4] = []
 static func lee() -> Dictionary: var f := FileAccess.open_compressed(CAR + "ciudad.dat", FileAccess.READ, FileAccess.COMPRESSION_ZSTD); return f.get_var()
 func _enter_tree() -> void: esc = get_world_3d().scenario; espacio = get_world_3d().space
@@ -31,9 +34,9 @@ func prepara(d: Dictionary, avance: Callable) -> void: # lo que siempre está: p
 		if k[0] == "t": continue
 		var z := Zona.new(); z.nom = k; z.cl = k[0]; z.dura = d.zonas.has("t" + k)
 		if k[0] == "i": casas[int(w[1])] = z; continue
-		var m: float = 420.0 if k[0] == "s" else 240.0 if k[0] == "m" else (clases[k[0]][0] if clases.has(k[0]) else lado); z.r = Rect2(ori + int(w[1]) * m, ori + int(w[2]) * m, m, m)
-		if k[0] in ["s", "l"] and not clases.has(k[0]): z.malla = load(car + k + ".res"); z.inst = inst(z.malla); z.ve = true; fijas.append(z)
-		if k[0] == "m": z.malla = load(car + k + ".res"); z.inst = inst(z.malla); RenderingServer.instance_set_visible(z.inst, false); fijas.append(z); siluetas.append(z); continue
+		var m: float = 420.0 if k[0] == "s" else (320.0 if clases.has("l") else 240.0) if k[0] == "m" else (clases[k[0]][0] if clases.has(k[0]) else lado); z.r = Rect2(ori + int(w[1]) * m, ori + int(w[2]) * m, m, m)
+		if k[0] in ["s", "l"] and not clases.has(k[0]): z.malla = load(car + k + ".zm"); z.inst = inst(z.malla); z.ve = true; fijas.append(z)
+		if k[0] == "m": z.malla = load(car + k + ".zm"); z.inst = inst(z.malla); RenderingServer.instance_set_visible(z.inst, false); fijas.append(z); siluetas.append(z); continue
 		if k[0] != "s": _celda(C, z)
 		if Time.get_ticks_msec() - t > 30: avance.call(.5 * n / total); await get_tree().process_frame; t = Time.get_ticks_msec()
 	for e in d.edificios: if casas.has(e.id): var z: Zona = casas[e.id]; z.r = Rect2(e.x - e.w * .5, e.z - e.d * .5, e.w, e.d); _celda(C, z)
@@ -49,7 +52,20 @@ func prepara(d: Dictionary, avance: Callable) -> void: # lo que siempre está: p
 		if not G.has(ce): var g := Grupo.new(); g.r = Rect2(ce.x * 30.0, ce.y * 30.0, 30, 30); G[ce] = g; grupos.append(g)
 		G[ce].qs.append(q); G[ce].hasta = maxf(G[ce].hasta, q.lejos)
 		if i % 400 == 399: avance.call(.8 + .2 * i / d.mi.size()); await get_tree().process_frame
-	_fuegos(d.fuegos); avance.call(1.0)
+	_lotes(); _fuegos(d.fuegos); avance.call(1.0)
+func en_lote(_id: String) -> bool: return false
+func _lotes() -> void:
+	var L := {}
+	for g in grupos:
+		for q in g.qs:
+			if not en_lote(ids[q.id]): continue
+			var k := Vector3i(floori(q.p.x / 480.0), floori(q.p.y / 480.0), q.id)
+			if not L.has(k): L[k] = Lote.new(); lotes.append(L[k])
+			q.lote = L[k]; q.li = q.lote.qs.size(); q.lote.qs.append(q)
+	for l in lotes:
+		var nom := ids[l.qs[0].id]; l.mm = MultiMesh.new(); l.mm.transform_format = MultiMesh.TRANSFORM_3D; l.mm.mesh = load("res://malla/c/%sd.res" % nom); l.mm.instance_count = l.qs.size(); var b := l.mm.mesh.get_aabb(); var t := l.qs[0].t * b
+		for q in l.qs: l.mm.set_instance_transform(q.li, q.t); t = t.merge(q.t * b)
+		l.mm.custom_aabb = t; l.r = Rect2(t.position.x, t.position.z, t.size.x, t.size.z); l.inst = RenderingServer.instance_create2(l.mm.get_rid(), esc); RenderingServer.instance_geometry_set_cast_shadows_setting(l.inst, RenderingServer.SHADOW_CASTING_SETTING_OFF); RenderingServer.instance_set_visible(l.inst, false)
 func _celda(C: Dictionary, z: Zona) -> void:
 	var c := z.r.get_center(); var k := Vector2i(floori((c.x - ori) / lado), floori((c.y - ori) / lado)); var q: Celda = C.get(k)
 	if q == null: q = Celda.new(); q.r = Rect2(ori + k.x * lado, ori + k.y * lado, lado, lado); C[k] = q; cuadros.append(q)
@@ -80,6 +96,7 @@ func paso(p: Vector3, todo := false) -> void: # se reparte en varios cuadros; ca
 		elif c.viva:
 			c.viva = false; for z in c.zs: suelta_zona(z)
 		if c.l: var v := not (c.g and c.g.ve) and not (c.m and c.m.ve); if v != c.l.ve: c.l.ve = v; RenderingServer.instance_set_visible(c.l.inst, v)
+	for i in range(turno % n, lotes.size(), n): var l := lotes[i]; var v := dist(l.r, P) < 700.0 * alcance; if v != l.ve: l.ve = v; RenderingServer.instance_set_visible(l.inst, v)
 	for i in range(turno % n, grupos.size(), n):
 		var g := grupos[i]; var d := dist(g.r, P)
 		if d < minf(g.hasta * alcance, tope) * 1.06:
@@ -90,15 +107,15 @@ func paso(p: Vector3, todo := false) -> void: # se reparte en varios cuadros; ca
 func zona(z: Zona) -> void:
 	var c: Array = clases[z.cl]; var d := dist(z.r, P)
 	if z.malla == null:
-		if d < c[2] and nuevas < 2: z.malla = pide(car + z.nom + ".res", 16); if z.malla: z.inst = inst(z.malla); z.ve = true
+		if d < c[2] and nuevas < 2: z.malla = pide(car + z.nom + ".zm", 30 if z.cl == "i" or z.cl == "g" else 12); if z.malla: z.inst = inst(z.malla); z.ve = true
 		if z.malla == null: return
 	if d > c[3]: suelta_zona(z); return
 	var v: bool = d < c[1] * (alcance if z.cl != "g" and z.cl != "i" else 1.0)
-	if z.cl == "l": v = v and not (z.ce.g and z.ce.g.ve) # la versión de lejos descansa mientras se ve la de cerca
+	if z.cl == "l" or z.cl == "h": v = v and not (z.ce.g and z.ce.g.ve) # la versión de lejos descansa mientras se ve la de cerca
 	if v != z.ve: z.ve = v; RenderingServer.instance_set_visible(z.inst, v)
 	if not z.dura: return
 	if z.forma == null:
-		if d < c[4] and nuevas < 2: z.forma = pide(car + "t" + z.nom + ".res", 12); if z.forma: z.cuerpo = solido(z.forma, Transform3D(), false)
+		if d < c[4] and nuevas < 2: z.forma = pide(car + "t" + z.nom + ".zm", 12); if z.forma: z.cuerpo = solido(z.forma, Transform3D(), false)
 	elif d > c[4] + 25.0: PhysicsServer3D.free_rid(z.cuerpo); z.cuerpo = RID(); z.forma = null
 func suelta_zona(z: Zona) -> void:
 	if z.inst.is_valid(): RenderingServer.free_rid(z.inst); z.inst = RID()
@@ -109,6 +126,7 @@ func solido(f: Shape3D, t: Transform3D, metal: bool) -> RID: # superficie exacta
 	if metal: metales[b] = true
 	return b
 func suelta(q: Puesto) -> void:
+	if q.lote and q.niv >= 0: q.lote.quita(q, false)
 	if q.inst.is_valid(): RenderingServer.free_rid(q.inst); q.inst = RID()
 	if q.som.is_valid(): RenderingServer.free_rid(q.som); q.som = RID()
 	if q.cuerpo.is_valid(): metales.erase(q.cuerpo); PhysicsServer3D.free_rid(q.cuerpo); q.cuerpo = RID()
@@ -128,6 +146,7 @@ func modelo(q: Puesto) -> void:
 	elif d > 46.0 and q.cuerpo.is_valid(): metales.erase(q.cuerpo); PhysicsServer3D.free_rid(q.cuerpo); q.cuerpo = RID()
 	if k == hay: return
 	if not q.inst.is_valid():
+		if q.lote: q.lote.quita(q, true)
 		q.inst = inst(m, q.t); if q.pint != Vector3.ONE: RenderingServer.instance_geometry_set_shader_parameter(q.inst, "pintura", q.pint)
 	else: RenderingServer.instance_set_base(q.inst, m.get_rid())
 	q.niv = k; var s := k <= 2 and q.casa < 0 and mallas.has(nom + "b") and not nom.begins_with("arb") # la sombra de los árboles ya viene en el mapa
@@ -165,6 +184,7 @@ func arde(k: int) -> void: # una sola luz: la de la fogata más cercana
 func partes(q := "") -> Array[RID]: # "calle", "objetos" o todo lo que está a la vista
 	var L: Array[RID] = []
 	if q != "objetos": for z in fijas: if z.ve: L.append(z.inst)
+	if q != "calle": for l in lotes: if l.ve: L.append(l.inst)
 	for c in cuadros: for z in c.zs: if z.ve and z.inst.is_valid() and (q == "" or (z.cl == "p") == (q == "objetos")): L.append(z.inst)
 	if q != "calle":
 		for g in grupos: for p in g.qs:
@@ -173,5 +193,6 @@ func partes(q := "") -> Array[RID]: # "calle", "objetos" o todo lo que está a l
 	return L
 func _exit_tree() -> void:
 	for z in fijas: if z.inst.is_valid(): RenderingServer.free_rid(z.inst); z.inst = RID()
+	for l in lotes: RenderingServer.free_rid(l.inst)
 	for c in cuadros: for z in c.zs: suelta_zona(z)
 	for g in grupos: for q in g.qs: suelta(q)

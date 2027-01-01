@@ -18,6 +18,7 @@ void vertex() {
 	highp vec2 p = vec2(q) * 2.5 - 3200.0; highp float h = alto(q); ivec2 im = (g & ivec2(1)) * e; float d = distance(p, centro); float k = clamp((d / float(e) - cardan * 0.745) / (cardan * 0.25), 0.0, 1.0);
 	if (im.x + im.y > 0) { if (k > 0.998) { q -= im; p = vec2(q) * 2.5 - 3200.0; h = alto(q); } else if (k > 0.0) { h = mix(h, (alto(q - im) + alto(q + im)) * 0.5, k); } } // ya aplanado se junta con su vecino: no quedan rendijas
 	float den = step(max(abs(p.x), abs(p.y)), 373.0); h -= den * (0.08 + 0.3 * float(e - 1)); // debajo de la ciudad
+	h -= 0.5 * step(abs(p.x + 2130.0), 553.0) * step(abs(p.y - 1750.0), 970.0); // y de Nueva Aurora
 	mu = vec3(p.x, h, p.y); VERTEX = mu; lejos = distance(mu, CAMERA_POSITION_WORLD); NORMAL = vec3(0.0, 1.0, 0.0);
 }
 void fragment() {

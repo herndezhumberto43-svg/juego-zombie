@@ -1,7 +1,7 @@
-// las 38 superficies de la ciudad y el campo en un solo paquete; cada foto trae su color medio para poder pintarla de otro color
+// las 41 superficies de la ciudad y el campo en un solo paquete; cada foto trae su color medio para poder pintarla de otro color
 uniform sampler2DArray tc : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray tn : filter_linear_mipmap, repeat_enable; // relieve (rojo y verde) y aspereza (azul)
-const vec3 INV[38] = vec3[38](vec3(4.000, 4.000, 4.000), vec3(4.000, 4.000, 4.108), vec3(4.000, 4.463, 4.569), vec3(4.000, 4.469, 5.394), vec3(4.000, 4.088, 4.340), vec3(4.000, 4.238, 4.847), vec3(4.000, 5.647, 7.396), vec3(4.000, 6.050, 10.412), vec3(4.000, 4.815, 5.264), vec3(4.000, 4.291, 5.110), vec3(4.000, 4.494, 5.080), vec3(4.087, 4.038, 4.000), vec3(4.000, 4.028, 4.292), vec3(4.000, 14.033, 25.246), vec3(4.150, 4.000, 4.253), vec3(4.000, 4.608, 4.899), vec3(4.000, 10.356, 24.668), vec3(4.000, 4.811, 5.987), vec3(4.000, 5.426, 12.050), vec3(4.000, 4.884, 8.199), vec3(4.000, 5.655, 13.981), vec3(4.000, 4.015, 4.595), vec3(8.361, 7.372, 7.632), vec3(2.221, 3.074, 4.516), vec3(2.338, 3.749, 6.565), vec3(4.688, 8.505, 12.890), vec3(4.450, 4.858, 6.142), vec3(1.000, 1.000, 1.000), vec3(1.000, 1.000, 1.000), vec3(1.000, 1.000, 1.000), vec3(1.000, 1.000, 1.000), vec3(1.000, 1.000, 1.000), vec3(4.000, 4.425, 4.852), vec3(4.000, 4.536, 5.423), vec3(4.000, 4.783, 5.981), vec3(4.000, 4.527, 7.397), vec3(1.000, 1.000, 1.000), vec3(1.000, 1.000, 1.000));
+const vec3 INV[41] = vec3[41](vec3(4.000, 4.000, 4.000), vec3(4.000, 4.000, 4.108), vec3(4.000, 4.463, 4.569), vec3(4.000, 4.469, 5.394), vec3(4.000, 4.088, 4.340), vec3(4.000, 4.238, 4.847), vec3(4.000, 5.647, 7.396), vec3(4.000, 6.050, 10.412), vec3(4.000, 4.815, 5.264), vec3(4.000, 4.291, 5.110), vec3(4.000, 4.494, 5.080), vec3(4.087, 4.038, 4.000), vec3(4.000, 4.028, 4.292), vec3(4.000, 14.033, 25.246), vec3(4.150, 4.000, 4.253), vec3(4.000, 4.608, 4.899), vec3(4.000, 10.356, 24.668), vec3(4.000, 4.811, 5.987), vec3(4.000, 5.426, 12.050), vec3(4.000, 4.884, 8.199), vec3(4.000, 5.655, 13.981), vec3(4.000, 4.015, 4.595), vec3(8.361, 7.372, 7.632), vec3(2.221, 3.074, 4.516), vec3(2.338, 3.749, 6.565), vec3(4.688, 8.505, 12.890), vec3(4.450, 4.858, 6.142), vec3(1.000, 1.000, 1.000), vec3(1.000, 1.000, 1.000), vec3(1.000, 1.000, 1.000), vec3(1.000, 1.000, 1.000), vec3(1.000, 1.000, 1.000), vec3(4.000, 4.425, 4.852), vec3(4.000, 4.536, 5.423), vec3(4.000, 4.783, 5.981), vec3(4.000, 4.527, 7.397), vec3(1.000, 1.000, 1.000), vec3(1.000, 1.000, 1.000), vec3(1.000, 1.000, 1.000), vec3(1.000, 1.000, 1.000), vec3(1.000, 1.000, 1.000));
 const float C_PINTURA = 0.0;
 const float C_CONCRETO = 1.0;
 const float C_YESO = 2.0;
@@ -40,3 +40,6 @@ const float C_GRAVA = 34.0;
 const float C_PRADO = 35.0;
 const float C_LETRAS_C = 36.0;
 const float C_LETRAS_C_EN = 37.0;
+const float C_LETRAS_NA = 38.0;
+const float C_LETRAS_NA_EN = 39.0;
+const float C_TIENDA = 40.0;

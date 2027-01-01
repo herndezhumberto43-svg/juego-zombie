@@ -92,9 +92,6 @@ func empuja(p: Vector2, r: float, y := 0.0, paso := .05, alto := 1.7) -> Vector2
 				var e := (r - l) / maxf(l, .001); p += k.u * signf(x) * qx * e + k.v * signf(z) * qz * e
 			elif ex < ez: p += k.u * signf(x) * ex
 			else: p += k.v * signf(z) * ez
-	if afuera and Afuera.CERRADO.has_point(p): # Nueva Aurora, todavía cerrada: se queda en la orilla
-		var a := p.x - Afuera.CERRADO.end.x; var b := p.y - Afuera.CERRADO.position.y; if -a < b: p.x = Afuera.CERRADO.end.x
-		else: p.y = Afuera.CERRADO.position.y
 	return p.clamp(lim.position, lim.end)
 # altura donde se pisa: el suelo o lo más alto que haya debajo de y
 func piso(p: Vector2, y: float) -> float:

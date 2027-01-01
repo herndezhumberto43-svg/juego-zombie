@@ -41,4 +41,10 @@ def hoja(): # 1024: dos franjas de pasto, maíz y trigo
     a=np.asarray(o).copy(); m=a[...,3:]/255.; c=a[...,:3].astype(float); q=c*m; w=m.copy() # color parejo fuera de las hojas, para que la orilla no salga negra
     for s in (2,6,20): q=q+np.dstack([gf(c[...,i]*m[...,0],s) for i in range(3)])*(1-np.clip(w*4,0,1)); w=w+gf(m[...,0],s)[...,None]*(1-np.clip(w*4,0,1))
     a[...,:3]=np.where(m>.95,c,q/np.maximum(w,1e-3)).clip(0,255); Image.fromarray(a).save(T+'hierba_campo.webp',quality=90,exact=True); b=Image.new('RGBA',(1024,1024),(90,110,140,255)); b.alpha_composite(Image.fromarray(a)); b.convert('RGB').save('/ruta/al/taller/nuevo/hierba.jpg')
-if __name__=='__main__': hoja(); t=tipos(); m=tapado(); open(D+'k_pasto.bin','wb').write(t.tobytes()+m.tobytes()); print(t.shape,m.shape,'%.1f s'%(time.time()-t0))
+def aurora(t,m): # Nueva Aurora: sobre calles, banquetas y pisos no crece nada; en el parque y los patios sí
+    import campo_mapas as cm; g=cm.prados(); e=g[:-1,:-1]&g[1:,:-1]&g[:-1,1:]&g[1:,1:]; yy,xx=np.mgrid[0:6400,0:6400]; e1=e[(yy+.5).astype(float).__floordiv__(2.5).astype(int),(xx+.5).astype(float).__floordiv__(2.5).astype(int)]
+    Q=np.load(D+'n_suelo.npz'); pr=json.load(open('/ruta/al/taller/mapa/capas.json'))['capas']['prado']['i']; h=Q['h']; du=(h>0)&(Q['c']!=pr); pa=(h>0)&(Q['c']==pr); f=lambda a:a.reshape(a.shape[0]//4,4,a.shape[1]//4,4).any((1,3)); du,pa=f(du),f(pa); M=np.unpackbits(m,axis=1,bitorder='little').astype(bool); s=(slice(620+3200,620+3200+du.shape[0]),slice(3200-2860,3200-2860+du.shape[1])); M[s]|=binary_dilation(du)|(pa&~e1[s]); M[s]&=~(pa&e1[s]&~binary_dilation(du))
+    n=gf(np.random.default_rng(3).standard_normal((1280,1280)),2); n/=n.std(); c=(e[::2,::2]|e[1::2,::2]|e[::2,1::2]|e[1::2,1::2]); t=t.copy(); t[c]=np.round(np.clip(.55+.2*n[c],0,1)*31).astype(np.uint8); print('pasto de Nueva Aurora',c.sum(),'cuadros'); return t,np.packbits(M,axis=1,bitorder='little')
+if __name__=='__main__':
+    if 'hoja' in sys.argv: hoja()
+    t=tipos(); m=tapado(); t,m=aurora(t,m); open(D+'k_pasto.bin','wb').write(t.tobytes()+m.tobytes()); print(t.shape,m.shape,'%.1f s'%(time.time()-t0))

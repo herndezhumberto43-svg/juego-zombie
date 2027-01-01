@@ -3,7 +3,7 @@ import sys; sys.path[:0]=['/ruta/al/taller/mapa']
 import numpy as np,json; from PIL import Image; from scipy.ndimage import gaussian_filter as gf, maximum_filter as mx, minimum_filter as mn
 D='/ruta/al/taller/mapa/datos/'; R='/ruta/al/taller/arbol/'; A='/ruta/al/taller/app48/'; AZ,EL=np.radians(-65),np.radians(28); DI=np.array([np.cos(AZ),np.sin(AZ)]); PE=np.array([-DI[1],DI[0]]); TG=np.tan(EL)
 def lugares():
-    d=json.load(open(D+'k0_datos.json')); T=np.array([t for c in d['cuadros'] for t in c['ar']]); H=np.fromfile(D+'k_alto0.bin',np.float32).reshape(2561,2561); cx=np.floor((T[:,0]+3200)/160).astype(int); cz=np.floor((T[:,2]+3200)/160).astype(int); o=np.lexsort((cx,cz)); T=T[o]; ce=(cz*40+cx)[o]; n=np.bincount(ce,minlength=1600); ini=np.concatenate([[0],np.cumsum(n)]).astype(np.uint32)
+    d=json.load(open(D+'k0_datos.json')); T=np.array([t for c in d['cuadros'] for t in c['ar']]+json.load(open(D+'n_arboles.json'))); H=np.fromfile(D+'k_alto0.bin',np.float32).reshape(2561,2561); cx=np.floor((T[:,0]+3200)/160).astype(int); cz=np.floor((T[:,2]+3200)/160).astype(int); o=np.lexsort((cx,cz)); T=T[o]; ce=(cz*40+cx)[o]; n=np.bincount(ce,minlength=1600); ini=np.concatenate([[0],np.cumsum(n)]).astype(np.uint32)
     q=np.zeros(len(T),dtype=[('x','<u2'),('z','<u2'),('sx','u1'),('sy','u1'),('g','u1'),('t','u1')]); q['x']=np.round((T[:,0]+3200)*10).clip(0,65535); q['z']=np.round((T[:,2]+3200)*10).clip(0,65535); q['sx']=np.round(T[:,3]*128).clip(0,255); q['sy']=np.round(T[:,4]*128).clip(0,255); q['g']=np.round((T[:,5]/np.pi*.5+.5)*255); r=np.random.default_rng(5); q['t']=(T[:,6]<.5)*2+r.integers(0,2,len(T))
     open(A+'campo/arboles.dat','wb').write(ini.tobytes()+q.tobytes()); print('árboles',len(T),n.max(),(1601*4+len(T)*8)/1e6)
 def fotos():
@@ -16,4 +16,6 @@ def sombras():
         X=((p[:,[0,2]]@PE+6)/12*128).astype(int).clip(0,127); Y=((-(p[:,[0,2]]@DI)+p[:,1]/TG+4)/24*256).astype(int).clip(0,255); K=np.zeros((256,128)); np.maximum.at(K,(Y,X),p[:,1]); n_=np.zeros((256,128)); np.add.at(n_,(Y,X),1); K=np.maximum(K,mn(mx(K,3),3)); K[n_+0<1]*=(mx(n_,3)[n_<1]>6); v=gf(np.sqrt(K/80),.7); K[0]=K[-1]=0; v[:1]=v[-1:]=0; v[:,:1]=v[:,-1:]=0
         yy,xx=np.mgrid[0:256,0:128]; rr=np.hypot((xx+.5)/128*12-6,(yy+.5)/256*24-4); g=1-.42*np.exp(-(rr/(1.9 if i<2 else 3.))**2)*(rr<5.8); o[:,i*128:i*128+128,0]=np.round(255*(1-v)); o[:,i*128:i*128+128,1]=np.round(255*g); print(k,a.mean().round(2),K.max().round(1),(K>0).mean().round(2))
     Image.fromarray(o).save(A+'tex/arbol_sombra.png',optimize=True)
-lugares(); fotos(); sombras()
+if __name__=='__main__':
+    for f in sys.argv[1:] or ('lugares','fotos','sombras'): globals()[f]()
+

@@ -4,7 +4,7 @@ func lleva(x: float, z: float, g := 0.0, y := -99.0) -> void: await j.cerca(Vect
 func parte1() -> void: # alturas
 	F = F.replace("pel_", "fue_"); var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("/ruta/al/taller/mapa/datos/k_nombres.json")); var n := 0; var malas := 0; var L := []; var mx := 0.0
 	for s in d.S:
-		var p := Vector2(s[0], s[1]); if Mundo.es_ciudad(p) or Afuera.CERRADO.grow(20.0).has_point(p): continue
+		var p := Vector2(s[0], s[1]); if Mundo.es_ciudad(p) or Rect2(-2760, 700, 1260, 2100).has_point(p): continue
 		n += 1; var e := absf(j.mundo.base(p) - float(s[2])); mx = maxf(mx, e); L.append(e)
 		if e > .35: malas += 1; if e > .8 or malas < 4: print("   ", p, " original ", s[2], " aquí %.2f terreno %.2f camino %.2f" % [j.mundo.base(p), j.afuera.T.alto(p), j.afuera.K.alto(p)])
 	L.sort(); ok("%d alturas como el original: %d distintas, la mitad a %.3f, 99%% a %.2f, la mayor %.2f" % [n, malas, L[n / 2], L[n * 99 / 100], mx], malas < n / 200)
@@ -56,8 +56,12 @@ func parte6() -> void: # mapa grande de todo el mundo
 	await vista(.6); ok("se aleja hasta ver todo (%.3f de %.3f)" % [M.e, M.e_min()], absf(M.e - M.e_min()) < .004); await foto("mapa_b"); await pica(h.mapa.p.get_children().filter(func(b): return b is Interfaz.Boton)[1], .6); await vista(.4); M.c = Vector2(1900, 1700); M.queue_redraw(); await vista(.2); await foto("mapa_c"); M.lleva(.6, Vector2(2400, 1900)); await vista(1.2); await foto("mapa_d")
 	await pica(h.mapa.p.get_children().filter(func(b): return b is Interfaz.Boton)[0]); await vista(.5); ok("se cierra y sigue", not h.abierta(h.mapa.p) and not j.pausado); await lleva(1165, 1400, 40); await foto("rio2"); await lleva(-1340, -1352, 60); await foto("lago"); await lleva(2780, 1990, -80); await foto("bahia"); await pica(h.b_mapa); await vista(.5); await foto("mapa_e")
 func parte7() -> void: # cuánto se dibuja en cada lugar, mirando a los cuatro lados
+	await dibuja([["salida", 420, 4], ["plaza", -105, 640], ["rancho", -1202, 205], ["bosque", -2000, -300], ["sierra", 300, -1800], ["lago", -1335, -1345], ["granja", -617, 1475], ["maiz", 147, 850], ["san_isidro", 2300, 1850], ["bahia", 2780, 1990], ["hospital", 2105, 1440], ["base", 2240, -420], ["aeropuerto", 650, -620], ["puente", 1165, -51], ["desierto", 2000, 2400], ["motel", 1620, 2870], ["embotelladora", 975, -110]])
+func parte15() -> void: await dibuja(NA) # lo mismo en Nueva Aurora
+const NA := [["avenida", -2070, 1105], ["centro", -2192, 2300], ["parque", -2131, 1400], ["colonia", -2765, 900], ["luminosa", -1826, 2235], ["catedral", -2375, 1640], ["bastión", -2375, 1394], ["estación", -1887, 2235], ["ribera", -2131, 2690], ["entrada", -1480, 1100], ["colonia norte", -2130, 740]]
+func dibuja(Q: Array) -> void:
 	F = F.replace("pel_", "fue_"); var vp := get_viewport(); vp.disable_3d = false; var pd := 0; var pt := 0
-	for q in [["salida", 420, 4], ["plaza", -105, 640], ["rancho", -1202, 205], ["bosque", -2000, -300], ["sierra", 300, -1800], ["lago", -1335, -1345], ["granja", -617, 1475], ["maiz", 147, 850], ["san_isidro", 2300, 1850], ["bahia", 2780, 1990], ["hospital", 2105, 1440], ["base", 2240, -420], ["aeropuerto", 650, -620], ["puente", 1165, -51], ["desierto", 2000, 2400], ["motel", 1620, 2870], ["embotelladora", 975, -110]]:
+	for q in Q:
 		await lleva(q[1], q[2]); var l: String = q[0] + ":"
 		for g in 4:
 			yo.cy = g * PI / 2; for k in 4: await RenderingServer.frame_post_draw
@@ -84,19 +88,26 @@ func parte8() -> void: # qué pesa en la orilla de la ciudad
 	ok("medido", true)
 func parte9() -> void: await corre(0, 3)
 func parte10() -> void: await corre(3, 5)
+func reposa() -> void:
+	for k in 500:
+		await get_tree().process_frame
+		if k > 20 and j.ciudad.leyendo() + j.afuera.leyendo() == 0: break
 func corre(de: int, a_: int) -> void: # correr por el campo en tiempo real: que nada llegue tarde ni dé tirones
 	Engine.max_fps = 30
-	for r in [["hacia una casa", Vector2(803, 480), Vector2(803, 612)], ["salir de la ciudad", Vector2(300, 2), Vector2(520, 2)], ["por el bosque", Vector2(-1900, -500), Vector2(-1900, -280)], ["San Isidro", Vector2(2300, 1560), Vector2(2300, 1800)], ["a la plaza", Vector2(-40, 440), Vector2(-90, 640)]].slice(de, a_):
-		await lleva(r[1].x, r[1].y); await get_tree().create_timer(1.0).timeout; var d: float = r[1].distance_to(r[2]); var s := 0.0; var tarde := 0; var que := {}; var peor := 0.0; var largos := 0; var n := 0; var sum := 0.0; var a := Time.get_ticks_usec(); j.set_process(false)
+	for r in [["hacia una casa", Vector2(803, 480), Vector2(803, 612)], ["salir de la ciudad", Vector2(300, 2), Vector2(520, 2)], ["por el bosque", Vector2(-1900, -500), Vector2(-1900, -280)], ["San Isidro", Vector2(2300, 1560), Vector2(2300, 1800)], ["a la plaza", Vector2(-40, 440), Vector2(-90, 640)], ["entrar a Nueva Aurora", Vector2(-1470, 1100), Vector2(-1690, 1102)], ["por el centro", Vector2(-2192, 2040), Vector2(-2192, 2260)], ["por las colonias", Vector2(-2760, 840), Vector2(-2760, 1020)]].slice(de, a_):
+		await lleva(r[1].x, r[1].y); await reposa(); var d: float = r[1].distance_to(r[2]); var s := 0.0; var tarde := 0; var que := {}; var peor := 0.0; var largos := 0; var n := 0; var sum := 0.0; var a := Time.get_ticks_usec(); j.set_process(false)
 		while s < d:
 			await get_tree().process_frame; var b := Time.get_ticks_usec(); var dt := (b - a) / 1e6; a = b; s += 5.4 * minf(dt, .1); var q: Vector2 = r[1].lerp(r[2], minf(s / d, 1.0)); yo.p = Vector3(q.x, j.mundo.piso(q, j.mundo.base(q) + .6), q.y); yo.vy = 0.0
 			var u := Time.get_ticks_usec(); j._process(dt); var ms := (Time.get_ticks_usec() - u) / 1000.0; sum += ms; n += 1; peor = maxf(peor, ms); if ms > 6.0: largos += 1
 			for C in [j.ciudad, j.afuera.Z]:
 				for c in C.cuadros: for z in c.zs: if z.malla == null and z.cl in ["g", "i", "l"] and Ciudad.dist(z.r, q) < C.clases.get(z.cl, [0, 0])[1] - 3.0: tarde += 1; que[z.nom] = true
 		j.set_process(true); print("   %s: %.0f m, trabajo por cuadro %.1f ms, el peor %.1f, %d de %d largos, tarde %d %s" % [r[0], d, sum / n, peor, largos, n, tarde, que.keys().slice(0, 6)]); ok("todo llega a tiempo", tarde < 6)
-func parte11() -> void: # zombies en el campo: cuántos, dónde salen y cómo persiguen
+func parte11() -> void: await hordas([["granja", -617, 1475], ["hospital", 2105, 1440], ["base", 2240, -420], ["río", 1060, 1400], ["sierra", 300, -1800], ["San Isidro", 2300, 1850]]) # zombies en el campo: cuántos, dónde salen y cómo persiguen
+func parte16() -> void: await hordas([NA[0], NA[1], NA[2], NA[3]])
+func parte17() -> void: await hordas([NA[4], NA[6], NA[7], NA[10]])
+func hordas(Q: Array) -> void:
 	F = F.replace("pel_", "fue_"); j.zombies.quietos = false; j.pon_zombis(25)
-	for q in [["granja", -617, 1475], ["hospital", 2105, 1440], ["base", 2240, -420], ["río", 1060, 1400], ["sierra", 300, -1800], ["San Isidro", 2300, 1850]]:
+	for q in Q:
 		await lleva(q[1], q[2]); yo.inmune = 999.0; yo.hp = 100.0; await esp(26.0); var P := Vector2(yo.p.x, yo.p.z); var agua := 0; var mal_y := 0; var dentro := 0; var lejos := 0
 		for z in j.zombies.zs:
 			var b: float = j.mundo.piso(z.p, z.y + .5); if absf(b - z.y) > .35: mal_y += 1
@@ -121,3 +132,24 @@ func parte14() -> void: # memoria: en la ciudad, en el campo y de vuelta
 	await di.call("al empezar"); var P := Vector2(yo.p.x, yo.p.z)
 	for q in [["salida", 420, 2], ["bosque", -1900, -400], ["hospital", 2105, 1440], ["San Isidro", 2300, 1800], ["plaza", -90, 600], ["ciudad otra vez", P.x, P.y]]: await lleva(q[1], q[2]); await esp(3.0); await di.call(q[0])
 	ok("medido", true)
+func parte18() -> void: await corre(5, 7)
+func parte19() -> void: await corre(7, 8)
+func parte20() -> void: # Nueva Aurora: entrar a un cuarto de cada clase, pisar bien, revisar y salir
+	F = F.replace("pel_", "fue_"); var vis := {}; var n := 0
+	var C: Array = j.mundo.todos.filter(func(q): return q.casa >= 1082); var g0 := int(OS.get_environment("SEMILLA") if OS.get_environment("SEMILLA") else "1"); print("   cuartos de Nueva Aurora: ", C.size())
+	for k0 in 9:
+		var q: Mundo.Cuarto = C[(k0 * 197 + g0 * 61) % C.size()]
+		vis[q.tipo] = vis.get(q.tipo, 0) + 1; n += 1
+		await lleva(q.fuera.x, q.fuera.y); var g := (q.dentro - q.fuera).normalized(); var y0 := yo.p.y; var e: bool = await anda(q.dentro) and j.mundo.cuarto(Vector2(yo.p.x, yo.p.z), yo.p.y) == q; ok("%s %d: entra por la puerta (piso %.2f → %.2f, cuarto %.2f) en %s" % [q.tipo, q.casa, y0, yo.p.y, q.y0, q.fuera], e and absf(yo.p.y - q.y0) < .12)
+		yo.cy = atan2(-g.x, -g.y); await foto("na_%s%d" % [q.tipo, q.casa]); var l: Lugares.Lugar = null; var k2 := 0
+		for k in j.lugares.celdas: for o in j.lugares.celdas[k]: if j.mundo.cuarto(Vector2(o.p.x, o.p.z), o.p.y) == q: k2 += 1; l = o
+		if l: j.ve(l.p.x, l.p.z, 0, -4, l.p.y + .5); var P: Vector2 = j.mundo.empuja(Vector2(l.p.x, l.p.z), .38, yo.p.y); yo.p.x = P.x; yo.p.z = P.y; await esp(.1); ok("     %d lugares, %s: «%s»" % [k2, l.k, j.letrero()], j.letrero() != "")
+		j.ve(q.dentro.x, q.dentro.y, 0, -4, q.y0 + .5); ok("     sale", await anda(q.fuera) and j.mundo.cuarto(Vector2(yo.p.x, yo.p.z), yo.p.y) == null)
+	print("   clases: ", vis)
+func parte21() -> void: # del campo a Nueva Aurora caminando, banqueta, balas y letreros
+	F = F.replace("pel_", "fue_"); await lleva(-1470, 1100, 90); yo.cy = PI / 2; h.palanca = Vector2(0, -1); yo.b_corre = true; var sub := 0.0; var y0 := yo.p.y; var t := 0.0; var donde := Vector3.ZERO
+	while t < 26.0:
+		yo.energia = 100.0; yo.cy = PI / 2; await get_tree().process_frame; t += 1.0 / 30; if absf(yo.p.y - y0) > sub: sub = absf(yo.p.y - y0); donde = yo.p
+		y0 = yo.p.y
+	h.palanca = Vector2.ZERO; yo.b_corre = false; ok("entra corriendo (x %.0f, y %.2f, brinco mayor %.2f en %s), zona «%s»" % [yo.p.x, yo.p.y, sub, donde, j.zona], yo.p.x < -1600 and sub < .3); await foto("na_entra")
+	await lleva(-2070, 1100, 0); var r: Dictionary = yo.superficie(yo.p + Vector3(0, 1.5, 0), Vector3(0, -.3, -1).normalized(), .3, 60.0); ok("la bala pega en la calle (%s, piso %.2f)" % [str(r.get("position")), yo.p.y], r and absf(r.position.y - yo.p.y) < .06)

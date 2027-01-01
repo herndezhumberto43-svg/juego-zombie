@@ -122,7 +122,7 @@ func al_campo(d: float) -> void: # lo cercano, la neblina, el nombre del lugar y
 	var q := Vector2(yo.p.x, yo.p.z); var l := maxf(absf(q.x), absf(q.y)); cosas.paso(yo.p); afuera.paso(yo.p, cam.global_transform, cam.fov); orilla -= d
 	if l < 640.0: ciudad.paso(yo.p); maleza.paso(yo.p)
 	var f := clampf((l - 340.0) / 240.0, 0.0, 1.0); if absf(f - fuera) > .004 or (f != fuera and f in [0.0, 1.0]): fuera = f; amb.fog_density = lerpf(.0042, .0026, f); cam.far = lerpf(700.0, 1600.0, f)
-	if orilla <= 0.0 and (Afuera.CERRADO.grow(1.0).has_point(q) or not LIM.grow(-1.0).has_point(q)): orilla = 20.0; aviso("El ejército cerró el paso a Nueva Aurora. Abre en la siguiente versión." if Afuera.CERRADO.grow(1.0).has_point(q) else "Hasta aquí llega el mundo.", 4.0)
+	if orilla <= 0.0 and not LIM.grow(-1.0).has_point(q): orilla = 20.0; aviso("Hasta aquí llega el mundo.", 4.0)
 	zona_t -= d
 	if zona_t <= 0.0:
 		zona_t = .8; var n := afuera.nombre(q)

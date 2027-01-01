@@ -3,11 +3,13 @@ extends SceneTree
 const D := "/ruta/al/taller/mapa/datos/"
 func guarda(f: String, v: Variant) -> void: var q := FileAccess.open_compressed("res://campo/" + f, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD); q.store_var(v); q.close(); print(f, " ", FileAccess.get_file_as_bytes("res://campo/" + f).size() / 1e6, " MB")
 func _init() -> void:
+	ResourceLoader.add_resource_format_loader(Pieza.new()) # los programas del taller arrancan antes de que Godot registre el lector de piezas
 	var a := OS.get_cmdline_user_args()
 	if "caminos" in a: var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(D + "k_caminos.json")); d.b = FileAccess.get_file_as_bytes(D + "k_caminos.bin"); guarda("caminos.dat", d)
 	if "cactus" in a: cactus()
 	if "matas" in a: guarda("matas.dat", {"ids": JSON.parse_string(FileAccess.get_file_as_string(D + "k_matas.json")), "b": FileAccess.get_file_as_bytes(D + "k_matas.bin")})
 	if "sitios" in a: sitios()
+	if "aurora" in a: var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(D + "n_losas.json")); d.b = FileAccess.get_file_as_bytes(D + "n_losas.bin"); guarda("aurora.dat", d)
 	if "pasto" in a: guarda("pasto.dat", {"b": FileAccess.get_file_as_bytes(D + "k_pasto.bin")})
 	if "nombres" in a:
 		var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(D + "k_nombres.json")); var z := PackedByteArray(); var m := PackedByteArray()
@@ -39,9 +41,9 @@ func sitios() -> void:
 		for c in d.cajas[k]: for v in c: w.append(v)
 		cj[int(k)] = w
 	for c: Dictionary in d.cuartos: E.append({"id": int(c.i), "x": (c.x0 + c.x1) * .5, "z": (c.z0 + c.z1) * .5, "w": c.x1 - c.x0, "d": c.z1 - c.z0})
-	o["cajas"] = cj; o["edificios"] = E; var zs := {}; for f in DirAccess.get_files_at("res://campo/z"): if f.ends_with(".res"): zs[f.get_basename()] = 1
+	o["cajas"] = cj; o["edificios"] = E; var zs := {}; for f in DirAccess.get_files_at("res://campo/z"): if f.ends_with(".zm"): zs[f.get_basename()] = 1
 	o["zonas"] = zs; var ya := {}; var c := {}; var M := PackedStringArray()
-	for k: String in zs: if k[0] != "t" and not c.has(k[0]): c[k[0]] = "res://campo/z/%s.res" % k
+	for k: String in zs: if k[0] != "t" and not c.has(k[0]): c[k[0]] = "res://campo/z/%s.zm" % k
 	for f: String in c.values():
 		var m: Mesh = load(f); var nuevo := false
 		for i in m.get_surface_count(): var g := "%s|%d" % [(m.surface_get_material(i) as ShaderMaterial).shader.resource_path, m.surface_get_format(i)]; if not ya.has(g): ya[g] = true; nuevo = true
