@@ -1,0 +1,28 @@
+[remap]
+
+importer="2d_array_texture"
+type="CompressedTexture2DArray"
+uid="uid://bc12q1w85esra"
+path.bptc="res://.godot/imported/calle.exr-1f52b2acc6e9859dab3d33afadbd9ecd.bptc.ctexarray"
+path.astc="res://.godot/imported/calle.exr-1f52b2acc6e9859dab3d33afadbd9ecd.astc.ctexarray"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://calle.exr"
+dest_files=["res://.godot/imported/calle.exr-1f52b2acc6e9859dab3d33afadbd9ecd.bptc.ctexarray", "res://.godot/imported/calle.exr-1f52b2acc6e9859dab3d33afadbd9ecd.astc.ctexarray"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/channel_pack=1
+mipmaps/generate=false
+mipmaps/limit=-1
+slices/horizontal=1
+slices/vertical=1

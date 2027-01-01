@@ -1,0 +1,196 @@
+name: App de prueba (Godot)
+
+# Arma "Refugio Prueba": una app aparte, hecha con Godot, para comparar en la tablet cómo se ve y qué tan fluido corre.
+# No toca el juego ni su APK: se instala al lado, con otro nombre, y se publica como "pre-release" para que el enlace
+# fijo de descarga del juego (releases/latest) siga llevando al juego.
+on:
+  push:
+    branches: [claude/laughing-einstein-fh5k2v]
+    paths: ['prueba-godot/**', '.github/workflows/prueba-godot.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prueba-godot
+  cancel-in-progress: true
+
+env:
+  GODOT: 4.4.1-stable
+  PLANTILLAS: 4.4.1.stable
+
+jobs:
+  arma:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Guardar Godot entre corridas
+        uses: actions/cache@v4
+        with:
+          path: ~/descarga
+          key: godot-${{ env.GODOT }}
+
+      - name: Bajar Godot del sitio oficial y comprobar su huella
+        run: |
+          set -euo pipefail
+          mkdir -p ~/descarga && cd ~/descarga
+          B=https://github.com/godotengine/godot/releases/download/$GODOT
+          for f in Godot_v${GODOT}_linux.x86_64.zip Godot_v${GODOT}_export_templates.tpz SHA512-SUMS.txt; do
+            [ -f "$f" ] || curl -fsSL --retry 4 -o "$f" "$B/$f"
+          done
+          grep -E " (Godot_v${GODOT}_linux.x86_64.zip|Godot_v${GODOT}_export_templates.tpz)$" SHA512-SUMS.txt | tee huellas.txt
+          [ "$(wc -l < huellas.txt)" = 2 ]
+          sha512sum -c huellas.txt
+          mkdir -p ~/godot ~/.local/share/godot/export_templates/$PLANTILLAS
+          unzip -q -o Godot_v${GODOT}_linux.x86_64.zip -d ~/godot
+          mv ~/godot/Godot_v${GODOT}_linux.x86_64 ~/godot/godot
+          for f in android_release.apk android_source.zip version.txt; do
+            unzip -p Godot_v${GODOT}_export_templates.tpz templates/$f > ~/.local/share/godot/export_templates/$PLANTILLAS/$f
+          done
+
+      # Llave desechable, solo para esta app de prueba (no es la del juego). Se guarda en la caché para que
+      # una versión nueva de la prueba se instale encima de la anterior.
+      - name: Recuperar la llave de la prueba
+        uses: actions/cache@v4
+        with:
+          path: ~/llave-prueba
+          key: llave-prueba-1
+
+      - name: Hacer la llave si no existe
+        run: |
+          mkdir -p ~/llave-prueba
+          [ -f ~/llave-prueba/prueba.keystore ] || keytool -genkeypair -keystore ~/llave-prueba/prueba.keystore -storepass android -keypass android \
+            -alias prueba -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Refugio Prueba"
+
+      - name: Ajustes de Godot para Android
+        run: |
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.4.tres <<FIN
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "$HOME/llave-prueba/prueba.keystore"
+          export/android/debug_keystore_user = "prueba"
+          export/android/debug_keystore_pass = "android"
+          FIN
+
+      - name: Guardar las texturas ya convertidas
+        uses: actions/cache@v4
+        with:
+          path: prueba-godot/.godot/imported
+          key: texturas-${{ hashFiles('prueba-godot/tex/**', 'prueba-godot/calle*.exr*', 'prueba-godot/ui/**') }}
+
+      - name: Convertir texturas y armar el APK
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: /home/runner/llave-prueba/prueba.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: prueba
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
+        run: |
+          set -euo pipefail
+          cd prueba-godot
+          # en la tablet solo sirve un formato de textura: así la conversión tarda la mitad
+          sed -i 's/import_s3tc_bptc=true/import_s3tc_bptc=false/' project.godot
+          sed -i "s#^version/code=.*#version/code=${{ github.run_number }}#" export_presets.cfg
+          mkdir -p ../salida
+          ~/godot/godot --headless --path . --import 2>&1 | tee ../salida/importa.txt | tail -5
+          ~/godot/godot --headless --path . --export-release "Tablet" ../salida/refugio-prueba.apk 2>&1 | tee ../salida/arma.txt | tail -30
+          ~/godot/godot --headless --path . --export-release "Emulador" ../salida/emulador.apk 2>&1 | tail -5
+          ls -la ../salida
+          AP=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $AP/apksigner verify --print-certs ../salida/refugio-prueba.apk | head -3
+          $AP/aapt dump badging ../salida/refugio-prueba.apk | grep -E "^package|sdkVersion|targetSdk|native-code|uses-permission|application-label:"
+          ! grep -iE "SCRIPT ERROR|Parse Error|Failed to load|SHADER ERROR" ../salida/importa.txt ../salida/arma.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apks
+          path: salida/*.apk
+          retention-days: 7
+
+  # La abre en un Android simulado y toma fotos: así se sabe que arranca antes de publicarla.
+  prueba:
+    needs: arma
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+
+      - name: Abrir la app en un Android simulado
+        run: |
+          set -uo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
+          I="system-images;android-33;google_apis;x86_64"
+          (yes || true) | sdkmanager --install emulator "$I" > /dev/null
+          echo no | avdmanager create avd -n tableta -k "$I" -d "pixel_tablet" --force || echo no | avdmanager create avd -n tableta -k "$I" --force
+          mkdir -p fotos
+          emulator -avd tableta -no-window -no-audio -no-boot-anim -no-snapshot -memory 4096 -cores 4 -gpu swiftshader_indirect > fotos/emulador.txt 2>&1 &
+          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          adb shell settings put global window_animation_scale 0
+          adb install -r emulador.apk
+          adb logcat -c
+          adb shell monkey -p io.github.ultimorefugio.prueba -c android.intent.category.LAUNCHER 1
+          for i in 1 2 3 4 5 6; do sleep 20; adb exec-out screencap -p > fotos/f$i.png; done
+          adb logcat -d > fotos/todo.txt
+          grep -iE "godot" fotos/todo.txt | grep -v "cutout" | tail -60 | tee fotos/registro.txt
+          adb shell pidof io.github.ultimorefugio.prueba > fotos/vivo.txt || true
+          cat fotos/vivo.txt
+          adb emu kill || true
+          [ -s fotos/vivo.txt ] || { echo "::error::La app se cerró sola en el Android simulado"; exit 1; }
+          if grep -E "SCRIPT ERROR|SHADER ERROR|Parse Error" fotos/todo.txt; then echo "::error::Hay errores dentro de la app"; exit 1; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fotos
+          path: fotos
+          retention-days: 7
+
+  publica:
+    needs: [arma, prueba]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # solo para subir el APK de prueba a Releases
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+
+      - name: Subir como prueba (nunca como la última versión del juego)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          antes=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
+          cat > notas.md <<'FIN'
+          App aparte para comparar en la tablet: una calle de la ciudad con luz calculada y muchos zombies. **No reemplaza al juego ni borra nada.**
+
+          1. Descarga `refugio-prueba.apk` y ábrelo para instalarlo.
+          2. Ábrela y toca **Opciones → Hacer prueba automática**.
+          3. Al terminar, toma una captura de la pantalla de resultados.
+
+          Hecha con [Godot Engine](https://godotengine.org/license) (licencia MIT). Cielo: Poly Haven (CC0).
+          FIN
+          if gh release view prueba-godot > /dev/null 2>&1; then
+            gh release edit prueba-godot --prerelease --latest=false --title "Refugio Prueba (app de comparación)" --notes-file notas.md
+          else
+            gh release create prueba-godot --target "$GITHUB_SHA" --prerelease --latest=false --title "Refugio Prueba (app de comparación)" --notes-file notas.md
+          fi
+          gh release upload prueba-godot refugio-prueba.apk --clobber
+          despues=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
+          echo "última versión del juego: antes $antes, después $despues"
+          [ "$antes" = "$despues" ]

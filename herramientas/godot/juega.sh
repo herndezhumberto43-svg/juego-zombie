@@ -1,0 +1,3 @@
+#!/bin/bash
+# corre el juego en la pantalla virtual; argumentos: RES=AxB clave=valor...
+cd /ruta/al/taller/app; timeout ${T:-85} xvfb-run -a -s "-screen 0 ${RES:-1280x720}x24" /ruta/al/taller/godot.sh --path . --audio-driver Dummy --resolution ${RES:-1280x720} -- "$@" 2>&1 | grep -v "^$" | grep -v "^Godot\|^Vulkan" | cut -c1-260 | head -40

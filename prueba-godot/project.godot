@@ -1,0 +1,44 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="Refugio Prueba"
+config/version="0.1"
+run/main_scene="res://juego.tscn"
+config/quit_on_go_back=false
+config/features=PackedStringArray("4.4", "Mobile")
+boot_splash/bg_color=Color(0.03, 0.035, 0.04, 1)
+boot_splash/show_image=false
+config/icon="res://ui/icono.png"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=true
+
+[rendering]
+
+renderer/rendering_method="mobile"
+textures/vram_compression/import_s3tc_bptc=true
+textures/vram_compression/import_etc2_astc=true
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile=1
+reflections/sky_reflections/roughness_layers=6
+reflections/reflection_atlas/reflection_count=4
+anti_aliasing/quality/msaa_3d=1
+mesh_lod/lod_change/threshold_pixels=2.5

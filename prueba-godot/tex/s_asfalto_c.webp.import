@@ -1,0 +1,36 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://tbwdx0laku8g"
+path.bptc="res://.godot/imported/s_asfalto_c.webp-d36a5fad336071f66866acefe88d725c.bptc.ctex"
+path.astc="res://.godot/imported/s_asfalto_c.webp-d36a5fad336071f66866acefe88d725c.astc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://tex/s_asfalto_c.webp"
+dest_files=["res://.godot/imported/s_asfalto_c.webp-d36a5fad336071f66866acefe88d725c.bptc.ctex", "res://.godot/imported/s_asfalto_c.webp-d36a5fad336071f66866acefe88d725c.astc.ctex"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=true
+compress/lossy_quality=0.8
+compress/hdr_compression=1
+compress/normal_map=2
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=1
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=0
