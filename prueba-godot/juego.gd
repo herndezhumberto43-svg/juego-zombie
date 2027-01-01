@@ -23,7 +23,7 @@ func _ready() -> void:
 		for cz in range(floori((k.c.y - r) / 4.0), floori((k.c.y + r) / 4.0) + 1): cubos[cz].append(i)
 	yo.viste(load("res://malla/p_m.res")); add_child(yo); cam.fov = 58; cam.near = .08; cam.far = 260; add_child(cam); cam.current = true; cy = 0.0
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; var pq := PlaneMesh.new(); pq.size = Vector2(1.25, 1.25); mm.mesh = pq; mm.instance_count = 161; mm.visible_instance_count = 0; manchas.multimesh = mm; var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mt.albedo_texture = load("res://tex/mancha.png"); mt.disable_receive_shadows = true; manchas.material_override = mt; manchas.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; manchas.custom_aabb = AABB(Vector3(-10, -1, -60), Vector3(20, 3, 110)); add_child(manchas); polvo(); sonidos()
-	pon_zombis(n_zombis); aplica(); coloca_camara(1.0); ui.avance(1.0); await get_tree().create_timer(.5).timeout; ui.fin_carga(); ui.arma(self); listo = true
+	pon_zombis(n_zombis); aplica(); coloca_camara(1.0); ui.avance(1.0); await get_tree().create_timer(.5).timeout; ui.fin_carga(); ui.arma(self); listo = true; print("CALLE LISTA en ", Time.get_ticks_msec() / 1000.0, " s · ", RenderingServer.get_video_adapter_name(), " · ", RenderingServer.get_current_rendering_method(), " · ", DisplayServer.window_get_size())
 	if arg.has("prueba"): empieza_prueba()
 	if arg.has("foto"): foto()
 func polvo() -> void:
