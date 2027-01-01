@@ -51,11 +51,11 @@ limits/global_shader_variables/buffer_size.mobile=32768
 
 mapa_sombra={
 "type": "sampler2D",
-"value": "res://tex/sombra_a.png"
+"value": "res://tex/blanco.png"
 }
 mapa_luz={
 "type": "sampler2D",
-"value": "res://tex/luz_ciudad.png"
+"value": "res://tex/blanco.png"
 }
 rebote={
 "type": "float",

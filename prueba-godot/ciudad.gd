@@ -19,7 +19,12 @@ static func lee() -> Dictionary: var f := FileAccess.open_compressed(CAR + "ciud
 func _enter_tree() -> void: esc = get_world_3d().scenario; espacio = get_world_3d().space
 func inst(m: Mesh, t := Transform3D()) -> RID:
 	var q := RenderingServer.instance_create2(m.get_rid(), esc); RenderingServer.instance_set_transform(q, t); RenderingServer.instance_geometry_set_cast_shadows_setting(q, RenderingServer.SHADOW_CASTING_SETTING_OFF); return q
+static var mapas := []
+static func pon_mapas() -> void: # los mapas de luz se leen con la pantalla de carga ya puesta, no antes
+	if mapas: return
+	for q: Array in [["mapa_sombra", "sombra_a"], ["mapa_luz", "luz_ciudad"]]: var t: Texture2D = load("res://tex/%s.png" % q[1]); mapas.append(t); RenderingServer.global_shader_parameter_set(q[0], t)
 func prepara(d: Dictionary, avance: Callable) -> void: # lo que siempre está: piso, silueta lejana y los modelos en su versión más ligera
+	pon_mapas()
 	dat = d; ids = d.ids; var n := 0; var total: int = d.zonas.size(); var t := Time.get_ticks_msec(); var C := {}
 	for k: String in d.zonas:
 		n += 1; var w := k.split("_")
