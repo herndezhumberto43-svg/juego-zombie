@@ -126,7 +126,7 @@ jobs:
   prueba:
     needs: arma
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -185,6 +185,7 @@ jobs:
             return 1
           }
           grep -iE "emulator version|gpu|vulkan|renderer" fotos/emulador.txt | head -14 | cut -c1-180 || true
+          adb shell settings put secure immersive_mode_confirmations confirmed
           bien=""
           if abre normal 720; then bien=normal; fi
           cp fotos/normal.txt fotos/todo.txt
@@ -192,10 +193,10 @@ jobs:
           adb shell pidof $A > fotos/vivo.txt || true
           mira() { # qué pasó desde la última vez que se limpió el registro
             adb logcat -d > fotos/$1.txt; echo "--- $1: proceso $(adb shell pidof $A || true)"
-            grep -E "Godot Engine v|CARGA .*empieza|utility_function_table|FATAL|Fatal signal|has died|Force finishing|Killing .*ultimorefugio|relaunch.*ultimorefugio" fotos/$1.txt | sort -u -k7 | head -12 | cut -c1-220 || true
+            grep -E "Godot Engine v|CARGA .*empieza|utility_function_table|FATAL|Fatal signal|ANR in|Reason:|Input dispatching timed out|has died|Force finishing|Killing .*ultimorefugio|relaunch.*ultimorefugio" fotos/$1.txt | sort -u -k7 | head -12 | cut -c1-220 || true
           }
           vuelve=si
-          abre_otra() { adb shell am start -W -n $A/com.godot.game.GodotApp | grep -E "Status|LaunchState" || true; }
+          abre_otra() { adb shell am start -W -n $A/com.godot.game.GodotApp --esa command_line_params --,calidad=baja,zombis=10,sombras=0 | grep -E "Status|LaunchState" || true; }
           sana() { ! grep -E "Fatal signal|utility_function_table" fotos/$1.txt > /dev/null || { echo "::error::La app se cayó: $1"; vuelve=no; }; }
           arranca() { # espera a que la app empiece a cargar de nuevo
             for i in $(seq 1 18); do sleep 5; adb logcat -d > fotos/$1.txt; grep -q "CARGA .*empieza" fotos/$1.txt && break; done
@@ -203,7 +204,14 @@ jobs:
             grep -q "CARGA .*empieza" fotos/$1.txt && [ -n "$(adb shell pidof $A || true)" ] || { echo "::error::La app no vuelve a abrir: $1"; vuelve=no; }
           }
           if [ -n "$bien" ]; then
-            adb logcat -c || true; adb shell input keyevent HOME; sleep 8; abre_otra; sleep 15; mira salir-y-volver; sana salir-y-volver
+            # con gráficos ligeros, para que la lentitud del simulador no se confunda con un fallo
+            adb shell am force-stop $A; sleep 3; adb logcat -c || true; abre_otra
+            for i in $(seq 1 72); do sleep 10; adb logcat -d | grep -q "CALLE LISTA" && break; done
+            sleep 30; mira ligera; sana ligera; adb logcat -d | grep "CALLE LISTA" | cut -c1-200 || true
+            # salir con el botón de inicio y volver
+            adb logcat -c || true; adb shell input keyevent HOME; sleep 10; abre_otra; sleep 20; mira salir-y-volver; sana salir-y-volver
+            # salir, deslizarla para cerrarla y abrirla al segundo
+            adb shell input keyevent HOME; sleep 10
             T=$(adb shell dumpsys activity activities | grep -oE "Task\{[^}]*ultimorefugio[^}]*" | grep -oE "#[0-9]+" | head -1 | tr -d '#' || true)
             adb logcat -c || true; echo "quito la tarea $T"; adb shell am stack remove $T || true; sleep 1
             echo "proceso al segundo de cerrarla: $(adb shell pidof $A || true)"; abre_otra; arranca cerrar-y-abrir
