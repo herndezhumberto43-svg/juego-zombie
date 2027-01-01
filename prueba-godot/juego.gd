@@ -3,28 +3,30 @@ extends Node3D
 const Datos := preload("res://datos.gd")
 const ZID := ["p_z1", "p_z2", "p_z3", "p_z4", "p_z5", "p_z7"]
 const LIM := Rect2(-8.05, -50.5, 16.1, 89.0)
-const ALTO := {"baja": 560, "media": 760, "alta": 1080}
 class Zombi:
 	var c: Cuerpo; var p := Vector2.ZERO; var yaw := 0.0; var vmax := 1.0; var vel := 0.0; var est := 0; var meta := Vector2.ZERO; var espera := 0.0; var acum := 0.0; var clip := "anda"; var y := 0.0; var voz := 0.0; var dir := Vector2.ZERO
 var calle: Node3D; var amb: Environment; var sol: DirectionalLight3D; var fuego: OmniLight3D; var cam := Camera3D.new(); var yo := Cuerpo.new(); var pos := Vector2(-1.0, 30.0); var yaw := PI; var vel := 0.0; var alto_y := 0.0
 var cy := 0.0; var cp := -.10; var camd := 3.1; var campos := Vector3.ZERO; var zs: Array[Zombi] = []; var mallas := {}; var cajas := []; var cubos := {}; var manchas := MultiMeshInstance3D.new(); var voces: Array[AudioStreamPlayer3D] = []; var gritos := []
-var n_zombis := 25; var calidad := "media"; var sombras := true; var efectos := true; var ui: Interfaz; var listo := false; var cuadro := 0; var prueba: Prueba = null; var arg := {}
+var n_zombis := 25; var calidad := "auto"; var sombras := true; var cal: Calidad; var seguro := false; var cierre := ""; var reloj := 0; var efectos := true; var ui: Interfaz; var listo := false; var cuadro := 0; var prueba: Prueba = null; var arg := {}
 func _ready() -> void:
-	randomize(); for a in OS.get_cmdline_user_args(): var q := a.split("="); arg[q[0]] = q[1] if q.size() > 1 else "1"
+	add_child(Paleta.new()); randomize(); for a in OS.get_cmdline_user_args(): var q := a.split("="); arg[q[0]] = q[1] if q.size() > 1 else "1"
 	ui = Interfaz.new(); add_child(ui); ui.carga("Preparando la calle")
-	lee_ajustes(); marca("empieza"); var pr := []; var dec := 0
+	cal = Calidad.new(self); lee_ajustes(); marca("empieza"); var pr := []; var dec := 0
 	if arg.has("vacio"): marca("vacía"); return # solo para revisar en Android abrir y cerrar sin dibujar la calle
+	cierre = Arranque.lee(); if cierre == "bien": cierre = "" # si la vez pasada se cerró sola, esta vez arranca con lo más ligero
+	seguro = cierre.begins_with("preparando"); if cierre != "": marca("la vez pasada se cerró en: " + cierre)
+	Arranque.anota("leyendo la calle")
 	if arg.has("directo"):
 		await get_tree().process_frame; calle = load("res://calle.scn").instantiate()
 	else:
 		ResourceLoader.load_threaded_request("res://calle.scn")
 		while ResourceLoader.load_threaded_get_status("res://calle.scn", pr) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			ui.avance(pr[0] * .7)
+			ui.avance(pr[0] * .35)
 			if int(pr[0] * 10) > dec: dec = int(pr[0] * 10); marca("calle %d0 %%" % dec)
 			await get_tree().process_frame
 		calle = ResourceLoader.load_threaded_get("res://calle.scn").instantiate()
-	marca("calle leída"); ui.avance(.75); await get_tree().process_frame
-	for i in ZID.size(): mallas[ZID[i]] = load("res://malla/%s.res" % ZID[i]); ui.avance(.75 + .03 * i); await get_tree().process_frame
+	marca("calle leída"); ui.avance(.38); await get_tree().process_frame
+	for i in ZID.size(): mallas[ZID[i]] = load("res://malla/%s.res" % ZID[i]); ui.avance(.38 + .02 * i); await get_tree().process_frame
 	marca("zombies leídos")
 	add_child(calle); amb = calle.get_node("Ambiente").environment; sol = calle.get_node("Sol"); fuego = calle.get_node("Fuego")
 	for q in Datos.CHOQUES:
@@ -33,12 +35,12 @@ func _ready() -> void:
 		for cz in range(floori((k.c.y - r) / 4.0), floori((k.c.y + r) / 4.0) + 1): cubos[cz].append(i)
 	yo.viste(load("res://malla/p_m.res")); add_child(yo); cam.fov = 58; cam.near = .08; cam.far = 260; add_child(cam); cam.current = true; cy = 0.0
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; var pq := PlaneMesh.new(); pq.size = Vector2(1.25, 1.25); mm.mesh = pq; mm.instance_count = 161; mm.visible_instance_count = 0; manchas.multimesh = mm; var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mt.albedo_texture = load("res://tex/mancha.png"); mt.disable_receive_shadows = true; manchas.material_override = mt; manchas.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; manchas.custom_aabb = AABB(Vector3(-10, -1, -60), Vector3(20, 3, 110)); add_child(manchas); polvo(); sonidos()
-	pon_zombis(n_zombis); aplica(); alto_y = piso(pos); mueve_yo(.016); coloca_camara(1.0); mueve_zombis(.016); ui.avance(1.0); marca("armada"); await get_tree().create_timer(.5).timeout; ui.fin_carga(); ui.arma(self); listo = true; print("CALLE LISTA en ", Time.get_ticks_msec() / 1000.0, " s · ", RenderingServer.get_video_adapter_name(), " · ", RenderingServer.get_current_rendering_method(), " · ", DisplayServer.window_get_size())
+	pon_zombis(n_zombis); aplica(); alto_y = piso(pos); mueve_yo(.016); coloca_camara(1.0); mueve_zombis(.016); Paleta.una.sube(); marca("armada"); ui.avance(.5, "Preparando los gráficos. Solo la primera vez tarda así."); await Arranque.new(self).prepara(); coloca_camara(1.0); ui.avance(1.0); await get_tree().process_frame; Arranque.anota("jugando"); ui.fin_carga(); ui.arma(self); listo = true; print("CALLE LISTA en ", Time.get_ticks_msec() / 1000.0, " s · ", RenderingServer.get_video_adapter_name(), " · ", RenderingServer.get_current_rendering_method(), " · ", DisplayServer.window_get_size())
 	if arg.has("prueba"): empieza_prueba()
 	if arg.has("foto"): foto()
 func marca(t: String) -> void: print("CARGA %.1f s: %s" % [Time.get_ticks_msec() / 1000.0, t])
-func polvo() -> void:
-	var g := GPUParticles3D.new(); g.amount = 70; g.lifetime = 9.0; g.preprocess = 9.0; g.local_coords = false; g.visibility_aabb = AABB(Vector3(-12, -3, -12), Vector3(24, 8, 24)); var m := ParticleProcessMaterial.new(); m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; m.emission_box_extents = Vector3(7, 2.4, 9); m.gravity = Vector3(.03, -.02, .02); m.initial_velocity_min = .05; m.initial_velocity_max = .25; m.direction = Vector3(1, .1, .3); m.spread = 60; m.scale_min = .5; m.scale_max = 1.5; g.process_material = m; var q := QuadMesh.new(); q.size = Vector2(.014, .014); var s := StandardMaterial3D.new(); s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; s.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; s.albedo_color = Color(1, .9, .74, .38); q.material = s; g.draw_pass_1 = q; cam.add_child(g); g.position = Vector3(0, 0, -7); g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+func polvo() -> void: # pocas motas: las mueve el procesador para no interrumpir a la tarjeta gráfica
+	var g := CPUParticles3D.new(); g.amount = 48; g.lifetime = 9.0; g.preprocess = 9.0; g.local_coords = false; g.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; g.emission_box_extents = Vector3(7, 2.4, 5); g.gravity = Vector3(.03, -.02, .02); g.initial_velocity_min = .05; g.initial_velocity_max = .25; g.direction = Vector3(1, .1, .3); g.spread = 60; g.scale_amount_min = .5; g.scale_amount_max = 1.5; var q := QuadMesh.new(); q.size = Vector2(.014, .014); var s := StandardMaterial3D.new(); s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; s.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; s.albedo_color = Color(1, .9, .74, .38); q.material = s; g.mesh = q; cam.add_child(g); g.position = Vector3(0, 0, -8); g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 func sonidos() -> void:
 	var v := AudioStreamPlayer.new(); var s: AudioStreamOggVorbis = load("res://sonido/viento.ogg"); s.loop = true; v.stream = s; v.volume_db = -19; add_child(v); v.play()
 	for f in ["z-growl0", "z-growl1", "z-growl2", "z-rasp0", "z-rasp1", "z-snarl0", "z-shriek0"]: gritos.append(load("res://sonido/%s.mp3" % f))
@@ -69,23 +71,22 @@ func pon_zombis(n: int) -> void:
 	while zs.size() > n: var z: Zombi = zs.pop_back(); z.c.queue_free()
 	while zs.size() < n:
 		var z := Zombi.new(); z.c = Cuerpo.new(); z.c.viste(mallas[ZID[zs.size() % ZID.size()]]); add_child(z.c); z.p = sitio(9.0); z.yaw = randf() * TAU; z.y = piso(z.p); z.vmax = randf_range(2.6, 3.4) if randf() < .16 else randf_range(.75, 1.35); z.meta = sitio(0); z.espera = randf() * 4; z.voz = randf_range(1, 12); z.c.scale = Vector3.ONE * randf_range(.96, 1.04); var g := randf_range(.82, 1.08); z.c.set_instance_shader_parameter("tinte", Vector3(g, g * randf_range(.96, 1.03), g * randf_range(.92, 1.0))); z.clip = "corre" if z.vmax > 2 else ("anda" if randf() < .5 else "anda2"); zs.append(z)
-func aplica() -> void:
-	var vp := get_viewport(); var h := float(DisplayServer.window_get_size().y); vp.scaling_3d_scale = clampf(ALTO[calidad] / maxf(h, 1.0), .25, 1.0); vp.msaa_3d = Viewport.MSAA_2X if calidad != "baja" else Viewport.MSAA_DISABLED
-	sol.shadow_enabled = true; sol.directional_shadow_max_distance = {"baja": 22.0, "media": 30.0, "alta": 40.0}[calidad] if sombras else .5; sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if sombras and calidad == "alta" else DirectionalLight3D.SHADOW_ORTHOGONAL; RenderingServer.directional_shadow_atlas_set_size(2048 if calidad != "baja" else 1024, true); amb.glow_enabled = calidad != "baja"; get_tree().root.mesh_lod_threshold = {"baja": 5.0, "media": 3.0, "alta": 1.5}[calidad]; guarda_ajustes()
+func aplica() -> void: cal.aplica(); guarda_ajustes()
 func lee_ajustes() -> void:
-	var c := ConfigFile.new(); if c.load("user://ajustes.cfg") == OK: n_zombis = clampi(int(c.get_value("a", "zombis", 25)), 0, 150); calidad = c.get_value("a", "calidad", "media"); sombras = bool(c.get_value("a", "sombras", true)); if not ALTO.has(calidad): calidad = "media"
+	var c := ConfigFile.new(); if c.load("user://ajustes.cfg") == OK: n_zombis = clampi(int(c.get_value("a", "zombis", 25)), 0, 150); calidad = c.get_value("a", "calidad", "auto"); cal.nivel = clampi(int(c.get_value("a", "nivel", Calidad.INICIO)), 0, Calidad.ESCALONES.size() - 1); sombras = bool(c.get_value("a", "sombras", true)); if calidad != "auto" and not Calidad.FIJA.has(calidad): calidad = "auto"
 	if arg.has("zombis"): n_zombis = int(arg.zombis)
 	if arg.has("calidad"): calidad = arg.calidad
 	if arg.has("sombras"): sombras = arg.sombras == "1"
 func guarda_ajustes() -> void:
 	if prueba or arg.size() > 0: return
-	var c := ConfigFile.new(); c.set_value("a", "zombis", n_zombis); c.set_value("a", "calidad", calidad); c.set_value("a", "sombras", sombras); c.save("user://ajustes.cfg")
+	var c := ConfigFile.new(); c.set_value("a", "zombis", n_zombis); c.set_value("a", "calidad", calidad); c.set_value("a", "nivel", cal.nivel); c.set_value("a", "sombras", sombras); c.save("user://ajustes.cfg")
 func _process(dt: float) -> void:
 	if not listo: return
-	cuadro += 1; var d := minf(dt, .1); ui.mide(dt)
+	var u := Time.get_ticks_usec(); var real := (u - reloj) / 1e6 if reloj > 0 else dt; reloj = u # el motor recorta los cuadros lentos: para medir se usa el reloj
+	cuadro += 1; var d := minf(dt, .1); ui.mide(real); cal.mide(real)
 	if cuadro == 6: marca("seis cuadros")
-	if prueba: prueba.paso(dt)
-	mueve_yo(d); mueve_zombis(d); coloca_camara(1.0 - exp(-14.0 * d)); fuego.light_energy = 2.3 + .55 * sin(cuadro * .31) * sin(cuadro * .17) + randf() * .25
+	if prueba: prueba.paso(real)
+	mueve_yo(d); mueve_zombis(d); Paleta.una.sube(); coloca_camara(1.0 - exp(-14.0 * d)); fuego.light_energy = 2.3 + .55 * sin(cuadro * .31) * sin(cuadro * .17) + randf() * .25
 func mueve_yo(dt: float) -> void:
 	var e := ui.palanca; var t := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down"); if t != Vector2.ZERO: e = t
 	if prueba: e = Vector2.ZERO
@@ -142,9 +143,18 @@ func fin_prueba(r: Array) -> void: prueba = null; cam.fov = 58; campos = Vector3
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_WM_GO_BACK_REQUEST and ui and ui.cierra_algo(): return
 	elif w == NOTIFICATION_WM_GO_BACK_REQUEST: get_tree().quit()
+	elif w == NOTIFICATION_APPLICATION_PAUSED and listo: Arranque.anota("bien")
+	elif w == NOTIFICATION_APPLICATION_RESUMED and listo: Arranque.anota("jugando")
 func _exit_tree() -> void: # al cerrar en Android termina el proceso de una vez: si no, abrirla enseguida enciende el motor dos veces y se cae
+	if listo: Arranque.anota("bien")
 	if OS.get_name() == "Android": OS.kill(OS.get_process_id())
 func foto() -> void: # solo para mis revisiones
+	if arg.has("serie"): # varias fotos en una corrida: nombre,x,z,giro,inclinación;...
+		for q in arg.serie.split(";"):
+			var v: PackedStringArray = q.split(","); pos = Vector2(float(v[1]), float(v[2])); cy = deg_to_rad(float(v[3])); cp = deg_to_rad(float(v[4])); yaw = PI + cy; campos = Vector3.ZERO; camd = 3.1
+			for k in 6: await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s_%s.png" % [arg.foto, v[0]]); print("foto ", v[0], " dibujos ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " tri ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+		get_tree().quit(); return
 	if arg.has("x"): pos = Vector2(float(arg.x), float(arg.z)); cy = deg_to_rad(float(arg.get("g", "0"))); cp = deg_to_rad(float(arg.get("p", "-6"))); yaw = PI + cy; campos = Vector3.ZERO
 	if arg.has("anda"): ui.palanca = Vector2(0, -1); ui.corre = arg.anda == "2"
 	if arg.has("panel"): ui.abre_panel(true)

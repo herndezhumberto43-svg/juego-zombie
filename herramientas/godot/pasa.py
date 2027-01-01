@@ -1,0 +1,21 @@
+# pasa app48 al repositorio: el proyecto a prueba-godot/ y los programas del taller a herramientas/godot/
+import os,shutil,filecmp
+G='/ruta/al/taller/'; A=G+'app48/'; R='/home/user/juego-zombie/prueba-godot/'; H='/home/user/juego-zombie/herramientas/godot/'
+fuera={'.godot','taller'}; vivos=set(); n=c=0
+for d,ds,fs in os.walk(A):
+    if d==A: ds[:]=[x for x in ds if x not in fuera]
+    for f in fs:
+        o=os.path.join(d,f); r=os.path.relpath(o,A)
+        if f.endswith('_mov.res') or f.endswith('.tmp'): continue
+        vivos.add(r); q=R+r; os.makedirs(os.path.dirname(q),exist_ok=True)
+        if not os.path.exists(q) or not filecmp.cmp(o,q,False): shutil.copyfile(o,q); c+=1
+        n+=1
+for d,ds,fs in os.walk(R):
+    for f in fs:
+        r=os.path.relpath(os.path.join(d,f),R)
+        if r not in vivos and r not in ('LEEME.md','.gitignore'): print('sobra',r); os.remove(R+r)
+def taller(o,q): t=open(o,encoding='utf8').read().replace(G.rstrip('/'),'/ruta/al/taller'); open(q,'w',encoding='utf8').write(t)
+for f in os.listdir(A+'taller'):
+    if f.endswith(('.gd','.tscn')): taller(A+'taller/'+f,H+f)
+for o,q in [('taller/niveles.py','niveles.py'),('taller/preparar.py','preparar.py'),('toques48.sh','toques.sh'),('corre48.sh','corre.sh'),('pasa.py','pasa.py')]: taller(G+o,H+q)
+print('archivos',n,'cambiados',c)

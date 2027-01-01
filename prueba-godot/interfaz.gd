@@ -2,7 +2,7 @@ class_name Interfaz extends CanvasLayer
 # Controles táctiles, medidor y opciones. Todo se toca con varios dedos a la vez, por eso los botones son propios.
 const TINTA := Color("17150f"); const HUESO := Color("ece6d8"); const GRIS := Color(.925, .902, .847, .62)
 var palanca := Vector2.ZERO; var mirada := Vector2.ZERO; var corre := false; var f5: FontVariation; var f7: FontVariation
-var j: Node3D; var raiz := Control.new(); var mando: Mando; var botones: Array[Boton] = []; var dedos := {}; var panel: Panel; var resul: Panel; var credi: Panel; var velo: ColorRect; var barra: ColorRect; var b_correr: Boton; var b_op: Boton; var med: Medidor; var en_prueba := false; var aviso: Label; var tw := {}
+var j: Node3D; var raiz := Control.new(); var mando: Mando; var botones: Array[Boton] = []; var dedos := {}; var panel: Panel; var resul: Panel; var credi: Panel; var velo: ColorRect; var barra: ColorRect; var l_carga: Label; var b_correr: Boton; var b_op: Boton; var med: Medidor; var en_prueba := false; var aviso: Label; var tw := {}
 class Boton extends Control:
 	var texto := ""; var icono: Texture2D; var accion: Callable; var redondo := false; var activo := false; var ui: Interfaz; var k := 1.0; var tb: Tween; var grupo := false; var tam := 19
 	func aprieta(si: bool) -> void:
@@ -35,9 +35,10 @@ func texto(p: Node, t: String, x: float, y: float, tam: int, fuerte := false, co
 	if ancho > 0: l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = ancho; l.size = Vector2(ancho, 0)
 	return l
 func carga(t: String) -> void:
-	velo = ColorRect.new(); velo.color = Color("0b0c0e"); velo.set_anchors_preset(Control.PRESET_FULL_RECT); raiz.add_child(velo); var c := Control.new(); c.set_anchors_preset(Control.PRESET_CENTER); velo.add_child(c); texto(c, "Refugio Prueba", -160, -46, 34, true); texto(c, t, -160, 0, 17, false, GRIS)
+	velo = ColorRect.new(); velo.color = Color("0b0c0e"); velo.set_anchors_preset(Control.PRESET_FULL_RECT); raiz.add_child(velo); var c := Control.new(); c.set_anchors_preset(Control.PRESET_CENTER); velo.add_child(c); texto(c, "Refugio Prueba", -160, -46, 34, true); l_carga = texto(c, t, -160, 0, 17, false, GRIS)
 	var f := ColorRect.new(); f.color = Color(HUESO, .16); f.position = Vector2(-160, 40); f.size = Vector2(320, 3); c.add_child(f); barra = ColorRect.new(); barra.color = HUESO; barra.position = f.position; barra.size = f.size; barra.scale.x = .02; c.add_child(barra)
-func avance(k: float) -> void: barra.scale.x = maxf(.02, k)
+func avance(k: float, t := "") -> void:
+	barra.scale.x = maxf(.02, k); if t != "": l_carga.text = t
 func fin_carga() -> void: var t := create_tween(); t.tween_property(velo, "modulate:a", 0.0, .35); t.tween_callback(velo.queue_free)
 func boton(p: Node, t: String, r: Rect2, acc: Callable, red := false) -> Boton:
 	var b := Boton.new(); b.ui = self; b.texto = t; b.position = r.position; b.size = r.size; b.accion = acc; b.redondo = red; b.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.add_child(b); botones.append(b); return b
@@ -51,10 +52,10 @@ func arma(juego: Node3D) -> void:
 	j = juego; mando = Mando.new(); mando.set_anchors_preset(Control.PRESET_FULL_RECT); mando.mouse_filter = Control.MOUSE_FILTER_IGNORE; raiz.add_child(mando); med = Medidor.new(); med.ui = self; med.size = Vector2(232, 78); med.mouse_filter = Control.MOUSE_FILTER_IGNORE; raiz.add_child(med)
 	b_correr = boton(raiz, "", Rect2(0, 0, 92, 92), func(): corre = not corre; b_correr.activo = corre; b_correr.queue_redraw(), true); b_correr.icono = load("res://ui/correr.png"); b_op = boton(raiz, "Opciones", Rect2(0, 0, 124, 50), func(): abre_panel(not panel.visible or panel.modulate.a < .5))
 	panel = caja(380, 452); texto(panel, "Opciones", 24, 18, 23, true); boton(panel, "Cerrar", Rect2(276, 14, 84, 44), func(): abre_panel(false)).tam = 16
-	elige(panel, 74, "Zombies en la calle", [["10", 10], ["25", 25], ["50", 50], ["100", 100], ["150", 150]], func(): return j.n_zombis, func(v): j.pon_zombis(v); j.guarda_ajustes()); elige(panel, 162, "Calidad de imagen", [["Baja", "baja"], ["Media", "media"], ["Alta", "alta"]], func(): return j.calidad, func(v): j.calidad = v; j.aplica()); elige(panel, 250, "Sombras", [["Con sombras", true], ["Sin sombras", false]], func(): return j.sombras, func(v): j.sombras = v; j.aplica())
-	boton(panel, "Hacer prueba automática", Rect2(20, 350, 340, 52), func(): abre_panel(false); j.empieza_prueba()).activo = true; texto(panel, "Dura 45 segundos. Al final ves los resultados.", 24, 416, 14, false, GRIS); boton(panel, "Créditos", Rect2(276, 408, 84, 36), func(): anima(panel, false); anima(credi, true)).tam = 14
+	elige(panel, 74, "Zombies en la calle", [["10", 10], ["25", 25], ["50", 50], ["100", 100], ["150", 150]], func(): return j.n_zombis, func(v): j.pon_zombis(v); j.guarda_ajustes()); elige(panel, 162, "Calidad de imagen", [["Auto", "auto"], ["Baja", "baja"], ["Media", "media"], ["Alta", "alta"]], func(): return j.calidad, func(v): j.calidad = v; j.aplica()); elige(panel, 250, "Sombras", [["Con sombras", true], ["Sin sombras", false]], func(): return j.sombras, func(v): j.sombras = v; j.aplica())
+	boton(panel, "Ver qué le pesa a la tablet", Rect2(20, 350, 340, 52), func(): abre_panel(false); j.empieza_prueba()).activo = true; texto(panel, "Dura medio minuto. Al final ves la tabla.", 24, 416, 14, false, GRIS); boton(panel, "Créditos", Rect2(276, 408, 84, 36), func(): anima(panel, false); anima(credi, true)).tam = 14
 	credi = caja(760, 560); texto(credi, "Créditos", 28, 20, 25, true); texto(credi, Creditos.T, 28, 64, 14, false, Color(HUESO, .8), 704); boton(credi, "Cerrar", Rect2(28, 500, 150, 44), func(): anima(credi, false)).activo = true
-	resul = caja(620, 430); aviso = texto(raiz, "", 0, 0, 17, true); aviso.add_theme_constant_override("outline_size", 6); aviso.add_theme_color_override("font_outline_color", Color(TINTA, .8)); acomoda(); get_viewport().size_changed.connect(acomoda)
+	resul = caja(700, 542); aviso = texto(raiz, "", 0, 0, 17, true); aviso.add_theme_constant_override("outline_size", 6); aviso.add_theme_color_override("font_outline_color", Color(TINTA, .8)); acomoda(); get_viewport().size_changed.connect(acomoda)
 func acomoda() -> void:
 	var v := get_viewport().get_visible_rect().size; var ws := Vector2(DisplayServer.window_get_size()); var sa := DisplayServer.get_display_safe_area(); var e := v.x / maxf(ws.x, 1.0); var iz := 26.0; var de := 26.0; var ab := 26.0; var ar := 20.0
 	if OS.has_feature("mobile"): iz = maxf(iz, sa.position.x * e + 10); de = maxf(de, (ws.x - sa.end.x) * e + 10); ab = maxf(ab, (ws.y - sa.end.y) * e + 10); ar = maxf(ar, sa.position.y * e + 10)
@@ -112,13 +113,13 @@ func pinta_medidor() -> void:
 func modo_prueba(si: bool) -> void:
 	en_prueba = si; dedos.clear(); suelta(); for c in [mando, b_correr, b_op]: c.visible = not si
 	if not si: aviso.text = ""
-func avance_prueba(n: int, k: float) -> void: aviso.text = "Probando con %d zombies: %d %%" % [n, roundi(k * 100)]
+func avance_prueba(q: String, k: float) -> void: aviso.text = "%s · %d %%" % [q, roundi(k * 100)]
 func resultado(r: Array, juego: Node3D) -> void:
 	for c in resul.get_children(): if c is Boton: botones.erase(c)
 	for c in resul.get_children(): c.queue_free()
-	texto(resul, "Resultados", 28, 20, 25, true); texto(resul, "Toma una captura de esta pantalla y mándala por el chat.", 28, 56, 16, false, GRIS); var X := [28, 160, 300, 440]
-	for i in 4: texto(resul, ["Zombies", "Promedio", "Peor momento", "Tarjeta gráfica"][i], X[i], 98, 14, false, GRIS)
+	texto(resul, "Qué le pesa a tu tablet", 28, 18, 25, true); texto(resul, "Toma una captura de esta pantalla y mándala por el chat.", 28, 54, 16, false, GRIS); var X := [28, 262, 372, 478, 590]; var base: float = r[0].ms
+	for i in 5: texto(resul, ["", "Cuadros", "Milisegundos", "Diferencia", "Gráficos"][i], X[i], 86, 13, false, GRIS)
 	for k in r.size():
-		var q: Dictionary = r[k]; var y := 124 + k * 40; var c: Color = Color("9fd39a") if q.fps >= 50 else (Color("e6d27a") if q.fps >= 30 else Color("e58a80")); texto(resul, str(q.n), X[0], y, 22, true); texto(resul, "%.0f" % q.fps, X[1], y, 22, true, c); texto(resul, "%.0f" % q.peor, X[2], y, 22, true); texto(resul, "%.1f ms" % q.gpu if q.gpu > .01 else "sin dato", X[3], y, 22, true)
-	var v := Vector2(DisplayServer.window_get_size()); texto(resul, "Promedio y peor momento en cuadros por segundo: 60 es lo más fluido, menos de 30 se siente trabado.", 28, 290, 14, false, GRIS, 564); texto(resul, "%s · %s (%s) · calidad %s%s · pantalla %d × %d" % [OS.get_model_name(), RenderingServer.get_video_adapter_name(), "Vulkan" if RenderingServer.get_current_rendering_method() == "mobile" else "OpenGL", juego.calidad, "" if juego.sombras else " sin sombras", v.x, v.y], 28, 334, 14, false, GRIS, 564)
-	boton(resul, "Cerrar", Rect2(28, 368, 150, 46), func(): anima(resul, false)).activo = true; boton(resul, "Repetir", Rect2(190, 368, 150, 46), func(): anima(resul, false); juego.empieza_prueba()); print("RESULTADO ", JSON.stringify(r)); anima(resul, true)
+		var q: Dictionary = r[k]; var y := 106 + k * 28; var c: Color = Color("9fd39a") if q.fps >= 50 else (Color("e6d27a") if q.fps >= 30 else Color("e58a80")); texto(resul, q.q, X[0], y, 17, k == 0); texto(resul, "%.0f" % q.fps, X[1], y, 17, true, c); texto(resul, "%.1f" % q.ms, X[2], y, 17); texto(resul, "" if k == 0 else "%+.1f" % (q.ms - base), X[3], y, 17, true); texto(resul, "%.1f" % q.gpu if q.gpu > .01 else "sin dato", X[4], y, 17)
+	var v := Vector2(DisplayServer.window_get_size()); var e := get_viewport().scaling_3d_scale; texto(resul, "%s · %s (%s) · calidad %s %d · imagen %d × %d de %d × %d · %d dibujos · %d mil triángulos%s" % [OS.get_model_name(), RenderingServer.get_video_adapter_name(), "Vulkan" if RenderingServer.get_current_rendering_method() == "mobile" else "OpenGL", juego.calidad, juego.cal.nivel, v.x * e, v.y * e, v.x, v.y, r[0].dib, r[0].tri / 1000, "" if juego.cierre == "" else " · la vez pasada se cerró en: " + juego.cierre], 28, 420, 13, false, GRIS, 644)
+	boton(resul, "Cerrar", Rect2(28, 478, 150, 46), func(): anima(resul, false)).activo = true; boton(resul, "Repetir", Rect2(190, 478, 150, 46), func(): anima(resul, false); juego.empieza_prueba()); print("RESULTADO ", JSON.stringify(r)); anima(resul, true)

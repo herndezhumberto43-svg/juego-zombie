@@ -31,7 +31,7 @@ func material(id: String, i: int, s: Dictionary) -> Material:
 	if k.has("n"): m.normal_enabled = true; m.normal_texture = tex(k.n); m.normal_scale = k.ne
 	if k.has("o"): var o := tex(k.o); m.roughness_texture = o; m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN; m.metallic_texture = o; m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE; m.ao_enabled = true; m.ao_texture = o; m.ao_light_affect = .4
 	if s.datos.has("c"): m.vertex_color_use_as_albedo = true
-	if k.alfa == "MASK": m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; m.alpha_scissor_threshold = k.corte
+	if k.alfa == "MASK" and id[0] != "v" and id != "o34": m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; m.alpha_scissor_threshold = k.corte
 	if k.alfa == "BLEND": m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.roughness = .12; m.roughness_texture = null; m.metallic = 0.0; m.metallic_texture = null; m.albedo_color = Color(.35, .38, .4, .9)
 	if k.doble and k.alfa != "OPAQUE": m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	if id[0] == "e": m.metallic_specular = .28; m.roughness = maxf(m.roughness, .7); m.cull_mode = BaseMaterial3D.CULL_DISABLED if k.doble else BaseMaterial3D.CULL_BACK
@@ -115,7 +115,7 @@ func _ready() -> void:
 	pon("v04", Vector3(1.6, 0, 13.5), 62); pon("v01", Vector3(3.85, 0, 23), 92); pon("v10", Vector3(-3.8, 0, 17.5), -89); pon("v03", Vector3(-1.9, 0, -3.4), 28); pon("v11", Vector3(2.6, 0, -14), 108); pon("v02", Vector3(-3.9, 0, -18.5), 90); pon("v17", Vector3(3.3, 0, -31), 94); pon("v08", Vector3(-2.6, 0, -28.5), -70); pon("v12", Vector3(-1.0, 0, -44), 70); pon("v21", Vector3(1.5, 0, -62), 8); pon("v17", Vector3(-.5, 0, 42.5), 4); pon("v02", Vector3(3.9, 0, 3.2), 88)
 	# objetos
 	for i in 7: pon("o34", Vector3(-5.75 if i % 2 else 5.75, .15, 31.0 - i * 15.5), 0 if i % 2 else 180, 1, "palo")
-	pon("o31", Vector3(-B + .9, .15, -10.6), 90, 1.6); pon("o31", Vector3(B - .7, .15, 9.0), 180, 1.6); pon("o08", Vector3(-3.9, 0, 7.2)); pon("o08", Vector3(6.3, .15, -20), 40); pon("o33", Vector3(-2.2, 0, -53), 12); pon("o33", Vector3(-.2, 0, -53.6), -6); pon("o33", Vector3(1.9, 0, -53.2), 8); pon("o33", Vector3(3.9, 0, -53.7), -10); pon("o04", Vector3(.9, 0, -51.9), 80); pon("o04", Vector3(-3.6, 0, -52.0), 110)
+	pon("o31", Vector3(-B + .9, .15, -10.6), 90); pon("o31", Vector3(B - .7, .15, 9.0), 180); pon("o08", Vector3(-3.9, 0, 7.2)); pon("o08", Vector3(6.3, .15, -20), 40); pon("o33", Vector3(-2.2, 0, -53), 12); pon("o33", Vector3(-.2, 0, -53.6), -6); pon("o33", Vector3(1.9, 0, -53.2), 8); pon("o33", Vector3(3.9, 0, -53.7), -10); pon("o04", Vector3(.9, 0, -51.9), 80); pon("o04", Vector3(-3.6, 0, -52.0), 110)
 	for q in [[-4.5, 12.1, 0], [-4.35, 12.6, 30], [4.6, -4.4, 60], [-4.6, -23.6, 10]]: pon("o35", Vector3(q[0], .1, q[1]), q[2], 1, "", false, Vector3(88, 0, 0))
 	pon("o36", Vector3(-B + .35, .15, 1.6), 90); pon("o36", Vector3(B - .35, .15, 18.2), -90); pon("o32", Vector3(-1.4, 5.2, -9.6), 180, 1, "", false, Vector3(0, 0, 5)); pon("n04", Vector3(5.4, .12, -37.5), 50, 1, "");
 	for q in [[-7.9, 14.2, 0, 1.0], [8.0, 21.5, 90, .9], [-8.0, -7.9, 40, 1.1], [7.9, -16.9, 200, 1.0], [-5.3, -12.8, 10, .7], [5.35, -1.5, 77, .75], [-8.1, 27.9, 130, 1.0], [8.0, -37.8, 20, 1.1]]: pon("n07", Vector3(q[0], .14, q[1]), q[2], q[3], "")
