@@ -13,6 +13,7 @@ func _ready() -> void:
 	randomize(); for a in OS.get_cmdline_user_args(): var q := a.split("="); arg[q[0]] = q[1] if q.size() > 1 else "1"
 	ui = Interfaz.new(); add_child(ui); ui.carga("Preparando la calle")
 	lee_ajustes(); marca("empieza"); var pr := []; var dec := 0
+	if arg.has("vacio"): marca("vacía"); return # solo para revisar en Android abrir y cerrar sin dibujar la calle
 	if arg.has("directo"):
 		await get_tree().process_frame; calle = load("res://calle.scn").instantiate()
 	else:

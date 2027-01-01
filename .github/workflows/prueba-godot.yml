@@ -197,20 +197,19 @@ jobs:
             grep -E "Godot Engine v|CARGA .*empieza|utility_function_table|FATAL|Fatal signal|ANR in|Reason:|Input dispatching timed out|has died|Force finishing|Killing .*ultimorefugio|relaunch.*ultimorefugio" fotos/$1.txt | sort -u -k7 | head -12 | cut -c1-220 || true
           }
           vuelve=si
-          abre_otra() { adb shell am start -W -n $A/com.godot.game.GodotApp --esa command_line_params --,calidad=baja,zombis=10,sombras=0 | grep -E "Status|LaunchState" || true; }
-          sana() { ! grep -E "Fatal signal|utility_function_table" fotos/$1.txt > /dev/null || { echo "::error::La app se cayó: $1"; vuelve=no; }; }
+          abre_otra() { adb shell am start -W -n $A/com.godot.game.GodotApp --esa command_line_params --,vacio=1 | grep -E "Status|LaunchState" || true; }
+          sana() { ! grep -E "Fatal signal|utility_function_table|ANR in io.github.ultimorefugio" fotos/$1.txt > /dev/null || { echo "::error::La app se cayó: $1"; vuelve=no; }; }
           arranca() { # espera a que la app empiece a cargar de nuevo
             for i in $(seq 1 18); do sleep 5; adb logcat -d > fotos/$1.txt; grep -q "CARGA .*empieza" fotos/$1.txt && break; done
             sleep 5; mira $1; sana $1
             grep -q "CARGA .*empieza" fotos/$1.txt && [ -n "$(adb shell pidof $A || true)" ] || { echo "::error::La app no vuelve a abrir: $1"; vuelve=no; }
           }
           if [ -n "$bien" ]; then
-            # con gráficos ligeros, para que la lentitud del simulador no se confunda con un fallo
-            adb shell am force-stop $A; sleep 3; adb logcat -c || true; abre_otra
-            for i in $(seq 1 72); do sleep 10; adb logcat -d | grep -q "CALLE LISTA" && break; done
-            sleep 30; mira ligera; sana ligera; adb logcat -d | grep "CALLE LISTA" | cut -c1-200 || true
+            # sin dibujar la calle: el simulador no tiene tarjeta gráfica y Android 14 cierra lo que tarda segundos por imagen
+            adb shell am force-stop $A; sleep 3; adb logcat -c || true; abre_otra; arranca sin-calle; sleep 15
             # salir con el botón de inicio y volver
-            adb logcat -c || true; adb shell input keyevent HOME; sleep 10; abre_otra; sleep 20; mira salir-y-volver; sana salir-y-volver
+            adb logcat -c || true; adb shell input keyevent HOME; sleep 10; P1=$(adb shell pidof $A || true); abre_otra; sleep 10; mira salir-y-volver; sana salir-y-volver
+            [ -n "$P1" ] && [ "$P1" = "$(adb shell pidof $A || true)" ] || { echo "::error::La app no siguió abierta al salir y volver"; vuelve=no; }
             # salir, deslizarla para cerrarla y abrirla al segundo
             adb shell input keyevent HOME; sleep 10
             T=$(adb shell dumpsys activity activities | grep -oE "Task\{[^}]*ultimorefugio[^}]*" | grep -oE "#[0-9]+" | head -1 | tr -d '#' || true)
@@ -221,7 +220,8 @@ jobs:
             adb logcat -c || true; adb shell input keyevent BACK
             for i in $(seq 1 50); do sleep 5; [ -z "$(adb shell pidof $A || true)" ] && break; done
             echo "tras tocar atrás: proceso $(adb shell pidof $A || true), al frente $(adb shell dumpsys window | grep mCurrentFocus | head -1 || true)"
-            mira atras; sana atras; adb logcat -c || true; abre_otra; arranca abrir-tras-atras
+            mira atras; sana atras; [ -z "$(adb shell pidof $A || true)" ] || { echo "::error::El botón de atrás no la cerró"; vuelve=no; }
+            adb logcat -c || true; abre_otra; arranca abrir-tras-atras
           fi
           adb emu kill || true
           [ -s fotos/vivo.txt ] || { echo "::error::La app se cerró sola en el Android simulado"; exit 1; }
@@ -250,7 +250,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: fotos-a34
+          name: fotos-a33
 
       - name: Subir como prueba (nunca como la última versión del juego)
         env:
