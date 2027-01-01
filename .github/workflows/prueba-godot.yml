@@ -127,6 +127,14 @@ jobs:
     needs: arma
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { caso: a34, api: 34, gpu: swiftshader, extra: '' }
+          - { caso: a31, api: 31, gpu: swiftshader_indirect, extra: '' }
+          - { caso: lava, api: 34, gpu: lavapipe, extra: '' }
+          - { caso: opengl, api: 33, gpu: swiftshader_indirect, extra: '--esa command_line_params --rendering-method,gl_compatibility' }
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -140,12 +148,12 @@ jobs:
           export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
           export ANDROID_AVD_HOME=$HOME/.android/avd
           mkdir -p fotos $ANDROID_AVD_HOME
-          I="system-images;android-33;google_apis;x86_64"
+          I="system-images;android-${{ matrix.api }};google_apis;x86_64"
           (yes || true) 2> /dev/null | sdkmanager --install emulator "$I" > /dev/null
           echo no | avdmanager create avd -n tableta -k "$I" --force > /dev/null
           printf 'disk.dataPartition.size=5G\nhw.lcd.width=800\nhw.lcd.height=1280\nhw.lcd.density=160\nhw.gpu.enabled=yes\n' >> $ANDROID_AVD_HOME/tableta.avd/config.ini
           df -h / | tail -1; emulator -list-avds
-          emulator -avd tableta -no-window -no-audio -no-boot-anim -no-snapshot -memory 4096 -cores 4 -gpu swiftshader_indirect > fotos/emulador.txt 2>&1 &
+          emulator -avd tableta -no-window -no-audio -no-boot-anim -no-snapshot -memory 4096 -cores 4 -gpu ${{ matrix.gpu }} > fotos/emulador.txt 2>&1 &
           E=$!
           listo=0
           for i in $(seq 1 100); do
@@ -169,12 +177,13 @@ jobs:
             grep -q "CALLE LISTA" fotos/$1.txt && return 0
             adb shell cat /proc/meminfo | head -3; adb shell top -b -n 1 -m 6 | tail -7 | cut -c1-150
             P=$(adb shell pidof $A); adb root > /dev/null 2>&1; sleep 3; adb shell debuggerd -b $P > fotos/pila-$1.txt 2>&1 || true
-            grep -E '^"|#0[0-9]' fotos/pila-$1.txt | cut -c1-170 | head -120
+            awk '/^"(VkThread|GLThread|Thread-)/{v=1} /^$/{v=0} v' fotos/pila-$1.txt | cut -c1-170 | head -60
             return 1
           }
+          emulator -version | head -1; grep -iE "gpu|vulkan|renderer|error" fotos/emulador.txt | tail -12 | cut -c1-180
           bien=""
-          if abre normal 180; then bien=normal; elif abre directo 240 "--esa command_line_params --,directo=1"; then bien=directo; fi
-          cp fotos/${bien:-normal}.txt fotos/todo.txt
+          if abre normal 200 "${{ matrix.extra }}"; then bien=normal; fi
+          cp fotos/normal.txt fotos/todo.txt
           ls -la fotos
           adb shell pidof io.github.ultimorefugio.prueba > fotos/vivo.txt || true
           adb emu kill || true
@@ -186,7 +195,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: fotos
+          name: fotos-${{ matrix.caso }}
           path: fotos
           retention-days: 7
 
