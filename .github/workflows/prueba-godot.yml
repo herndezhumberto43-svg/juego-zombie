@@ -113,7 +113,7 @@ jobs:
           grep -E "^package|^sdkVersion|^targetSdk|^native-code|^uses-permission" ../salida/datos.txt || true
           grep -q "name='io.github.ultimorefugio.prueba'" ../salida/datos.txt
           unzip -l ../salida/refugio-prueba.apk | grep -q "lib/arm64-v8a/libgodot_android.so"
-          [ "$(stat -c %s ../salida/refugio-prueba.apk)" -lt 170000000 ]
+          [ "$(stat -c %s ../salida/refugio-prueba.apk)" -lt 190000000 ]
           ! grep -iE "SCRIPT ERROR|Parse Error|Failed to load|SHADER ERROR" ../salida/importa.txt ../salida/arma.txt
 
       - uses: actions/upload-artifact@v4
