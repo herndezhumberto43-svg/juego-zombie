@@ -12,10 +12,19 @@ var n_zombis := 25; var calidad := "media"; var sombras := true; var efectos := 
 func _ready() -> void:
 	randomize(); for a in OS.get_cmdline_user_args(): var q := a.split("="); arg[q[0]] = q[1] if q.size() > 1 else "1"
 	ui = Interfaz.new(); add_child(ui); ui.carga("Preparando la calle")
-	lee_ajustes(); ResourceLoader.load_threaded_request("res://calle.scn"); var pr := []
-	while ResourceLoader.load_threaded_get_status("res://calle.scn", pr) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: ui.avance(pr[0] * .7); await get_tree().process_frame
-	calle = ResourceLoader.load_threaded_get("res://calle.scn").instantiate(); ui.avance(.75); await get_tree().process_frame
+	lee_ajustes(); marca("empieza"); var pr := []; var dec := 0
+	if arg.has("directo"):
+		await get_tree().process_frame; calle = load("res://calle.scn").instantiate()
+	else:
+		ResourceLoader.load_threaded_request("res://calle.scn")
+		while ResourceLoader.load_threaded_get_status("res://calle.scn", pr) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			ui.avance(pr[0] * .7)
+			if int(pr[0] * 10) > dec: dec = int(pr[0] * 10); marca("calle %d0 %%" % dec)
+			await get_tree().process_frame
+		calle = ResourceLoader.load_threaded_get("res://calle.scn").instantiate()
+	marca("calle leída"); ui.avance(.75); await get_tree().process_frame
 	for i in ZID.size(): mallas[ZID[i]] = load("res://malla/%s.res" % ZID[i]); ui.avance(.75 + .03 * i); await get_tree().process_frame
+	marca("zombies leídos")
 	add_child(calle); amb = calle.get_node("Ambiente").environment; sol = calle.get_node("Sol"); fuego = calle.get_node("Fuego")
 	for q in Datos.CHOQUES:
 		var k := {"c": Vector2(q[0], q[1]), "h": Vector2(q[2], q[3]), "u": Vector2(cos(q[4]), -sin(q[4])), "v": Vector2(sin(q[4]), cos(q[4])), "a": q[5]}; var r: float = k.h.length() + 1.0; var i := cajas.size(); cajas.append(k)
@@ -23,9 +32,10 @@ func _ready() -> void:
 		for cz in range(floori((k.c.y - r) / 4.0), floori((k.c.y + r) / 4.0) + 1): cubos[cz].append(i)
 	yo.viste(load("res://malla/p_m.res")); add_child(yo); cam.fov = 58; cam.near = .08; cam.far = 260; add_child(cam); cam.current = true; cy = 0.0
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; var pq := PlaneMesh.new(); pq.size = Vector2(1.25, 1.25); mm.mesh = pq; mm.instance_count = 161; mm.visible_instance_count = 0; manchas.multimesh = mm; var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mt.albedo_texture = load("res://tex/mancha.png"); mt.disable_receive_shadows = true; manchas.material_override = mt; manchas.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; manchas.custom_aabb = AABB(Vector3(-10, -1, -60), Vector3(20, 3, 110)); add_child(manchas); polvo(); sonidos()
-	pon_zombis(n_zombis); aplica(); coloca_camara(1.0); ui.avance(1.0); await get_tree().create_timer(.5).timeout; ui.fin_carga(); ui.arma(self); listo = true; print("CALLE LISTA en ", Time.get_ticks_msec() / 1000.0, " s · ", RenderingServer.get_video_adapter_name(), " · ", RenderingServer.get_current_rendering_method(), " · ", DisplayServer.window_get_size())
+	pon_zombis(n_zombis); aplica(); coloca_camara(1.0); ui.avance(1.0); marca("armada"); await get_tree().create_timer(.5).timeout; ui.fin_carga(); ui.arma(self); listo = true; print("CALLE LISTA en ", Time.get_ticks_msec() / 1000.0, " s · ", RenderingServer.get_video_adapter_name(), " · ", RenderingServer.get_current_rendering_method(), " · ", DisplayServer.window_get_size())
 	if arg.has("prueba"): empieza_prueba()
 	if arg.has("foto"): foto()
+func marca(t: String) -> void: print("CARGA %.1f s: %s" % [Time.get_ticks_msec() / 1000.0, t])
 func polvo() -> void:
 	var g := GPUParticles3D.new(); g.amount = 70; g.lifetime = 9.0; g.preprocess = 9.0; g.local_coords = false; g.visibility_aabb = AABB(Vector3(-12, -3, -12), Vector3(24, 8, 24)); var m := ParticleProcessMaterial.new(); m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; m.emission_box_extents = Vector3(7, 2.4, 9); m.gravity = Vector3(.03, -.02, .02); m.initial_velocity_min = .05; m.initial_velocity_max = .25; m.direction = Vector3(1, .1, .3); m.spread = 60; m.scale_min = .5; m.scale_max = 1.5; g.process_material = m; var q := QuadMesh.new(); q.size = Vector2(.014, .014); var s := StandardMaterial3D.new(); s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; s.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; s.albedo_color = Color(1, .9, .74, .38); q.material = s; g.draw_pass_1 = q; cam.add_child(g); g.position = Vector3(0, 0, -7); g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 func sonidos() -> void:

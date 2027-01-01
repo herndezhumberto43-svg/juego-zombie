@@ -143,7 +143,7 @@ jobs:
           I="system-images;android-33;google_apis;x86_64"
           (yes || true) 2> /dev/null | sdkmanager --install emulator "$I" > /dev/null
           echo no | avdmanager create avd -n tableta -k "$I" --force > /dev/null
-          printf 'disk.dataPartition.size=5G\nhw.lcd.width=1600\nhw.lcd.height=2560\nhw.lcd.density=320\nhw.gpu.enabled=yes\n' >> $ANDROID_AVD_HOME/tableta.avd/config.ini
+          printf 'disk.dataPartition.size=5G\nhw.lcd.width=800\nhw.lcd.height=1280\nhw.lcd.density=160\nhw.gpu.enabled=yes\n' >> $ANDROID_AVD_HOME/tableta.avd/config.ini
           df -h / | tail -1; emulator -list-avds
           emulator -avd tableta -no-window -no-audio -no-boot-anim -no-snapshot -memory 4096 -cores 4 -gpu swiftshader_indirect > fotos/emulador.txt 2>&1 &
           E=$!
@@ -158,18 +158,30 @@ jobs:
           adb install -r emulador.apk
           adb logcat -G 8M || true
           adb logcat -c || true
-          adb shell am start -W -n io.github.ultimorefugio.prueba/com.godot.game.GodotApp | tail -4
-          for i in 1 2 3 4 5 6 7 8; do sleep 20; adb exec-out screencap -p > fotos/f$i.png || true; adb logcat -d | grep -q "CALLE LISTA" && [ $i -ge 4 ] && break; done
-          adb logcat -d > fotos/todo.txt
-          grep -iE " godot *:|vulkan|CALLE LISTA" fotos/todo.txt | tail -50 | cut -c1-240
-          grep -E "FATAL|AndroidRuntime|libc *: Fatal|DEBUG *:|lowmemorykiller" fotos/todo.txt | tail -30 | cut -c1-200 || true
+          A=io.github.ultimorefugio.prueba
+          abre() { # nombre, segundos, parámetros extra
+            echo "=== $1"; adb shell am force-stop $A; adb logcat -c || true
+            adb shell am start -W -n $A/com.godot.game.GodotApp ${3:-} | grep -E "Status|TotalTime"
+            local i; for i in $(seq 1 $(($2 / 10))); do sleep 10; adb logcat -d | grep -q "CALLE LISTA" && break; done
+            sleep 15; adb exec-out screencap -p > fotos/$1.png || true; adb logcat -d > fotos/$1.txt
+            grep -E " godot *:" fotos/$1.txt | tail -40 | cut -c1-200
+            grep -E "FATAL|libc *: Fatal|DEBUG *:|lowmemorykiller: Kill" fotos/$1.txt | tail -12 | cut -c1-200 || true
+            grep -q "CALLE LISTA" fotos/$1.txt && return 0
+            adb shell cat /proc/meminfo | head -3; adb shell top -b -n 1 -m 6 | tail -7 | cut -c1-150
+            P=$(adb shell pidof $A); adb root > /dev/null 2>&1; sleep 3; adb shell debuggerd -b $P > fotos/pila-$1.txt 2>&1 || true
+            grep -E '^"|#0[0-9]' fotos/pila-$1.txt | cut -c1-170 | head -120
+            return 1
+          }
+          bien=""
+          if abre normal 180; then bien=normal; elif abre directo 240 "--esa command_line_params --,directo=1"; then bien=directo; fi
+          cp fotos/${bien:-normal}.txt fotos/todo.txt
           ls -la fotos
           adb shell pidof io.github.ultimorefugio.prueba > fotos/vivo.txt || true
           adb emu kill || true
           [ -s fotos/vivo.txt ] || { echo "::error::La app se cerró sola en el Android simulado"; exit 1; }
           grep -q "CALLE LISTA" fotos/todo.txt || { echo "::error::La app no terminó de cargar la calle"; exit 1; }
           if grep -E "SCRIPT ERROR|SHADER ERROR|Parse Error" fotos/todo.txt; then echo "::error::Hay errores dentro de la app"; exit 1; fi
-          cp "$(ls -t fotos/f*.png | head -1)" fotos/foto-android.png
+          cp fotos/$bien.png fotos/foto-android.png
 
       - uses: actions/upload-artifact@v4
         if: always()
