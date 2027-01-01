@@ -74,7 +74,7 @@ func parte5() -> void: # mapa grande con toques de verdad
 	F = F.replace("pel_", "bar_"); await j.cerca(yo.p); var pl: Mapa.Plano = h.mapa.plano; await pica(h.b_mapa, .6); ok("tocar el mapa redondo abre el grande y pausa", h.de_arriba() == h.mapa.p and j.pausado); await vista(.4); await foto("mapa1")
 	var q: Vector2 = pl.global_position + pl.size * Vector2(.4, .5); var w := pl.de(q - pl.global_position); toca(0, q, true); arrastra(0, q + Vector2(90, 40), Vector2(90, 40)); ok("un dedo lo mueve igual que el dedo", pl.a(w).distance_to(q + Vector2(90, 40) - pl.global_position) < 1.5)
 	var e0 := pl.e; var q2 := q + Vector2(90, 40) + Vector2(200, 0); toca(1, q2, true); arrastra(1, q2 + Vector2(200, 0), Vector2(200, 0)); ok("dos dedos lo acercan (%.2f a %.2f)" % [e0, pl.e], absf(pl.e / e0 - 2.0) < .05); toca(1, q2 + Vector2(200, 0), false); toca(0, q, false); await vista(1.2); ok("al soltar queda dentro de límites", pl.e <= 7.01 and pl.c.distance_to(pl.borde(pl.c, pl.e)) < .5)
-	toca(0, q, true); for i in 30: arrastra(0, q + Vector2(60 * i, 0), Vector2(60, 0))
+	pl.c.x = -2990.0; toca(0, q, true); for i in 30: arrastra(0, q + Vector2(60 * i, 0), Vector2(60, 0)) # cerca de la orilla del mundo, que mide 6 km
 	var fuera: float = pl.borde(pl.c, pl.e).x - pl.c.x; toca(0, q, false); await vista(1.6); ok("en la orilla se frena (%.0f m) y regresa" % fuera, fuera > 0.0 and pl.c.distance_to(pl.borde(pl.c, pl.e)) < .5)
 	for b in h.mapa.p.get_children(): if b is Interfaz.Boton and b.d.s == "menos": for i in 5: await pica(b, .1)
 	await vista(1.2); ok("alejar muestra toda la ciudad (%.2f)" % pl.e, absf(pl.e - pl.e_min()) < .02); await foto("mapa2")

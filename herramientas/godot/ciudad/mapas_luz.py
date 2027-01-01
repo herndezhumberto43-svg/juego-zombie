@@ -26,13 +26,14 @@ def piso():
     for i in range(len(br)-1):
         for j in range(len(br)-1): M[i,j]=tipo((br[i]+br[i+1])/2,(br[j]+br[j+1])/2)
     for (i,j),t in M.items():
+        if max(abs(br[i]+br[i+1]),abs(br[j]+br[j+1]))/2>373: continue # ahí empieza el terreno del campo
         x0,x1,z0,z1=br[i],br[i+1],br[j],br[j+1]; y=hh(t); cuad([x0,y,z0],[x0,y,z1],[x1,y,z1],[x1,y,z0],[0,1,0],t)
         if t==1:
             for di,dj,a,b,n in ((1,0,[x1,z1],[x1,z0],[1,0,0]),(-1,0,[x0,z0],[x0,z1],[-1,0,0]),(0,1,[x0,z1],[x1,z1],[0,0,1]),(0,-1,[x1,z0],[x0,z0],[0,0,-1])):
                 v=M.get((i+di,j+dj),7)
                 if v!=1: cuad([a[0],0,a[1]],[b[0],0,b[1]],[b[0],.18,b[1]],[a[0],.18,a[1]],n,2)
     P=np.array(P,np.float32); n=len(P); R=dict(p=P,n=np.array(NN,np.float32),uv=np.zeros((n,3,2),np.float32),c=np.ones((n,3,3),np.float32),capa=np.array(TY),rug=np.zeros(n),met=np.zeros(n),luz=np.zeros(n),doble=np.zeros(n,bool))
-    ind=json.load(open(zonas.SAL+'indice.json')); zonas.IND=ind; [ind.pop(k) for k in [k for k in ind if k[0]=='s']]; zonas.reparte('s',R,np.arange(n),P.mean(1),120.); json.dump(ind,open(zonas.SAL+'indice.json','w')); print('piso',n,'%.1f'%(time.time()-t0))
+    ind=json.load(open(zonas.SAL+'indice.json')); zonas.IND=ind; [ind.pop(k) for k in [k for k in ind if k[0]=='s']]; zonas.reparte('s',R,np.arange(n),P.mean(1),420.); json.dump(ind,open(zonas.SAL+'indice.json','w')); print('piso',n,'%.1f'%(time.time()-t0))
 if __name__=='__main__':
     S=sombra(AZ,EL); b=np.load('/ruta/al/taller/arbol/medio.npz'); cen=b['cen']; r=np.random.default_rng(3); arb=json.load(open(D+'c_datos.json'))['arboles']; S2=S.copy(); G=np.ones((N,N),np.float32); ve=np.array([np.cos(AZ),np.sin(AZ)]); tg=np.tan(EL)
     from scipy.ndimage import maximum_filter

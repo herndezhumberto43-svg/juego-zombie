@@ -69,3 +69,23 @@ luz_sombra={
 "type": "vec3",
 "value": Vector3(0.36, 0.38, 0.42)
 }
+campo_luz={
+"type": "sampler2D",
+"value": "res://tex/blanco.png"
+}
+campo_alto={
+"type": "sampler2D",
+"value": "res://tex/blanco.png"
+}
+campo_cerca={
+"type": "sampler2D",
+"value": "res://tex/blanco.png"
+}
+campo_ahi={
+"type": "vec4",
+"value": Vector4(1000000, 1000000, 0.004, 0)
+}
+arbol_ahi={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}

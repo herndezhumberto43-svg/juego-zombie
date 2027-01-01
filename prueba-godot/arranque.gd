@@ -17,6 +17,10 @@ func prepara() -> void:
 	var muestra := Node3D.new(); muestra.position = P + Vector3(-14, 0, -12); j.add_child(muestra)
 	for i in C.dat.muestra.size():
 		var o := MeshInstance3D.new(); o.mesh = load(C.dat.muestra[i]); var b := o.mesh.get_aabb(); var e := 2.5 / maxf(b.get_longest_axis_size(), .1); o.scale = Vector3.ONE * e; o.position = Vector3(i * 4.0, 1.2, 0) - b.get_center() * e; muestra.add_child(o)
+	var L2: Array = j.afuera.muestras()
+	for i in L2.size():
+		var o := MeshInstance3D.new(); o.mesh = L2[i][1]; if L2[i][2]: o.material_override = L2[i][2]
+		var b := o.mesh.get_aabb(); var e := 2.0 / maxf(b.get_longest_axis_size(), .1); o.scale = Vector3.ONE * e; o.position = Vector3((i % 16) * 2.4 - 6.0, 3.6 + 2.2 * (i / 16), 0) - b.get_center() * e; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; muestra.add_child(o)
 	# imagen chica, cámara atrás y todo escondido; se va enseñando de a pocos
 	vp.scaling_3d_scale = clampf(240.0 / maxf(DisplayServer.window_get_size().y, 1.0), .15, 1.0); sol.directional_shadow_max_distance = 90.0; cam.far = 400.0; cam.position = P + Vector3(0, 9, 26); cam.look_at(P + Vector3(0, 0, -14)); var L := []; var R := {}
 	var armas: Array = j.yo.armas.values(); var antes := armas.map(func(o): return o.visible) # las guardadas también se enseñan una vez
@@ -25,7 +29,7 @@ func prepara() -> void:
 	for n in j.find_children("*", "GeometryInstance3D", true, false):
 		if n.visible: n.visible = false; L.append(n)
 		if n.visibility_range_begin > 0.0 or n.visibility_range_end > 0.0: R[n] = [n.visibility_range_begin, n.visibility_range_end]; n.visibility_range_begin = 0.0; n.visibility_range_end = 0.0
-	var K := C.partes(); for q in K: RenderingServer.instance_set_visible(q, false)
+	var K := C.partes(); K.append_array(j.afuera.partes()); for q in K: RenderingServer.instance_set_visible(q, false)
 	vp.disable_3d = false; await cuadros(2); var k := 0; var vistas := {}; var total := L.size() + K.size()
 	while k < L.size():
 		var nuevas := 0

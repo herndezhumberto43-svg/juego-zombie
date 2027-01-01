@@ -7,8 +7,9 @@ lin=lambda a:np.where(a<=.04045,a/12.92,((a+.055)/1.055)**2.4); srgb=lambda a:np
 ph=lambda n,rot=0:('ph',n,rot); glb=lambda f,n:('glb',f,n)
 CAPAS=[('pintura',ph('plastered_wall_04')),('concreto',glb('t_muros','concreto')),('yeso',glb('t_muros','yeso')),('yeso2',glb('t_muros','yeso2')),('techo',ph('grey_roof_01')),('tablones',ph('distressed_painted_planks',1)),('tabla',glb('t_muros','tabla')),('duela',ph('laminate_floor_02')),('loseta',ph('floor_tiles_06')),('azulejo',ph('long_white_tiles')),
  ('tapiz',ph('decrepit_wallpaper')),('cortina',ph('painted_metal_shutter')),('lamina',ph('corrugated_iron_02')),('oxido',ph('rusty_painted_metal')),('metal',ph('green_metal_rust')),('piel',ph('brown_leather')),('mueble',ph('wood_cabinet_worn_long')),('adoquin',ph('concrete_pavement_02')),('pasto',ph('leafy_grass')),('tierra',glb('t_suelo','tierra')),('hojas',glb('t_suelo','hojas')),('asfalto',glb('t_suelo','asfalto')),
- ('fa1',glb('t_fachadas','fa1')),('fa2',glb('t_fachadas','fa2')),('fa3',glb('t_fachadas','fa3')),('fa4',glb('t_fachadas','fa4')),('fa5',glb('t_fachadas','fa5')),('torre',('lienzo',4,5)),('letreros',('pinta','letreros_es')),('cosas',('pinta','cosas')),('productos',('pinta','productos')),('letreros_en',('pinta','letreros_en'))]
-GRIS={'pintura':1,'metal':.9,'oxido':.0,'piel':.9,'tablones':.55,'tapiz':.5,'mueble':.25,'techo':.3,'cortina':.8,'lamina':.6} # se tiñen con el color de cada pieza
+ ('fa1',glb('t_fachadas','fa1')),('fa2',glb('t_fachadas','fa2')),('fa3',glb('t_fachadas','fa3')),('fa4',glb('t_fachadas','fa4')),('fa5',glb('t_fachadas','fa5')),('torre',('lienzo',4,5)),('letreros',('pinta','letreros_es')),('cosas',('pinta','cosas')),('productos',('pinta','productos')),('letreros_en',('pinta','letreros_en')),
+ ('roca',ph('marble_cliff_03')),('arena',ph('dense_sand')),('grava',ph('forest_ground_04')),('prado',ph('forrest_ground_01')),('letras_c',('pinta','letras_c')),('letras_c_en',('pinta','letras_c_en'))]
+GRIS={'pintura':1,'metal':.9,'oxido':.0,'piel':.9,'tablones':.55,'tapiz':.5,'mueble':.25,'techo':.3,'cortina':.8,'lamina':.6,'roca':.8,'arena':.6,'grava':.5,'prado':.25} # se tiñen con el color de cada pieza
 SUAVE={'metal':.6,'pintura':1.6}
 def une():
     G={}; C=[]; N=[]; inf={}

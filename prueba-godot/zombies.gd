@@ -20,7 +20,9 @@ func pon(k: int) -> void: # cuántos hay vivos a la vez
 	while zs.size() < n: crea(j.sitio(16.0, false))
 func limpia() -> void:
 	while muertos.size(): quita(muertos[0])
-func coloca(z: Zombi) -> void: z.c.position = Vector3(z.p.x, z.y, z.p.y); z.c.rotation.y = z.yaw
+func coloca(z: Zombi) -> void:
+	z.c.position = Vector3(z.p.x, z.y, z.p.y); if z.vivo or j.fuera <= 0.0: z.c.rotation.y = z.yaw
+	else: z.c.basis = (Basis().slerp(j.mundo.incl(z.p, z.y), clampf(z.muerto * 1.6, 0.0, 1.0)) * Basis(Vector3.UP, z.yaw)).scaled(Vector3.ONE * z.c.scale.x) # en una loma queda acostado como el suelo
 # todos los que oyen un ruido vienen
 func ruido(p: Vector3, r: float) -> void:
 	for z in zs: if z.c.position.distance_squared_to(p) < r * r: z.sigue = true
@@ -51,20 +53,24 @@ func paso(dt: float) -> void:
 	var yo: Jugador = j.yo; var P := Vector2(yo.p.x, yo.p.z); var cam: Camera3D = j.cam; var C := Vector2(cam.position.x, cam.position.z); var mira := -cam.global_basis.z; var M := Vector2(mira.x, mira.z).normalized(); var cu: int = j.cuadro; grito -= dt
 	for i in range(vuelven.size() - 1, -1, -1):
 		vuelven[i] -= dt
-		if vuelven[i] <= 0.0: vuelven.remove_at(i); if zs.size() < n: crea(j.sitio(30.0))
+		if vuelven[i] <= 0.0: vuelven.remove_at(i)
+	if not quietos and cu % 20 == 0: # los que tocan según el lugar; al cambiar de zona aparecen o se van de a poco, sin que lo veas
+		var k: int = j.zombis_aqui() - vuelven.size()
+		if zs.size() < k: crea(j.sitio(30.0))
+		elif zs.size() > k + 1: for z in zs: if not z.sigue and z.p.distance_to(P) > 42.0 and not j.a_la_vista(z.p): quita(z); break
 	if zs.size() and not quietos: # el que se quedó muy lejos reaparece cerca, donde no lo ves
-		revisa = (revisa + 1) % zs.size(); var z := zs[revisa]; if z.p.distance_to(P) > 105.0: z.p = j.sitio(34.0); z.y = j.mundo.piso(z.p, .5); z.sigue = false; z.atk = -1.0; z.nav = null; z.sube = null; z.vel = 0.0
+		revisa = (revisa + 1) % zs.size(); var z := zs[revisa]; if z.p.distance_to(P) > 105.0 + 20.0 * j.fuera: z.p = j.sitio(34.0); z.y = j.mundo.piso(z.p, .5); z.sigue = false; z.atk = -1.0; z.nav = null; z.sube = null; z.vel = 0.0
 	aqui = j.mundo.cuarto(P, yo.p.y); cel.clear()
 	for z in zs:
 		var k := Vector2i(floori(z.p.x), floori(z.p.y))
 		if not cel.has(k): cel[k] = []
 		cel[k].append(z)
-	var mm := sombras.multimesh; mm.visible_instance_count = mini(zs.size() + 1, 161); mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * (1.0 if yo.p.y - yo.suelo < .3 else .7)), Vector3(yo.p.x, yo.suelo + .012, yo.p.z)))
+	var mm := sombras.multimesh; mm.visible_instance_count = mini(zs.size() + 1, 161); mm.set_instance_transform(0, Transform3D(j.mundo.incl(P, yo.suelo).scaled(Vector3.ONE * (1.0 if yo.p.y - yo.suelo < .3 else .7)), Vector3(yo.p.x, yo.suelo + .012, yo.p.z)))
 	var vista := 1.6 if yo.corriendo else ([1.0, .6, .35][yo.pie] as float)
 	for i in zs.size(): # los que están lejos o fuera de la vista se mueven cada varios cuadros
 		var z := zs[i]; var q: Vector2 = z.p - C; var ve := q.dot(M) > -2.0; var cada := (1 if q.length_squared() < 576.0 or z.duele > 0.0 else 2) if ve else 4; z.acum += dt
 		if (cu + z.i) % cada: continue
-		var h := minf(z.acum, .2); z.acum = 0.0; piensa(z, h, P, yo, vista); mueve(z, h); mm.set_instance_transform(mini(i + 1, 160), Transform3D(Basis(), Vector3(z.p.x, z.y + .01, z.p.y)))
+		var h := minf(z.acum, .2); z.acum = 0.0; piensa(z, h, P, yo, vista); mueve(z, h); mm.set_instance_transform(mini(i + 1, 160), Transform3D(j.mundo.incl(z.p, z.y), Vector3(z.p.x, z.y + .01, z.p.y)))
 	for i in range(muertos.size() - 1, -1, -1):
 		var z := muertos[i]; z.muerto += dt
 		if not z.quieto:
@@ -75,7 +81,7 @@ func paso(dt: float) -> void:
 			z.c.position.y -= dt * .25
 			if z.muerto > 60.0: quita(z)
 func piensa(z: Zombi, dt: float, P: Vector2, yo: Jugador, vista: float) -> void:
-	var a := P - z.p; var d := a.length(); var dy: float = yo.p.y - z.y; var quiere := 0.0; var meta := z.yaw; var M: Mundo = j.mundo; var puede: bool = yo.vivo and not quietos and not (dy > 2.5 and aqui == null) # en una azotea no te alcanzan
+	var a := P - z.p; var d := a.length(); var dy: float = yo.p.y - z.y; var quiere := 0.0; var meta := z.yaw; var M: Mundo = j.mundo; var puede: bool = yo.vivo and not quietos and not (dy > 2.5 and aqui == null and yo.p.y - M.base(P) > 2.5) # en una azotea no te alcanzan; en una loma sí
 	if not z.sigue and puede and d < z.ve * vista: # te vio: grita y avisa a los que están cerca
 		z.sigue = true
 		if grito <= 0.0: grito = .7; Sonidos.una.en("shriek", z.c.position + Vector3(0, 1.6, 0), 1.0, .9, 1.08)

@@ -1,7 +1,7 @@
 extends SceneTree
 # Taller: convierte la ciudad ya repartida (python) en mallas, materiales y datos del juego.
 const Z := "/ruta/al/taller/mapa/zonas/"; const GEO := "/ruta/al/taller/taller/geo/"; const D := "/ruta/al/taller/mapa/datos/"
-var T: Node3D; var mats := {}; var t0 := 0
+var ZD := Z; var SD := "res://ciudad/"; var T: Node3D; var mats := {}; var t0 := 0
 func sm(nom: String, sh: String, p := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://sombreado/%s.gdshader" % sh)
 	for k in p: m.set_shader_parameter(k, p[k])
@@ -10,27 +10,28 @@ func _init() -> void:
 	T = load("res://taller/taller.gd").new(); t0 = Time.get_ticks_msec(); for d in ["ciudad", "malla/c", "mat/c"]: DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://" + d))
 	var a := OS.get_cmdline_user_args(); var de := int(a[1]) if a.size() > 1 else 0; var cada := int(a[2]) if a.size() > 2 else 1
 	if a[0] == "zonas": zonas(de, cada, a[3] if a.size() > 3 else "")
-	elif a[0] == "modelos": modelos(de, cada)
+	elif a[0] == "campo": ZD = "/ruta/al/taller/mapa/zonas_campo/"; SD = "res://campo/z/"; DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SD)); zonas(de, cada, a[3] if a.size() > 3 else "")
+	elif a[0] == "modelos": modelos(de, cada, a[3] if a.size() > 3 else "lista48")
 	elif a[0] == "datos": datos()
 	elif a[0] == "mats": materiales()
 	elif a[0] == "sueltas": sueltas()
 	print("FIN ", a[0], " ", (Time.get_ticks_msec() - t0) / 1000.0, " s"); quit()
 func materiales() -> void:
 	var tc := load("res://tex/ciudad_c.webp"); var tn := load("res://tex/ciudad_n.png"); var ru := load("res://tex/ruido.png"); print(tc, " ", tc.get_layers(), " ", tn.get_layers())
-	sm("c_mundo", "mundo", {"tc": tc, "tn": tn, "ruido": ru}); sm("c_piso", "piso", {"tc": tc, "tn": tn, "ruido": ru}); sm("c_vidrio", "vidrio"); sm("c_calca", "calca", {"hoja": load("res://tex/calcas_es.png")})
+	sm("c_mundo", "mundo", {"tc": tc, "tn": tn, "ruido": ru}); sm("c_piso", "piso", {"tc": tc, "tn": tn, "ruido": ru}); sm("c_vidrio", "vidrio"); sm("c_malla", "malla"); sm("c_calca", "calca", {"hoja": load("res://tex/calcas_es.png")})
 func zonas(de: int, cada: int, solo := "") -> void:
-	var I: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Z + "indice.json")); var n := 0; var M := {"s": "c_piso", "v": "c_vidrio", "c": "c_calca"}; var ks := I.keys(); var fl := Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	var I: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ZD + "indice.json")); var n := 0; var M := {"s": "c_piso", "v": "c_vidrio", "c": "c_calca", "a": "c_malla"}; var ks := I.keys(); var fl := Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	for q in ks.size():
 		if q % cada != de or (solo != "" and not ks[q] in solo.split(",")): continue
-		var k: String = ks[q]; var d: Dictionary = I[k].d; var b := FileAccess.get_file_as_bytes(Z + k + ".bin"); var f := func(c: String) -> PackedByteArray: return b.slice(int(d[c][0]), int(d[c][0] + d[c][1]))
+		var k: String = ks[q]; var d: Dictionary = I[k].d; var b := FileAccess.get_file_as_bytes(ZD + k + ".bin"); var f := func(c: String) -> PackedByteArray: return b.slice(int(d[c][0]), int(d[c][0] + d[c][1]))
 		var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = f.call("p").to_vector3_array(); a[Mesh.ARRAY_NORMAL] = f.call("n").to_vector3_array(); a[Mesh.ARRAY_TANGENT] = f.call("t").to_float32_array(); a[Mesh.ARRAY_TEX_UV] = f.call("uv").to_vector2_array(); a[Mesh.ARRAY_COLOR] = f.call("c").to_color_array(); a[Mesh.ARRAY_CUSTOM0] = f.call("e"); a[Mesh.ARRAY_INDEX] = f.call("i").to_int32_array()
 		var sin := a.duplicate(); sin[Mesh.ARRAY_CUSTOM0] = null; var st := SurfaceTool.new(); st.create_from_arrays(sin); st.optimize_indices_for_cache(); var ix: PackedInt32Array = st.commit_to_arrays()[Mesh.ARRAY_INDEX]; if ix.size() == a[Mesh.ARRAY_INDEX].size(): a[Mesh.ARRAY_INDEX] = ix
-		if k[0] in ["v", "c"]: a[Mesh.ARRAY_CUSTOM0] = null
-		var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, fl if not k[0] in ["v", "c"] else Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES); am.surface_set_material(0, load("res://mat/%s.res" % M.get(k[0], "c_mundo"))); T.guarda(am, "res://ciudad/%s.res" % k); n += 1
-		if k[0] in ["g", "d", "i"]: var sh := ConcavePolygonShape3D.new(); sh.set_faces(am.get_faces()); T.guarda(sh, "res://ciudad/t%s.res" % k)
+		if k[0] in ["v", "c", "a"]: a[Mesh.ARRAY_CUSTOM0] = null
+		var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, fl if not k[0] in ["v", "c", "a"] else Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES); am.surface_set_material(0, load("res://mat/%s.res" % M.get(k[0], "c_mundo"))); T.guarda(am, SD + k + ".res"); n += 1
+		if k[0] in ["g", "d", "i"]: var sh := ConcavePolygonShape3D.new(); sh.set_faces(am.get_faces()); T.guarda(sh, SD + "t" + k + ".res")
 	print("zonas ", n)
-func modelos(de: int, cada: int) -> void:
-	var L := FileAccess.get_file_as_string("/ruta/al/taller/taller/lista48.txt").split("\n"); var vid := load("res://mat/c_vidrio.res")
+func modelos(de: int, cada: int, lista := "lista48") -> void:
+	var L := FileAccess.get_file_as_string("/ruta/al/taller/taller/%s.txt" % lista).split("\n"); var vid := load("res://mat/c_vidrio.res")
 	for q in L.size():
 		if q % cada != de: continue
 		var w := L[q].split(":"); var id := w[0]; var info := ""

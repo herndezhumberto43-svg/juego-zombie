@@ -1,7 +1,7 @@
 # arma creditos.gd con el autor, el título exacto y la licencia de cada modelo que sale en el juego
 import json,collections,re
 L=json.load(open('/home/user/juego-zombie/realista/taller/rl/conf.json')); d=json.load(open('/ruta/al/taller/mapa/datos/c_datos.json'))
-ids={m[0] for m in d['modelos']}|{'e01','e02','e03','e04','e05','e06','e19','e22'} # las fachadas de la ciudad salen de estos
+ids={m[0] for m in d['modelos']}|{m[0] for m in json.load(open('/ruta/al/taller/mapa/datos/k_sitios.json'))['modelos']}|{'n04','n05','n10','n11'}|{'e01','e02','e03','e04','e05','e06','e19','e22'} # las fachadas de la ciudad salen de estos
 A=collections.OrderedDict()
 for q in L:
     if q['id'] in ids and q['autor']!='Poly Haven':

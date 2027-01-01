@@ -69,8 +69,20 @@ def lejos(e=1.,cr=2):
         u=np.array([np.cos(a),0,np.sin(a)])
         for x,y in ((-1,-1),(1,-1),(1,1),(-1,-1),(1,1),(-1,1)): p=u*an*x*e+[0,alto*e*.5*(1+1.01*y),0]; n=u*x*.8+[0,.5,0]+np.cross(u,[0,1,0])*.4; P.append(p);N.append(n/np.linalg.norm(n));U.append([.75+.25*(.004+.992*(x*.5+.5)),.5+.5*(.004+.992*(.5-y*.5))]);C.append([1,1,1,.85])
     return P,N,U,C
+_a=At[512:1024,1536:2048,3]>100; EJE=[(np.nonzero(_a[int(511*(1-q))-6 if q>.02 else 500:][:12])[1].mean()/512-.5) if q<.97 else (np.nonzero(_a[:22])[1].mean()/512-.5) for q in (0.,.5,1.)]; EJE[1]=EJE[1]*.3+(EJE[0]+EJE[2])*.35; print('eje',EJE)
+def medio(X,e,sem): # de media distancia: el árbol entero en cinco planos cruzados y pisos de ramas inclinadas que los rellenan
+    r=np.random.default_rng(sem); P=[];N=[];U=[];C=[]; H=alto*e; A=an*e
+    for k in range(4):
+        a=k*np.pi/4+.2; u=np.array([np.cos(a),0,np.sin(a)]); s=-1 if k%2 else 1; f=np.cross(u,[0,1,0]); z=.9+.13*r.random()
+        for j in range(2):
+            for x,y in ((-1,j),(1,j),(1,j+1),(-1,j),(1,j+1),(-1,j+1)): q=y/2; p=u*A*x*z+[0,H*q,0]; n=u*x*.85+[0,.45,0]+f*.1; P.append(p);N.append(n/np.linalg.norm(n));U.append([.75+.25*np.clip(x*s*.5*.96+.5+EJE[y],.004,.996),.5+.5*(.004+.992*(1-q))]);C.append([1,1,1,.42+.42*q])
+    for i,(y,l) in enumerate(((.19,.98),(.33,.86),(.47,.70),(.61,.52),(.75,.36))):
+        for k in range(5):
+            a=k*2*np.pi/5+i*.7+r.normal(0,.12); o=np.array([np.cos(a),0,np.sin(a)]); w=np.array([-o[2],0,o[0]]); L=A*l*(1+r.normal(0,.08)); W=L*.62; t=int(r.integers(0,6)); x0,y0=(t%4)/4.,(t//4)/2.; to=1+r.normal(0,.06)
+            for f,g in ((0,0),(1,0),(1,1),(0,0),(1,1),(0,1)): p=np.array([0,H*y,0])+o*L*f+w*W*(g*2-1)*(.35+.65*f)+[0,(-.30 if i<3 else .1)*L*f-.18*L*abs(g*2-1)*f,0]; n=o*.6+[0,.8,0]+w*(g*2-1)*.3; P.append(p);N.append(n/np.linalg.norm(n));U.append([x0+(.003+.994*f)/4,y0+(.003+.994*g)/2]);C.append([to,to,to,.38+.5*f])
+    return P,N,U,C
 fi={}; B=b''; un=lambda *L:[np.concatenate([np.array(q[i],float) for q in L]).astype('<f4') for i in range(4)]
 e1=V[1]['Th'][...,1].max()/alto
-D={'pin0_0a':un(tronco(V[0],7,7),copa(M[0],V[0],0,1)),'pin0_0b':un(tronco(V[0],4,3),copa(M[0],V[0],1,2)),'pin0_0c':un(lejos()),'pin1_0a':un(tronco(V[1],7,7),copa(M[1],V[1],0,3)),'pin1_0b':un(tronco(V[1],4,3),copa(M[1],V[1],1,4)),'pin1_0c':un(lejos(e1))}
+D={'pin0_0a':un(tronco(V[0],7,7),copa(M[0],V[0],0,1)),'pin0_0b':un(tronco(V[0],4,2),medio(V[0],1.,2)),'pin0_0c':un(lejos()),'pin1_0a':un(tronco(V[1],7,7),copa(M[1],V[1],0,3)),'pin1_0b':un(tronco(V[1],4,2),medio(V[1],e1,4)),'pin1_0c':un(lejos(e1))}
 for k,v in D.items(): fi[k]=[[len(B)+sum(x.nbytes for x in v[:i]),x.shape[0]] for i,x in enumerate(v)]; B+=b''.join(x.tobytes() for x in v); print(k,len(v[0])//3)
 open(SAL+'pinos.bin','wb').write(B); json.dump(fi,open(SAL+'pinos.json','w')); print('%.1f s'%(time.time()-t0))

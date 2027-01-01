@@ -16,7 +16,8 @@ func aplica() -> void:
 	elif j.seguro: nivel = 0
 	pon()
 func pon() -> void:
-	var e: Array = ESCALONES[nivel]; var vp: Viewport = j.get_viewport(); vp.scaling_3d_scale = clampf(e[0] / maxf(DisplayServer.window_get_size().y, 1.0), .2, 1.0); j.sol.directional_shadow_max_distance = e[1] if j.sombras else .5; j.get_tree().root.mesh_lod_threshold = e[2]; j.ciudad.alcance = ALCANCE[nivel]; j.maleza.alcance = ALCANCE[nivel]; s = 0.0; n = 0; espera = 1.0
+	var e: Array = ESCALONES[nivel]; var vp: Viewport = j.get_viewport(); vp.scaling_3d_scale = clampf(e[0] / maxf(DisplayServer.window_get_size().y, 1.0), .2, 1.0); j.sol.directional_shadow_max_distance = e[1] if j.sombras else .5; j.get_tree().root.mesh_lod_threshold = e[2]; for o in [j.ciudad, j.maleza, j.afuera.Z, j.afuera.C, j.afuera.Q, j.afuera.H]: o.alcance = ALCANCE[nivel]
+	s = 0.0; n = 0; espera = 1.0
 func mide(dt: float) -> void: # cada 2 segundos decide
 	if j.calidad != "auto" or j.prueba: return
 	if espera > 0.0: espera -= dt; return

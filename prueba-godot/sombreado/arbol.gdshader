@@ -16,6 +16,7 @@ void vertex() {
 void fragment() {
 	vec4 t = texture(tc, UV); vec3 g = cross(dFdx(VERTEX), dFdy(VERTEX)); float canto = abs(dot(g, VIEW)) / max(length(g), 1e-9); // una lámina vista de canto no se dibuja
 	if (t.a < 0.4 + hoja * 0.6 * (1.0 - smoothstep(0.10, 0.34, canto))) { discard; }
+	if (hoja > 0.5 && t.a < 2.2 - length(VERTEX) * 0.8) { discard; } // la hoja pegada a la cámara no tapa la vista
 	vec3 n = normalize(NORMAL); if (hoja < 0.5 && !FRONT_FACING) { n = -n; }
 	NORMAL = n; ALBEDO = t.rgb * COLOR.rgb * mix(vec3(1.0), pintura, hoja); ROUGHNESS = 0.9; SPECULAR = 0.25;
 	solea = al_sol(mu + vec3(0.37, 0.47, -0.8) * 0.5) * mix(1.0, COLOR.a, 0.6); AO = COLOR.a * ci; BACKLIGHT = vec3(hoja);

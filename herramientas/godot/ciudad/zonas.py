@@ -1,8 +1,8 @@
 # reparte la ciudad en zonas y las deja listas para Godot: cerca (con rincones), lejos (sencilla), detalle, interiores, vidrio y calcas
 import sys; sys.path[:0]=['/ruta/al/taller/mapa']
 from carga import *; import time,os,collections; from PIL import Image
-t0=time.time(); SAL='/ruta/al/taller/mapa/zonas/'; os.makedirs(SAL,exist_ok=True); g=json.load(open(D+'grupos.json')); capas=json.load(open('/ruta/al/taller/mapa/capas.json'))['capas']; ATL={v['i'] for k,v in capas.items() if k in('letreros','cosas','productos','letreros_en')}
-R=dict(np.load(D+'luz_op.npz')); O=dict(np.load(D+'tri_op.npz')); VI=dict(np.load(D+'tri_vi.npz')); CA=dict(np.load(D+'tri_ca.npz')); Z=60.; DZ=30.; IND={}
+t0=time.time(); SAL='/ruta/al/taller/mapa/zonas/'; os.makedirs(SAL,exist_ok=True); g=json.load(open(D+'grupos.json')); capas=json.load(open('/ruta/al/taller/mapa/capas.json'))['capas']; ATL={v['i'] for k,v in capas.items() if k in('letreros','cosas','productos','letreros_en','letras_c')}
+Z=60.; DZ=30.; IND={}
 idd=np.array([int(x.split(':')[1]) if x.startswith('dentro') else -1 for x in g])
 def medida(p,pz):
     u,i=np.unique(pz,return_inverse=True); lo=np.full((len(u),3),1e9); hi=-lo; q=p.reshape(-1,3); j=np.repeat(i,3); np.minimum.at(lo,j,q); np.maximum.at(hi,j,q); return np.linalg.norm(hi-lo,axis=1)[i],((lo+hi)/2)[i]
@@ -25,6 +25,7 @@ def reparte(pre,R,k,cen,Z,ao=None):
     i=np.floor((cen[k][:,0]+420)/Z).astype(int); j=np.floor((cen[k][:,2]+420)/Z).astype(int); ll=i*1000+j; o=np.argsort(ll,kind='stable'); k=k[o]; ll=ll[o]
     for q in np.split(np.arange(len(k)),np.nonzero(np.diff(ll))[0]+1): w=ll[q[0]]; escribe(f'{pre}_{w//1000}_{w%1000}',R,k[q],ao)
 if __name__=='__main__':
+    R=dict(np.load(D+'luz_op.npz')); O=dict(np.load(D+'tri_op.npz')); VI=dict(np.load(D+'tri_vi.npz')); CA=dict(np.load(D+'tri_ca.npz'))
     for f in os.listdir(SAL): os.remove('/ruta/al/taller/mapa/zonas/'+f)
     cen=R['p'].mean(1); tam,cp=medida(R['p'],R['pz']); de=idd[R['gr']]; F=de<0; gr=tam>2.6
     # una cara doble se dibuja por los dos lados

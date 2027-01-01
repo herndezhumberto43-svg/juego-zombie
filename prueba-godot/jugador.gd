@@ -11,7 +11,7 @@ var hp := 100.0; var comida := 80.0; var agua := 80.0; var energia := 100.0; var
 var arma := "pistol"; var tuyas := {}; var dur := {}; var carg := {}; var balas := {"pistol": 0, "rifle": 0, "shells": 0, "bolts": 0}; var bolsa := {}; var cupo := 30
 # combate
 var cd := 0.0; var recarga := 0.0; var golpe := 0.0; var aprieta := 0.0; var sw := -1.0; var pego := true; var blanco: Zombies.Zombi = null; var acerto := 0.0; var acerto_cab := false; var sola := -1.0; var dolor_r := 0.0; var dolor_dir := 0.0
-var tarea: Tarea = null; var cima := INF; var coyote := 0.0; var quiere_salto := 0.0; var prep := -1.0; var aire := 0.0; var aire_c := 0.0; var cae := 0.0; var cae_t := 9.0; var en_aire := false; var pasos := 0.0; var latido := 0.0
+var tarea: Tarea = null; var cuesta := 1.0; var cima := INF; var coyote := 0.0; var quiere_salto := 0.0; var prep := -1.0; var aire := 0.0; var aire_c := 0.0; var cae := 0.0; var cae_t := 9.0; var en_aire := false; var pasos := 0.0; var latido := 0.0
 # botones
 var b_fuego := false; var b_apunta := false; var b_corre := false; var palanca := Vector2.ZERO; var mirada := Vector2.ZERO
 # cámara
@@ -140,10 +140,13 @@ func _bala(w: Dictionary, o: Vector3, d: Vector3, de: Vector3, estela: bool, mul
 	return false
 func superficie(o: Vector3, d: Vector3, de: float, mx: float) -> Dictionary: # lo primero que toca la bala: la superficie exacta si está cerca; más lejos, las cajas
 	var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(o + d * de, o + d * mx, 2)); var M: Mundo = j.mundo; var t: float = o.distance_to(r.position) if r else mx
-	if r: r["metal"] = j.ciudad.metales.has(r.rid)
+	if r: r["metal"] = j.ciudad.metales.has(r.rid) or (j.afuera != null and j.afuera.Z.metales.has(r.rid))
 	var adentro := M.cuarto(Vector2(p.x, p.z), p.y) != null; var ini := de if adentro else maxf(de, 34.0)
 	if ini < t: var h := M.rayo(o + d * ini, d, t - ini) + ini; if h < t - .25: t = h; r = {"position": o + d * h, "normal": M.normal, "metal": false}
-	if d.y < -.001: # el piso
+	if M.afuera and not Mundo.es_ciudad(Vector2(p.x, p.z)): # troncos y lomas
+		M.filtro = true; var h := M.rayo(o + d * de, d, minf(t, 90.0)) + de; M.filtro = false; if h < minf(t, 90.0) - .01: t = h; r = {"position": o + d * h, "normal": M.normal, "metal": false}
+		h = M.tierra(o, d, t); if h > de and h < t - .05: var q := o + d * h; r = {"position": q, "normal": M.incl(Vector2(q.x, q.z), q.y).y, "metal": false}
+	elif d.y < -.001: # el piso
 		var y := M.base(Vector2(o.x, o.z))
 		for i in 3: var k := (y - o.y) / d.y; y = M.base(Vector2(o.x + d.x * k, o.z + d.z * k))
 		var h := (y - o.y) / d.y; if h > de and h < t: r = {"position": o + d * h, "normal": Vector3.UP, "metal": false}
@@ -177,6 +180,7 @@ func conecta() -> void: # el golpe llega a los 0.17 s del movimiento
 # ---------------------------------------------------------------- moverse
 func postura(q: int) -> void:
 	if not vivo or p.y > suelo + .05: return
+	if q and j.mundo.mojado(p): return
 	pie = q; if q: b_corre = false
 func salta() -> void:
 	if not vivo: return
@@ -192,17 +196,19 @@ func paso(dt: float) -> void:
 	var e := palanca; var mag := minf(1.0, e.length()); var s := .55 if b_apunta else 1.0; cy = wrapf(cy - mirada.x * s, -PI, PI); cp = clampf(cp - mirada.y * s, -1.0, .7); mirada = Vector2.ZERO; inmune = maxf(0.0, inmune - dt); acerto = maxf(0.0, acerto - dt); dolor_r = maxf(0.0, dolor_r - dt * 1.6)
 	if tarea and (b_fuego or b_apunta or (b_corre and mag > .2) or (tarea.quieto and mag > .25)): tarea = null; j.aviso("Dejaste lo que estabas haciendo")
 	apunta = vivo and (b_apunta or aprieta > 0.0 or (b_fuego and not Armas.golpea(arma))); if b_corre and pie > 0 and mag > .2: postura(0)
-	corriendo = vivo and b_corre and mag > .2 and energia > 1.0 and not apunta and pie == 0
+	var M: Mundo = j.mundo; var moja := M.mojado(p); if moja and pie > 0: pie = 0
+	corriendo = vivo and b_corre and mag > .2 and energia > 1.0 and not apunta and pie == 0 and not moja
 	if energia <= 1.0 and b_corre and mag > .2 and not cansado: cansado = true; j.aviso("Estás agotado")
 	if energia > 20.0: cansado = false
-	var M: Mundo = j.mundo; var dir := e.rotated(-cy); var v := 0.0
-	if vivo and mag > .1: v = (.86 if hp < 25.0 else 1.0) * (5.4 if corriendo else (2.0 if apunta else 2.6) * ([1.0, .55, .28][pie] as float) * (.5 if tarea else 1.0) * (.45 + .55 * mag))
+	var dir := e.rotated(-cy); var v := 0.0
+	if vivo and mag > .1: v = (.86 if hp < 25.0 else 1.0) * (5.4 if corriendo else (2.0 if apunta else 2.6) * ([1.0, .55, .28][pie] as float) * (.5 if tarea else 1.0) * (.45 + .55 * mag)) * (.55 if moja else 1.0) * cuesta
 	var ctl := 1.4 if p.y > suelo + .05 else 10.0; vel = vel.lerp(dir.normalized() * v if mag > .1 else Vector2.ZERO, 1.0 - exp(-ctl * dt)); var sube := .45 if vy == 0.0 else .05; var P := M.empuja(Vector2(p.x, p.z) + vel * dt, .38, p.y, sube, [1.7, 1.2, .6][pie]); var real := P.distance_to(Vector2(p.x, p.z)) / maxf(dt, 1e-4); p.x = P.x; p.z = P.y
 	if prep >= 0.0:
 		prep += dt
 		if not vivo or pie > 0: prep = -1.0
 		elif prep >= .12: _despega()
 	suelo = M.piso(P, p.y + sube - .05)
+	if M.afuera: var u := clampf((suelo - p.y) / maxf(real * dt, .01), 0.0, 3.0) if real > .5 and vy == 0.0 else 0.0; cuesta = lerpf(cuesta, clampf(1.2 - .55 * u, .3, 1.0), minf(1.0, dt * 6.0)) # de subida se avanza menos
 	if vy == 0.0 and p.y > suelo and p.y - suelo < .45: p.y = suelo
 	if vy != 0.0 or p.y > suelo:
 		cima = p.y if cima == INF else maxf(cima, p.y); vy = maxf(vy - (15.0 if vy > 0.0 else 21.0) * dt, -30.0); p.y += vy * dt
@@ -336,4 +342,6 @@ func camara(cam: Camera3D, dt: float) -> void:
 	var M: Mundo = j.mundo; camd = Esqueleto.damp(camd, 1.7 if apB > .5 else 3.3, 6.0, dt); ojo = 1.62 - .55 * pieK[0] - 1.1 * pieK[1]; alza = Esqueleto.damp(alza, p.y, 18.0, dt) if absf(alza - p.y) < .6 and vy == 0.0 else p.y; var b := Basis(Vector3.UP, cy) * Basis(Vector3.RIGHT, cp); var cabeza := Vector3(p.x, alza + ojo, p.z); var der := Vector3(cos(cy), 0, -sin(cy)); var h := (.45 + .15 * apB) * minf(1.0, camd / 1.6); var l := M.rayo(cabeza, der, h + .2); if l < h + .2: h = maxf(0.0, l - .22)
 	var piv := cabeza + der * h; var at := b.z; var q := camd + golpe * 2.0; l = M.rayo(piv, at, q + .3); if l < q + .3: q = maxf(.35, l - .3)
 	if at.y < 0.0: var bajo := (piv.y - suelo - .35) / -at.y; if bajo < q: q = maxf(.35, bajo)
+	if M.afuera and not Mundo.es_ciudad(Vector2(p.x, p.z)): # que una loma no tape la vista
+		for i in 6: var t := q * (i + 1) / 6.0; var z := piv + at * t; if z.y < M.base(Vector2(z.x, z.z), alza + 1.0) + .28: q = maxf(.35, t - q / 6.0); break
 	cam.position = piv + at * q; cam.basis = b * Basis(Vector3.RIGHT, golpe * .6); golpe = Esqueleto.damp(golpe, 0.0, 9.0, dt); var w: Dictionary = Armas.W[arma]; cam.fov = Esqueleto.damp(cam.fov, 62.0 - ((32.0 if w.has("mira") else 12.0) if apB > .5 and not Armas.golpea(arma) else 0.0), 10.0, dt); pj.malla.visible = q > .55

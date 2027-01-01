@@ -53,6 +53,7 @@ func prepara(d: Dictionary) -> void:
 		for s in e.revisa: agrega(s)
 		if not e.escalerilla: continue
 		var a := Vector3(e.escalerilla.x, 4.6, e.escalerilla.z); var b := Vector3(e.azotea.x, e.azotea.y, e.azotea.z); _pon("sube", a, 1.5).va = b; _pon("baja", b, 1.6).va = a
+func campo(d: Dictionary) -> void: for s in d.revisa: agrega({"k": s[0], "x": s[1], "y": s[2], "z": s[3], "r": s[4]})
 func agrega(s: Dictionary) -> void: if TIPO.has(s.k): _pon(s.k, Vector3(s.x, s.y, s.z), s.r)
 func _pon(k: String, p: Vector3, r: float) -> Lugar:
 	var l := Lugar.new(); l.k = k; l.p = p; l.r = r; var c := Vector2i(floori(p.x / C), floori(p.z / C)); n += 1

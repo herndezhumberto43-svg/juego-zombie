@@ -21,6 +21,7 @@ func _mata() -> Mesh: # tres láminas cruzadas con la foto
 	s.index(); return s.commit()
 static func az(i: int, j: int, k: int) -> float: var h := (i * 374761393 + j * 668265263 + k * 1440662683) & 0xffffffff; h = ((h ^ (h >> 13)) * 1274126177) & 0xffffffff; return float((h ^ (h >> 16)) & 0xffffff) / 16777216.0
 func hay(x: float, z: float) -> int: # clase de piso * 32 + distancia a la pared en octavos de metro
+	if maxf(absf(x), absf(z)) > 373.0: return 0
 	var i := int((x + 384.0) * 2.0); var k := int((z + 384.0) * 2.0); return tipo[k * N + i] if i >= 0 and k >= 0 and i < N and k < N else 0
 func paso(p: Vector3, ya := false) -> void:
 	if tarea >= 0 and (ya or WorkerThreadPool.is_task_completed(tarea)):

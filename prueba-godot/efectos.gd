@@ -7,7 +7,7 @@ class Charco:
 	var i := 0; var p: Vector3; var t := 0.0; var m := 1.0; var b: Basis
 const HOYOS := 90; const SANGRE := 80; const NUBES := 72; const ESTELAS := 10
 var hoyos := MultiMeshInstance3D.new(); var sangre := MultiMeshInstance3D.new(); var nubes := MultiMeshInstance3D.new(); var estelas := MultiMeshInstance3D.new(); var fogon := MeshInstance3D.new(); var luz := OmniLight3D.new()
-var ih := 0; var isa := 0; var N: Array[Nube] = []; var in_ := 0; var vivas := 0; var crecen: Array[Charco] = []; var est := PackedFloat32Array(); var ie := 0; var tf := 0.0; var piso := Callable(); var nada := Transform3D(Basis.from_scale(Vector3.ONE * .0001), Vector3(0, -50, 0))
+var ih := 0; var isa := 0; var N: Array[Nube] = []; var in_ := 0; var vivas := 0; var crecen: Array[Charco] = []; var est := PackedFloat32Array(); var ie := 0; var tf := 0.0; var piso := Callable(); var cara := Callable(); var nada := Transform3D(Basis.from_scale(Vector3.ONE * .0001), Vector3(0, -50, 0))
 func _malla(o: MultiMeshInstance3D, n: int, s: String, t: String, color := false) -> void:
 	var q := MultiMesh.new(); q.transform_format = MultiMesh.TRANSFORM_3D; q.use_custom_data = true; q.use_colors = color; var m := QuadMesh.new(); m.size = Vector2.ONE; q.mesh = m; q.instance_count = n
 	for i in n: q.set_instance_transform(i, nada)
@@ -32,12 +32,12 @@ func _sangre(p: Vector3, n: Vector3, t: float, c: int, g: float, a := .95) -> in
 	var q := sangre.multimesh; var i := isa; q.set_instance_transform(i, Transform3D(_cara(n, g, t), p + n * (.012 + .0006 * (i % 9)))); q.set_instance_custom_data(i, Color(c, a, 0)); isa = (isa + 1) % SANGRE
 	for k in crecen: if k.i == i: crecen.erase(k); break
 	return i
-func salpica(x: float, z: float, t := 1.0) -> void: _sangre(Vector3(x, piso.call(Vector2(x, z)), z), Vector3.UP, .9 * t, randi() % 4, randf() * TAU)
+func salpica(x: float, z: float, t := 1.0) -> void: _sangre(Vector3(x, piso.call(Vector2(x, z)), z), cara.call(Vector2(x, z)) if cara.is_valid() else Vector3.UP, .9 * t, randi() % 4, randf() * TAU)
 func pared(p: Vector3, n: Vector3, t := 1.0) -> void:
 	_sangre(p, n, 1.1 * t, 6 + randi() % 2, randf() * TAU)
 	if randf() < .5 and p.y > .9 and absf(n.y) < .3: _sangre(p + Vector3(0, -.35, 0), n, 1.0 * t, 8 + randi() % 2, 0)
 func charco(x: float, z: float) -> void:
-	var k := Charco.new(); k.p = Vector3(x, piso.call(Vector2(x, z)), z); k.m = randf_range(1.5, 2.3); k.b = _cara(Vector3.UP, randf() * TAU, 1.0); k.i = _sangre(k.p, Vector3.UP, .05, 4 + randi() % 2, 0); crecen.append(k)
+	var k := Charco.new(); k.p = Vector3(x, piso.call(Vector2(x, z)), z); k.m = randf_range(1.5, 2.3); var n: Vector3 = cara.call(Vector2(x, z)) if cara.is_valid() else Vector3.UP; k.b = _cara(n, randf() * TAU, 1.0); k.i = _sangre(k.p, n, .05, 4 + randi() % 2, 0); crecen.append(k)
 func nube(p: Vector3, col: Color, n: int, tam: float, fuerza: float, g: float, gotas := false) -> void:
 	for i in n:
 		var q := N[in_]; in_ = (in_ + 1) % NUBES; q.p = p; q.v = Vector3(randf_range(-1, 1), randf_range(.2, 1.4), randf_range(-1, 1)) * fuerza; q.t = 0.0; q.vida = randf_range(.3, .65); q.g = g; q.tam = tam * randf_range(.7, 1.3); q.col = col; q.c = (2 if gotas else 0) + randi() % 2; q.gi = randf() * TAU

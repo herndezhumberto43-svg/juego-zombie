@@ -281,12 +281,12 @@ jobs:
           set -euo pipefail
           antes=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
           cat > notas.md <<'FIN'
-          Último Refugio hecho de nuevo con Godot, versión 0.4: **la ciudad completa**. 65 edificios a los que se entra, con escaleras y azoteas; más de 4 mil lugares para revisar; zombies que te siguen adentro; mapa grande que se mueve y se acerca con los dedos; árboles, pasto y hojas. **No reemplaza al juego ni borra nada.**
+          Último Refugio hecho de nuevo con Godot, versión 0.5: **todo el campo alrededor de la ciudad**. Ahora puedes salir caminando: carreteras, puentes, río, lago, playa, sierra con pinos, desierto, granjas, la plaza, el hospital, la base y los pueblos, con casas a las que se entra. El mapa grande ya muestra todo el mundo. Nueva Aurora queda cerrada hasta la siguiente versión. **No reemplaza al juego ni borra nada.**
 
           1. Descarga `refugio-prueba.apk` y ábrelo para instalarlo.
           2. Ábrela. La primera vez prepara los gráficos de tu tablet: espera sin salirte hasta que aparezca el juego.
-          3. Juega un rato: entra a un edificio, revisa muebles con USAR y toca el mapa redondo para verlo grande.
-          4. Luego toca **Pausa → Ver qué le pesa a la tablet** y toma una captura de la tabla.
+          3. Juega un rato: sal de la ciudad por cualquier avenida y toca el mapa redondo para ver todo el mundo.
+          4. Luego toca **Pausa → Ver qué le pesa a la tablet** y toma una captura de la tabla. Ahora también mide el bosque y dura unos 40 segundos.
 
           Hecha con [Godot Engine](https://godotengine.org/license) (licencia MIT). Los autores de todos los modelos están en Pausa → Créditos.
           FIN

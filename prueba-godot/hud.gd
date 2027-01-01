@@ -19,7 +19,7 @@ class Mini extends Control: # mapa redondo que gira contigo, con rosa de los vie
 	const E := 1.25 # puntos por metro
 	var ui: Hud; var fondo := ColorRect.new(); var m := ShaderMaterial.new()
 	func _init() -> void:
-		size = Vector2(150, 150); mouse_filter = MOUSE_FILTER_IGNORE; fondo.size = size; fondo.mouse_filter = MOUSE_FILTER_IGNORE; fondo.show_behind_parent = true; m.shader = load("res://sombreado/mapa.gdshader"); m.set_shader_parameter("mapa", load("res://ui/mapa_ciudad.png")); m.set_shader_parameter("mundo", 840.0); fondo.material = m; add_child(fondo)
+		size = Vector2(150, 150); mouse_filter = MOUSE_FILTER_IGNORE; fondo.size = size; fondo.mouse_filter = MOUSE_FILTER_IGNORE; fondo.show_behind_parent = true; m.shader = load("res://sombreado/mapa.gdshader"); m.set_shader_parameter("mapa", load("res://ui/mapa_ciudad.png")); m.set_shader_parameter("afuera", load("res://ui/mapa_mundo.png")); m.set_shader_parameter("mundo", 840.0); fondo.material = m; add_child(fondo)
 	func pon() -> void:
 		var y := ui.yo; m.set_shader_parameter("centro", Vector2(y.p.x, y.p.z)); m.set_shader_parameter("giro", -y.cy); m.set_shader_parameter("metros", size.x / E); queue_redraw()
 	func punto(q: Vector2) -> Vector2: var y := ui.yo; return (q - Vector2(y.p.x, y.p.z)).rotated(y.cy) * E
@@ -61,7 +61,7 @@ func _ventanas() -> void:
 	panel = caja(380, 618); texto(panel, "Pausa", 24, 18, 23, true); boton(panel, "Seguir", Rect2(264, 14, 96, 44), func(): pausa(false)).activo = true
 	elige(panel, 70, "Personaje", [["Hombre", "m"], ["Mujer", "f"]], func(): return yo.sexo, func(v): j.personaje(v)); elige(panel, 154, "Zombies cerca de ti", [["0", 0], ["10", 10], ["25", 25], ["50", 50], ["100", 100]], func(): return j.n_zombis, func(v): j.pon_zombis(v); j.guarda_ajustes())
 	elige(panel, 238, "Calidad de imagen", [["Auto", "auto"], ["Baja", "baja"], ["Media", "media"], ["Alta", "alta"]], func(): return j.calidad, func(v): j.calidad = v; j.aplica()); elige(panel, 322, "Sombras", [["Con sombras", true], ["Sin sombras", false]], func(): return j.sombras, func(v): j.sombras = v; j.aplica()); elige(panel, 406, "Vibrar cuando te golpean", [["Sí", true], ["No", false]], func(): return j.vibra, func(v): j.vibra = v; j.guarda_ajustes())
-	boton(panel, "Ver qué le pesa a la tablet", Rect2(20, 500, 340, 50), func(): pausa(false); j.empieza_prueba()).sec = true; texto(panel, "Dura medio minuto y sale una tabla.", 24, 570, 14, false, GRIS); var q := boton(panel, "Créditos", Rect2(272, 562, 88, 38), func(): anima(panel, false); anima(credi, true)); q.tam = 14; q.sec = true
+	boton(panel, "Ver qué le pesa a la tablet", Rect2(20, 500, 340, 50), func(): pausa(false); j.empieza_prueba()).sec = true; texto(panel, "Dura unos 40 segundos y sale una tabla.", 24, 570, 14, false, GRIS); var q := boton(panel, "Créditos", Rect2(272, 562, 88, 38), func(): anima(panel, false); anima(credi, true)); q.tam = 14; q.sec = true
 	credi = caja(760, 560); texto(credi, "Créditos", 28, 20, 25, true); var rc := Rueda.new(); rc.position = Vector2(28, 64); rc.size = Vector2(704, 420); credi.add_child(rc); var lc := texto(rc.cont, Creditos.T, 0, 0, 14, false, Color(HUESO, .8), 704); rc.alto = f5.get_multiline_string_size(Creditos.T, HORIZONTAL_ALIGNMENT_LEFT, 704, 14).y + 24.0; lc.resized.connect(func(): rc.alto = lc.size.y + 12.0)
 	boton(credi, "Cerrar", Rect2(28, 500, 150, 44), func(): cierra_algo()).activo = true
 	resul = caja(700, 542); muerte = caja(460, 236)
