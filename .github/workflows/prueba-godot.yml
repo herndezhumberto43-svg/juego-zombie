@@ -132,7 +132,8 @@ jobs:
       matrix:
         include:
           - { caso: a33, api: 33, gpu: swiftshader_indirect, espera: 10 }
-          - { caso: a34, api: 34, gpu: swiftshader, espera: 10 }
+          # Android 14 recién encendido aplica su tema y reinicia las pantallas abiertas: se espera a que termine
+          - { caso: a34, api: 34, gpu: swiftshader, espera: 100 }
     steps:
       - uses: actions/download-artifact@v4
         with:
