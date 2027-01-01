@@ -170,6 +170,7 @@ jobs:
             echo "=== $1"; adb shell am force-stop $A; adb logcat -c || true
             adb shell am start -W -n $A/com.godot.game.GodotApp ${3:-} | grep -E "Status|TotalTime"
             local i; for i in $(seq 1 $(($2 / 10))); do sleep 10; adb logcat -d | grep -q "CALLE LISTA" && break; done
+            for i in $(seq 1 36); do adb logcat -d > fotos/$1.txt; grep -q "seis cuadros" fotos/$1.txt && break; sleep 10; done # que ya se vea jugando, no la pantalla de carga
             for i in $(seq 1 15); do # la foto pesa poco mientras la pantalla está vacía
               sleep 10; adb exec-out screencap -p > fotos/$1.png || true
               [ "$(stat -c %s fotos/$1.png)" -gt 250000 ] && break
