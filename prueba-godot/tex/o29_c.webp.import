@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b2uhmgvt23pio"
-path.bptc="res://.godot/imported/o29_c.webp-eb8a716c1b61d367ceda6f0604b1525b.bptc.ctex"
-path.astc="res://.godot/imported/o29_c.webp-eb8a716c1b61d367ceda6f0604b1525b.astc.ctex"
+path.s3tc="res://.godot/imported/o29_c.webp-eb8a716c1b61d367ceda6f0604b1525b.s3tc.ctex"
+path.etc2="res://.godot/imported/o29_c.webp-eb8a716c1b61d367ceda6f0604b1525b.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,12 +13,12 @@ metadata={
 [deps]
 
 source_file="res://tex/o29_c.webp"
-dest_files=["res://.godot/imported/o29_c.webp-eb8a716c1b61d367ceda6f0604b1525b.bptc.ctex", "res://.godot/imported/o29_c.webp-eb8a716c1b61d367ceda6f0604b1525b.astc.ctex"]
+dest_files=["res://.godot/imported/o29_c.webp-eb8a716c1b61d367ceda6f0604b1525b.s3tc.ctex", "res://.godot/imported/o29_c.webp-eb8a716c1b61d367ceda6f0604b1525b.etc2.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=true
+compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.8
 compress/uastc_level=0

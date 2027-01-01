@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bniapr8eugk13"
-path.bptc="res://.godot/imported/o20_c.webp-05c5a4649efa02a8af19c59115a985ee.bptc.ctex"
-path.astc="res://.godot/imported/o20_c.webp-05c5a4649efa02a8af19c59115a985ee.astc.ctex"
+path.s3tc="res://.godot/imported/o20_c.webp-05c5a4649efa02a8af19c59115a985ee.s3tc.ctex"
+path.etc2="res://.godot/imported/o20_c.webp-05c5a4649efa02a8af19c59115a985ee.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,12 +13,12 @@ metadata={
 [deps]
 
 source_file="res://tex/o20_c.webp"
-dest_files=["res://.godot/imported/o20_c.webp-05c5a4649efa02a8af19c59115a985ee.bptc.ctex", "res://.godot/imported/o20_c.webp-05c5a4649efa02a8af19c59115a985ee.astc.ctex"]
+dest_files=["res://.godot/imported/o20_c.webp-05c5a4649efa02a8af19c59115a985ee.s3tc.ctex", "res://.godot/imported/o20_c.webp-05c5a4649efa02a8af19c59115a985ee.etc2.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=true
+compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.8
 compress/uastc_level=0
