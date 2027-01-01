@@ -23,10 +23,10 @@ config/icon="res://ui/icono.png"
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
+window/frame_pacing/android/enable_frame_pacing=false
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=4
-window/frame_pacing/android/enable_frame_pacing=false
 
 [input_devices]
 
@@ -41,7 +41,7 @@ lights_and_shadows/directional_shadow/size=2048
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile=1
 reflections/sky_reflections/roughness_layers=6
 reflections/reflection_atlas/reflection_count=4
-anti_aliasing/quality/msaa_3d=1
-mesh_lod/lod_change/threshold_pixels=2.5
-lightmapping/lightmap_gi/use_bicubic_filter=false
 textures/default_filters/anisotropic_filtering_level=1
+anti_aliasing/quality/msaa_3d=1
+lightmapping/lightmap_gi/use_bicubic_filter=false
+mesh_lod/lod_change/threshold_pixels=2.5

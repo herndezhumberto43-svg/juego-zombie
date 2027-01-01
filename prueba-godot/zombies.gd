@@ -1,0 +1,129 @@
+class_name Zombies extends Node3D
+# Los infectados, con las reglas del juego original: vagan, te ven u oyen, gritan y avisan, persiguen, muerden, sienten los balazos y caen.
+const ID := ["p_z1", "p_z2", "p_z3", "p_z4", "p_z5", "p_z7"]; const CADAVERES := 26
+class Zombi:
+	var c: Cuerpo; var p := Vector2.ZERO; var y := 0.0; var yaw := 0.0; var vel := 0.0; var vivo := true; var hp := 100.0; var corre := false; var paso := 1.0; var ve := 18.0; var sigue := false; var rumbo := 0.0; var vaga := 0.0; var para := false
+	var atk := -1.0; var atk_t := 0.0; var pego := false; var duele := 0.0; var clip := "anda"; var voz := 0.0; var acum := 0.0; var atora := 0.0; var rodeo := 0.0; var rodeo_d := 1.0; var emp := Vector2.ZERO; var muerto := 0.0; var meta := 0.0; var cae_v := 1.0; var i := 0; var quieto := false; var suena := false; var marcha := 0.0; var previo := ""
+var j: Node3D; var mallas := {}; var zs: Array[Zombi] = []; var muertos: Array[Zombi] = []; var n := 25; var grito := 0.0; var cuenta := 0; var vuelven: Array[float] = []; var quietos := false; var cel := {}; var sombras := MultiMeshInstance3D.new()
+func _init(juego: Node3D) -> void: j = juego
+func prepara_sombras() -> void: # mancha oscura bajo los pies
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; var pq := PlaneMesh.new(); pq.size = Vector2(1.25, 1.25); mm.mesh = pq; mm.instance_count = 161; mm.visible_instance_count = 1; var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mt.albedo_texture = load("res://tex/mancha.png"); mt.disable_receive_shadows = true
+	sombras.multimesh = mm; sombras.material_override = mt; sombras.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; sombras.custom_aabb = AABB(Vector3(-4000, -60, -4000), Vector3(8000, 400, 8000)); add_child(sombras)
+func vivos() -> int: return zs.size()
+func crea(p: Vector2) -> Zombi:
+	var z := Zombi.new(); cuenta += 1; z.i = cuenta; z.c = Cuerpo.new(); z.c.viste(mallas[ID[cuenta % ID.size()]]); add_child(z.c); z.p = p; z.yaw = randf() * TAU; z.rumbo = z.yaw; z.y = j.mundo.piso(p, 9.0 if j.mundo.base(p) > 1.0 else .5); z.corre = randf() < .14; z.hp = 70.0 if z.corre else 100.0; z.paso = randf_range(.9, 1.35); z.ve = randf_range(16, 22); z.vaga = randf() * 4.0; z.voz = randf_range(2, 14)
+	z.c.scale = Vector3.ONE * randf_range(.96, 1.04); var g := randf_range(.82, 1.08); z.c.set_instance_shader_parameter("tinte", Vector3(g, g * randf_range(.96, 1.03), g * randf_range(.92, 1.0))); z.clip = "anda" if randf() < .5 else "anda2"; zs.append(z); coloca(z); return z
+func quita(z: Zombi) -> void: zs.erase(z); muertos.erase(z); z.c.queue_free()
+func pon(k: int) -> void: # cuántos hay vivos a la vez
+	n = k; vuelven.clear()
+	while zs.size() > n: quita(zs.back())
+	while zs.size() < n: crea(j.sitio(9.0))
+func limpia() -> void:
+	while muertos.size(): quita(muertos[0])
+func coloca(z: Zombi) -> void: z.c.position = Vector3(z.p.x, z.y, z.p.y); z.c.rotation.y = z.yaw
+# todos los que oyen un ruido vienen
+func ruido(p: Vector3, r: float) -> void:
+	for z in zs: if z.c.position.distance_squared_to(p) < r * r: z.sigue = true
+# rayo contra cabezas, pechos y caderas. ayuda = qué tan gordas se cuentan
+func rayo(o: Vector3, d: Vector3, mx: float, ayuda: float) -> Dictionary:
+	var r := {}; var best := mx
+	for z in zs:
+		var q := z.c.position + Vector3(0, .95, 0) - o; var t := q.dot(d); if t < -1.2 or t > best + 1.2 or (q - d * t).length_squared() > 1.9 * ayuda * ayuda: continue
+		for i in 3:
+			var c := z.c.punto(i); if i == 0: c.y += .05
+			elif i == 2: c.y -= .1
+			var h := _esfera(o, d, c, [.17, .30, .28][i] * ayuda); if h > 0.0 and h < best: best = h; r = {"z": z, "t": h, "cabeza": i == 0, "p": o + d * h}
+	return r
+static func _esfera(o: Vector3, d: Vector3, c: Vector3, r: float) -> float:
+	var v := o - c; var b := v.dot(d); var h := b * b - v.length_squared() + r * r; if h < 0.0: return -1.0
+	return -b - sqrt(h)
+func dana(z: Zombi, cuanto: float, cabeza: bool, d: Vector3) -> bool: # devuelve si lo mató
+	if not z.vivo: return false
+	z.hp -= cuanto * 3.0 if cabeza else cuanto * .65; z.sigue = true; z.duele = .34; Sonidos.una.en("z-cabeza" if cabeza else "z-cuerpo", z.c.position + Vector3(0, 1.4, 0), 4.0)
+	if z.hp <= 0.0: mata(z, atan2(d.x, d.z)); return true
+	if z.atk < 0.0 or z.atk < .3: z.atk = -1.0; z.c.a = actual(z); z.c.b = "dolor" if randf() < .5 else "dolor2"; z.c.tb = 0.0; z.c.w = 0.0
+	return false
+func actual(z: Zombi) -> String: return z.c.b if z.c.b != "" and z.c.w > .5 and z.c.clips[z.c.b].paso > 0.0 else ("quieto" if z.vel < .25 else z.c.a)
+func mata(z: Zombi, dir: float) -> void:
+	z.vivo = false; zs.erase(z); muertos.append(z); var f := dir + PI; var espalda := absf(angle_difference(z.yaw, f)) > 1.75; z.meta = dir if espalda else f; z.c.a = actual(z); z.c.b = "cae2" if espalda or randf() < .3 else "cae"; z.cae_v = 1.45 if z.c.b == "cae2" else 1.15; z.c.tb = 0.0; z.c.w = 0.0; z.muerto = 0.0; vuelven.append(randf_range(5, 14))
+	if muertos.size() > CADAVERES: quita(muertos[0])
+func paso(dt: float) -> void:
+	var yo: Jugador = j.yo; var P := Vector2(yo.p.x, yo.p.z); var cam: Camera3D = j.cam; var C := Vector2(cam.position.x, cam.position.z); var mira := -cam.global_basis.z; var M := Vector2(mira.x, mira.z).normalized(); var cu: int = j.cuadro; grito -= dt
+	for i in range(vuelven.size() - 1, -1, -1):
+		vuelven[i] -= dt
+		if vuelven[i] <= 0.0: vuelven.remove_at(i); if zs.size() < n: crea(j.sitio(24.0))
+	cel.clear()
+	for z in zs:
+		var k := Vector2i(floori(z.p.x), floori(z.p.y))
+		if not cel.has(k): cel[k] = []
+		cel[k].append(z)
+	var mm := sombras.multimesh; mm.visible_instance_count = mini(zs.size() + 1, 161); mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * (1.0 if yo.p.y - yo.suelo < .3 else .7)), Vector3(yo.p.x, yo.suelo + .012, yo.p.z)))
+	var vista := 1.6 if yo.corriendo else ([1.0, .6, .35][yo.pie] as float)
+	for i in zs.size(): # los que están lejos o fuera de la vista se mueven cada varios cuadros
+		var z := zs[i]; var q: Vector2 = z.p - C; var ve := q.dot(M) > -2.0; var cada := (1 if q.length_squared() < 576.0 or z.duele > 0.0 else 2) if ve else 4; z.acum += dt
+		if (cu + z.i) % cada: continue
+		var h := minf(z.acum, .2); z.acum = 0.0; piensa(z, h, P, yo, vista); mueve(z, h); mm.set_instance_transform(mini(i + 1, 160), Transform3D(Basis(), Vector3(z.p.x, z.y + .01, z.p.y)))
+	for i in range(muertos.size() - 1, -1, -1):
+		var z := muertos[i]; z.muerto += dt
+		if not z.quieto:
+			z.yaw = lerp_angle(z.yaw, z.meta, minf(1.0, dt * 9.0)); z.c.w = minf(1.0, z.c.w + dt / .12); z.c.avanza(dt, 0.0, z.cae_v); coloca(z); z.c.escribe()
+			if z.muerto > .45 and not z.suena: z.suena = true; Sonidos.una.en("cae", z.c.position, 2.0)
+			if z.c.tb > z.c.clips[z.c.b].d + .1 and z.c.w >= 1.0: z.quieto = true
+		elif z.muerto > 55.0:
+			z.c.position.y -= dt * .25
+			if z.muerto > 60.0: quita(z)
+func piensa(z: Zombi, dt: float, P: Vector2, yo: Jugador, vista: float) -> void:
+	var a := P - z.p; var d := a.length(); var dy: float = yo.p.y - z.y; var quiere := 0.0; var meta := z.yaw; var M: Mundo = j.mundo; var puede: bool = yo.vivo and not quietos
+	if not z.sigue and puede and d < z.ve * vista: # te vio: grita y avisa a los que están cerca
+		z.sigue = true
+		if grito <= 0.0: grito = .7; Sonidos.una.en("shriek", z.c.position + Vector3(0, 1.6, 0), 1.0, .9, 1.08)
+		elif randf() < .5: gime(z)
+		for o in zs: if not o.sigue and o.p.distance_squared_to(z.p) < 196.0: o.sigue = true
+	if z.sigue and (d > 70.0 or not puede): z.sigue = false
+	if z.sigue:
+		meta = atan2(a.x, a.y); if z.rodeo > 0.0: z.rodeo -= dt; meta += z.rodeo_d * 1.3
+		quiere = 4.1 if z.corre else z.paso * 1.25
+		if d < 1.25 and absf(dy) < 1.5 and M.libre(Vector3(z.p.x, z.y + 1.2, z.p.y), Vector3(P.x, z.y + 1.2, P.y)):
+			quiere = 0.0; z.atk_t -= dt; meta = atan2(a.x, a.y)
+			if z.atk_t <= 0.0 and z.atk < 0.0 and z.duele <= 0.0: z.atk = 0.0; z.pego = false; z.c.a = actual(z); z.c.b = "ataca"; z.c.tb = 0.0; z.c.w = 0.0; Sonidos.una.en("snarl", z.c.position + Vector3(0, 1.6, 0), 1.5, .9, 1.12)
+	else:
+		z.vaga -= dt
+		if z.vaga < 0.0: z.vaga = randf_range(3, 8); z.rumbo += randf_range(-1.5, 1.5); z.para = randf() < .3
+		meta = z.rumbo; quiere = 0.0 if z.para else z.paso * .55
+	if z.atk >= 0.0:
+		z.atk += dt; quiere = 0.0
+		if z.atk > .45 and not z.pego: z.pego = true; if d < 1.6 and absf(dy) < 1.5 and puede: yo.golpeado(8 if z.corre else 10, "zombie")
+		if z.atk > 1.0: z.atk = -1.0; z.atk_t = randf_range(.4, .8)
+	if z.duele > 0.0: z.duele -= dt; quiere *= .2
+	z.yaw += angle_difference(z.yaw, meta) * minf(1.0, dt * (5.0 if z.sigue else 2.0)); z.vel += (quiere - z.vel) * minf(1.0, dt * (3.0 if quiere > z.vel else 7.0)); var antes := z.p; var q := z.p + Vector2(sin(z.yaw), cos(z.yaw)) * z.vel * dt; var kc := Vector2i(floori(z.p.x), floori(z.p.y))
+	for ax in 3: for az in 3: for o: Zombi in cel.get(kc + Vector2i(ax - 1, az - 1), []):
+		if o != z:
+			var s := q - o.p; var l := s.length()
+			if l < .8: q += (s / l if l > .01 else Vector2.RIGHT.rotated(z.i)) * (.8 - l) * .5
+	if absf(dy) < 1.5 and yo.vivo: var s := q - P; var l := s.length(); if l < .7: q = P + (s / l if l > .01 else Vector2.RIGHT) * .7
+	z.p = M.empuja(q, .32, z.y, .45); z.y = lerpf(z.y, M.piso(z.p, z.y + .45), 1.0 - exp(-14.0 * dt))
+	if quiere > .1 and z.p.distance_to(antes) < quiere * dt * .25: # atorado: cambia de rumbo
+		z.atora += dt
+		if z.atora > .5:
+			z.atora = 0.0; z.rumbo = z.yaw + randf_range(1.2, 2.2) * (-1.0 if randf() < .5 else 1.0)
+			if z.sigue: z.rodeo_d = -z.rodeo_d; z.rodeo = randf_range(.7, 1.3)
+	else: z.atora = 0.0
+	if d < 38.0:
+		z.voz -= dt
+		if z.voz < 0.0: z.voz = randf_range(8, 18); gime(z)
+func gime(z: Zombi) -> void: var r := randf(); Sonidos.una.en("growl" if r < .72 else ("rasp" if r < .9 else "chatter"), z.c.position + Vector3(0, 1.6, 0), -1.0, .85, 1.1)
+func mueve(z: Zombi, dt: float) -> void:
+	var c := z.c; coloca(z)
+	if c.b == "ataca" or c.b == "dolor" or c.b == "dolor2": # de una vez: entra rápido y suelta al final
+		var fin: float = c.clips[c.b].d; var va := z.atk >= 0.0 if c.b == "ataca" else c.tb < fin - .16; c.w = move_toward(c.w, (1.0 if c.b == "ataca" else .85) if va else 0.0, dt * (7.0 if c.b == "ataca" and va else 12.0 if va else 5.0))
+		if c.w <= 0.0: c.b = ""; z.marcha = 1.0 if c.a != "quieto" else 0.0
+	else:
+		var v := z.clip if z.vel < 2.0 or not z.corre else "corre"
+		if c.b != v: # cambio de paso: el de antes se queda abajo mientras entra el nuevo
+			c.a = c.b if c.b != "" and z.marcha > .6 else "quieto"; c.b = v; c.w = 0.0 if c.a != "quieto" else z.marcha
+		z.marcha = smoothstep(0.0, 1.0, clampf(z.vel / .5, 0, 1))
+		if c.a != "quieto":
+			c.w = move_toward(c.w, 1.0, dt * 5.0)
+			if c.w >= 1.0: c.a = "quieto"
+		else: c.w = move_toward(c.w, z.marcha, dt * 6.0)
+	c.avanza(dt, z.vel); c.escribe()

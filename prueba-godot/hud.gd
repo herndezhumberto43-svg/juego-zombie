@@ -1,0 +1,169 @@
+class_name Hud extends Interfaz
+# Pantalla de juego: mapa redondo, estado, armas, mochila, botones de acción y avisos (mismo acomodo que el juego original).
+const CANTO := 7
+var yo: Jugador; var mini: Mini; var estado := Control.new(); var armas: Array[Boton] = []; var ranuras: Array[Boton] = []; var b_inv: Boton; var b_pausa: Boton; var b_balas: Boton
+var b_fuego: Boton; var b_apunta: Boton; var b_usar: Boton; var b_corre: Boton; var b_salta: Boton; var b_agacha: Boton; var b_acuesta: Boton; var b_recarga: Boton
+var cruz := Control.new(); var toast := Letrero.new(); var letrero := Letrero.new(); var bajas := Letrero.new(); var dolor := ColorRect.new(); var sangre := TextureRect.new(); var sangre_k := 0.0; var muerte: Panel
+var mochila: Mochila; var sucio := true; var juegan: Array = []; var t_lento := 0.0; var t_toast := 0.0; var visto := []; var ultima := ""
+class Letrero extends Control: # aviso corto en una pastilla; con "p" muestra el avance de un trabajo
+	var ui: Interfaz; var t := ""; var tam := 14; var p := -1.0; var ancho := 620.0; var radio := 18; var hueco := Vector2(18, 9); var tb: Tween
+	func pon(s: String) -> void:
+		if s == t: return
+		t = s; if s == "": visible = false; return
+		var q := ui.f7.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_CENTER, ancho, tam); size = (q + hueco * 2.0).ceil(); position.x = roundf((ui.raiz.size.x - size.x) * .5); visible = true; queue_redraw()
+	func _draw() -> void:
+		draw_style_box(ui.caja_de(Color(.063, .067, .075, .62), radio), Rect2(Vector2.ZERO, size))
+		if p >= 0.0: draw_style_box(ui.caja_de(Color(Interfaz.HUESO, .4), radio, Color(0, 0, 0, 0), 0), Rect2(Vector2.ZERO, Vector2(maxf(size.x * p, radio * 2.0), size.y)))
+		draw_multiline_string(ui.f7, Vector2(hueco.x, hueco.y + ui.f7.get_ascent(tam)), t, HORIZONTAL_ALIGNMENT_CENTER, size.x - hueco.x * 2.0, tam, -1, Interfaz.CLARO)
+class Mini extends Control: # mapa redondo que gira contigo, con rosa de los vientos
+	const E := 1.25 # puntos por metro
+	var ui: Hud; var fondo := ColorRect.new(); var m := ShaderMaterial.new()
+	func _init() -> void:
+		size = Vector2(150, 150); mouse_filter = MOUSE_FILTER_IGNORE; fondo.size = size; fondo.mouse_filter = MOUSE_FILTER_IGNORE; fondo.show_behind_parent = true; m.shader = load("res://sombreado/mapa.gdshader"); m.set_shader_parameter("mapa", load("res://ui/mapa.png")); fondo.material = m; add_child(fondo)
+	func pon() -> void:
+		var y := ui.yo; m.set_shader_parameter("centro", Vector2(y.p.x, y.p.z)); m.set_shader_parameter("giro", -y.cy); m.set_shader_parameter("metros", size.x / E); queue_redraw()
+	func punto(q: Vector2) -> Vector2: var y := ui.yo; return (q - Vector2(y.p.x, y.p.z)).rotated(y.cy) * E
+	func _draw() -> void:
+		var c := size * .5; var R := c.x - 15.0
+		for o in ui.j.cosas.L: var q := punto(Vector2(o.p.x, o.p.z)); if q.length() < R - 2: draw_rect(Rect2(c + q - Vector2(1.5, 1.5), Vector2(3, 3)), Color("ffd36a"))
+		for z in ui.j.zombies.zs: var q := punto(z.p); if q.length() < R - 2: draw_circle(c + q, 2.2, Color("ff4a3a"), true, -1, true)
+		draw_arc(c, R + 7.5, 0, TAU, 72, Color(.047, .055, .055, .66), 15.0, true); var g := -ui.yo.cy # el norte es -Z
+		for i in 24:
+			if i % 6 == 0: continue
+			var a := i * PI / 12 - g; var v := Vector2(sin(a), -cos(a)); draw_line(c + v * (c.x - 3), c + v * (c.x - 3 - (3.0 if i % 3 else 6.5)), Color(Interfaz.CLARO, .6), 1.0, true)
+		var n := Vector2(sin(-g), -cos(-g)); var l := n.orthogonal(); draw_colored_polygon([c + n * (R + .5), c + n * (R - 6) + l * 4.5, c + n * (R - 6) - l * 4.5], Color("ff6a58"))
+		for i in 4: var a := i * PI / 2 - g; ui.centra(self, ui.f7, ["N", "E", "S", "O"][i], c + Vector2(sin(a), -cos(a)) * (R + 7) + Vector2(0, 4.6), 13, Color("ff8a7a") if i == 0 else Interfaz.CLARO)
+		draw_arc(c, c.x - 1, 0, TAU, 96, Color(1, 1, 1, .35), 2.0, true); draw_colored_polygon([c + Vector2(0, -5), c + Vector2(4, 4), c + Vector2(-4, 4)], Color.WHITE)
+# ---------------------------------------------------------------- armado
+func arma(juego: Node3D) -> void:
+	j = juego; yo = j.yo
+	for c: Control in [dolor, sangre]: c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.modulate.a = 0.0; c.visible = false; raiz.add_child(c)
+	var mt := ShaderMaterial.new(); mt.shader = load("res://sombreado/dolor.gdshader"); dolor.material = mt; sangre.texture = load("res://tex/sangre_pantalla.png"); sangre.stretch_mode = TextureRect.STRETCH_SCALE; sangre.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	cruz.size = Vector2(60, 60); cruz.mouse_filter = Control.MOUSE_FILTER_IGNORE; cruz.draw.connect(_cruz); raiz.add_child(cruz); mando = Mando.new(); mando.set_anchors_preset(Control.PRESET_FULL_RECT); mando.mouse_filter = Control.MOUSE_FILTER_IGNORE; raiz.add_child(mando)
+	mini = Mini.new(); mini.ui = self; raiz.add_child(mini); estado.size = Vector2(180, 122); estado.mouse_filter = Control.MOUSE_FILTER_IGNORE; estado.draw.connect(_estado); raiz.add_child(estado); med = Medidor.new(); med.ui = self; med.size = Vector2(176, 42); med.mouse_filter = Control.MOUSE_FILTER_IGNORE; raiz.add_child(med)
+	for q: Letrero in [bajas, toast, letrero]: q.ui = self; q.mouse_filter = Control.MOUSE_FILTER_IGNORE; q.visible = false; raiz.add_child(q)
+	bajas.tam = 12; bajas.hueco = Vector2(14, 7); letrero.tam = 15; letrero.radio = 12; letrero.hueco = Vector2(16, 9)
+	# armas y mochila
+	for i in 5: var b := boton(raiz, "", Rect2(0, 0, [123, 123, 89, 89, 62][i], 60), Callable()); b.pinta = _celda_arma; b.hondo = .95; armas.append(b); b.toque = func(): _toca_arma(b)
+	b_inv = boton(raiz, "", Rect2(0, 0, 52, 52), func(): inventario(true)); b_inv.pinta = _cuadro; b_inv.d = {"ic": "mochila"}; b_pausa = boton(raiz, "", Rect2(0, 0, 52, 52), func(): pausa(true)); b_pausa.pinta = _cuadro; b_pausa.d = {"ic": "pausa"}
+	for k in ["can", "water", "med"]: var b := boton(raiz, "", Rect2(0, 0, 58, 58), Callable()); b.pinta = _ranura; b.d = {"k": k}; b.hondo = .92; ranuras.append(b); b.toque = func(): yo.usa(k)
+	b_balas = boton(raiz, "", Rect2(0, 0, 170, 56), Callable()); b_balas.pinta = _balas; b_balas.toque = func(): yo.cambia()
+	# botones de acción: [texto, icono, qué hace al tocar]
+	b_fuego = _accion("DISPARAR", "bala", 116, func(): yo.b_fuego = true); b_fuego.suelto = func(): yo.b_fuego = false
+	b_apunta = _accion("APUNTAR", "aim", 72, func(): yo.b_apunta = not yo.b_apunta); b_corre = _accion("CORRER", "run", 72, func(): yo.b_corre = not yo.b_corre; if yo.b_corre and yo.pie > 0: yo.postura(0))
+	b_recarga = _accion("RECARGAR", "recarga", 72, func(): yo.recargar()); b_usar = _accion("USAR", "usar", 72, func(): j.usa()); b_salta = _accion("BRINCAR", "jump", 72, func(): yo.salta())
+	b_agacha = _accion("AGACHAR", "crouch", 72, func(): yo.postura(0 if yo.pie == 1 else 1)); b_acuesta = _accion("ACOSTAR", "prone", 72, func(): yo.postura(0 if yo.pie == 2 else 2))
+	juegan = [mando, cruz, mini, estado, bajas, letrero, b_inv, b_pausa, b_balas, b_fuego, b_apunta, b_corre, b_recarga, b_usar, b_salta, b_agacha, b_acuesta] + armas + ranuras
+	sombra = ColorRect.new(); sombra.color = Color(.024, .027, .035, 0.0); sombra.set_anchors_preset(Control.PRESET_FULL_RECT); sombra.mouse_filter = Control.MOUSE_FILTER_IGNORE; sombra.visible = false; raiz.add_child(sombra); _ventanas(); toast.move_to_front(); aviso = texto(raiz, "", 0, 0, 17, true); aviso.add_theme_constant_override("outline_size", 6); aviso.add_theme_color_override("font_outline_color", Color(TINTA, .8)); acomoda(); get_viewport().size_changed.connect(acomoda)
+func _accion(t: String, k: String, d: float, f: Callable) -> Boton: var b := boton(raiz, t, Rect2(0, 0, d, d), Callable(), true); b.pinta = _redondo; b.d = {"ic": k}; b.hondo = .92; b.mira = true; b.toque = f; return b
+func _ventanas() -> void:
+	mochila = Mochila.new(); mochila.arma(self)
+	panel = caja(380, 618); texto(panel, "Pausa", 24, 18, 23, true); boton(panel, "Seguir", Rect2(264, 14, 96, 44), func(): pausa(false)).activo = true
+	elige(panel, 70, "Personaje", [["Hombre", "m"], ["Mujer", "f"]], func(): return yo.sexo, func(v): j.personaje(v)); elige(panel, 154, "Zombies en la calle", [["0", 0], ["10", 10], ["25", 25], ["50", 50], ["100", 100]], func(): return j.n_zombis, func(v): j.pon_zombis(v); j.guarda_ajustes())
+	elige(panel, 238, "Calidad de imagen", [["Auto", "auto"], ["Baja", "baja"], ["Media", "media"], ["Alta", "alta"]], func(): return j.calidad, func(v): j.calidad = v; j.aplica()); elige(panel, 322, "Sombras", [["Con sombras", true], ["Sin sombras", false]], func(): return j.sombras, func(v): j.sombras = v; j.aplica()); elige(panel, 406, "Vibrar cuando te golpean", [["Sí", true], ["No", false]], func(): return j.vibra, func(v): j.vibra = v; j.guarda_ajustes())
+	boton(panel, "Ver qué le pesa a la tablet", Rect2(20, 500, 340, 50), func(): pausa(false); j.empieza_prueba()).sec = true; texto(panel, "Dura medio minuto y sale una tabla.", 24, 570, 14, false, GRIS); var q := boton(panel, "Créditos", Rect2(272, 562, 88, 38), func(): anima(panel, false); anima(credi, true)); q.tam = 14; q.sec = true
+	credi = caja(760, 560); texto(credi, "Créditos", 28, 20, 25, true); var rc := Rueda.new(); rc.position = Vector2(28, 64); rc.size = Vector2(704, 420); credi.add_child(rc); var lc := texto(rc.cont, Creditos.T, 0, 0, 14, false, Color(HUESO, .8), 704); rc.alto = f5.get_multiline_string_size(Creditos.T, HORIZONTAL_ALIGNMENT_LEFT, 704, 14).y + 24.0; lc.resized.connect(func(): rc.alto = lc.size.y + 12.0)
+	boton(credi, "Cerrar", Rect2(28, 500, 150, 44), func(): cierra_algo()).activo = true
+	resul = caja(700, 542); muerte = caja(460, 236)
+func acomoda() -> void:
+	var v := get_viewport().get_visible_rect().size; var ws := Vector2(DisplayServer.window_get_size()); var sa := DisplayServer.get_display_safe_area(); var e := v.x / maxf(ws.x, 1.0); var iz := 16.0; var de := 16.0; var ab := 16.0; var ar := 16.0
+	if OS.has_feature("mobile"): iz = maxf(iz, sa.position.x * e + 8); de = maxf(de, (ws.x - sa.end.x) * e + 8); ab = maxf(ab, (ws.y - sa.end.y) * e + 8); ar = maxf(ar, sa.position.y * e + 8)
+	var D := Vector2(v.x - de + 16, v.y - ab + 16); var esq := func(b: Control, r: float, a: float) -> void: b.position = D - Vector2(r + b.size.x, a + b.size.y)
+	mini.position = Vector2(iz, ar); estado.position = Vector2(iz, ar + 160); med.position = Vector2(iz + 160, ar); bajas.position.y = ar; toast.position.y = ar + 44; letrero.position.y = roundf(v.y * .62)
+	b_pausa.position = Vector2(v.x - de - 52, ar); b_inv.position = Vector2(v.x - de - 114, ar); var x := v.x - de - 252; var y := ar + 62; armas[0].position = Vector2(x, y); armas[1].position = Vector2(x + 129, y); armas[2].position = Vector2(x, y + 66); armas[3].position = Vector2(x + 95, y + 66); armas[4].position = Vector2(x + 190, y + 66)
+	for i in 3: ranuras[i].position = Vector2(v.x * .5 - 95 + i * 66, v.y - ab - 58)
+	esq.call(b_fuego, 36, 50); esq.call(b_apunta, 172, 40); esq.call(b_usar, 172, 124); esq.call(b_salta, 28, 180); esq.call(b_corre, 108, 198); esq.call(b_agacha, 190, 208); esq.call(b_recarga, 28, 262); esq.call(b_acuesta, 110, 280); esq.call(b_balas, 258, 12)
+	mando.base = Vector2(maxf(iz + 90, v.x * .11), v.y - ab - 134); if not mando.vivo: mando.centro = mando.base
+	mando.queue_redraw(); cruz.position = (v * .5 - cruz.size * .5); panel.position = Vector2(v.x - de - 380, maxf(8, minf(ar + 60, v.y - panel.size.y - 10)))
+	for q: Panel in [resul, credi, muerte, mochila.p]: q.position = ((v - q.size) * .5).round()
+	aviso.position = Vector2(v.x * .5 - 150, v.y - ab - 60)
+	for q: Letrero in [bajas, toast, letrero]: q.position.x = roundf((v.x - q.size.x) * .5)
+# ---------------------------------------------------------------- dibujo
+func _redondo(b: Boton) -> void:
+	var c := b.size * .5; var grande := b == b_fuego; var R := c.x; var on := b.activo; var t := TINTA if on else Color.WHITE; if b.nada: t.a = .4
+	b.draw_circle(c, R - .5, Color(HUESO, .9) if on else Color(.784, .196, .157, .38) if grande else Color(VIDRIO, .45), true, -1, true); b.draw_arc(c, R - 1, 0, TAU, 64, Color.WHITE if on else Color(1, .55, .47, .6) if grande else Color(1, 1, 1, .12 if not b.nada else .06), 2.0 if grande else 1.0, true)
+	var im: String = b.d.ic; var l := Vector2(38, 38); if grande: l = Vector2(72, 40) if im.begins_with("a-") else Vector2(52, 52)
+	dibu(b, ic(im), Rect2(c - l * .5 - Vector2(0, 7 if grande else 6), l), t); centra(b, f7, b.texto, c + Vector2(0, 36 if grande else 25), 11 if grande else 10, Color(t, t.a * .9))
+func _cuadro(b: Boton) -> void:
+	b.draw_style_box(caja_de(Color(VIDRIO, .45), 14, Color(1, 1, 1, .12)), Rect2(Vector2.ZERO, b.size)); dibu(b, ic(b.d.ic), Rect2(b.size * .5 - Vector2(14, 14), Vector2(28, 28)), CLARO)
+	if b.d.get("lleno"): b.draw_circle(Vector2(b.size.x - 4, 4), 6.5, Color(.047, .055, .063, .8), true, -1, true); b.draw_circle(Vector2(b.size.x - 4, 4), 4.8, Color("e8584a"), true, -1, true)
+func _ranura(b: Boton) -> void:
+	var n: int = yo.tengo(b.d.k) + (yo.tengo("cooked") if b.d.k == "can" else 0); var c := CLARO if n else Color(CLARO, .4); b.draw_style_box(caja_de(Color(VIDRIO, .45 if n else .25), 12, Color(1, 1, 1, .12)), Rect2(Vector2.ZERO, b.size)); dibu(b, ic(b.d.k), Rect2(b.size * .5 - Vector2(16, 16), Vector2(32, 32)), c); derecha(b, f7, str(n), Vector2(b.size.x - 6, b.size.y - 6), 12, c)
+func _celda_arma(b: Boton) -> void:
+	var k: String = b.d.get("k", ""); var i := armas.find(b); var R := Rect2(Vector2.ZERO, b.size)
+	if k == "": b.draw_style_box(caja_de(Color(VIDRIO, .22), 12, Color(0, 0, 0, 0), 0), R); _punteado(b); return
+	var on: bool = b.d.en; var mal: bool = b.d.dur < 25; var c := TINTA if on else CLARO; b.draw_style_box(caja_de(Color(HUESO, .92) if on else VIDRIO, 12, Color.WHITE if on else BORDE), R); var t := Color("b3261a") if mal and on else ROJO if mal else c
+	if k == "mano": dibu(b, ic(k), Rect2(b.size * .5 - Vector2(18, 18), Vector2(36, 36)), t); return
+	var golpe := Armas.golpea(k); dibu(b, ic("a-" + k), Rect2(b.size.x * .11, 14 if golpe else 7, b.size.x * .78, 32) if i != 2 else Rect2(8, 9, 50, 26), t); if golpe: return
+	var x := derecha(b, f5, "/%d" % b.d.res, Vector2(b.size.x - 8, b.size.y - 7), 10, Color(c, .72)); derecha(b, f7, str(b.d.mag), Vector2(x, b.size.y - 7), 13, (Color("b3261a") if on else ROJO) if b.d.mag + b.d.res == 0 else c)
+func _punteado(b: Boton) -> void: # hueco vacío
+	var s := b.size; var c := Color(1, 1, 1, .2); var r := 12.0
+	for q in [[Vector2(r, .5), Vector2(s.x - r, .5)], [Vector2(r, s.y - .5), Vector2(s.x - r, s.y - .5)], [Vector2(.5, r), Vector2(.5, s.y - r)], [Vector2(s.x - .5, r), Vector2(s.x - .5, s.y - r)]]: b.draw_dashed_line(q[0], q[1], c, 1.0, 5.0)
+	for i in 4: b.draw_arc([Vector2(r, r), Vector2(s.x - r, r), Vector2(s.x - r, s.y - r), Vector2(r, s.y - r)][i], r - .5, PI + i * PI / 2, PI * 1.5 + i * PI / 2, 8, c, 1.0)
+func _balas(b: Boton) -> void:
+	var w: Dictionary = Armas.W[yo.arma]; var x := b.size.x - 10; var som := Color(0, 0, 0, .55); var tx := "RECARGANDO…" if yo.recarga > 0.0 else String(w.n).to_upper() + ("  ⇄" if yo.conmigo().size() > 1 else "")
+	for q in [[Vector2(1, 1.5), som, som, som], [Vector2.ZERO, CLARO, Color("cfc8b8"), HUESO]]:
+		if w.has("golpe"): derecha(b, f7, "∞", Vector2(x, 30) + q[0], 26, q[1])
+		else: var l := derecha(b, f5, " / %d" % yo.reserva(), Vector2(x, 30) + q[0], 14, q[2]); derecha(b, f7, str(yo.carg[yo.arma]), Vector2(l, 30) + q[0], 26, q[1])
+		derecha(b, f7, tx, Vector2(x, 46) + q[0], 11, q[3])
+func _estado() -> void:
+	estado.draw_style_box(caja_de(Color(VIDRIO, .45), 12, Color(1, 1, 1, .12)), Rect2(Vector2.ZERO, estado.size)); var P := yo.peso(); var L := [["SALUD", yo.hp, "e8584a"], ["HAMBRE", yo.comida, "e0a24a"], ["SED", yo.agua, "4aa3e0"], ["ENERGÍA", yo.energia, "9ad66a"], ["MOCHILA", P / yo.cupo * 100.0, "c9a26a"]]
+	for i in 5:
+		var y := 14 + i * 21.5; var v: float = clampf(L[i][1], 0, 100); var mal := v >= 90.0 if i == 4 else v < 25.0; estado.draw_string(f7, Vector2(12, y + 9), L[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, ROJO if mal else Color("ddd6c8")); var x := 76.0; var w := 92.0 if i < 4 else 58.0
+		estado.draw_style_box(caja_de(Color(1, 1, 1, .16), 3, Color(0, 0, 0, 0), 0), Rect2(x, y + 2, w, 6)); if v > .5: estado.draw_style_box(caja_de(Color(L[i][2]), 3, Color(0, 0, 0, 0), 0), Rect2(x, y + 2, maxf(6.0, w * v / 100.0), 6))
+		if i == 4: derecha(estado, f5, "%d/%d" % [floori(P), yo.cupo], Vector2(168, y + 9), 10, Color("c9c1b2"))
+func _cruz() -> void:
+	var c := cruz.size * .5; var e := 1.0 - .2 * yo.apB; var a := .55 + .45 * yo.apB
+	for v: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]: cruz.draw_line(c + v * 5.5 * e, c + v * 18.5 * e, Color(0, 0, 0, .35 * a), 3.6); cruz.draw_line(c + v * 6 * e, c + v * 17 * e, Color(1, 1, 1, a), 2.0)
+	if yo.acerto > 0.0: for v: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]: cruz.draw_line(c + v * 5, c + v * (13 if yo.acerto_cab else 10), Color("ff5a4a") if yo.acerto_cab else Color.WHITE, 2.4, true)
+# ---------------------------------------------------------------- cada cuadro
+func paso(dt: float) -> void:
+	t_lento -= dt; var toca := t_lento <= 0.0; if toca: t_lento = .1; mini.pon()
+	var q := [yo.arma, roundi(yo.hp), roundi(yo.comida), roundi(yo.agua), roundi(yo.energia), yo.peso(), yo.recarga > 0.0, yo.balas.hash(), yo.carg.hash(), yo.bolsa.hash(), yo.tuyas.size(), yo.bajas]
+	if sucio or q != visto: visto = q; sucio = false; refresca()
+	for p in [[b_apunta, yo.b_apunta], [b_corre, yo.b_corre], [b_agacha, yo.pie == 1], [b_acuesta, yo.pie == 2]]: if p[0].activo != p[1]: p[0].activo = p[1]; p[0].queue_redraw()
+	cruz.queue_redraw(); cruz.visible = yo.vivo and not en_prueba and yo.tarea == null
+	var tr := yo.tarea; var t: String = ("%s…" % tr.texto if tr else j.cosas.letrero(yo) if yo.vivo and toca else letrero.t if yo.vivo else "")
+	letrero.p = tr.t / tr.dur if tr else -1.0; letrero.pon(t); if tr: letrero.queue_redraw()
+	if t_toast > 0.0: t_toast -= dt; if t_toast <= 0.0: _toast(false)
+	sangre_k = maxf(0.0, sangre_k - dt * .22); if yo.dolor_r >= .99: sangre_k = minf(1.0, sangre_k + .55)
+	var g := clampf((30.0 - yo.hp) / 30.0, 0, 1) * (.35 + .1 * sin(Time.get_ticks_msec() * .006)) if yo.vivo else .8; _vel(dolor, maxf(yo.dolor_r * .9, g)); _vel(sangre, sangre_k)
+func _vel(c: Control, a: float) -> void: c.visible = a > .01; c.modulate.a = a
+func refresca() -> void:
+	var F := [yo.lleva("larga"), yo.lleva("corta"), yo.lleva("golpe")]; var L := ["", "", "", "", "mano"]
+	for i in mini(2, F[0].size()): L[i] = F[0][i]
+	if F[1].size(): L[2] = F[1][0]
+	if F[2].size(): L[3] = F[2][0]
+	for i in 5: var k: String = L[i]; armas[i].d = {"k": k, "en": k == yo.arma, "dur": yo.estado(k) if k != "" else 100.0, "mag": yo.carg.get(k, 0), "res": yo.reserva(k) if k != "" else 0}; armas[i].queue_redraw()
+	var m := Armas.golpea(yo.arma); b_fuego.d.ic = ("mano" if yo.arma == "mano" else "a-" + yo.arma) if m else "bala"; b_fuego.texto = "GOLPEAR" if m else "DISPARAR"; b_fuego.queue_redraw(); b_recarga.nada = m; b_recarga.queue_redraw(); b_inv.d.lleno = yo.peso() >= yo.cupo * .9; b_inv.queue_redraw()
+	for b in ranuras: b.queue_redraw()
+	b_balas.queue_redraw(); estado.queue_redraw(); bajas.pon("ELIMINADOS %d" % yo.bajas if yo.bajas else "")
+func _toca_arma(b: Boton) -> void: var k: String = b.d.get("k", ""); if k != "" and k != yo.arma: yo.cambia(k)
+func di(t: String, s := 2.4) -> void: toast.pon(t); t_toast = s; _toast(true)
+func _toast(si: bool) -> void:
+	if toast.tb: toast.tb.kill()
+	var y := b_pausa.position.y + 44; if si and not toast.visible: toast.modulate.a = 0.0; toast.position.y = y - 6
+	if si: toast.visible = true
+	toast.tb = create_tween().set_parallel().set_trans(Tween.TRANS_QUINT).set_ease(Tween.EASE_OUT); toast.tb.tween_property(toast, "modulate:a", 1.0 if si else 0.0, .2); toast.tb.tween_property(toast, "position:y", y if si else y - 6, .2); if not si: toast.tb.chain().tween_callback(func(): toast.t = ""; toast.visible = false)
+# ---------------------------------------------------------------- ventanas del juego
+func inventario(si: bool) -> void:
+	if si and (not yo.vivo or en_prueba or de_arriba()): return
+	if si: suelta_todo(); mochila.abre()
+	anima(mochila.p, si); j.pon_pausa(si)
+func pausa(si: bool) -> void:
+	if si and de_arriba(): return
+	if si: suelta_todo()
+	anima(panel, si); j.pon_pausa(si)
+func cayo(t: String) -> void:
+	suelta_todo(); borra_botones(muerte); texto(muerte, "Caíste", 30, 24, 30, true); texto(muerte, t, 30, 70, 17, false, HUESO, 400); texto(muerte, "Infectados eliminados: %d" % yo.bajas, 30, 112, 15, false, GRIS); boton(muerte, "Levantarme", Rect2(30, 160, 180, 50), func(): anima(muerte, false); j.revive()).activo = true; anima(muerte, true)
+func cierra_algo() -> bool: # botón de atrás
+	var p := de_arriba(); if p == null: return en_prueba
+	if p == mochila.p: inventario(false)
+	elif p == panel: pausa(false)
+	elif p == credi: anima(credi, false); anima(panel, true)
+	elif p != muerte: anima(p, false)
+	return true
+func toca_fuera(p: Panel) -> void: if p != muerte and p != resul: cierra_algo()
+func modo_prueba(si: bool) -> void:
+	en_prueba = si; suelta_todo(); for c in juegan: c.visible = not si
+	toast.visible = false; letrero.visible = letrero.t != "" and not si; bajas.visible = bajas.t != "" and not si; if not si: aviso.text = ""

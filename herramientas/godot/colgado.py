@@ -1,5 +1,5 @@
 import re,glob
-for f in glob.glob('/ruta/al/taller/app/**/*.gd',recursive=True):
+for f in glob.glob('/ruta/al/taller/app48/**/*.gd',recursive=True):
     L=open(f).read().split('\n')
     for i in range(len(L)-1):
         m=re.match(r'(\t*)(if|elif|for|while)\b',L[i]); k=L[i+1]

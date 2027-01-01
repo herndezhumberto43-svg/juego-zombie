@@ -1,0 +1,56 @@
+class_name Cosas extends Node3D
+# Lo que hay en el suelo: comida, agua, botiquines, munición, armas y los montones que dejas.
+class Monton:
+	var p: Vector3; var it := {}; var w := []; var nodo := Node3D.new()
+var j: Node3D; var L: Array[Monton] = []; var mallas := {}
+func _init(juego: Node3D) -> void: j = juego
+func malla(k: String) -> Mesh:
+	if not mallas.has(k): mallas[k] = load("res://malla/c_%s.res" % k)
+	return mallas[k]
+func pon(p: Vector3, it: Dictionary, w := []) -> Monton: var m := Monton.new(); m.p = p; m.it = it; m.w = w; m.nodo.position = p; add_child(m.nodo); L.append(m); pinta(m); return m
+func quita(m: Monton) -> void: L.erase(m); m.nodo.queue_free()
+func pinta(m: Monton) -> void:
+	for c in m.nodo.get_children(): c.queue_free()
+	if m.it.is_empty() and m.w.is_empty(): quita(m); return
+	var otros: bool = m.it.keys().any(func(k): return not k in ["can", "water", "med", "ammo"]); var i := 0; var junto: bool = m.it.size() + m.w.size() > 1
+	if otros: _pieza(m, "bulto", Transform3D(Basis(Vector3.UP, m.p.x * 7.0), Vector3.ZERO))
+	for k in ["can", "water", "med", "ammo"]:
+		for n in mini(2, m.it.get(k, 0)): var a := i * 2.4 + m.p.x; i += 1; _pieza(m, k, Transform3D(Basis(Vector3.UP, a * 3.0), Vector3(sin(a), 0, cos(a)) * (.42 if junto or otros else 0.0)))
+	for n in m.w.size(): # acostada en el piso (o sobre la mochila)
+		var g := Arma.new(Persona.DE[m.w[n].k]); var b := Basis(Vector3.UP, n * 1.3 + m.p.z * 5.0) * Basis(Vector3.BACK, PI / 2); var an: float = n * 2.4 + m.p.z; g.transform = Transform3D(b, Vector3(sin(an) * .16 * n, g.tam.x * .5 + .008 + (.24 if otros and n == 0 else 0.0), cos(an) * .16 * n) - b * g.cen); m.nodo.add_child(g)
+func _pieza(m: Monton, k: String, t: Transform3D) -> void: var o := MeshInstance3D.new(); o.mesh = malla(k); o.transform = t; o.visibility_range_end = 45.0; m.nodo.add_child(o)
+func cerca(p: Vector3, r := 2.3) -> Monton:
+	var b: Monton = null; var bd := r
+	for m in L: var d := Vector2(m.p.x - p.x, m.p.z - p.z).length(); if d < bd and absf(m.p.y - p.y) < 1.6: bd = d; b = m
+	return b
+func tira(yo: Jugador, it: Dictionary, w := []) -> void: # al montón de al lado, o uno nuevo al frente
+	var b := cerca(yo.p)
+	if b == null:
+		var q := yo.p
+		for a in [0.0, .9, -.9, 1.8, -1.8, PI]: var d := Vector3(sin(yo.rumbo + a), 0, cos(yo.rumbo + a)); if j.mundo.rayo(yo.p + Vector3(0, .9, 0), d, 1.1) >= 1.1: q += d * .75; break
+		q.y = j.mundo.piso(Vector2(q.x, q.z), yo.p.y + .5); pon(q, it.duplicate(), w.duplicate()); return
+	for k in it: if it[k] > 0: b.it[k] = b.it.get(k, 0) + it[k]
+	b.w.append_array(w); pinta(b)
+# qué se puede hacer aquí con USAR
+func letrero(yo: Jugador) -> String:
+	var b := cerca(yo.p, 2.0); if b == null: return ""
+	if b.w.size() == 1 and b.it.is_empty(): var k: String = b.w[0].k; var s := "" if yo.tuyas.has(k) else yo.sale(k); return "Cambiar tu %s por %s" % [Armas.W[s].n.to_lower(), Armas.W[k].n.to_lower()] if s != "" else "Recoger " + Armas.W[k].n.to_lower()
+	if b.w.is_empty() and b.it.size() == 1 and b.it.keys()[0] in ["can", "water", "med", "ammo"]: return "Recoger " + {"can": "lata de comida", "water": "botella de agua", "med": "botiquín", "ammo": "caja de munición"}[b.it.keys()[0]]
+	return "Ver lo que hay en el suelo"
+func usa(yo: Jugador) -> void:
+	var b := cerca(yo.p, 2.0); if b == null or yo.tarea: return
+	if b.w.size() == 1 and b.it.is_empty(): toma_arma(yo, b, b.w[0].k); return
+	if not (b.w.is_empty() and b.it.size() == 1 and b.it.keys()[0] in ["can", "water", "med", "ammo"]): j.hud.inventario(true); return
+	var k: String = b.it.keys()[0]
+	if k != "ammo":
+		if yo.cabe(k) < 1: j.aviso("Tu mochila está llena. Ábrela y deja algo para hacer espacio.", 3.4); return
+		lleva(yo, b, k, b.it[k]); j.aviso("Recogiste " + {"can": "lata de comida", "water": "botella de agua", "med": "botiquín"}[k]); return
+	caja_balas(yo, b)
+func lleva(yo: Jugador, b: Monton, k: String, n: int) -> int:
+	n = mini(mini(n, b.it.get(k, 0)), yo.cabe(k)); if n <= 0: return 0
+	b.it[k] -= n; if b.it[k] <= 0: b.it.erase(k)
+	yo.pon(k, n); Sonidos.una.toca("toma", 4.0); pinta(b); j.hud.sucio = true; return n
+func toma_arma(yo: Jugador, b: Monton, k: String) -> void:
+	for i in b.w.size(): if b.w[i].k == k: var d: float = b.w[i].d; var nueva: bool = b.w[i].has("nueva"); b.w.remove_at(i); pinta(b); Sonidos.una.toca("toma", 4.0); yo.da_arma(k, d, nueva); return
+func caja_balas(yo: Jugador, b: Monton) -> void: # munición para una de las armas que llevas
+	var G := Armas.ORDEN.filter(func(x): return yo.tuyas.has(x) and not Armas.golpea(x)); var g: String = G.pick_random() if G.size() else "pistol"; var n := Armas.balas(g, randi_range(4, 9) if g == "shotgun" else randi_range(8, 18) if g == "pistol" else randi_range(12, 30)); yo.balas[Armas.W[g].bala] += n; Sonidos.una.toca("toma", 4.0); j.aviso("+%d %s" % [n, Armas.W[g].balas]); b.it.erase("ammo"); pinta(b); j.hud.sucio = true

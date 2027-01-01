@@ -17,5 +17,5 @@ for d,ds,fs in os.walk(R):
 def taller(o,q): t=open(o,encoding='utf8').read().replace(G.rstrip('/'),'/ruta/al/taller'); open(q,'w',encoding='utf8').write(t)
 for f in os.listdir(A+'taller'):
     if f.endswith(('.gd','.tscn')): taller(A+'taller/'+f,H+f)
-for o,q in [('taller/niveles.py','niveles.py'),('taller/preparar.py','preparar.py'),('toques48.sh','toques.sh'),('corre48.sh','corre.sh'),('pasa.py','pasa.py')]: taller(G+o,H+q)
+for o,q in [('taller/niveles.py','niveles.py'),('taller/preparar.py','preparar.py'),('pelea.sh','pelea.sh'),('hoja.py','hoja.py'),('taller48.sh','taller.sh'),('poses48.sh','poses.sh'),('revisa.sh','revisa.sh'),('limpio.sh','limpio.sh')]+[('taller/'+x+'.py',x+'.py') for x in ('pasos','armas','zombis','manchas','cosas','importa','pantalla','colgado','traga')]+[('corre48.sh','corre.sh'),('pasa.py','pasa.py')]: taller(G+o,H+q)
 print('archivos',n,'cambiados',c)

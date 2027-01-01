@@ -273,11 +273,11 @@ jobs:
           set -euo pipefail
           antes=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
           cat > notas.md <<'FIN'
-          App aparte para comparar en la tablet: una calle de la ciudad con luz calculada y muchos zombies. **No reemplaza al juego ni borra nada.**
+          Último Refugio hecho de nuevo con Godot, versión 0.3: una calle completa donde ya se pelea. Armas, mochila, comida, curarse, agacharse, acostarse, brincar, hombre o mujer. **No reemplaza al juego ni borra nada.**
 
           1. Descarga `refugio-prueba.apk` y ábrelo para instalarlo.
           2. Ábrela. La primera vez prepara los gráficos de tu tablet: espera sin salirte hasta que aparezca el juego.
-          3. Juega un rato. Luego toca **Opciones → Ver qué le pesa a la tablet** y toma una captura de la tabla.
+          3. Juega un rato. Luego toca **Pausa → Ver qué le pesa a la tablet** y toma una captura de la tabla.
 
           Hecha con [Godot Engine](https://godotengine.org/license) (licencia MIT). Cielo: Poly Haven (CC0).
           FIN
