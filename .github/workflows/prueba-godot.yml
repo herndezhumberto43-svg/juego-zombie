@@ -178,7 +178,7 @@ jobs:
           A=io.github.ultimorefugio.prueba
           abre() { # nombre, segundos, parámetros extra
             echo "=== $1"; adb shell am force-stop $A; adb logcat -c || true
-            adb shell am start -W -n $A/com.godot.game.GodotApp ${3:-} | grep -E "Status|TotalTime"
+            adb shell am start -W -n $A/com.godot.game.GodotAppLauncher | grep -E "Status|TotalTime|Exception"   # la misma entrada que usa el icono
             local i; for i in $(seq 1 $(($2 / 10))); do sleep 10; adb logcat -d | grep -q "CALLE LISTA" && break; done
             for i in $(seq 1 36); do adb logcat -d > fotos/$1.txt; grep -q "seis cuadros" fotos/$1.txt && break; sleep 10; done # que ya se vea jugando, no la pantalla de carga
             for i in $(seq 1 15); do # la foto pesa poco mientras la pantalla está vacía
@@ -208,6 +208,7 @@ jobs:
             grep -E "Godot Engine v|CARGA .*empieza|utility_function_table|FATAL|Fatal signal|ANR in|Reason:|Input dispatching timed out|has died|Force finishing|Killing .*ultimorefugio|relaunch.*ultimorefugio" fotos/$1.txt | sort -u -k7 | head -12 | cut -c1-220 || true
           }
           vuelve=si
+          # con "vacio" se entra por la puerta interna, que solo acepta al administrador del Android simulado
           abre_otra() { adb shell am start -W -n $A/com.godot.game.GodotApp --esa command_line_params --,vacio=1 | grep -E "Status|LaunchState" || true; }
           sana() { ! grep -E "Fatal signal|utility_function_table|ANR in io.github.ultimorefugio" fotos/$1.txt > /dev/null || { echo "::error::La app se cayó: $1"; vuelve=no; }; }
           arranca() { # espera a que la app empiece a cargar de nuevo
@@ -216,6 +217,7 @@ jobs:
             grep -q "CARGA .*empieza" fotos/$1.txt && [ -n "$(adb shell pidof $A || true)" ] || { echo "::error::La app no vuelve a abrir: $1"; vuelve=no; }
           }
           if [ -n "$bien" ]; then
+            adb root || true; sleep 3; adb wait-for-device
             # sin dibujar la calle: el simulador no tiene tarjeta gráfica y Android 14 cierra lo que tarda segundos por imagen
             adb shell am force-stop $A; sleep 3; adb logcat -c || true; abre_otra; arranca sin-calle; sleep 15
             # salir con el botón de inicio y volver
