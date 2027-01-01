@@ -108,7 +108,12 @@ jobs:
           ls -la ../salida
           AP=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
           $AP/apksigner verify --print-certs ../salida/refugio-prueba.apk | head -3
-          $AP/aapt dump badging ../salida/refugio-prueba.apk | grep -E "^package|sdkVersion|targetSdk|native-code|uses-permission|application-label:"
+          # aapt se queja de un atributo de Godot y sale con error aunque el APK está bien: se revisa lo que dice
+          $AP/aapt dump badging ../salida/refugio-prueba.apk > ../salida/datos.txt 2> /dev/null || true
+          grep -E "^package|^sdkVersion|^targetSdk|^native-code|^uses-permission" ../salida/datos.txt || true
+          grep -q "name='io.github.ultimorefugio.prueba'" ../salida/datos.txt
+          unzip -l ../salida/refugio-prueba.apk | grep -q "lib/arm64-v8a/libgodot_android.so"
+          [ "$(stat -c %s ../salida/refugio-prueba.apk)" -lt 170000000 ]
           ! grep -iE "SCRIPT ERROR|Parse Error|Failed to load|SHADER ERROR" ../salida/importa.txt ../salida/arma.txt
 
       - uses: actions/upload-artifact@v4
