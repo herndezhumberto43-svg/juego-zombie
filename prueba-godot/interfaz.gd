@@ -130,7 +130,8 @@ func _baja(i: int, p: Vector2) -> void:
 		D.b = b; D.q = "mira" if b.mira else "nada"; b.aprieta(true); if b.toque.is_valid(): b.toque.call()
 		return
 	if tapa:
-		if not tapa.get_global_rect().has_point(p): D.fuera = tapa
+		if tapa.has_meta("plano") and tapa.get_meta("plano").get_global_rect().has_point(p): D.q = "plano"; D.pl = tapa.get_meta("plano"); D.pl.baja(i, p)
+		elif not tapa.get_global_rect().has_point(p): D.fuera = tapa
 	elif p.x < raiz.size.x * .42 and not dedos.values().any(func(o): return o != D and o.q == "mando"): D.q = "mando"; mando.vivo = true; mando.centro = p.clamp(Vector2(mando.R + 8, mando.R + 8), raiz.size - Vector2(mando.R + 8, mando.R + 8)); mando.perilla = Vector2.ZERO; mando.queue_redraw()
 	else: D.q = "mira"
 func _sube(i: int, p: Vector2, cancelado: bool) -> void:
@@ -138,6 +139,7 @@ func _sube(i: int, p: Vector2, cancelado: bool) -> void:
 	var D: Dictionary = dedos[i]; dedos.erase(i); var b: Boton = D.get("b") if is_instance_valid(D.get("b")) else null
 	if D.get("desliza"): D.r.suelta(); return
 	if D.q == "mando": suelta()
+	elif D.q == "plano": D.pl.sube(i)
 	if b:
 		b.aprieta(false); if b.suelto.is_valid(): b.suelto.call()
 		if not cancelado and b.accion.is_valid() and b.get_global_rect().grow(26).has_point(p): b.accion.call()
@@ -151,6 +153,7 @@ func _mueve(i: int, p: Vector2, r: Vector2) -> void:
 	elif D.q == "mando":
 		var d: Vector2 = (p - mando.centro) / mando.R; if d.length() > 1.0: mando.centro += (d - d.normalized()) * mando.R * .55
 		mando.perilla = ((p - mando.centro) / mando.R).limit_length(1.0); palanca = mando.perilla; mando.queue_redraw()
+	elif D.q == "plano": D.pl.mueve(i, p, r)
 	elif D.q == "mira": mirada += r * .0048
 func suelta() -> void: palanca = Vector2.ZERO; mando.vivo = false; mando.perilla = Vector2.ZERO; mando.centro = mando.base; mando.queue_redraw()
 func suelta_todo() -> void:

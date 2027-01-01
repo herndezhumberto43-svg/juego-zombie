@@ -34,7 +34,7 @@ def saca(mid,pref=('S0','C0','G0'),paint=None,lc=2048,ln=1024,lo=1024,sal=None,f
         if k not in tex: tex[k]=textura(k,im,lado,norm)
         return tex[k]
     for nd in g.j['nodes']:
-        if 'mesh' not in nd or nd['name'][:2] not in pref: continue
+        if 'mesh' not in nd or (nd['name'][:2] not in pref and nd['name'] not in pref): continue
         tr=np.array(nd.get('translation',[0,0,0]),np.float32); sc=np.array(nd.get('scale',[1,1,1]),np.float32); assert 'rotation' not in nd or abs(nd['rotation'][3])>.9999,(mid,nd)
         for pr in g.j['meshes'][nd['mesh']]['primitives']:
             A=pr['attributes']; p=g.acc(A['POSITION']).astype(np.float32)*sc+tr; n=nt2(g.acc(A['NORMAL']).astype(np.float32)/sc).astype(np.float32); uv=g.acc(A['TEXCOORD_0']).astype(np.float32); f=g.acc(pr['indices']).reshape(-1,3).astype(np.int32); m=g.j['materials'][pr['material']]; mr=m.get('pbrMetallicRoughness',{})
@@ -42,6 +42,7 @@ def saca(mid,pref=('S0','C0','G0'),paint=None,lc=2048,ln=1024,lo=1024,sal=None,f
             if tt: uv=uv*np.array(tt.get('scale',[1,1]),np.float32)+np.array(tt.get('offset',[0,0]),np.float32)
             t=tang(p,n,uv,f); arr={'p':p,'n':n,'t':t,'uv':uv}
             if paint is not None and '_PAINT' in A: k=g.acc(A['_PAINT']).astype(np.float32)[:,:1]; k=k/255 if k.max()>1.01 else k; arr['c']=np.c_[1+(np.array(paint,np.float32)-1)*k,np.ones(len(p),np.float32)].astype(np.float32)
+            if filtro=='mascara' and '_PAINT' in A: k=g.acc(A['_PAINT']).astype(np.float32)[:,:1]; k=k/255 if k.max()>1.01 else k; arr['c']=np.c_[k,k,k,np.ones(len(p),np.float32)].astype(np.float32)
             if 'JOINTS_0' in A: w=g.acc(A['WEIGHTS_0']).astype(np.float32); w/=w.sum(1)[:,None]; wi=np.round(w*255).astype(np.int32); wi[np.arange(len(wi)),wi.argmax(1)]+=255-wi.sum(1); arr['j']=g.acc(A['JOINTS_0']).astype(np.uint8); arr['w']=wi.astype(np.uint8)
             arr['i']=f[:,[0,2,1]].astype(np.int32); M={'nombre':m.get('name','m'),'rug':mr.get('roughnessFactor',1),'met':mr.get('metallicFactor',1),'alfa':m.get('alphaMode','OPAQUE'),'corte':m.get('alphaCutoff',.5),'doble':m.get('doubleSided',False),'color':mr.get('baseColorFactor',[1,1,1,1]),'emi':m.get('emissiveFactor',[0,0,0])}
             if 'baseColorTexture' in mr: M['c']=tx(mr['baseColorTexture']['index'],lc)

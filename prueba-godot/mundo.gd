@@ -1,6 +1,6 @@
 class_name Mundo extends RefCounted
 # Obstáculos como cajas giradas con piso y techo, en una cuadrícula: caminar, subirse, mirar y estorbar.
-# Las balas del jugador usan además la superficie exacta (cuerpo "Tiros" de la escena).
+# Las balas del jugador usan además la superficie exacta (los cuerpos que Ciudad pone cerca de ti).
 const C := 4.0
 class Caja:
 	var c: Vector2; var h: Vector2; var u: Vector2; var v: Vector2; var y0 := 0.0; var y1 := 1.0; var s := 0
@@ -17,6 +17,42 @@ func agrega(x: float, z: float, hx: float, hz: float, giro: float, y0: float, y1
 func quita(k: Caja) -> void: cajas.erase(k); for q in cubos: cubos[q].erase(k)
 func cerca(p: Vector2) -> Array: return cubos.get(Vector2i(floori(p.x / C), floori(p.y / C)), [])
 func base(p: Vector2) -> float: return suelo.call(p) if suelo.is_valid() else 0.0
+# ---------------------------------------------------------------- la ciudad: banquetas, losas, escaleras y cuartos
+const MITAD := 360.0; const CUADRA := 120.0; const CALLE := 9.0; const BANQUETA := 13.0 # mitad de la ciudad, medida de una cuadra, medio ancho de calle y hasta dónde llega la banqueta
+const F1 := 4.6; const LARGO := 7.4; const ANCHO := 1.6 # escalera de los edificios
+class Cuarto:
+	var i := 0; var x0 := 0.0; var x1 := 0.0; var z0 := 0.0; var z1 := 0.0; var y0 := 0.0; var y1 := 3.0; var tipo := ""; var casa := -1; var fuera := Vector2.ZERO; var dentro := Vector2.ZERO; var abajo: Cuarto = null; var pie := Vector2.ZERO; var cima := Vector2.ZERO
+var losas := PackedByteArray(); var rampas := {}; var cuartos := {}; var todos: Array[Cuarto] = []
+func ciudad(d: Dictionary) -> void:
+	losas = d.pisos; suelo = calle; var abajo := {}
+	for c in d.cuartos:
+		var q := Cuarto.new(); q.i = todos.size(); q.x0 = c.x0; q.x1 = c.x1; q.z0 = c.z0; q.z1 = c.z1; q.y0 = c.y0; q.y1 = c.h; q.tipo = c.tipo; q.casa = int(c.bld)
+		if c.puerta: q.fuera = Vector2(c.puerta.out.x, c.puerta.out.z); q.dentro = Vector2(c.puerta.in.x, c.puerta.in.z); if q.casa >= 0: abajo[q.casa] = q
+		if c.escalera: q.pie = Vector2(c.escalera.a.x, c.escalera.a.z); q.cima = Vector2(c.escalera.b.x, c.escalera.b.z)
+		todos.append(q)
+		for a in range(floori(q.x0 / C), floori(q.x1 / C) + 1):
+			for b in range(floori(q.z0 / C), floori(q.z1 / C) + 1):
+				var k := Vector2i(a, b); if not cuartos.has(k): cuartos[k] = []
+				cuartos[k].append(q)
+	for q in todos: if q.pie != Vector2.ZERO: q.abajo = abajo.get(q.casa)
+	for e in d.edificios: # rampa de cada escalera, en las medidas del edificio
+		if not e.escalerilla: continue
+		var x0: float = -e.W * .5 + 1.3; var z0: float = -e.D * .5 + .3; var r := {"c": Vector2(e.x, e.z), "cs": cos(e.ry), "sn": sin(e.ry), "x0": x0, "z0": z0}; var m: Vector2 = Vector2(x0 + LARGO * .5, z0 + ANCHO * .5); var w: Vector2 = Vector2(m.x * r.cs + m.y * r.sn, -m.x * r.sn + m.y * r.cs) + r.c
+		for a in range(floori((w.x - 5.0) / C), floori((w.x + 5.0) / C) + 1):
+			for b in range(floori((w.y - 5.0) / C), floori((w.y + 5.0) / C) + 1): rampas[Vector2i(a, b)] = r
+func calle(p: Vector2) -> float: # banqueta, o la losa que se ve (interiores, explanadas)
+	var dx := absf(fposmod(p.x + MITAD + CUADRA * .5, CUADRA) - CUADRA * .5); var dz := absf(fposmod(p.y + MITAD + CUADRA * .5, CUADRA) - CUADRA * .5); var h := 0.0
+	if (dx > CALLE and dx < BANQUETA and dz > CALLE) or (dz > CALLE and dz < BANQUETA and dx > CALLE): if maxf(absf(p.x), absf(p.y)) < MITAD + BANQUETA: h = .18
+	var i := roundi((p.x + 384.0) * 4.0 - .5); var k := roundi((p.y + 384.0) * 4.0 - .5)
+	return maxf(h, losas[k * 3072 + i] / 500.0) if i >= 0 and k >= 0 and i < 3072 and k < 3072 and losas.size() else h
+func rampa(p: Vector2, y: float) -> float: # altura del escalón bajo p si se alcanza desde y; -1 si no hay
+	var r = rampas.get(Vector2i(floori(p.x / C), floori(p.y / C))); if r == null: return -1.0
+	var d: Vector2 = p - r.c; var x: float = d.x * r.cs - d.y * r.sn - r.x0; var z: float = d.x * r.sn + d.y * r.cs - r.z0
+	if x < 0.0 or x > LARGO or z < 0.0 or z > ANCHO: return -1.0
+	var h := minf(1.0, x / (LARGO - .6)) * F1; return h if h <= y + .12 else -1.0
+func cuarto(p: Vector2, y := 0.0) -> Cuarto: # en qué cuarto está (null = afuera)
+	for q: Cuarto in cuartos.get(Vector2i(floori(p.x / C), floori(p.y / C)), []): if p.x > q.x0 and p.x < q.x1 and p.y > q.z0 and p.y < q.z1 and y >= q.y0 - .6 and y < q.y1 - .3: return q
+	return null
 # saca un punto de adentro de las cajas; lo que queda más bajo que "paso" se sube caminando
 func empuja(p: Vector2, r: float, y := 0.0, paso := .05, alto := 1.7) -> Vector2:
 	for k: Caja in cerca(p):
@@ -34,7 +70,7 @@ func empuja(p: Vector2, r: float, y := 0.0, paso := .05, alto := 1.7) -> Vector2
 func piso(p: Vector2, y: float) -> float:
 	var m := base(p)
 	for k: Caja in cerca(p): if k.y1 <= y and k.y1 > m: var d := p - k.c; if absf(d.dot(k.u)) < k.h.x + .05 and absf(d.dot(k.v)) < k.h.y + .05: m = k.y1
-	return m
+	return m if rampas.is_empty() else maxf(m, rampa(p, y))
 func dentro(p: Vector3, r := .12) -> bool:
 	var q := Vector2(p.x, p.z)
 	for k: Caja in cerca(q): if p.y < k.y1 and p.y > k.y0: var d := q - k.c; if absf(d.dot(k.u)) < k.h.x + r and absf(d.dot(k.v)) < k.h.y + r: return true

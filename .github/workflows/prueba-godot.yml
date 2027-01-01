@@ -96,7 +96,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: prueba-godot/.godot/imported
-          key: texturas-${{ env.GODOT }}-${{ hashFiles('prueba-godot/tex/**', 'prueba-godot/calle*.exr*', 'prueba-godot/ui/**') }}
+          key: texturas-${{ env.GODOT }}-${{ hashFiles('prueba-godot/tex/**', 'prueba-godot/ui/**') }}
 
       - name: Convertir texturas y armar el APK
         env:
@@ -180,7 +180,7 @@ jobs:
           abre() { # nombre, segundos, parámetros extra
             echo "=== $1"; adb shell am force-stop $A; adb logcat -c || true
             adb shell am start -W -n $A/com.godot.game.GodotAppLauncher | grep -E "Status|TotalTime|Exception"   # la misma entrada que usa el icono
-            local i; for i in $(seq 1 $(($2 / 10))); do sleep 10; adb logcat -d | grep -q "CALLE LISTA" && break; done
+            local i; for i in $(seq 1 $(($2 / 10))); do sleep 10; adb logcat -d | grep -q "CIUDAD LISTA" && break; done
             for i in $(seq 1 36); do adb logcat -d > fotos/$1.txt; grep -q "seis cuadros" fotos/$1.txt && break; sleep 10; done # que ya se vea jugando, no la pantalla de carga
             for i in $(seq 1 15); do # la foto pesa poco mientras la pantalla está vacía
               sleep 10; adb exec-out screencap -p > fotos/$1.png || true
@@ -191,7 +191,7 @@ jobs:
             echo "--- inicio"; grep -E " godot *:" fotos/$1.txt | head -14 | cut -c1-200; echo "--- final"
             grep -E " godot *:" fotos/$1.txt | tail -40 | cut -c1-200
             grep -E "FATAL|libc *: Fatal|DEBUG *:|lowmemorykiller: Kill" fotos/$1.txt | tail -12 | cut -c1-200 || true
-            grep -q "CALLE LISTA" fotos/$1.txt && return 0
+            grep -q "CIUDAD LISTA" fotos/$1.txt && return 0
             adb shell cat /proc/meminfo | head -3; adb shell top -b -n 1 -m 6 | tail -7 | cut -c1-150
             P=$(adb shell pidof $A); adb root > /dev/null 2>&1; sleep 3; adb shell debuggerd -b $P > fotos/pila-$1.txt 2>&1 || true
             awk 'BEGIN{RS="";FS="\n"} /libgodot|goldfish|VkThread|GLThread/{for(i=1;i<=NF&&i<=14;i++)print $i; print ""}' fotos/pila-$1.txt | cut -c1-170 | head -150
@@ -219,7 +219,7 @@ jobs:
           }
           if [ -n "$bien" ]; then
             adb root || true; sleep 3; adb wait-for-device
-            # sin dibujar la calle: el simulador no tiene tarjeta gráfica y Android 14 cierra lo que tarda segundos por imagen
+            # sin dibujar la ciudad: el simulador no tiene tarjeta gráfica y Android 14 cierra lo que tarda segundos por imagen
             adb shell am force-stop $A; sleep 3; adb logcat -c || true; abre_otra; arranca sin-calle; sleep 15
             # salir con el botón de inicio y volver
             adb logcat -c || true; adb shell input keyevent HOME; sleep 10; P1=$(adb shell pidof $A || true); abre_otra; sleep 10; mira salir-y-volver; sana salir-y-volver
@@ -239,7 +239,7 @@ jobs:
           fi
           adb emu kill || true
           [ -s fotos/vivo.txt ] || { echo "::error::La app se cerró sola en el Android simulado"; exit 1; }
-          grep -q "CALLE LISTA" fotos/todo.txt || { echo "::error::La app no terminó de cargar la calle"; exit 1; }
+          grep -q "CIUDAD LISTA" fotos/todo.txt || { echo "::error::La app no terminó de cargar la ciudad"; exit 1; }
           [ $vuelve = si ] || exit 1
           if grep -E "SCRIPT ERROR|SHADER ERROR|Parse Error|Program linking failed|QueuePresentKHR failed" fotos/todo.txt | head -20 | grep .; then echo "::error::Hay errores dentro de la app"; exit 1; fi
           [ "$(stat -c %s fotos/$bien.png)" -gt 250000 ] || { echo "::error::La pantalla salió vacía"; exit 1; }
@@ -274,13 +274,14 @@ jobs:
           set -euo pipefail
           antes=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
           cat > notas.md <<'FIN'
-          Último Refugio hecho de nuevo con Godot, versión 0.3: una calle completa donde ya se pelea. Armas, mochila, comida, curarse, agacharse, acostarse, brincar, hombre o mujer. **No reemplaza al juego ni borra nada.**
+          Último Refugio hecho de nuevo con Godot, versión 0.4: **la ciudad completa**. 65 edificios a los que se entra, con escaleras y azoteas; más de 4 mil lugares para revisar; zombies que te siguen adentro; mapa grande que se mueve y se acerca con los dedos; árboles, pasto y hojas. **No reemplaza al juego ni borra nada.**
 
           1. Descarga `refugio-prueba.apk` y ábrelo para instalarlo.
           2. Ábrela. La primera vez prepara los gráficos de tu tablet: espera sin salirte hasta que aparezca el juego.
-          3. Juega un rato. Luego toca **Pausa → Ver qué le pesa a la tablet** y toma una captura de la tabla.
+          3. Juega un rato: entra a un edificio, revisa muebles con USAR y toca el mapa redondo para verlo grande.
+          4. Luego toca **Pausa → Ver qué le pesa a la tablet** y toma una captura de la tabla.
 
-          Hecha con [Godot Engine](https://godotengine.org/license) (licencia MIT). Cielo: Poly Haven (CC0).
+          Hecha con [Godot Engine](https://godotengine.org/license) (licencia MIT). Los autores de todos los modelos están en Pausa → Créditos.
           FIN
           if gh release view prueba-godot > /dev/null 2>&1; then
             gh release edit prueba-godot --prerelease --latest=false --title "Refugio Prueba (app de comparación)" --notes-file notas.md

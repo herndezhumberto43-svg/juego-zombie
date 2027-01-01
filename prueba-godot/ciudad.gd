@@ -1,0 +1,163 @@
+class_name Ciudad extends Node3D
+# La ciudad entera por zonas. Lo lejano es una versión sencilla que siempre está; lo cercano, la mercancía, los interiores y los
+# modelos se leen de fondo al acercarse y se sueltan al alejarse. Todo va directo al servidor de dibujo, sin nodos.
+# Cerca de ti también están las superficies exactas contra las que pegan las balas.
+const ORI := -420.0; const CAR := "res://ciudad/"; const CUADRO := 60.0
+# clase: [medida de la zona, se ve hasta, se empieza a leer a, se suelta a, superficie para balas a]
+const CLASES := {"g": [60.0, 64.0, 92.0, 130.0, 70.0], "d": [30.0, 40.0, 62.0, 90.0, 36.0], "p": [30.0, 15.0, 34.0, 60.0, 0.0], "v": [60.0, 95.0, 110.0, 150.0, 0.0], "c": [60.0, 62.0, 80.0, 110.0, 0.0], "i": [0.0, 24.0, 40.0, 70.0, 24.0]}
+class Zona:
+	var nom := ""; var cl := ""; var r := Rect2(); var malla: Mesh; var inst := RID(); var ve := false; var forma: Shape3D; var cuerpo := RID(); var dura := false
+class Celda:
+	var r := Rect2(); var zs: Array[Zona] = []; var g: Zona; var l: Zona; var viva := false
+class Puesto:
+	var i := 0; var t := Transform3D(); var p := Vector2(); var id := 0; var inst := RID(); var som := RID(); var niv := -1; var lejos := 90.0; var casa := -1; var pint := Vector3.ONE; var grande := 1.0; var cuerpo := RID()
+class Grupo:
+	var r := Rect2(); var qs: Array[Puesto] = []; var hasta := 0.0; var viva := false
+var dat := {}; var cuadros: Array[Celda] = []; var fijas: Array[Zona] = []; var casas := {}; var grupos: Array[Grupo] = []; var esc := RID(); var espacio := RID(); var mallas := {}; var usada := {}; var formas := {}; var metales := {}; var P := Vector2(1e9, 1e9); var turno := 0; var alcance := 1.0; var pidiendo := {}; var ids: PackedStringArray; var nuevas := 0
+var fogatas := MultiMeshInstance3D.new(); var luz := OmniLight3D.new(); var fuegos: Array[Vector4] = []
+static func lee() -> Dictionary: var f := FileAccess.open_compressed(CAR + "ciudad.dat", FileAccess.READ, FileAccess.COMPRESSION_ZSTD); return f.get_var()
+func _enter_tree() -> void: esc = get_world_3d().scenario; espacio = get_world_3d().space
+func inst(m: Mesh, t := Transform3D()) -> RID:
+	var q := RenderingServer.instance_create2(m.get_rid(), esc); RenderingServer.instance_set_transform(q, t); RenderingServer.instance_geometry_set_cast_shadows_setting(q, RenderingServer.SHADOW_CASTING_SETTING_OFF); return q
+func prepara(d: Dictionary, avance: Callable) -> void: # lo que siempre está: piso, silueta lejana y los modelos en su versión más ligera
+	dat = d; ids = d.ids; var n := 0; var total: int = d.zonas.size(); var t := Time.get_ticks_msec(); var C := {}
+	for k: String in d.zonas:
+		n += 1; var w := k.split("_")
+		if k[0] == "t": continue
+		var z := Zona.new(); z.nom = k; z.cl = k[0]; z.dura = d.zonas.has("t" + k)
+		if k[0] == "i": casas[int(w[1])] = z; continue
+		var m: float = 120.0 if k[0] == "s" else (CLASES[k[0]][0] if CLASES.has(k[0]) else CUADRO); z.r = Rect2(ORI + int(w[1]) * m, ORI + int(w[2]) * m, m, m)
+		if k[0] in ["s", "l"]: z.malla = load(CAR + k + ".res"); z.inst = inst(z.malla); z.ve = true; fijas.append(z)
+		if k[0] != "s": _celda(C, z)
+		if Time.get_ticks_msec() - t > 30: avance.call(.5 * n / total); await get_tree().process_frame; t = Time.get_ticks_msec()
+	for e in d.edificios: if casas.has(e.id): var z: Zona = casas[e.id]; z.r = Rect2(e.x - e.w * .5, e.z - e.d * .5, e.w, e.d); _celda(C, z)
+	for i in ids.size():
+		mallas[ids[i] + "c"] = load("res://malla/c/%sc.res" % ids[i])
+		if Time.get_ticks_msec() - t > 30: avance.call(.5 + .3 * i / ids.size()); await get_tree().process_frame; t = Time.get_ticks_msec()
+	var mt: PackedFloat32Array = d.mt; var G := {}
+	for i: int in d.mi.size():
+		var o := i * 12; var q := Puesto.new(); q.i = i; q.id = d.mi[i]; q.t = Transform3D(Vector3(mt[o], mt[o + 1], mt[o + 2]), Vector3(mt[o + 3], mt[o + 4], mt[o + 5]), Vector3(mt[o + 6], mt[o + 7], mt[o + 8]), Vector3(mt[o + 9], mt[o + 10], mt[o + 11])); q.p = Vector2(mt[o + 9], mt[o + 11]); q.lejos = minf(d.mm[i], 150.0) if d.mm[i] > 0.0 else 120.0; q.casa = d.mb[i]
+		q.pint = Vector3(d.mc[i * 3], d.mc[i * 3 + 1], d.mc[i * 3 + 2])
+		var b: AABB = mallas[ids[q.id] + "c"].get_aabb(); q.grande = clampf(b.size.length() * q.t.basis.get_scale().x / 2.2, .45, 2.2); var ce := Vector2i(floori(q.p.x / 30.0), floori(q.p.y / 30.0))
+		if not G.has(ce): var g := Grupo.new(); g.r = Rect2(ce.x * 30.0, ce.y * 30.0, 30, 30); G[ce] = g; grupos.append(g)
+		G[ce].qs.append(q); G[ce].hasta = maxf(G[ce].hasta, q.lejos)
+		if i % 400 == 399: avance.call(.8 + .2 * i / d.mi.size()); await get_tree().process_frame
+	_fuegos(d.fuegos); avance.call(1.0)
+func _celda(C: Dictionary, z: Zona) -> void:
+	var c := z.r.get_center(); var k := Vector2i(floori((c.x - ORI) / CUADRO), floori((c.y - ORI) / CUADRO)); var q: Celda = C.get(k)
+	if q == null: q = Celda.new(); q.r = Rect2(ORI + k.x * CUADRO, ORI + k.y * CUADRO, CUADRO, CUADRO); C[k] = q; cuadros.append(q)
+	if z.cl == "l": q.l = z
+	else:
+		q.zs.append(z); if z.cl == "g": q.g = z
+static func dist(r: Rect2, p: Vector2) -> float: return Vector2(maxf(maxf(r.position.x - p.x, p.x - r.end.x), 0.0), maxf(maxf(r.position.y - p.y, p.y - r.end.y), 0.0)).length()
+func pide(f: String) -> Resource: # leer de fondo; devuelve el recurso cuando ya está
+	if not pidiendo.has(f):
+		if pidiendo.size() > 10: return null
+		pidiendo[f] = true; ResourceLoader.load_threaded_request(f, "", false); return null
+	var s := ResourceLoader.load_threaded_get_status(f)
+	if s == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return null
+	pidiendo.erase(f); nuevas += 1; return ResourceLoader.load_threaded_get(f) if s == ResourceLoader.THREAD_LOAD_LOADED else null
+# ---------------------------------------------------------------- cada cuadro
+func paso(p: Vector3, todo := false) -> void: # se reparte en varios cuadros; cada cuadro estrena pocas cosas, para no dar tirones
+	P = Vector2(p.x, p.z); turno += 1; nuevas = -100000 if todo else 0; var n := 1 if todo else 10
+	for i in range(turno % n, cuadros.size(), n):
+		var c := cuadros[i]; var d := dist(c.r, P)
+		if d < 152.0:
+			c.viva = true; for z in c.zs: zona(z)
+		elif c.viva:
+			c.viva = false; for z in c.zs: suelta_zona(z)
+		if c.l: var v := not (c.g and c.g.ve); if v != c.l.ve: c.l.ve = v; RenderingServer.instance_set_visible(c.l.inst, v)
+	for i in range(turno % n, grupos.size(), n):
+		var g := grupos[i]; var d := dist(g.r, P)
+		if d < minf(g.hasta * alcance, 150.0) * 1.06:
+			g.viva = true; for q in g.qs: modelo(q)
+		elif g.viva:
+			g.viva = false; for q in g.qs: suelta(q)
+	if turno % 240 == 0: limpia()
+func zona(z: Zona) -> void:
+	var c: Array = CLASES[z.cl]; var d := dist(z.r, P)
+	if z.malla == null:
+		if d < c[2] and nuevas < 2: z.malla = pide(CAR + z.nom + ".res"); if z.malla: z.inst = inst(z.malla); z.ve = true
+		if z.malla == null: return
+	if d > c[3]: suelta_zona(z); return
+	var v: bool = d < c[1] * (alcance if z.cl != "g" and z.cl != "i" else 1.0)
+	if v != z.ve: z.ve = v; RenderingServer.instance_set_visible(z.inst, v)
+	if not z.dura: return
+	if z.forma == null:
+		if d < c[4] and nuevas < 2: z.forma = pide(CAR + "t" + z.nom + ".res"); if z.forma: z.cuerpo = solido(z.forma, Transform3D(), false)
+	elif d > c[4] + 25.0: PhysicsServer3D.free_rid(z.cuerpo); z.cuerpo = RID(); z.forma = null
+func suelta_zona(z: Zona) -> void:
+	if z.inst.is_valid(): RenderingServer.free_rid(z.inst); z.inst = RID()
+	if z.cuerpo.is_valid(): PhysicsServer3D.free_rid(z.cuerpo); z.cuerpo = RID()
+	z.malla = null; z.forma = null; z.ve = false
+func solido(f: Shape3D, t: Transform3D, metal: bool) -> RID: # superficie exacta para las balas
+	var b := PhysicsServer3D.body_create(); PhysicsServer3D.body_set_mode(b, PhysicsServer3D.BODY_MODE_STATIC); PhysicsServer3D.body_add_shape(b, f.get_rid(), t); PhysicsServer3D.body_set_collision_layer(b, 2); PhysicsServer3D.body_set_collision_mask(b, 0); PhysicsServer3D.body_set_space(b, espacio)
+	if metal: metales[b] = true
+	return b
+func suelta(q: Puesto) -> void:
+	if q.inst.is_valid(): RenderingServer.free_rid(q.inst); q.inst = RID()
+	if q.som.is_valid(): RenderingServer.free_rid(q.som); q.som = RID()
+	if q.cuerpo.is_valid(): metales.erase(q.cuerpo); PhysicsServer3D.free_rid(q.cuerpo); q.cuerpo = RID()
+	q.niv = -1
+func modelo(q: Puesto) -> void:
+	var d := q.p.distance_to(P); var hay := q.niv
+	if d > q.lejos * alcance * (1.06 if hay >= 0 else 1.0) or (q.casa >= 0 and not (casas[q.casa].ve and casas[q.casa].malla)):
+		if hay >= 0: suelta(q)
+		return
+	var h := 1.12; var g := q.grande * alcance; var k := 3
+	if d < 6.0 * g * alcance * (h if hay == 1 else 1.0): k = 1
+	elif d < 20.0 * g * (h if hay in [1, 2] else 1.0): k = 2
+	var nom := ids[q.id]; var m: Mesh = malla(nom, k)
+	if m == null: k = hay if hay >= 1 else 3; m = mallas[nom + "xabc"[k]]
+	if d < 34.0 and not q.cuerpo.is_valid():
+		var f := forma(nom); if f: q.cuerpo = solido(f, q.t, nom[0] == "v" or nom.begins_with("o3") or nom.begins_with("o08"))
+	elif d > 46.0 and q.cuerpo.is_valid(): metales.erase(q.cuerpo); PhysicsServer3D.free_rid(q.cuerpo); q.cuerpo = RID()
+	if k == hay: return
+	if not q.inst.is_valid():
+		q.inst = inst(m, q.t); if q.pint != Vector3.ONE: RenderingServer.instance_geometry_set_shader_parameter(q.inst, "pintura", q.pint)
+	else: RenderingServer.instance_set_base(q.inst, m.get_rid())
+	q.niv = k; var s := k <= 2 and q.casa < 0 and mallas.has(nom + "b") and not nom.begins_with("arb") # la sombra de los árboles ya viene en el mapa
+	if s and not q.som.is_valid(): q.som = inst(mallas[nom + "b"], q.t); RenderingServer.instance_geometry_set_cast_shadows_setting(q.som, RenderingServer.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+	elif not s and q.som.is_valid(): RenderingServer.free_rid(q.som); q.som = RID()
+func malla(nom: String, k: int) -> Mesh:
+	var c: String = nom + "xabc"[k]; usada[c] = turno; if k == 1: usada[nom + "b"] = turno
+	if mallas.has(c): return mallas[c]
+	if k == 1 and not mallas.has(nom + "b"): malla(nom, 2)
+	if nuevas > 2: return null
+	var m: Mesh = pide("res://malla/c/%s.res" % c); if m: mallas[c] = m
+	return m
+func forma(nom: String) -> Shape3D:
+	var c := nom + "t"; usada[c] = turno; if formas.has(c): return formas[c]
+	if nuevas > 2: return null
+	var f: Shape3D = pide("res://malla/c/%s.res" % c); if f: formas[c] = f
+	return f
+func limpia() -> void: # lo que nadie usa desde hace rato se olvida
+	for c: String in usada.keys():
+		if c.ends_with("c") or turno - usada[c] < 1500: continue
+		usada.erase(c); mallas.erase(c); formas.erase(c)
+func leyendo() -> int: return pidiendo.size()
+# ---------------------------------------------------------------- fogatas
+func _fuegos(L: Array) -> void:
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; var q := QuadMesh.new(); q.size = Vector2(.95, 1.35); q.center_offset = Vector3(0, .62, 0); mm.mesh = q; mm.instance_count = L.size(); var m := ShaderMaterial.new(); m.shader = load("res://sombreado/fuego.gdshader"); m.set_shader_parameter("ruido", load("res://tex/ruido.png"))
+	for i in L.size(): var f: Array = L[i]; fuegos.append(Vector4(f[0], f[1], f[2], f[3])); mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * f[3]), Vector3(f[0], f[1], f[2])))
+	fogatas.multimesh = mm; fogatas.material_override = m; fogatas.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(fogatas); luz.light_color = Color(1, .55, .24); luz.omni_range = 9.0; luz.shadow_enabled = false; luz.light_energy = 0.0; add_child(luz)
+func arde(k: int) -> void: # una sola luz: la de la fogata más cercana
+	if k % 15 == 0:
+		var b := 34.0; var h := Vector4.ZERO
+		for f in fuegos: var d := Vector2(f.x, f.z).distance_to(P); if d < b: b = d; h = f
+		luz.visible = h != Vector4.ZERO; if luz.visible: luz.position = Vector3(h.x, h.y + .9, h.z)
+	luz.light_energy = 2.3 + .55 * sin(k * .31) * sin(k * .17) + randf() * .25
+# ---------------------------------------------------------------- para la carga y el diagnóstico
+func partes(q := "") -> Array[RID]: # "calle", "objetos" o todo lo que está a la vista
+	var L: Array[RID] = []
+	if q != "objetos": for z in fijas: if z.ve: L.append(z.inst)
+	for c in cuadros: for z in c.zs: if z.ve and z.inst.is_valid() and (q == "" or (z.cl == "p") == (q == "objetos")): L.append(z.inst)
+	if q != "calle":
+		for g in grupos: for p in g.qs:
+			if p.inst.is_valid(): L.append(p.inst)
+			if p.som.is_valid(): L.append(p.som)
+	return L
+func _exit_tree() -> void:
+	for z in fijas: if z.inst.is_valid(): RenderingServer.free_rid(z.inst); z.inst = RID()
+	for c in cuadros: for z in c.zs: suelta_zona(z)
+	for g in grupos: for q in g.qs: suelta(q)

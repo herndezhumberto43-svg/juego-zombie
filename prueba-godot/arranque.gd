@@ -12,30 +12,39 @@ static func armados() -> int: # programas de gráficos armados hasta ahora
 	for m in [Performance.PIPELINE_COMPILATIONS_CANVAS, Performance.PIPELINE_COMPILATIONS_MESH, Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW, Performance.PIPELINE_COMPILATIONS_SPECIALIZATION]: k += int(Performance.get_monitor(m))
 	return k
 func prepara() -> void:
-	var t0 := Time.get_ticks_msec(); var vp: Viewport = j.get_viewport(); var cam: Camera3D = j.cam; var sol: DirectionalLight3D = j.sol; var esc := vp.scaling_3d_scale; var lej := sol.directional_shadow_max_distance; var far := cam.far
-	# imagen chica, cámara atrás para ver toda la calle y todo escondido; se va enseñando de a pocos
-	vp.scaling_3d_scale = clampf(240.0 / maxf(DisplayServer.window_get_size().y, 1.0), .15, 1.0); sol.directional_shadow_max_distance = 170.0; cam.far = 400.0; cam.position = Vector3(0, 9, 62); cam.look_at(Vector3(0, 0, -20)); var L := []; var R := {}
+	var t0 := Time.get_ticks_msec(); var vp: Viewport = j.get_viewport(); var cam: Camera3D = j.cam; var sol: DirectionalLight3D = j.sol; var C: Ciudad = j.ciudad; var esc := vp.scaling_3d_scale; var lej := sol.directional_shadow_max_distance; var far := cam.far; var P: Vector3 = j.yo.p
+	# una muestra de cada clase de superficie de la ciudad, aunque no haya ninguna cerca de donde empiezas
+	var muestra := Node3D.new(); muestra.position = P + Vector3(-14, 0, -12); j.add_child(muestra)
+	for i in C.dat.muestra.size():
+		var o := MeshInstance3D.new(); o.mesh = load(C.dat.muestra[i]); var b := o.mesh.get_aabb(); var e := 2.5 / maxf(b.get_longest_axis_size(), .1); o.scale = Vector3.ONE * e; o.position = Vector3(i * 4.0, 1.2, 0) - b.get_center() * e; muestra.add_child(o)
+	# imagen chica, cámara atrás y todo escondido; se va enseñando de a pocos
+	vp.scaling_3d_scale = clampf(240.0 / maxf(DisplayServer.window_get_size().y, 1.0), .15, 1.0); sol.directional_shadow_max_distance = 90.0; cam.far = 400.0; cam.position = P + Vector3(0, 9, 26); cam.look_at(P + Vector3(0, 0, -14)); var L := []; var R := {}
 	var armas: Array = j.yo.armas.values(); var antes := armas.map(func(o): return o.visible) # las guardadas también se enseñan una vez
 	for o in armas: o.visible = true
 	var mano := [j.yo.lata, j.yo.botella]; for o in mano: o.visible = true
 	for n in j.find_children("*", "GeometryInstance3D", true, false):
 		if n.visible: n.visible = false; L.append(n)
 		if n.visibility_range_begin > 0.0 or n.visibility_range_end > 0.0: R[n] = [n.visibility_range_begin, n.visibility_range_end]; n.visibility_range_begin = 0.0; n.visibility_range_end = 0.0
-	vp.disable_3d = false; await cuadros(2); var k := 0; var vistas := {}
+	var K := C.partes(); for q in K: RenderingServer.instance_set_visible(q, false)
+	vp.disable_3d = false; await cuadros(2); var k := 0; var vistas := {}; var total := L.size() + K.size()
 	while k < L.size():
 		var nuevas := 0
 		while k < L.size() and nuevas < 2: # dos modelos nuevos por cuadro; los repetidos no cuestan
 			var q = L[k]; k += 1; q.visible = true; if q is MeshInstance3D and not vistas.has(q.mesh): vistas[q.mesh] = true; nuevas += 1
-		j.hud.avance(.5 + .3 * k / L.size()); Arranque.anota("preparando gráficos, %d de %d" % [k, L.size()]); await cuadros(1)
-	j.marca("todo enseñado, %d programas" % armados())
+		j.hud.avance(.5 + .3 * k / total); Arranque.anota("preparando gráficos, %d de %d" % [k, total]); await cuadros(1)
+	j.marca("modelos enseñados, %d programas" % armados()); k = 0
+	while k < K.size():
+		for i in 8: if k < K.size(): RenderingServer.instance_set_visible(K[k], true); k += 1
+		j.hud.avance(.5 + .3 * (L.size() + k) / total); await cuadros(1)
+	Arranque.anota("preparando gráficos, %d de %d" % [total, total]); j.marca("ciudad enseñada, %d partes, %d programas" % [K.size(), armados()]); muestra.queue_free()
 	for n in R: n.visibility_range_begin = R[n][0]; n.visibility_range_end = R[n][1]
 	for i in armas.size(): armas[i].visible = antes[i]
 	for o in mano: o.visible = false
 	vp.scaling_3d_scale = esc; sol.directional_shadow_max_distance = lej; cam.far = far; Arranque.anota("preparando gráficos, final")
-	# espera a que termine lo que se arma de fondo, mirando la calle desde tres lados
+	# espera a que termine lo que se arma de fondo, mirando alrededor
 	var vistos := armados(); var quieto := 0.0; var tope := 20.0; var u := Time.get_ticks_msec(); var v := 0
 	while quieto < .8 and tope > 0.0:
-		var a: float = [0.0, PI, PI * .5][v % 3]; v += 1; cam.position = Vector3(0, 2.0, 24.0 - 8.0 * (v % 4)); cam.rotation = Vector3(-.05, a, 0); await cuadros(1)
+		cam.position = P + Vector3(0, 2.0 + 3.0 * (v % 2), 0); cam.rotation = Vector3(-.05, v * 1.3, 0); v += 1; await cuadros(1)
 		var dt := (Time.get_ticks_msec() - u) / 1000.0; u = Time.get_ticks_msec(); tope -= dt; var h := armados(); quieto = 0.0 if h != vistos else quieto + minf(dt, .2); vistos = h; j.hud.avance(.82 + .17 * minf(1.0, quieto / .8))
 	j.marca("gráficos listos en %.1f s, %d programas" % [(Time.get_ticks_msec() - t0) / 1000.0, vistos])
 func cuadros(n: int) -> void:

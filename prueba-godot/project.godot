@@ -45,3 +45,27 @@ textures/default_filters/anisotropic_filtering_level=1
 anti_aliasing/quality/msaa_3d=1
 lightmapping/lightmap_gi/use_bicubic_filter=false
 mesh_lod/lod_change/threshold_pixels=2.5
+limits/global_shader_variables/buffer_size.mobile=32768
+
+[shader_globals]
+
+mapa_sombra={
+"type": "sampler2D",
+"value": "res://tex/sombra_a.png"
+}
+mapa_luz={
+"type": "sampler2D",
+"value": "res://tex/luz_ciudad.png"
+}
+rebote={
+"type": "float",
+"value": 1.0
+}
+luz_sol={
+"type": "vec3",
+"value": Vector3(1, 0.8, 0.58)
+}
+luz_sombra={
+"type": "vec3",
+"value": Vector3(0.36, 0.38, 0.42)
+}

@@ -1,54 +1,70 @@
 extends Node3D
 # Último Refugio en Godot: junta el mundo, al personaje, a los infectados y la pantalla, y lleva el ritmo de cada cuadro.
-const Datos := preload("res://datos.gd")
-const LIM := Rect2(-8.05, -50.5, 16.1, 89.0)
-# lo que se encuentra en la calle: [x, z, cosas, arma]
-const SUELTO := [[2.2, 27.0, {"ammo": 1}, ""], [-2.6, 24.0, {"can": 1}, ""], [-6.6, 12.0, {}, "shotgun"], [6.7, 15.0, {"water": 1}, ""], [1.2, 6.5, {"med": 1}, ""], [-6.4, 4.0, {}, "axe"], [6.6, -3.5, {}, "crossbow"], [0.4, -8.0, {"ammo": 1}, ""],
-	[-6.7, -6.5, {"kit": 1, "tela": 3, "tornillos": 6}, ""], [6.5, -12.0, {}, "revolver"], [-1.0, -22.5, {"can": 2, "water": 1}, ""], [-6.6, -23.0, {}, "sniper"], [6.6, -26.5, {}, "bat"], [1.0, -36.0, {"med": 1, "ammo": 1}, ""], [-6.5, -38.0, {}, "bow"], [5.6, -41.0, {"gasolina": 1, "herram": 2, "metal": 4}, ""]]
-var calle: Node3D; var amb: Environment; var sol: DirectionalLight3D; var fuego: OmniLight3D; var cam := Camera3D.new(); var mundo := Mundo.new(); var yo: Jugador; var zombies: Zombies; var cosas: Cosas; var efec: Efectos; var hud: Hud
+const LIM := Rect2(-376, -376, 752, 752) # por ahora el mundo termina donde acaba la ciudad
+# armas que se encuentran por la ciudad, y un par de cosas junto a donde despiertas: [x, z, cosas, arma]
+const SUELTO := [[-52.0, 74.0, {"ammo": 1}, ""], [-63.0, 62.0, {}, "axe"], [-49.0, 58.0, {"kit": 1, "tela": 3, "tornillos": 6}, ""], [-66.0, 84.0, {"med": 1}, ""], [-57.5, 8.0, {}, "shotgun"], [-118.0, 62.0, {}, "crossbow"], [2.5, 64.0, {}, "revolver"], [-62.0, -52.0, {}, "sniper"], [58.0, 10.0, {}, "bat"], [60.0, -62.0, {}, "bow"], [-60.0, 124.0, {"gasolina": 1, "herram": 2, "metal": 4}, ""]]
+const INICIO := Vector3(-57, 0, 68)
+var ciudad: Ciudad; var lugares: Lugares; var amb: Environment; var sol := DirectionalLight3D.new(); var cam := Camera3D.new(); var mundo := Mundo.new(); var yo: Jugador; var zombies: Zombies; var cosas: Cosas; var efec: Efectos; var maleza: Maleza; var hud: Hud; var refugio := Vector2(-60, 60); var orilla := 0.0
 var n_zombis := 25; var calidad := "auto"; var sombras := true; var vibra := true; var sexo := "m"; var cal: Calidad; var seguro := false; var cierre := ""; var reloj := 0; var listo := false; var pausado := false; var cuadro := 0; var prueba: Prueba = null; var arg := {}
 func _ready() -> void:
 	add_child(Paleta.new()); randomize()
 	for a in OS.get_cmdline_user_args(): var q := a.split("="); arg[q[0]] = q[1] if q.size() > 1 else "1"
-	hud = Hud.new(); add_child(hud); hud.carga("Preparando la calle"); cal = Calidad.new(self); lee_ajustes(); marca("empieza"); var pr := []; var dec := 0
+	hud = Hud.new(); add_child(hud); hud.carga("Preparando la ciudad"); cal = Calidad.new(self); lee_ajustes(); marca("empieza")
 	if arg.has("vacio"): marca("vacía"); return # solo para revisar en Android abrir y cerrar sin dibujar la calle
 	cierre = Arranque.lee(); if cierre == "bien": cierre = "" # si la vez pasada se cerró sola, esta vez arranca con lo más ligero
 	seguro = cierre.begins_with("preparando"); if cierre != "": marca("la vez pasada se cerró en: " + cierre)
 	get_viewport().disable_3d = true # mientras carga no se dibuja nada en 3D; Arranque lo enciende con todo escondido y lo enseña de a poco
-	Arranque.anota("leyendo la calle"); ResourceLoader.load_threaded_request("res://calle.scn")
-	while ResourceLoader.load_threaded_get_status("res://calle.scn", pr) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-		hud.avance(pr[0] * .3)
-		if int(pr[0] * 10) > dec: dec = int(pr[0] * 10); marca("calle %d0 %%" % dec)
-		await get_tree().process_frame
-	calle = ResourceLoader.load_threaded_get("res://calle.scn").instantiate(); marca("calle leída"); hud.avance(.32); await get_tree().process_frame
+	Arranque.anota("leyendo la ciudad"); await get_tree().process_frame; var d := Ciudad.lee(); marca("datos leídos"); hud.avance(.03); await get_tree().process_frame
+	luz_del_dia(); ciudad = Ciudad.new(); add_child(ciudad); await ciudad.prepara(d, func(k: float): hud.avance(.03 + .2 * k)); marca("ciudad puesta"); await obstaculos(d); marca("%d obstáculos" % mundo.cajas.size())
 	zombies = Zombies.new(self)
 	for i in Zombies.ID.size(): zombies.mallas[Zombies.ID[i]] = load("res://malla/%s.res" % Zombies.ID[i]); hud.avance(.32 + .02 * i); await get_tree().process_frame
-	marca("zombies leídos"); add_child(calle); amb = calle.get_node("Ambiente").environment; sol = calle.get_node("Sol"); fuego = calle.get_node("Fuego"); marca("calle puesta"); await get_tree().process_frame
-	for q in Datos.CHOQUES: mundo.agrega(q[0], q[1], q[2], q[3], q[4], 0.0, q[5])
-	mundo.lim = LIM; mundo.suelo = func(p: Vector2) -> float: return .15 if absf(p.x) > 5.1 else 0.0
-	add_child(Sonidos.new()); efec = Efectos.new(); efec.piso = mundo.base; add_child(efec); cosas = Cosas.new(self); add_child(cosas); cam.near = .08; cam.far = 260; cam.fov = 62; add_child(cam); cam.current = true; marca("sonidos y efectos"); hud.avance(.45); await get_tree().process_frame
-	yo = Jugador.new(self); add_child(yo); yo.prepara(sexo); yo.p = Vector3(-1.0, 0, 30.0); add_child(zombies); zombies.prepara_sombras(); polvo(); marca("personaje y armas"); hud.avance(.48); await get_tree().process_frame
-	equipo(); marca("cosas"); pon_zombis(n_zombis); marca("zombies"); aplica(); marca("calidad"); hud.arma(self); marca("pantalla"); hud.velo.move_to_front(); ritmo(.016); marca("armada"); hud.avance(.5, "Preparando los gráficos. Solo la primera vez tarda así."); await Arranque.new(self).prepara(); ritmo(.016); hud.avance(1.0); await get_tree().process_frame; Arranque.anota("jugando"); hud.fin_carga(); listo = true
-	print("CALLE LISTA en ", Time.get_ticks_msec() / 1000.0, " s · ", RenderingServer.get_video_adapter_name(), " · ", RenderingServer.get_current_rendering_method(), " · ", DisplayServer.window_get_size())
+	marca("zombies leídos"); mundo.ciudad(d); mundo.lim = LIM; lugares = Lugares.new(self); lugares.prepara(d); refugio = Vector2(d.refugio.x, d.refugio.z); marca("%d lugares para revisar" % lugares.n); await get_tree().process_frame
+	add_child(Sonidos.new()); efec = Efectos.new(); efec.piso = piso_ahi; add_child(efec); cosas = Cosas.new(self); add_child(cosas); maleza = Maleza.new(mundo, d); add_child(maleza); cam.near = .08; cam.far = 700; cam.fov = 62; add_child(cam); cam.current = true; marca("sonidos y efectos"); hud.avance(.45); await get_tree().process_frame
+	yo = Jugador.new(self); add_child(yo); yo.prepara(sexo); yo.p = Vector3(INICIO.x, mundo.piso(Vector2(INICIO.x, INICIO.z), .5), INICIO.z); add_child(zombies); zombies.prepara_sombras(); polvo(); marca("personaje y armas"); hud.avance(.48); await get_tree().process_frame
+	equipo(d); marca("%d montones" % cosas.L.size()); await cerca(yo.p); marca("lo cercano leído"); pon_zombis(n_zombis); marca("zombies"); aplica(); marca("calidad"); hud.arma(self); marca("pantalla"); hud.velo.move_to_front(); ritmo(.016); marca("armada"); hud.avance(.5, "Preparando los gráficos. Solo la primera vez tarda así."); await Arranque.new(self).prepara(); ritmo(.016); hud.avance(1.0); await get_tree().process_frame; Arranque.anota("jugando"); hud.fin_carga(); listo = true
+	print("CIUDAD LISTA en ", Time.get_ticks_msec() / 1000.0, " s · ", RenderingServer.get_video_adapter_name(), " · ", RenderingServer.get_current_rendering_method(), " · ", DisplayServer.window_get_size())
 	if arg.has("prueba"): empieza_prueba()
 	if arg.has("foto"): foto()
+func piso_ahi(q: Vector2) -> float: return mundo.piso(q, yo.p.y + .6) # el piso al nivel donde estás
 func marca(t: String) -> void: print("CARGA %.1f s: %s" % [Time.get_ticks_msec() / 1000.0, t])
-func equipo() -> void: # con qué empiezas y qué hay tirado en la calle
+func luz_del_dia() -> void: # el cielo, la neblina y el sol de la tarde
+	var w := WorldEnvironment.new(); amb = load("res://mat/cielo.res"); w.environment = amb; add_child(w); var az := deg_to_rad(-65); var el := deg_to_rad(28); add_child(sol); sol.look_at_from_position(Vector3(cos(az) * cos(el), sin(el), sin(az) * cos(el)), Vector3.ZERO); sol.light_color = Color(1, .84, .66); sol.light_energy = 3.2; sol.shadow_normal_bias = 2.0; sol.shadow_bias = .04
+func obstaculos(d: Dictionary) -> void:
+	var n := 0; var L: Array[PackedFloat32Array] = [d.cajas]
+	for e in d.edificios: L.append(e.cajas)
+	for c in L: for i in range(0, c.size(), 6):
+		mundo.agrega((c[i] + c[i + 1]) * .5, (c[i + 2] + c[i + 3]) * .5, absf(c[i + 1] - c[i]) * .5, absf(c[i + 3] - c[i + 2]) * .5, 0.0, c[i + 5], c[i + 4]); n += 1
+		if n % 700 == 0: hud.avance(.23 + .08 * minf(1.0, n / 10000.0)); await get_tree().process_frame
+func cerca(p: Vector3, tope := 12.0) -> void: # lee todo lo que hay alrededor antes de enseñarlo
+	var k := 0; var t := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t < tope * 1000.0:
+		ciudad.paso(p, true); k += 1; await get_tree().process_frame
+		if k > 4 and ciudad.leyendo() == 0: break
+	ciudad.paso(p, true); if maleza: maleza.paso(p, true)
+func equipo(d: Dictionary) -> void: # con qué empiezas y qué hay tirado en la ciudad
 	yo.tuyas = {"pistol": true, "rifle": true, "machete": true}; yo.carg = {"pistol": 12, "rifle": 24}; yo.balas = {"pistol": 48, "rifle": 72, "shells": 0, "bolts": 0}; yo.bolsa = {"can": 2, "water": 2, "med": 1, "kit": 1}; yo.arma = "pistol"
 	for q in SUELTO: var p := mundo.empuja(Vector2(q[0], q[1]), .45); cosas.pon(Vector3(p.x, mundo.piso(p, .5), p.y), q[2].duplicate(), [{"k": q[3], "d": 100.0, "nueva": true}] if q[3] != "" else [])
+	for c in d.cosas: cosas.pon(Vector3(c.x, c.y, c.z), {c.k: 1})
+	for e in d.edificios: for c in e.botin: cosas.pon(Vector3(c.x, c.y, c.z), {c.kind: 1})
 func polvo() -> void: # pocas motas: las mueve el procesador para no interrumpir a la tarjeta gráfica
 	var g := CPUParticles3D.new(); g.amount = 48; g.lifetime = 9.0; g.preprocess = 9.0; g.local_coords = false; g.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; g.emission_box_extents = Vector3(7, 2.4, 5); g.gravity = Vector3(.03, -.02, .02); g.initial_velocity_min = .05; g.initial_velocity_max = .25; g.direction = Vector3(1, .1, .3); g.spread = 60; g.scale_amount_min = .5; g.scale_amount_max = 1.5
 	var q := QuadMesh.new(); q.size = Vector2(.014, .014); var s := StandardMaterial3D.new(); s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; s.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; s.albedo_color = Color(1, .9, .74, .38); q.material = s; g.mesh = q; cam.add_child(g); g.position = Vector3(0, 0, -8); g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-func sitio(lejos: float) -> Vector2: # un lugar libre a esa distancia o más
-	var P := Vector2(yo.p.x, yo.p.z); var mejor := Vector2(0, -20)
-	for i in 40:
-		var p := Vector2(randf_range(-7.4, 7.4), randf_range(-48, 34)); if mundo.empuja(p, .5).distance_to(p) > .01: continue
-		if p.distance_to(P) >= lejos: return p
-		if p.distance_to(P) > mejor.distance_to(P): mejor = p
-	return mejor
+func sitio(lejos: float, a_escondidas := true) -> Vector2: # un lugar libre en la calle alrededor de ti; si se puede, donde no lo veas aparecer
+	var P := Vector2(yo.p.x, yo.p.z); var ult := P + Vector2(0, lejos + 20.0)
+	for i in 70:
+		var p := P + Vector2.from_angle(randf() * TAU) * randf_range(lejos, lejos + 46.0); if not LIM.grow(-6.0).has_point(p) or mundo.cuarto(p) or mundo.empuja(p, .5).distance_to(p) > .01 or (i < 50 and p.distance_to(refugio) < 46.0): continue
+		ult = p; if a_escondidas and i < 40 and a_la_vista(p): continue
+		return p
+	return ult
+func a_la_vista(p: Vector2) -> bool:
+	var q := Vector3(p.x, 1.5, p.y); var v := q - cam.position; if v.normalized().dot(-cam.global_basis.z) < .45: return false
+	return mundo.libre(cam.position, q)
 # ---------------------------------------------------------------- lo que piden los demás
 func aviso(t: String, s := 2.4) -> void: if hud.j: hud.di(t, s)
-func usa() -> void: cosas.usa(yo)
+func usa() -> void:
+	if cosas.letrero(yo) != "": cosas.usa(yo)
+	else: lugares.usa(yo)
+func letrero() -> String: var t := cosas.letrero(yo); return t if t != "" else lugares.letrero(yo)
 func pon_zombis(n: int) -> void: n_zombis = n; zombies.pon(n)
 func pon_pausa(si: bool) -> void: pausado = si
 func personaje(s: String) -> void:
@@ -82,8 +98,9 @@ func ritmo(d: float) -> void:
 	if prueba: prueba.camara(cam)
 	else:
 		var t := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down"); yo.palanca = t if t != Vector2.ZERO else hud.palanca; yo.mirada += hud.mirada; hud.mirada = Vector2.ZERO
-		yo.paso(d); yo.camara(cam, d); yo.combate(d)
-	zombies.paso(d); efec.paso(d); Paleta.una.sube(); Esqueleto.sube(); fuego.light_energy = 2.3 + .55 * sin(cuadro * .31) * sin(cuadro * .17) + randf() * .25
+		yo.paso(d); yo.camara(cam, d); yo.combate(d); ciudad.paso(yo.p); cosas.paso(yo.p); maleza.paso(yo.p); orilla -= d
+		if orilla <= 0.0 and maxf(absf(yo.p.x), absf(yo.p.z)) > 375.0: orilla = 20.0; aviso("Aquí termina la ciudad. El campo llega en la siguiente versión.", 4.0)
+	zombies.paso(d); efec.paso(d); Paleta.una.sube(); Esqueleto.sube(); ciudad.arde(cuadro)
 	if not prueba and hud.j: hud.paso(d)
 func empieza_prueba() -> void: pausado = false; prueba = Prueba.new(); prueba.empieza(self)
 func fin_prueba(r: Array) -> void: prueba = null; cam.fov = 62; aplica(); hud.resultado(r, self)
@@ -97,17 +114,17 @@ func _notification(w: int) -> void:
 func _exit_tree() -> void: # al cerrar en Android termina el proceso de una vez: si no, abrirla enseguida enciende el motor dos veces y se cae
 	if listo: Arranque.anota("bien")
 	if OS.get_name() == "Android": OS.kill(OS.get_process_id())
-func ve(x: float, z: float, giro: float, incl: float) -> void: # pone al personaje en un lugar, para las fotos
-	yo.p = Vector3(x, mundo.piso(Vector2(x, z), .6), z); yo.cy = deg_to_rad(giro); yo.cp = deg_to_rad(incl); yo.rumbo = PI + yo.cy; yo.vel = Vector2.ZERO; yo.camd = 3.3; yo.alza = yo.p.y
+func ve(x: float, z: float, giro: float, incl: float, y := .6) -> void: # pone al personaje en un lugar, para las fotos
+	yo.p = Vector3(x, mundo.piso(Vector2(x, z), y), z); yo.cy = deg_to_rad(giro); yo.cp = deg_to_rad(incl); yo.rumbo = PI + yo.cy; yo.vel = Vector2.ZERO; yo.camd = 3.3; yo.alza = yo.p.y
 func toma(f: String) -> void: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(f); print("foto ", f.get_file(), " dibujos ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " tri ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " cuadros ", cuadro, " pos ", yo.p)
 func foto() -> void: # solo para mis revisiones
 	if arg.has("serie"): # varias fotos en una corrida: nombre,x,z,giro,inclinación;...
 		for q in arg.serie.split(";"):
-			var v: PackedStringArray = q.split(","); ve(float(v[1]), float(v[2]), float(v[3]), float(v[4]))
+			var v: PackedStringArray = q.split(","); ve(float(v[1]), float(v[2]), float(v[3]), float(v[4]), float(v[5]) if v.size() > 5 else .6); await cerca(yo.p)
 			for k in 6: await RenderingServer.frame_post_draw
 			await toma("%s_%s.png" % [arg.foto, v[0]])
 		get_tree().quit(); return
-	if arg.has("x"): ve(float(arg.x), float(arg.z), float(arg.get("g", "0")), float(arg.get("p", "-6")))
+	if arg.has("x"): await cerca(Vector3(float(arg.x), 0, float(arg.z))); ve(float(arg.x), float(arg.z), float(arg.get("g", "0")), float(arg.get("p", "-6")), float(arg.get("y", ".6")))
 	if arg.has("arma"): yo.tuyas[arg.arma] = true; yo.carg[arg.arma] = Armas.W[arg.arma].get("cargador", 0); yo.arma = arg.arma
 	if arg.has("anda"): hud.palanca = Vector2(0, -1); yo.b_corre = arg.anda == "2"
 	if arg.has("apunta"): yo.b_apunta = true

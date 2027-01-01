@@ -2,7 +2,7 @@ class_name Jugador extends Node3D
 # El protagonista: camina, salta, apunta, dispara, golpea, recarga, come y se cura, con los números del juego original.
 const SWING := .45
 class Tarea:
-	var k := ""; var t := 0.0; var dur := 1.0; var texto := ""; var son := []; var i := 0; var fin := Callable()
+	var k := ""; var t := 0.0; var dur := 1.0; var texto := ""; var son := []; var i := 0; var fin := Callable(); var quieto := false; var mira := Vector2.ZERO
 var j: Node3D; var pj: Persona; var sexo := "m"; var armas := {}; var lata: MeshInstance3D; var botella: MeshInstance3D
 # estado
 var p := Vector3.ZERO; var vel := Vector2.ZERO; var vy := 0.0; var suelo := 0.0; var rumbo := PI; var cy := 0.0; var cp := -.10; var vivo := true; var pie := 0; var corriendo := false; var hs := 0.0; var apunta := false; var apB := 0.0; var pieK := [0.0, 0.0]; var cansado := false
@@ -100,6 +100,10 @@ func muere(t: String) -> void: vivo = false; hp = 0.0; tarea = null; b_fuego = f
 func levanta() -> void:
 	vivo = true; hp = 100.0; inmune = 6.0; pie = 0; comida = maxf(comida, 40.0); agua = maxf(agua, 40.0); energia = maxf(energia, 50.0)
 	for z in j.zombies.zs: var d: Vector2 = z.p - Vector2(p.x, p.z); if d.length() < 4.0: z.p += d.normalized() * 3.0; z.duele = .6
+func lleva_a(q: Vector3) -> void: p = q; suelo = q.y; vel = Vector2.ZERO; vy = 0.0; cima = INF; alza = q.y; en_aire = false
+func municion(mucha := false) -> String: # balas para una de las armas que llevas; devuelve qué fue
+	var G := Armas.ORDEN.filter(func(x): return tuyas.has(x) and not Armas.golpea(x)); var g: String = G.pick_random() if G.size() else "pistol"; var r: Array = ([4, 9] if g == "shotgun" else [8, 18] if g == "pistol" else [12, 30]) if mucha else ([3, 7] if g == "shotgun" else [6, 14] if g == "pistol" else [10, 24])
+	var n := Armas.balas(g, randi_range(r[0], r[1])); balas[Armas.W[g].bala] += n; j.hud.sucio = true; return "%d %s" % [n, Armas.W[g].balas]
 func recargar() -> void:
 	var w: Dictionary = Armas.W[arma]; if w.has("golpe") or not vivo or recarga > 0.0 or carg[arma] >= w.cargador: return
 	if reserva() <= 0: j.aviso("Sin " + w.balas); Sonidos.una.toca("vacia", 20.0); return
@@ -120,9 +124,7 @@ func dispara() -> void:
 	j.hud.sucio = true
 func MultiplicaDano(k: String) -> float: return .75 if estado(k) < 25.0 else 1.0
 func _bala(w: Dictionary, o: Vector3, d: Vector3, de: Vector3, estela: bool, mul: float) -> bool:
-	var mx: float = w.alcance; var salto := o.distance_to(p + Vector3(0, 1.5, 0)) * .9; var q := PhysicsRayQueryParameters3D.create(o + d * salto, o + d * mx, 2); var r := get_world_3d().direct_space_state.intersect_ray(q); var pared: float = o.distance_to(r.position) if r else mx
-	if r.is_empty() and d.y < -.001: # el suelo fuera de la calle
-		var t: float = (j.mundo.base(Vector2(o.x, o.z)) - o.y) / d.y; if t > salto and t < mx: pared = t; r = {"position": o + d * t, "normal": Vector3.UP, "metal": false}
+	var mx: float = w.alcance; var salto := o.distance_to(p + Vector3(0, 1.5, 0)) * .9; var r := superficie(o, d, salto, mx); var pared: float = o.distance_to(r.position) if r else mx
 	var h: Dictionary = j.zombies.rayo(o, d, pared, 1.3)
 	if h.is_empty() and apB > .5 and w.perdigones == 1: h = j.zombies.rayo(o, d, minf(pared, 35.0), 2.0); if h: h.cabeza = false # ayuda de puntería táctil
 	if h and h.t > salto:
@@ -132,13 +134,22 @@ func _bala(w: Dictionary, o: Vector3, d: Vector3, de: Vector3, estela: bool, mul
 		return true
 	var fin: Vector3 = r.position if r else o + d * mx
 	if r:
-		var metal := false
-		if r.has("shape"): var b: StaticBody3D = r.collider; var n := String(b.shape_owner_get_owner(b.shape_find_owner(r.shape)).name); metal = n.begins_with("t_v") or n.begins_with("t_o3") or n.begins_with("t_o08")
+		var metal: bool = r.metal
 		Efectos.una.hoyo(fin, r.normal, metal); Efectos.una.polvo(fin, r.normal); if pared < 60.0 and randf() < (.6 if metal else .25): Sonidos.una.en("rebote", fin, 16.0)
 	if estela: Efectos.una.estela(de, fin)
 	return false
+func superficie(o: Vector3, d: Vector3, de: float, mx: float) -> Dictionary: # lo primero que toca la bala: la superficie exacta si está cerca; más lejos, las cajas
+	var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(o + d * de, o + d * mx, 2)); var M: Mundo = j.mundo; var t: float = o.distance_to(r.position) if r else mx
+	if r: r["metal"] = j.ciudad.metales.has(r.rid)
+	var adentro := M.cuarto(Vector2(p.x, p.z), p.y) != null; var ini := de if adentro else maxf(de, 34.0)
+	if ini < t: var h := M.rayo(o + d * ini, d, t - ini) + ini; if h < t - .25: t = h; r = {"position": o + d * h, "normal": M.normal, "metal": false}
+	if d.y < -.001: # el piso
+		var y := M.base(Vector2(o.x, o.z))
+		for i in 3: var k := (y - o.y) / d.y; y = M.base(Vector2(o.x + d.x * k, o.z + d.z * k))
+		var h := (y - o.y) / d.y; if h > de and h < t: r = {"position": o + d * h, "normal": Vector3.UP, "metal": false}
+	return r
 func _detras(q: Vector3, d: Vector3) -> void: # la sangre sale por detrás: mancha la pared cercana o el piso
-	var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(q, q + d * 3.2, 2))
+	var r := superficie(q, d, 0.0, 3.2)
 	if r and r.normal.y < .6: Efectos.una.pared(r.position, r.normal, randf_range(.7, 1.2))
 	else: var s := randf_range(.6, 1.8); Efectos.una.salpica(q.x + d.x * s, q.z + d.z * s, randf_range(.6, 1.2))
 func _a_quien(dir: Vector2, alcance: float, cos_min: float) -> Zombies.Zombi: # lo más cerca y más al frente, al mismo nivel y sin pared de por medio
@@ -179,7 +190,7 @@ func _despega() -> void:
 	coyote = 0.0; quiere_salto = 0.0; cima = p.y; Sonidos.una.toca("paso", 14.0)
 func paso(dt: float) -> void:
 	var e := palanca; var mag := minf(1.0, e.length()); var s := .55 if b_apunta else 1.0; cy = wrapf(cy - mirada.x * s, -PI, PI); cp = clampf(cp - mirada.y * s, -1.0, .7); mirada = Vector2.ZERO; inmune = maxf(0.0, inmune - dt); acerto = maxf(0.0, acerto - dt); dolor_r = maxf(0.0, dolor_r - dt * 1.6)
-	if tarea and (b_fuego or b_apunta or (b_corre and mag > .2)): tarea = null; j.aviso("Dejaste lo que estabas haciendo")
+	if tarea and (b_fuego or b_apunta or (b_corre and mag > .2) or (tarea.quieto and mag > .25)): tarea = null; j.aviso("Dejaste lo que estabas haciendo")
 	apunta = vivo and (b_apunta or aprieta > 0.0 or (b_fuego and not Armas.golpea(arma))); if b_corre and pie > 0 and mag > .2: postura(0)
 	corriendo = vivo and b_corre and mag > .2 and energia > 1.0 and not apunta and pie == 0
 	if energia <= 1.0 and b_corre and mag > .2 and not cansado: cansado = true; j.aviso("Estás agotado")
@@ -207,6 +218,7 @@ func paso(dt: float) -> void:
 	aire = Esqueleto.damp(aire, 1.0 if vola else 0.0, 22.0 if vola else 30.0, dt); cae_t += dt; hs = minf(hs, maxf(real, hs * .3)) if not vola else hs
 	var meta := rumbo
 	if apunta: meta = cy + PI
+	elif tarea and tarea.mira.length() > .2: meta = atan2(tarea.mira.x, tarea.mira.y)
 	elif vel.length() > .3: meta = atan2(vel.x, vel.y)
 	if sw >= 0.0 and sw < .3: meta = rumbo
 	if vivo: rumbo += angle_difference(rumbo, meta) * minf(1.0, dt * (18.0 if apunta else 10.0))
@@ -251,7 +263,7 @@ func dibuja(dt: float) -> void:
 	pt = .7 if pu else pt - dt; pw = Esqueleto.damp(pw, 1.0 if pt > 0.0 and not tarea else 0.0, 14.0, dt); pe = _curva(sw) if pu else 0.0
 	if sw >= 0.0 and (e_sw < 0.0 or sw < e_sw) and mel: c.accion(s + ("slash." + k if k in Persona.DOS else "slash"), {"desde": .17 + sw, "ent": .07, "sal": .25, "solo": "arriba" if hs > .6 or pie else "todo"})
 	e_sw = sw; var atras := apunta and vel.dot(Vector2(sin(rumbo), cos(rumbo))) < -.4; var prepW := clampf(prep / .09, 0, 1) if prep >= 0.0 else 0.0
-	c.postura({"k": "" if libre else k, "v": hs, "atras": atras, "pie": pie, "ap": 0.0 if tarea else maxf(1.0 if apunta else 0.0, pw if arma == "mano" and pie != 2 else 0.0), "yaw": angle_difference(rumbo, cy + PI), "pitch": cp + .035, "corre": clampf((hs - 2.6) / 2.0, 0, 1) if corriendo else 0.0, "herido": herido, "aire": 0.0 if pie == 2 else aire, "aire_corre": aire_c, "cae": 0.0 if pie == 2 else maxf(cae * maxf(0.0, 1.0 - cae_t / (.16 + .22 * cae)), prepW) * (1.0 - aire)}, dt)
+	c.postura({"k": "" if libre else k, "v": hs, "atras": atras, "pie": 1 if tarea and tarea.k == "revisa_bajo" else pie, "ap": 0.0 if tarea else maxf(1.0 if apunta else 0.0, pw if arma == "mano" and pie != 2 else 0.0), "yaw": angle_difference(rumbo, cy + PI), "pitch": cp + .035, "corre": clampf((hs - 2.6) / 2.0, 0, 1) if corriendo else 0.0, "herido": herido, "aire": 0.0 if pie == 2 else aire, "aire_corre": aire_c, "cae": 0.0 if pie == 2 else maxf(cae * maxf(0.0, 1.0 - cae_t / (.16 + .22 * cae)), prepW) * (1.0 - aire)}, dt)
 	_trabaja(dt)
 	if tarea: c.metas = _come
 	elif pu: c.metas = _jab
@@ -297,12 +309,14 @@ func _trabaja(dt: float) -> void:
 	var c := pj; if not tarea and not c.X: return
 	if not c.X: c.X = Esqueleto.Extra.new()
 	var D := func(x: float, y: float, z: float) -> Vector3: return Vector3(x, y, z).normalized()
-	var X := c.X; var q := tarea.k if tarea else ""; X.wBL = Esqueleto.damp(X.wBL, 1.0 if q in ["can", "med"] else 0.0, 9.0, dt); X.wBR = Esqueleto.damp(X.wBR, 1.0 if tarea else 0.0, 9.0, dt); X.incl = Esqueleto.damp(X.incl, .2 if q == "med" else .06 if tarea else 0.0, 9.0, dt)
+	var X := c.X; var q := tarea.k if tarea else ""; var busca := q.begins_with("revisa") or q == "escala"; X.wBL = Esqueleto.damp(X.wBL, 1.0 if busca or q in ["can", "med"] else 0.0, 9.0, dt); X.wBR = Esqueleto.damp(X.wBR, 1.0 if tarea else 0.0, 9.0, dt); X.incl = Esqueleto.damp(X.incl, .26 if q == "revisa" else .2 if q == "med" else .06 if tarea else 0.0, 9.0, dt)
 	if tarea:
 		var b := _a_boca(); var t := tarea.t
 		match q:
 			"can": X.bL = [D.call(.16, -.92, .3), D.call(-.38, .22, .9)]; X.bR = [D.call(-.22, -.88, .42).lerp(D.call(-.3, -.72, .62), b), D.call(.5, .2, .84).lerp(D.call(.42, .88, .25), b)]
 			"med": var a := t * 5.5; X.bL = [D.call(.18, -.8, .55), D.call(-.78, .18, .6)]; X.bR = [D.call(-.2, -.84 + .05 * sin(a), .5), D.call(.66, .18 + .2 * sin(a), .7 + .14 * cos(a))]
+			"revisa", "revisa_bajo": var a := t * 5.2; X.bL = [D.call(.2, -.78 + .07 * sin(a), .6), D.call(-.18 + .2 * sin(a * .7), -.05 + .16 * cos(a), .97)]; X.bR = [D.call(-.2, -.78 + .07 * sin(a + 2.1), .6), D.call(.18 + .2 * sin(a * .7 + 1.4), -.05 + .16 * cos(a + 2.1), .97)]
+			"escala": var a := t * 6.0; X.bL = [D.call(.2, .35 + .4 * sin(a), .8), D.call(0, .9, .42)]; X.bR = [D.call(-.2, .35 - .4 * sin(a), .8), D.call(0, .9, .42)]
 			_: X.bR = [D.call(-.2, -.9, .38).lerp(D.call(-.34, -.66, .66), b), D.call(.2, .3, .93).lerp(D.call(.44, .88, .2), b)]
 	elif maxf(X.wBL, X.wBR) < .01 and absf(X.incl) < .01: c.X = null
 func _a_boca() -> float: # 0 = abajo, 1 = en la boca
