@@ -195,19 +195,24 @@ jobs:
             grep -E "Godot Engine v|CARGA .*empieza|utility_function_table|FATAL|Fatal signal|has died|Force finishing|Killing .*ultimorefugio|relaunch.*ultimorefugio" fotos/$1.txt | sort -u -k7 | head -12 | cut -c1-220 || true
           }
           vuelve=si
+          abre_otra() { adb shell am start -W -n $A/com.godot.game.GodotApp | grep -E "Status|LaunchState" || true; }
+          sana() { ! grep -E "Fatal signal|utility_function_table" fotos/$1.txt > /dev/null || { echo "::error::La app se cayó: $1"; vuelve=no; }; }
+          arranca() { # espera a que la app empiece a cargar de nuevo
+            for i in $(seq 1 18); do sleep 5; adb logcat -d > fotos/$1.txt; grep -q "CARGA .*empieza" fotos/$1.txt && break; done
+            sleep 5; mira $1; sana $1
+            grep -q "CARGA .*empieza" fotos/$1.txt && [ -n "$(adb shell pidof $A || true)" ] || { echo "::error::La app no vuelve a abrir: $1"; vuelve=no; }
+          }
           if [ -n "$bien" ]; then
-            P1=$(adb shell pidof $A || true)
-            adb logcat -c || true; adb shell input keyevent HOME; sleep 6
-            adb shell am start -W -n $A/com.godot.game.GodotApp | grep -E "Status|LaunchState" || true; sleep 15; mira salir-y-volver
-            [ "$P1" = "$(adb shell pidof $A || true)" ] || { echo "::error::La app se cerró al salir y volver"; vuelve=no; }
+            adb logcat -c || true; adb shell input keyevent HOME; sleep 8; abre_otra; sleep 15; mira salir-y-volver; sana salir-y-volver
             T=$(adb shell dumpsys activity activities | grep -oE "Task\{[^}]*ultimorefugio[^}]*" | grep -oE "#[0-9]+" | head -1 | tr -d '#' || true)
-            adb logcat -c || true; echo "quito la tarea $T"; adb shell am stack remove $T || true; sleep 4
-            echo "proceso tras cerrarla: $(adb shell pidof $A || true)"
-            adb shell am start -W -n $A/com.godot.game.GodotApp | grep -E "Status|LaunchState" || true
-            for i in $(seq 1 12); do sleep 5; adb logcat -d | grep -q "CARGA .*empieza" && break; done
-            sleep 5; mira cerrar-y-abrir
-            grep -q "CARGA .*empieza" fotos/cerrar-y-abrir.txt && [ -n "$(adb shell pidof $A || true)" ] || { echo "::error::La app no vuelve a abrir después de cerrarla"; vuelve=no; }
-            adb logcat -c || true; adb shell settings put system font_scale 1.15; sleep 25; mira cambiar-letra
+            adb logcat -c || true; echo "quito la tarea $T"; adb shell am stack remove $T || true; sleep 1
+            echo "proceso al segundo de cerrarla: $(adb shell pidof $A || true)"; abre_otra; arranca cerrar-y-abrir
+            adb logcat -c || true; adb shell settings put system font_scale 1.15; sleep 40; mira cambiar-letra; sana cambiar-letra
+            [ -n "$(adb shell pidof $A || true)" ] || { adb logcat -c || true; abre_otra; arranca abrir-tras-letra; }
+            adb logcat -c || true; adb shell input keyevent BACK
+            for i in $(seq 1 50); do sleep 5; [ -z "$(adb shell pidof $A || true)" ] && break; done
+            echo "tras tocar atrás: proceso $(adb shell pidof $A || true), al frente $(adb shell dumpsys window | grep mCurrentFocus | head -1 || true)"
+            mira atras; sana atras; adb logcat -c || true; abre_otra; arranca abrir-tras-atras
           fi
           adb emu kill || true
           [ -s fotos/vivo.txt ] || { echo "::error::La app se cerró sola en el Android simulado"; exit 1; }

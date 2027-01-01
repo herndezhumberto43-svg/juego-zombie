@@ -140,6 +140,8 @@ func fin_prueba(r: Array) -> void: prueba = null; cam.fov = 58; campos = Vector3
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_WM_GO_BACK_REQUEST and ui and ui.cierra_algo(): return
 	elif w == NOTIFICATION_WM_GO_BACK_REQUEST: get_tree().quit()
+func _exit_tree() -> void: # al cerrar en Android termina el proceso de una vez: si no, abrirla enseguida enciende el motor dos veces y se cae
+	if OS.get_name() == "Android": OS.kill(OS.get_process_id())
 func foto() -> void: # solo para mis revisiones
 	if arg.has("x"): pos = Vector2(float(arg.x), float(arg.z)); cy = deg_to_rad(float(arg.get("g", "0"))); cp = deg_to_rad(float(arg.get("p", "-6"))); yaw = PI + cy; campos = Vector3.ZERO
 	if arg.has("anda"): ui.palanca = Vector2(0, -1); ui.corre = arg.anda == "2"
