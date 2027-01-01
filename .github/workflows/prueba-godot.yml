@@ -177,10 +177,10 @@ jobs:
             grep -q "CALLE LISTA" fotos/$1.txt && return 0
             adb shell cat /proc/meminfo | head -3; adb shell top -b -n 1 -m 6 | tail -7 | cut -c1-150
             P=$(adb shell pidof $A); adb root > /dev/null 2>&1; sleep 3; adb shell debuggerd -b $P > fotos/pila-$1.txt 2>&1 || true
-            awk '/^"(VkThread|GLThread|Thread-)/{v=1} /^$/{v=0} v' fotos/pila-$1.txt | cut -c1-170 | head -60
+            awk 'BEGIN{RS="";FS="\n"} /libgodot|goldfish|VkThread|GLThread/{for(i=1;i<=NF&&i<=14;i++)print $i; print ""}' fotos/pila-$1.txt | cut -c1-170 | head -150
             return 1
           }
-          emulator -version | head -1; grep -iE "gpu|vulkan|renderer|error" fotos/emulador.txt | tail -12 | cut -c1-180
+          grep -iE "emulator version|gpu|vulkan|renderer" fotos/emulador.txt | head -14 | cut -c1-180 || true
           bien=""
           if abre normal 200 "${{ matrix.extra }}"; then bien=normal; fi
           cp fotos/normal.txt fotos/todo.txt
