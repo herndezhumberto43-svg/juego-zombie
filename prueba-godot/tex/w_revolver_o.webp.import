@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cm8ccl1y1jt0q"
-path.bptc="res://.godot/imported/w_revolver_o.webp-3d57588ee605dbecec3ffbd6933e06fa.bptc.ctex"
-path.astc="res://.godot/imported/w_revolver_o.webp-3d57588ee605dbecec3ffbd6933e06fa.astc.ctex"
+path.s3tc="res://.godot/imported/w_revolver_o.webp-3d57588ee605dbecec3ffbd6933e06fa.s3tc.ctex"
+path.etc2="res://.godot/imported/w_revolver_o.webp-3d57588ee605dbecec3ffbd6933e06fa.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,12 +13,12 @@ metadata={
 [deps]
 
 source_file="res://tex/w_revolver_o.webp"
-dest_files=["res://.godot/imported/w_revolver_o.webp-3d57588ee605dbecec3ffbd6933e06fa.bptc.ctex", "res://.godot/imported/w_revolver_o.webp-3d57588ee605dbecec3ffbd6933e06fa.astc.ctex"]
+dest_files=["res://.godot/imported/w_revolver_o.webp-3d57588ee605dbecec3ffbd6933e06fa.s3tc.ctex", "res://.godot/imported/w_revolver_o.webp-3d57588ee605dbecec3ffbd6933e06fa.etc2.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=true
+compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.8
 compress/uastc_level=0

@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dmynffv6yfav2"
-path.bptc="res://.godot/imported/w_martillo_o.webp-72f2633708a959b4ec9d5226ef5e0273.bptc.ctex"
-path.astc="res://.godot/imported/w_martillo_o.webp-72f2633708a959b4ec9d5226ef5e0273.astc.ctex"
+path.s3tc="res://.godot/imported/w_martillo_o.webp-72f2633708a959b4ec9d5226ef5e0273.s3tc.ctex"
+path.etc2="res://.godot/imported/w_martillo_o.webp-72f2633708a959b4ec9d5226ef5e0273.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,12 +13,12 @@ metadata={
 [deps]
 
 source_file="res://tex/w_martillo_o.webp"
-dest_files=["res://.godot/imported/w_martillo_o.webp-72f2633708a959b4ec9d5226ef5e0273.bptc.ctex", "res://.godot/imported/w_martillo_o.webp-72f2633708a959b4ec9d5226ef5e0273.astc.ctex"]
+dest_files=["res://.godot/imported/w_martillo_o.webp-72f2633708a959b4ec9d5226ef5e0273.s3tc.ctex", "res://.godot/imported/w_martillo_o.webp-72f2633708a959b4ec9d5226ef5e0273.etc2.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=true
+compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.8
 compress/uastc_level=0
