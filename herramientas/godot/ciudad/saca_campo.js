@@ -1,0 +1,15 @@
+// cada cuadro de 160 m del campo: árboles, matas, rocas, construcciones, modelos, choques, cuartos, lugares y cosas. Uso: node saca_campo.js puerto parte partes
+(async () => { const fs = require('fs'); const [, , pu, a, n] = process.argv.map(Number); const { p, log, fin } = await require('./abre.js').abre(pu, 1100); await p.evaluate(fs.readFileSync(__dirname + '/comun.js', 'utf8'));
+  const r = await p.evaluate(async ([a, n]) => {
+    const T = await import('./js/terrain.js'), U = await import('./js/util.js'), R = await import('./js/real.js'), Q = T._T, TH = GAME.THREE, K = new Saco(), M0 = Q.mats, salta = new Set([M0.terrainMat, M0.weedMat, M0.barkMat]); T.setTerrainQuality(2); window._SUELTO = 1;
+    for (const c of [...Q.chunks.values()]) Q.suelta(c); Q.chunks.clear(); const nb = o => [o.x0, o.x1, o.z0, o.z1, o.h, o.b].map(x => x === undefined ? 0 : +x.toFixed(3)), OUT = [], L = []; const ya0 = new Set(R._todos), V = new TH.Vector3(), E = new TH.Euler(), QQ = new TH.Quaternion(), S = new TH.Vector3();
+    for (let i = -20; i < 20; i++) for (let j = -20; j < 20; j++) { const x = i * 160 + 80, z = j * 160 + 80; if (Math.abs(x) > 3100 || Math.abs(z) > 3100) continue; if (Math.abs(x) < 320 && Math.abs(z) < 320) continue; L.push([i, j]); }
+    const m1 = Math.ceil(L.length / n); for (const [i, j] of L.slice(a * m1, (a + 1) * m1)) {
+      const c0 = T._COSAS.length; let ch; try { ch = Q.build(i, j); } catch (e) { OUT.push({ c: [i, j], mal: String(e.stack).slice(0, 300) }); continue; } ch.grp.updateMatrixWorld(true); const k = 'campo:' + i + ',' + j, tb = new Set(ch.trees.map(t => t.box));
+      K.arbol(ch.grp, k, o => o.isMesh && (salta.has(o.material) || o.material === M0.leafMat || o.material === M0.cropMats[0] || o.material === M0.cropMats[1] || (o.material === M0.roadMat || o.material === M0.dirtMat) && !o.geometry.parameters || o.material === M0.rockMat && o.isInstancedMesh));
+      const ar = ch.trees.map(t => { t.m.decompose(V, QQ, S); E.setFromQuaternion(QQ); return [t.x, t.y, t.z, S.x, S.y, Math.atan2(t.m.elements[8], t.m.elements[10]), t.pine ? 1 : 0].map(v => +v.toFixed(3)); });
+      const md = modelos(R, h => { let q = h.padre; for (; q; q = q.parent) if (q === ch.grp) return k; return null; });
+      OUT.push({ c: [i, j], ar, md, cajas: ch.boxes.filter(b => !tb.has(b)).map(b => nb(typeof b === 'number' ? U.colliders[b] : b)), cuartos: ch.rooms.map(o => ({ tipo: o.kind, x0: o.x0, x1: o.x1, z0: o.z0, z1: o.z1, h: o.h, y0: o.y0 ?? o.y ?? 0, puerta: o.door || null, noZ: !!o.noZ })), revisa: ch.spots.map(s => [s.kind, s.x, s.y, s.z, s.r]), cosas: T._COSAS.slice(c0), pozos: (ch.wells || []).map(w => [w.x, w.z, w.y]) });
+      Q.suelta(ch); }
+    const res = await K.manda(`k${a}_`, { cuadros: OUT }); res.mal2 = OUT.filter(o => o.mal).map(o => o.c + o.mal).slice(0, 3); res.n = OUT.length; res.ar = OUT.reduce((s, o) => s + (o.ar || []).length, 0); res.md = OUT.reduce((s, o) => s + (o.md || []).length, 0); return res; }, [a, n]);
+  log(JSON.stringify(r).slice(0, 3000)); await fin(); })().catch(e => { console.log('FALLA', e.message.slice(0, 900)); process.exit(1); });

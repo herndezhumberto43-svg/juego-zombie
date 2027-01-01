@@ -113,10 +113,17 @@ jobs:
           ~/godot/godot --headless --path . --import 2>&1 | tee ../salida/importa.txt | tail -5
           xvfb-run -a -s "-screen 0 640x480x24" ~/godot/godot --path . --audio-driver Dummy --export-release "Tablet" ../salida/refugio-prueba.apk 2>&1 | tee ../salida/arma.txt | tail -30
           xvfb-run -a -s "-screen 0 640x480x24" ~/godot/godot --path . --audio-driver Dummy --export-release "Emulador" ../salida/emulador.apk 2>&1 | tail -5
+          # Godot mete las texturas sin comprimir: se comprimen aquí (se ven igual, el APK pesa casi la mitad), se acomoda y se firma otra vez
+          AP=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          for a in refugio-prueba emulador; do
+            python3 ../herramientas/godot/aprieta.py ../salida/$a.apk ../salida/$a.sin.apk
+            $AP/zipalign -f -P 16 4 ../salida/$a.sin.apk ../salida/$a.apk
+            $AP/apksigner sign --ks ~/llave-prueba/prueba.keystore --ks-key-alias prueba --ks-pass pass:android --key-pass pass:android ../salida/$a.apk
+            rm -f ../salida/$a.sin.apk ../salida/$a.apk.idsig
+          done
           ls -la ../salida
           # los programas de gráficos ya traducidos van dentro del APK
           unzip -l ../salida/refugio-prueba.apk | grep -iE "shader_cache|baked|\.cache" | head -5 || true
-          AP=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
           $AP/apksigner verify --print-certs ../salida/refugio-prueba.apk | head -3
           # aapt se queja de un atributo de Godot y sale con error aunque el APK está bien: se revisa lo que dice
           $AP/aapt dump badging ../salida/refugio-prueba.apk > ../salida/datos.txt 2> /dev/null || true

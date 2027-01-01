@@ -5,6 +5,8 @@ const B = '/home/user/juego-zombie/juego', T = { html: 'text/html', js: 'text/ja
 const CAMBIA = {
   'real.js': s => s + '\nexport const _todos = TODOS;\n',
   'piel.js': s => s.replace('mat.userData.piel = 1;', 'mat.userData.piel = 1; mat.userData.op = o;'),
+  'terrain.js': s => s.replace('if (ch.needBatch) batch', 'if (!window._SUELTO && ch.needBatch) batch').replace('const j = MT.job(ch, x0, z0)', 'const j = window._SUELTO ? null : MT.job(ch, x0, z0)').replace('function item(kind, x, z, y = null) {', 'export const _COSAS = []; function item(kind, x, z, y = null) { _COSAS.push([kind, x, y ?? heightAt(x, z), z]);')
+    + '\nexport const _T = { build: (a, b) => { const c = buildChunk(a, b); if (c.job) { while (!c.job.next().done); c.job = null; } return c; }, suelta: disposeChunk, chunks, SEGS, GAS, PADS, CULV, FLATS, forestDensity, groundColor, desK, farmK, fieldsNear, roadLevel, roadNear, bridgeB, onPad, inTown, sstep, TG, TREES, M, mats: { terrainMat, roadMat, dirtMat, leafMat, barkMat, rockMat, weedMat, cropMats, waterMat }, POIS, RANCHES, ROADS, zoneName, dangerAt };\n',
   'search.js': s => s + '\nexport const _spots = () => (typeof spots !== "undefined" ? spots : null);\n',
   'main.js': s => s.replace('const scene = new THREE.Scene();', `const scene = new THREE.Scene(); { const a0 = scene.add; scene.add = function (...L) { const q = (new Error().stack.split('\\n').slice(2).find(l => !/three\\./.test(l)) || '').match(/js\\/(\\w+)\\.js[^:]*:(\\d+)/); for (const o of L) if (o) o.userData.de = q ? q[1] + ':' + q[2] : '?'; return a0.apply(this, L); }; }`),
 };

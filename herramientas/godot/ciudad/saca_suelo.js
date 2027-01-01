@@ -1,0 +1,13 @@
+// suelo del campo: altura cada 2.5 m (±3200 m) y, cada 5 m, color, bosque, desierto, cultivos y caminos. Uso: node saca_suelo.js puerto parte partes
+(async () => { const [, , pu, a, n] = process.argv.map(Number); const { p, log, fin } = await require('./abre.js').abre(pu, 1100);
+  const r = await p.evaluate(async ([a, n]) => {
+    const T = await import('./js/terrain.js'), Q = T._T, put = (n, b) => fetch('/_sal/' + n, { method: 'PUT', body: b }); const N = 2561, j0 = Math.floor(N * a / n), j1 = Math.floor(N * (a + 1) / n), H = new Float32Array(N * (j1 - j0)); let k = 0, t0 = performance.now();
+    for (let j = j0; j < j1; j++) for (let i = 0; i < N; i++) H[k++] = T.heightAt(i * 2.5 - 3200, j * 2.5 - 3200); await put(`k_alto${a}.bin`, new Blob([H])); const t1 = performance.now();
+    const K = 1281, h0 = Math.floor(K * a / n), h1 = Math.floor(K * (a + 1) / n), F = new Float32Array(K * (h1 - h0) * 12), c = { setRGB(r, g, b) { this.r = r; this.g = g; this.b = b; return this; } }; k = 0; const C = new GAME.THREE.Color();
+    for (let j = h0; j < h1; j++) for (let i = 0; i < K; i++) { const x = i * 5 - 3200, z = j * 5 - 3200, h = T.heightAt(x, z); Q.groundColor(x, z, h, C); const f = Q.fieldsNear(x, z)[0], r = T.roadNear(x, z); F.set([C.r, C.g, C.b, Q.forestDensity(x, z), Q.desK(x, z), Q.farmK(x, z), f ? f.kind + 1 : 0, f && f.w > f.d ? 1 : 0, r.s ? r.d - r.s.r.w / 2 : 99, r.s ? (r.s.r.rail ? 3 : r.s.r.dirt ? 2 : 1) : 0, Q.onPad(x, z) ? 1 : 0, T.coastX(z) - x], k); k += 12; } await put(`k_piso${a}.bin`, new Blob([F]));
+    if (a === 0) { const pos = Q.POIS.map(({ type, x, z, ry, name, w, d, kind, k, h, hx, hz, text, bg, fg }) => ({ type, x, z, ry, name, w, d, kind, k, h, hx, hz, text, bg, fg }));
+      const seg = Q.SEGS.map(s => { const m = Math.ceil(s.len / 5), y = []; for (let i = 0; i <= m; i++) { const t = Math.min(s.len, i * 5); y.push(+Q.roadLevel(s.ax + (s.bx - s.ax) * t / s.len, s.az + (s.bz - s.az) * t / s.len).toFixed(3)); } return { w: s.r.w, dirt: !!s.r.dirt, rail: !!s.r.rail, ring: !!s.r.ring, a: [s.ax, s.az], b: [s.bx, s.bz], len: s.len, y }; });
+      const rio = [], arr = [], cos = []; for (let t = -3400; t <= 3400; t += 10) { rio.push(T.riverX(t)); arr.push(T.creekZ(t)); cos.push(T.coastX(t)); }
+      await put('k_mundo.json', JSON.stringify({ pois: pos, seg, rio, arr, cos, lago: T.LAKE, gas: Q.GAS.map(g => ({ ...g })), pads: Q.PADS.map(g => ({ ...g })), culv: Q.CULV, torres: T.TOWERS, agua: T.WATER_Y })); }
+    return [t1 - t0, performance.now() - t1]; }, [a, n]);
+  log(JSON.stringify(r)); await fin(); })().catch(e => { console.log('FALLA', e.message.slice(0, 900)); process.exit(1); });
