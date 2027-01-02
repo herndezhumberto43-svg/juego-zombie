@@ -4,7 +4,7 @@ const CANTO := 7
 var yo: Jugador; var mini: Mini; var estado := Control.new(); var armas: Array[Boton] = []; var ranuras: Array[Boton] = []; var b_inv: Boton; var b_pausa: Boton; var b_balas: Boton
 var b_fuego: Boton; var b_apunta: Boton; var b_usar: Boton; var b_corre: Boton; var b_salta: Boton; var b_agacha: Boton; var b_acuesta: Boton; var b_recarga: Boton; var b_gas: Boton; var b_freno: Boton; var hora := Control.new(); var hora_v := []; var tablero := Control.new(); var tab_v := []
 var cruz := Control.new(); var toast := Letrero.new(); var letrero := Letrero.new(); var bajas := Letrero.new(); var dolor := ColorRect.new(); var sangre := TextureRect.new(); var sangre_k := 0.0; var muerte: Panel
-var portada: Portada; var ajustes: Ajustes; var duda: Panel; var duda_de: Panel = null; var cre_de: Panel = null; var sub_p: Label; var mochila: Mochila; var mapa: Mapa; var charla: Charla; var obj: Boton; var obj_v := {}; var obj_p := []; var cartel := Cartel.new(); var diario: Diario; var vitrina: Vitrina; var b_foco: Boton; var negro := ColorRect.new(); var b_mapa: Boton; var sucio := true; var juegan: Array = []; var t_lento := 0.0; var t_toast := 0.0; var visto := []; var ultima := ""
+var portada: Portada; var registro: Registro; var ajustes: Ajustes; var duda: Panel; var duda_de: Panel = null; var cre_de: Panel = null; var sub_p: Label; var mochila: Mochila; var mapa: Mapa; var charla: Charla; var obj: Boton; var obj_v := {}; var obj_p := []; var cartel := Cartel.new(); var diario: Diario; var vitrina: Vitrina; var b_foco: Boton; var negro := ColorRect.new(); var b_mapa: Boton; var sucio := true; var juegan: Array = []; var t_lento := 0.0; var t_toast := 0.0; var visto := []; var ultima := ""
 class Letrero extends Control: # aviso corto en una pastilla; con "p" muestra el avance de un trabajo
 	var ui: Interfaz; var t := ""; var tam := 14; var p := -1.0; var ancho := 620.0; var radio := 18; var hueco := Vector2(18, 9); var tb: Tween
 	func pon(s: String) -> void:
@@ -75,7 +75,7 @@ func _ventanas() -> void:
 	boton(panel, "Ajustes", Rect2(20, 288, 352, 52), func(): ajustes.abre(true)).sec = true; boton(panel, "Guardar y salir", Rect2(20, 350, 352, 52), func(): anima(panel, false); j.guardado.guarda(true); j.pon_pausa(false); portada.abre()).sec = true
 	credi = caja(760, 560); texto(credi, "Créditos", 28, 20, 25, true); var rc := Rueda.new(); rc.position = Vector2(28, 64); rc.size = Vector2(704, 420); credi.add_child(rc); var lc := texto(rc.cont, Creditos.T, 0, 0, 14, false, Color(HUESO, .8), 704); rc.alto = f5.get_multiline_string_size(Idioma.t(Creditos.T), HORIZONTAL_ALIGNMENT_LEFT, 704, 14).y + 24.0; lc.resized.connect(func(): rc.alto = lc.size.y + 12.0)
 	boton(credi, "Cerrar", Rect2(28, 500, 150, 44), func(): cierra_algo()).activo = true
-	ajustes = Ajustes.new(); ajustes.arma(self); credi.move_to_front(); paneles.erase(credi); paneles.append(credi); resul = caja(700, 542); muerte = caja(460, 236); duda = caja(470, 236)
+	ajustes = Ajustes.new(); ajustes.arma(self); registro = Registro.new(); registro.arma(self); j.cuenta.cambio.connect(func(): if portada.abierta: portada._menu()); credi.move_to_front(); paneles.erase(credi); paneles.append(credi); resul = caja(700, 542); muerte = caja(460, 236); duda = caja(470, 236)
 func acomoda() -> void:
 	var v := get_viewport().get_visible_rect().size; var ws := Vector2(DisplayServer.window_get_size()); var sa := DisplayServer.get_display_safe_area(); var e := v.x / maxf(ws.x, 1.0); var iz := 16.0; var de := 16.0; var ab := 16.0; var ar := 16.0
 	if OS.has_feature("mobile"): iz = maxf(iz, sa.position.x * e + 8); de = maxf(de, (ws.x - sa.end.x) * e + 8); ab = maxf(ab, (ws.y - sa.end.y) * e + 8); ar = maxf(ar, sa.position.y * e + 8)
@@ -89,7 +89,7 @@ func acomoda() -> void:
 	mando.base = Vector2(maxf(iz + 90, v.x * .11), v.y - ab - 134); if not mando.vivo: mando.centro = mando.base
 	mando.queue_redraw(); cruz.position = (v * .5 - cruz.size * .5); panel.position = Vector2(v.x - de - panel.size.x, maxf(8, minf(ar + 60, v.y - panel.size.y - 10)))
 	if portada: portada.acomoda(iz)
-	for q: Panel in [resul, credi, muerte, mochila.p, ajustes.p, duda]: q.position = ((v - q.size) * .5).round()
+	for q: Panel in [resul, credi, muerte, mochila.p, ajustes.p, duda, registro.p]: q.position = ((v - q.size) * .5).round()
 	aviso.position = Vector2(v.x * .5 - 150, v.y - ab - 60)
 	for q: Letrero in [bajas, toast, letrero]: q.position.x = roundf((v.x - q.size.x) * .5)
 # ---------------------------------------------------------------- dibujo
@@ -236,10 +236,10 @@ func _icono_p(b: Boton, k: String, c: Vector2) -> void:
 			b.draw_polyline(P, CLARO, 2.0, true); b.draw_line(c + Vector2(-5, -13), c + Vector2(-5, 9), CLARO, 2.0, true); b.draw_line(c + Vector2(5, -9), c + Vector2(5, 13), CLARO, 2.0, true)
 		"diario": for i in 3: var y := c.y - 10.0 + i * 10.0; b.draw_circle(Vector2(c.x - 13, y), 2.4, CLARO, true, -1, true); b.draw_line(Vector2(c.x - 6, y), Vector2(c.x + 15, y), CLARO, 2.4, true)
 		_: b.draw_polyline([c + Vector2(-16, -12), c + Vector2(-11, -12), c + Vector2(-7, 5), c + Vector2(11, 5), c + Vector2(15, -7), c + Vector2(-9.6, -7)], CLARO, 2.2, true); for x: float in [-5.0, 9.0]: b.draw_circle(c + Vector2(x, 11), 2.6, CLARO, true, -1, true)
-func pregunta(tit: String, t: String, si: String, acc: Callable) -> void: # antes de algo que no se deshace fácil
+func pregunta(tit: String, t: String, si: String, acc: Callable, no := "Cancelar", acc_no := Callable()) -> void: # antes de algo que no se deshace fácil
 	suelta_todo(); duda_de = de_arriba() if de_arriba() != portada.p else null; if duda_de: anima(duda_de, false)
 	borra_botones(duda); texto(duda, tit, 30, 24, 23, true, HUESO, 410); var l := texto(duda, t, 30, 66, 16, false, Color(HUESO, .8), 410); var y := 66.0 + f5.get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, 410, 16).y + 26.0
-	boton(duda, si, Rect2(30, y, 200, 50), func(): anima(duda, false); acc.call()).activo = true; boton(duda, "Cancelar", Rect2(240, y, 200, 50), _deja_duda).sec = true; duda.size = Vector2(470, y + 76); duda.position = ((raiz.size - duda.size) * .5).round(); anima(duda, true)
+	boton(duda, si, Rect2(30, y, 200, 50), func(): anima(duda, false); acc.call()).activo = true; boton(duda, no, Rect2(240, y, 200, 50), _deja_duda if not acc_no.is_valid() else func(): _deja_duda(); acc_no.call()).sec = true; duda.size = Vector2(470, y + 76); duda.position = ((raiz.size - duda.size) * .5).round(); anima(duda, true)
 func _deja_credi() -> void: anima(credi, false); if cre_de: anima(cre_de, true); cre_de = null
 func _deja_duda() -> void: anima(duda, false); if duda_de: anima(duda_de, true); duda_de = null
 func cayo(t: String) -> void:
@@ -254,6 +254,7 @@ func cierra_algo() -> bool: # botón de atrás
 	elif p == portada.p: return false
 	elif p == ajustes.p: ajustes.abre(false)
 	elif p == credi: _deja_credi()
+	elif p == registro.p: registro.atras()
 	elif p == duda: _deja_duda()
 	elif p == charla.p: charla.cierra()
 	elif p == diario.p: diario.abre(false)
@@ -261,7 +262,9 @@ func cierra_algo() -> bool: # botón de atrás
 	elif p == charla.d: return true # una decisión no se puede saltar
 	elif p != muerte: anima(p, false)
 	return true
-func toca_fuera(p: Panel) -> void: if p != muerte and p != resul and p != charla.d: cierra_algo()
+func toca_fuera(p: Panel) -> void:
+	if p == registro.p: registro._suelta(); return # tocar afuera solo esconde el teclado: lo escrito no se pierde
+	if p != muerte and p != resul and p != charla.d: cierra_algo()
 func oculta(si: bool) -> void: # lo de jugar se quita mientras está la portada
 	for c in juegan + [med]: c.visible = not si
 	for c: Control in [b_gas, b_freno, tablero]: c.visible = false

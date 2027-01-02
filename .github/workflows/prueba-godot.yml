@@ -19,11 +19,12 @@ concurrency:
 env:
   GODOT: 4.8-stable
   PLANTILLAS: 4.8.stable
+  CUENTAS: 'no' # 'si' = con cuentas: antes hay que publicar herramientas/godot/firestore.rules en la consola de Firebase
 
 jobs:
   arma:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
 
@@ -105,6 +106,7 @@ jobs:
           GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
         run: |
           set -euo pipefail
+          if [ "$CUENTAS" = si ]; then node herramientas/godot/servidor.mjs; fi
           cd prueba-godot
           # en la tablet solo sirve un formato de textura: así la conversión tarda la mitad
           sed -i 's/import_s3tc_bptc=true/import_s3tc_bptc=false/' project.godot

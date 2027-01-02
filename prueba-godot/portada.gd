@@ -16,13 +16,13 @@ func _principal() -> Interfaz.Boton:
 	for c in menu.get_children(): if c is Interfaz.Boton and c.activo: return c
 	return null
 func _menu() -> void:
-	var j := ui.j; ui.borra_botones(menu); var hay: bool = j.guardado.hay; var v := ui.raiz.size; var H := 446.0 if hay else 470.0; var y := maxf(20.0, (v.y - H) * .5)
+	var j := ui.j; ui.borra_botones(menu); var hay: bool = j.guardado.hay; var v := ui.raiz.size; var cu: bool = j.cuenta.hay(); var H := (446.0 if hay else 470.0) + (60.0 if cu else 0.0); var y := maxf(20.0, (v.y - H) * .5)
 	ui.texto(menu, "Último", 0, y, 60, true); ui.texto(menu, "Refugio", 0, y + 58, 60, true); y += 142.0
 	if hay: ui.texto(menu, "Día %d · %s · %s" % [j.tiempo.n_dia(), j.tiempo.reloj(), _donde()], 2, y, 17, false, Color(Interfaz.HUESO, .8)); y += 48.0
 	else: ui.texto(menu, "Día 1 después del brote. Estás solo en una plaza abandonada. Despéjala y conviértela en tu refugio.", 2, y, 16, false, Color(Interfaz.HUESO, .8), 350); y += 84.0
 	ui.boton(menu, "Continuar" if hay else "Jugar", Rect2(0, y, 320, 60), entra).activo = true; y += 72.0
 	if not hay: ui.segmento(menu, Rect2(0, y, 320, 50), [["Hombre", "m"], ["Mujer", "f"]], func(): return j.yo.sexo, func(s): j.personaje(s)); y += 62.0
-	for q: Array in ([["Partida nueva", _nueva]] if hay else []) + [["Ajustes", func(): ui.ajustes.abre(true)], ["Créditos", func(): ui.anima(ui.credi, true)]]: ui.boton(menu, q[0], Rect2(0, y, 320, 50), q[1]).sec = true; y += 60.0
+	for q: Array in ([["Partida nueva", _nueva]] if hay else []) + ([["Crear cuenta o entrar" if not j.cuenta.entro() else "Cuenta: %s" % j.cuenta.nombre, func(): ui.ajustes.abre(true, 3) if j.cuenta.entro() else ui.registro.abre("crea")]] if cu else []) + [["Ajustes", func(): ui.ajustes.abre(true)], ["Créditos", func(): ui.anima(ui.credi, true)]]: ui.boton(menu, q[0], Rect2(0, y, 320, 50), q[1]).sec = true; y += 60.0
 func _donde() -> String: var j := ui.j; return "Alcantarilla" if j.alcan.abajo else j.afuera.nombre(Vector2(j.yo.p.x, j.yo.p.z))
 func _nueva() -> void: ui.pregunta("¿Empezar de nuevo?", "Tu partida del día %d se guarda como respaldo. La puedes recuperar en Ajustes, en la pestaña Partida." % ui.j.tiempo.n_dia(), "Empezar", func(): ui.j.guardado.nueva())
 func entra() -> void: # se apaga la pantalla, la cámara vuelve atrás del personaje y empieza el juego

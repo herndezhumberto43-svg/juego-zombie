@@ -3,6 +3,7 @@ class_name Guardado extends Node
 # Se escribe primero en un archivo aparte y luego se cambia por el bueno: si la app se cierra a la mitad, no se pierde nada.
 const ARCH := "user://partida.dat"; const TEMP := "user://partida.nueva"; const ANTES := "user://partida.antes"; const RESP := "user://respaldo.dat"; const VER := 1
 var j: Node3D; var t := 45.0; var nota := ""; var activo := true; var cuando := 0; var hay := false; var en_auto := ""
+var recarga := func() -> void: j.get_tree().reload_current_scene()
 func _init(juego: Node3D) -> void: j = juego
 func paso(dt: float) -> void: # cada 45 segundos, mientras no te vengan persiguiendo de cerca
 	t -= dt; if t > 0.0: return
@@ -18,11 +19,16 @@ func guarda(ya := false) -> bool: # ya: la pidió la persona
 	cuando = Time.get_ticks_msec(); var f := FileAccess.open_compressed(TEMP, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD); if f == null: return false
 	f.store_var(datos()); var mal := f.get_error() != OK; f.close(); if mal: return false
 	var d := DirAccess.open("user://"); if d.file_exists(ARCH): d.rename(ARCH, ANTES)
-	hay = d.rename(TEMP, ARCH) == OK or hay; return hay
+	hay = d.rename(TEMP, ARCH) == OK or hay; if j.cuenta: j.cuenta.ensucia()
+	return hay
 static func lee(r: String) -> Dictionary: # vacío si no hay o está dañado
 	if not FileAccess.file_exists(r): return {}
 	var f := FileAccess.open_compressed(r, FileAccess.READ, FileAccess.COMPRESSION_ZSTD); if f == null: return {}
-	var d = f.get_var(); f.close(); return d if d is Dictionary and d.get("ver", 0) is int and d.get("ver", 0) >= 1 and d.has("p") and d.has("bolsa") else {}
+	var d = f.get_var(); f.close(); return d if d is Dictionary and sirve(d) else {}
+static func sirve(d: Dictionary) -> bool: return d.get("ver", 0) is int and d.get("ver", 0) >= 1 and d.get("p") is Array and d.p.size() == 3 and d.get("bolsa") is Dictionary and d.has("tuyas") and d.has("balas") and d.has("carg") and d.has("arma")
+static func escribe(r: String, d: Dictionary) -> bool:
+	var f := FileAccess.open_compressed(TEMP, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD); if f == null: return false
+	f.store_var(d); var ok := f.get_error() == OK; f.close(); return ok and DirAccess.open("user://").rename(TEMP, r) == OK
 func carga() -> void:
 	var d := lee(ARCH); if d.is_empty(): d = lee(ANTES)
 	if d.is_empty(): return
@@ -50,7 +56,13 @@ func saluda() -> void: # ya con la pantalla puesta
 	if j.arg.is_empty() or j.arg.has("sigue"): j.colonia.luego(4.6 if hay_nota else 12.0, j.tienda.regalo)
 func respaldo() -> Dictionary: # {dia, fecha} de la partida de respaldo, o vacío
 	var d := lee(RESP); if d.is_empty(): return {}
-	var f := Time.get_datetime_dict_from_unix_time(FileAccess.get_modified_time(RESP) + Time.get_time_zone_from_system().bias * 60); var t: Dictionary = d.get("tiempo", {}); return {"dia": floori(float(t.get("min", t.get("min_", 0.0))) / 1440.0) + 1, "fecha": "%d %s %d" % [f.day, Idioma.t(["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"][f.month - 1]), f.year]}
+	return {"dia": Cuenta.dia_de(d), "fecha": fecha(FileAccess.get_modified_time(RESP))}
+static func fecha(u: int) -> String: var f := Time.get_datetime_dict_from_unix_time(u + Time.get_time_zone_from_system().bias * 60); return "%d %s %d" % [f.day, Idioma.t(["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"][f.month - 1]), f.year]
+func respalda(d: Dictionary) -> void: escribe(RESP, d)
+func cambia(d: Dictionary) -> void: # seguir con otra partida (la de la cuenta); la de aquí queda de respaldo
+	guarda(true); activo = false; var q := DirAccess.open("user://"); if q.file_exists(ARCH): q.rename(ARCH, RESP)
+	if q.file_exists(ANTES): q.remove(ANTES)
+	escribe(ARCH, d); recarga.call()
 func nueva() -> void: # la partida actual queda de respaldo y se empieza otra
 	guarda(true); var d := DirAccess.open("user://"); if d.file_exists(ARCH): d.rename(ARCH, RESP)
 	borra(); Portada.directo = true; j.get_tree().reload_current_scene()
