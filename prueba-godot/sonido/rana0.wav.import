@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://dgfn8uj6411w7"
-path="res://.godot/imported/truenos1.wav-1541bd7bb6a2921867f194f136770bcf.sample"
+uid="uid://caxtkhbxtwv4v"
+path="res://.godot/imported/rana0.wav-ab2f31b1d786ce3c3c4cd710fed2b72c.sample"
 
 [deps]
 
-source_file="res://sonido/truenos1.wav"
-dest_files=["res://.godot/imported/truenos1.wav-1541bd7bb6a2921867f194f136770bcf.sample"]
+source_file="res://sonido/rana0.wav"
+dest_files=["res://.godot/imported/rana0.wav-ab2f31b1d786ce3c3c4cd710fed2b72c.sample"]
 
 [params]
 

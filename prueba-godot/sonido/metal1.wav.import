@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://byx70as7go7wi"
-path="res://.godot/imported/truenos0.wav-a33f33d6a9dca8f4701834e21ace372f.sample"
+uid="uid://c5sqwpm8g5efk"
+path="res://.godot/imported/metal1.wav-b87fa398426291e7db3051655d905eb6.sample"
 
 [deps]
 
-source_file="res://sonido/truenos0.wav"
-dest_files=["res://.godot/imported/truenos0.wav-a33f33d6a9dca8f4701834e21ace372f.sample"]
+source_file="res://sonido/metal1.wav"
+dest_files=["res://.godot/imported/metal1.wav-b87fa398426291e7db3051655d905eb6.sample"]
 
 [params]
 

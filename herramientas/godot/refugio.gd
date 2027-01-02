@@ -120,7 +120,9 @@ func parte9() -> void: # una horda de noche
 		await esp(1.0); s += 1.0; if K.vida.min() < 99.5: toca_ = s
 	ok("a los %.0f s le pegan a la cerca: %s" % [toca_, K.vida.map(func(v): return roundi(v))], toca_ > 0.0); var w: int = K.vida.find(K.vida.min()); var d: Vector2 = Plaza.HACIA[w]; var v := K.plaza.o + d * 30.0; j.ve(v.x, v.y, rad_to_deg(atan2(-d.x, -d.y)), -4); await esp(4.0); await foto("i_cerca")
 	ok("nadie entra con la cerca en pie", not j.zombies.zs.any(func(z): return K.en_plaza(z.p, -1.0))); var n0: int = j.zombies.zs.filter(func(z): return z.horda).size(); await esp(15.0); ok("Raúl dispara desde la torre: quedaban %d, quedan %d; cerca %s" % [n0, j.zombies.zs.filter(func(z): return z.horda).size(), K.vida.map(func(x): return roundi(x))], true); print("raul ", K.gente.L[0].q.k if K.gente.L[0].q else "-", " arriba=", K.gente.L[0].arriba)
-	w = K.vida.find(K.vida.min()); K.vida[w] = .2; s = 0.0
+	w = K.vida.find(K.vida.min()); d = Plaza.HACIA[w]; for k in 4: # Raúl pudo acabar con casi todos: llegan cuatro más por ese lado, para que alguien rompa la cerca y entre
+		var z: Zombies.Zombi = j.zombies.crea(K.plaza.o + d * 52.0 + d.orthogonal() * (k * 2.0 - 3.0)); z.horda = true; z.asalta = true; z.yaw = atan2(-d.x, -d.y)
+	K.vida[w] = .2; s = 0.0
 	while s < 12.0 and K.cerca[w]: await esp(.5); s += .5
 	ok("se rompe la cerca del lado %s" % Plaza.NOMBRE[w], not K.cerca[w] and K.etapa == 2); s = 0.0
 	while s < 15.0 and not j.zombies.zs.any(func(z): return K.en_plaza(z.p, -3.0)): await esp(.5); s += .5

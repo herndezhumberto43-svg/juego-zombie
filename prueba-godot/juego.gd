@@ -4,12 +4,12 @@ const LIM := Afuera.LIM # el mundo entero
 # armas que se encuentran por la ciudad, y un par de cosas junto a donde despiertas: [x, z, cosas, arma]
 const SUELTO := [[-52.0, 74.0, {"ammo": 1}, ""], [-63.0, 62.0, {}, "axe"], [-49.0, 58.0, {"kit": 1, "tela": 3, "tornillos": 6}, ""], [-66.0, 84.0, {"med": 1}, ""], [-57.5, 8.0, {}, "shotgun"], [-118.0, 62.0, {}, "crossbow"], [2.5, 64.0, {}, "revolver"], [-62.0, -52.0, {}, "sniper"], [58.0, 10.0, {}, "bat"], [60.0, -62.0, {}, "bow"], [-60.0, 124.0, {"gasolina": 1, "herram": 2, "metal": 4}, ""]]
 const INICIO := Vector3(-57, 0, 68)
-var ciudad: Ciudad; var afuera: Afuera; var lugares: Lugares; var autos: Autos; var tiempo: Tiempo; var guardado: Guardado; var colonia: Colonia; var misiones: Misiones; var fauna: Fauna; var tienda: Tienda; var habil: Habil; var perro: Perro; var bastion: Bastion; var saq: Saqueadores; var alcan: Alcantarilla; var rescate: Rescate; var peli: Pelicula = null; var amb: Environment; var sol := DirectionalLight3D.new(); var cam := Camera3D.new(); var mundo := Mundo.new(); var yo: Jugador; var zombies: Zombies; var cosas: Cosas; var efec: Efectos; var maleza: Maleza; var hud: Hud; var refugio := Vector2(-60, 60); var orilla := 0.0; var zona := ""; var zona_t := 0.0; var fuera := 0.0 # fuera: 0 = ciudad, 1 = campo abierto
-var n_zombis := 25; var calidad := "auto"; var sombras := true; var vibra := true; var sexo := "m"; var cal: Calidad; var seguro := false; var cierre := ""; var reloj := 0; var listo := false; var pausado := false; var cuadro := 0; var prueba: Prueba = null; var arg := {}
+var ciudad: Ciudad; var afuera: Afuera; var lugares: Lugares; var autos: Autos; var tiempo: Tiempo; var ambiente: Ambiente; var guardado: Guardado; var colonia: Colonia; var misiones: Misiones; var fauna: Fauna; var tienda: Tienda; var habil: Habil; var perro: Perro; var bastion: Bastion; var saq: Saqueadores; var alcan: Alcantarilla; var rescate: Rescate; var peli: Pelicula = null; var amb: Environment; var sol := DirectionalLight3D.new(); var cam := Camera3D.new(); var mundo := Mundo.new(); var yo: Jugador; var zombies: Zombies; var cosas: Cosas; var efec: Efectos; var maleza: Maleza; var hud: Hud; var refugio := Vector2(-60, 60); var orilla := 0.0; var zona := ""; var zona_t := 0.0; var fuera := 0.0 # fuera: 0 = ciudad, 1 = campo abierto
+var n_zombis := 25; var calidad := "auto"; var sombras := true; var vibra := true; var sexo := "m"; var sens := 1.0; var volumen := 1.0; var filtro := true; var medidor := true; var idioma := ""; var cal: Calidad; var seguro := false; var cierre := ""; var reloj := 0; var listo := false; var pausado := false; var cuadro := 0; var prueba: Prueba = null; var arg := {}
 func _ready() -> void:
 	add_child(Paleta.new()); randomize()
 	for a in OS.get_cmdline_user_args(): var q := a.split("="); arg[q[0]] = q[1] if q.size() > 1 else "1"
-	hud = Hud.new(); add_child(hud); hud.carga("Preparando la ciudad"); cal = Calidad.new(self); lee_ajustes(); marca("empieza")
+	hud = Hud.new(); cal = Calidad.new(self); lee_ajustes(); Idioma.pon(idioma); add_child(hud); hud.carga("Preparando la ciudad"); marca("empieza")
 	if arg.has("vacio"): marca("vacía"); return # solo para revisar en Android abrir y cerrar sin dibujar la calle
 	cierre = Arranque.lee(); if cierre == "bien": cierre = "" # si la vez pasada se cerró sola, esta vez arranca con lo más ligero
 	seguro = cierre.begins_with("preparando"); if cierre != "": marca("la vez pasada se cerró en: " + cierre)
@@ -21,13 +21,14 @@ func _ready() -> void:
 	zombies.mallas["p_z8"] = load("res://malla/p_z8.res") # los soldados
 	for i in Zombies.ID.size(): zombies.mallas[Zombies.ID[i]] = load("res://malla/%s.res" % Zombies.ID[i]); hud.avance(.32 + .02 * i); await get_tree().process_frame
 	marca("zombies leídos"); mundo.ciudad(d); mundo.campo(afuera); mundo.lim = LIM; lugares = Lugares.new(self); lugares.prepara(d); lugares.campo(afuera.Z.dat); alcan = Alcantarilla.new(self); alcan.prepara(); add_child(alcan); mundo.tunel = alcan; refugio = Vector2(d.refugio.x, d.refugio.z); marca("%d lugares para revisar" % lugares.n); await get_tree().process_frame
-	add_child(Sonidos.new()); efec = Efectos.new(); efec.piso = piso_ahi; efec.cara = cara_ahi; add_child(efec); cosas = Cosas.new(self); add_child(cosas); maleza = Maleza.new(mundo, d); add_child(maleza); cam.near = .08; cam.far = 700; cam.fov = 62; add_child(cam); cam.current = true; marca("sonidos y efectos"); hud.avance(.45); await get_tree().process_frame
-	habil = Habil.new(self); tienda = Tienda.new(self); yo = Jugador.new(self); add_child(yo); yo.prepara(sexo); yo.p = Vector3(INICIO.x, mundo.piso(Vector2(INICIO.x, INICIO.z), .5), INICIO.z); add_child(zombies); autos = Autos.new(self); add_child(autos); autos.prepara(); marca("%d vehículos" % autos.L.size()); tiempo = Tiempo.new(self); add_child(tiempo); tiempo.prepara(); guardado = Guardado.new(self); add_child(guardado)
+	add_child(Sonidos.new()); pon_volumen(); efec = Efectos.new(); efec.piso = piso_ahi; efec.cara = cara_ahi; add_child(efec); cosas = Cosas.new(self); add_child(cosas); maleza = Maleza.new(mundo, d); add_child(maleza); cam.near = .08; cam.far = 700; cam.fov = 62; add_child(cam); cam.current = true; marca("sonidos y efectos"); hud.avance(.45); await get_tree().process_frame
+	habil = Habil.new(self); tienda = Tienda.new(self); yo = Jugador.new(self); add_child(yo); yo.prepara(sexo); yo.p = Vector3(INICIO.x, mundo.piso(Vector2(INICIO.x, INICIO.z), .5), INICIO.z); add_child(zombies); autos = Autos.new(self); add_child(autos); autos.prepara(); marca("%d vehículos" % autos.L.size()); tiempo = Tiempo.new(self); add_child(tiempo); tiempo.prepara(); ambiente = Ambiente.new(self); add_child(ambiente); guardado = Guardado.new(self); add_child(guardado)
 	if arg.has("en"): var v: PackedStringArray = arg.en.split("_"); ve(float(v[0]), float(v[1]), float(v[2]), -3.0) # solo para revisar: empezar en otro lugar
 	zombies.prepara_sombras(); misiones = Misiones.new(self); add_child(misiones); colonia = Colonia.new(self); add_child(colonia); colonia.prepara(d); misiones.prepara(); fauna = Fauna.new(self); add_child(fauna); fauna.prepara(); bastion = Bastion.new(self); add_child(bastion); bastion.prepara(); saq = Saqueadores.new(self); add_child(saq); saq.prepara(); rescate = Rescate.new(self); add_child(rescate); rescate.prepara(); perro = Perro.new(self); add_child(perro); marca("animales"); polvo(); marca("personaje y armas"); hud.avance(.48); await get_tree().process_frame
 	equipo(d); if not arg.has("nueva") and (arg.is_empty() or arg.has("sigue")): guardado.carga()
 	if not guardado.hay: colonia.nueva()
-	marca("%d montones" % cosas.L.size()); await cerca(yo.p); marca("lo cercano leído"); pon_zombis(n_zombis); marca("zombies"); aplica(); marca("calidad"); hud.arma(self); marca("pantalla"); hud.velo.move_to_front(); ritmo(.016); marca("armada"); hud.avance(.5, "Preparando los gráficos. Solo la primera vez tarda así."); await Arranque.new(self).prepara(); ritmo(.016); hud.avance(1.0); await get_tree().process_frame; Arranque.anota("jugando"); hud.fin_carga(); misiones.esconde(); listo = true; guardado.saluda()
+	marca("%d montones" % cosas.L.size()); await cerca(yo.p); marca("lo cercano leído"); pon_zombis(n_zombis); marca("zombies"); aplica(); marca("calidad"); hud.arma(self); marca("pantalla"); hud.velo.move_to_front(); ritmo(.016); marca("armada"); hud.avance(.5, "Preparando los gráficos. Solo la primera vez tarda así."); await Arranque.new(self).prepara(); ritmo(.016); hud.avance(1.0); await get_tree().process_frame; Arranque.anota("jugando"); hud.fin_carga(); misiones.esconde(); listo = true; var inicio: bool = (arg.is_empty() and not Portada.directo) or arg.has("portada"); Portada.directo = false; if inicio: hud.portada.abre()
+	else: hud.med.visible = medidor; guardado.saluda()
 	print("CIUDAD LISTA en ", Time.get_ticks_msec() / 1000.0, " s · ", RenderingServer.get_video_adapter_name(), " · ", RenderingServer.get_current_rendering_method(), " · ", DisplayServer.window_get_size())
 	if arg.has("prueba"): empieza_prueba()
 	if arg.has("foto"): foto()
@@ -117,6 +118,7 @@ func bebe() -> void:
 func pon_zombis(n: int) -> void: n_zombis = n; zombies.pon(n)
 func pon_pausa(si: bool) -> void:
 	pausado = si; if si and listo: guardado.guarda()
+	ambiente.calla(si)
 	for p: AudioStreamPlayer in [autos.motor, tiempo.s_lluvia, tiempo.s_noche, alcan.rio]: p.stream_paused = si
 	rescate.pausa(si)
 func personaje(s: String) -> void:
@@ -127,16 +129,19 @@ func muerte(t: String) -> void:
 func revive() -> void: await colonia.despierta()
 func repone_dia() -> void: lugares.vuelve(yo.p, .08); cosas.vuelve(yo.p, .08); fauna.vuelve()
 # ---------------------------------------------------------------- ajustes
-func aplica() -> void: cal.aplica(); guarda_ajustes()
+func aplica() -> void: cal.aplica(); amb.adjustment_contrast = 1.16 if filtro else 1.0; amb.adjustment_saturation = .94 if filtro else 1.06; guarda_ajustes()
+func pon_volumen() -> void: AudioServer.set_bus_volume_db(0, 5.0 + linear_to_db(maxf(volumen * volumen, .0001))); AudioServer.set_bus_mute(0, volumen <= 0.0)
 func lee_ajustes() -> void:
 	var c := ConfigFile.new(); if c.load("user://ajustes.cfg") == OK: n_zombis = clampi(int(c.get_value("a", "zombis", 25)), 0, 100); calidad = c.get_value("a", "calidad", "auto"); cal.nivel = clampi(int(c.get_value("a", "nivel", Calidad.INICIO)), 0, Calidad.ESCALONES.size() - 1); sombras = bool(c.get_value("a", "sombras", true)); vibra = bool(c.get_value("a", "vibra", true)); sexo = "f" if c.get_value("a", "sexo", "m") == "f" else "m"; if calidad != "auto" and not Calidad.FIJA.has(calidad): calidad = "auto"
+	sens = clampf(float(c.get_value("a", "sens", 1.0)), .4, 2.0); volumen = clampf(float(c.get_value("a", "volumen", 1.0)), 0.0, 1.0); filtro = bool(c.get_value("a", "filtro", true)); medidor = bool(c.get_value("a", "medidor", true)); idioma = str(c.get_value("a", "idioma", "")); if not idioma in ["es", "en"]: idioma = Idioma.de_la_tablet() if arg.is_empty() else "es"
+	if arg.has("idioma"): idioma = arg.idioma
 	if arg.has("zombis"): n_zombis = int(arg.zombis)
 	if arg.has("calidad"): calidad = arg.calidad
 	if arg.has("sombras"): sombras = arg.sombras == "1"
 	if arg.has("sexo"): sexo = arg.sexo
 func guarda_ajustes() -> void:
 	if prueba or arg.size() > 0: return
-	var c := ConfigFile.new(); for q in [["zombis", n_zombis], ["calidad", calidad], ["nivel", cal.nivel], ["sombras", sombras], ["vibra", vibra], ["sexo", sexo]]: c.set_value("a", q[0], q[1])
+	var c := ConfigFile.new(); for q in [["zombis", n_zombis], ["calidad", calidad], ["nivel", cal.nivel], ["sombras", sombras], ["vibra", vibra], ["sexo", sexo], ["sens", sens], ["volumen", volumen], ["filtro", filtro], ["medidor", medidor], ["idioma", idioma]]: c.set_value("a", q[0], q[1])
 	c.save("user://ajustes.cfg")
 # ---------------------------------------------------------------- cada cuadro
 func _process(dt: float) -> void:
@@ -144,7 +149,9 @@ func _process(dt: float) -> void:
 	var u := Time.get_ticks_usec(); var real := (u - reloj) / 1e6 if reloj > 0 else dt; reloj = u # el motor recorta los cuadros lentos: para medir se usa el reloj
 	cuadro += 1; hud.mide(real); if not pausado: cal.mide(real)
 	if cuadro == 6: marca("seis cuadros")
-	if pausado: return
+	if pausado:
+		if hud.portada.abierta: hud.portada.paso(1.0 / 30 if has_meta("fijo") else minf(dt, .1))
+		return
 	if prueba: prueba.paso(real)
 	ritmo(1.0 / 30 if has_meta("fijo") else minf(dt, .1)) # "fijo": las pruebas del taller avanzan parejo
 func ritmo(d: float) -> void:
@@ -152,7 +159,7 @@ func ritmo(d: float) -> void:
 	elif peli: peli.paso(d)
 	else:
 		var t := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down"); yo.palanca = t if t != Vector2.ZERO else hud.palanca; yo.mirada += hud.mirada; hud.mirada = Vector2.ZERO
-		yo.paso(d); alcan.paso(d); autos.paso(d); yo.camara(cam, d); yo.combate(d); al_campo(d); tiempo.paso(d); colonia.paso(d); misiones.paso(d); rescate.paso(d); guardado.paso(d)
+		yo.paso(d); alcan.paso(d); autos.paso(d); yo.camara(cam, d); yo.combate(d); al_campo(d); tiempo.paso(d); ambiente.paso(d); colonia.paso(d); misiones.paso(d); rescate.paso(d); guardado.paso(d)
 	zombies.paso(d); if not alcan.abajo and not peli: bastion.paso(d); saq.paso(d); fauna.paso(d)
 	if not peli: perro.paso(d); tienda.paso(d)
 	efec.paso(d); Paleta.una.sube(); Esqueleto.sube(); ciudad.arde(cuadro)
@@ -173,7 +180,7 @@ func _notification(w: int) -> void:
 	if w == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if peli: peli.salta(); return
 		if hud and hud.j and hud.cierra_algo(): return
-		if listo: guardado.guarda(); hud.pausa(true)
+		if listo and not hud.portada.abierta: guardado.guarda(); hud.pausa(true)
 		else: get_tree().quit()
 	elif w == NOTIFICATION_APPLICATION_PAUSED and listo: Arranque.anota("bien"); guardado.guarda()
 	elif w == NOTIFICATION_APPLICATION_RESUMED and listo: Arranque.anota("jugando"); tienda.regalo()

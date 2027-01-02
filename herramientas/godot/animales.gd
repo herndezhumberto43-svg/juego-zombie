@@ -21,6 +21,7 @@ func bien_puestos(t: String) -> void:
 	for a: Fauna.Animal in X.L:
 		if a.aire <= 0.0 and absf(a.y - j.mundo.piso(a.p, a.y + .4)) > .25: mal_ += 1; print("   mal parado: ", a.id, " ", a.p, " y ", a.y, " piso ", j.mundo.piso(a.p, a.y + .4), " d ", a.d, " est ", a.est, " vel ", a.vel, " vivo ", a.vivo)
 		if a.d < 70.0 and a.aire < 1.5 and j.mundo.dentro(Vector3(a.p.x, a.y + .5, a.p.y), -.1): din += 1; print("   dentro: ", a.id, " ", a.p, " n ", a.n, " lista ", Vector2(X.lista[a.n * 7 + 1], X.lista[a.n * 7 + 2]), " aire ", a.aire, " est ", a.est, " vel ", a.vel, " cajas ", j.mundo.cerca(a.p).filter(func(k): return absf((a.p - k.c).dot(k.u)) < k.h.x and absf((a.p - k.c).dot(k.v)) < k.h.y).map(func(k): return [k.c, k.h, k.y0, k.y1, a.y]))
+	var atr := X.L.filter(func(x): return Vector2(x.c.position.x - x.p.x, x.c.position.z - x.p.y).length() > 1.5 and x.d < 200.0); ok("%s: ningún cuerpo se quedó atrás de su animal (%d)" % [t, atr.size()], atr.is_empty())
 	ok("%s: %d animales, %d mal parados, %d dentro de algo" % [t, X.L.size(), mal_, din], mal_ == 0 and din == 0)
 func parte1() -> void: # venados, cazar, destazar y asar
 	prepa(); ok("%d animales en la lista" % (X.lista.size() / 7), X.lista.size() / 7 == 4159); var q := lugar(1, -1, 3); await ve(q + Vector2(60, 0)); var L := de("deer"); ok("hay %d venados junto a su casa" % L.size(), L.size() >= 2); pasa(6.0); bien_puestos("monte")

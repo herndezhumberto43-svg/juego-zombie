@@ -1,0 +1,151 @@
+trae 1 herramienta y 2 chatarras para repararlo
+Vuelve en 3 horas
+Está descansando · 2 h
+Nico: "Oye, por las coladeras se baja a la alcantarilla. Allá abajo hay cosas que la gente escondió… y otras cosas."
+Rescata a Raúl
+Lleva a Raúl a la plaza
+Rescata a Raúl: está en el mapa
+Elimina a los infectados de la plaza (5)
+Tala árboles: leña 2 de 6
+Hablar con Raúl
+Hablar con Don Aurelio
+1 lata
+3 latas
+2 de agua
+Tomaste: 2 latas, 1 de agua
+Tomaste: 2 latas. Lo que no te cupo quedó en la bodega.
+RADIO · Aquí Raúl, exmilitar. Estoy atrincherado en la ciudad, al este de la plaza. Se me acaba la munición…
+RADIO · (voz de niña, llorando) …¿hola? Me llamo Lucía… estoy escondida en la ciudad, al norte de la plaza. Tengo miedo…
+RADIO · Soy Tomás, carpintero. Estoy en la ciudad, al sur de la plaza. Si me sacan de aquí les corto toda la leña que quieran.
+RADIO · Aquí Sofía, era bombera. Estoy en la ciudad, al oeste de la plaza. Puedo ayudar a defender un refugio.
+Raúl: "Gracias. Yo vigilo la entrada; tú no bajes la guardia." +40 Viales.
+Raúl: "Traigo más munición cuando salgo a buscar."
+Ana: "Conmigo los heridos se recuperan el doble de rápido."
+Lucía: "Levanto el ánimo de los demás."
+Tomás: "Reparo la cerca yo solo con la leña de la pila."
+Tomás: "Hay 4 de leña en la pila."
+Elena: "Cocino para todos y a veces dejo latas en la mesa."
+Marcos: "Refuerzo la cerca: los infectados la dañan menos."
+Sofía: "Cuido la fogata: la leña rinde más."
+Raúl: "Me lastimé allá afuera… necesito descansar unas horas."
+Lucía: "Tengo miedo… ¿y si vienen otra vez?"
+Raúl: "No sé cuánto más vamos a aguantar así."
+Te queda 1 · le levanta el ánimo
+Te quedan 3 · le levanta el ánimo
+exmilitar · 47 años · ánimo: bien · con heridas
+Hay 3 de leña en la pila
+la cerca del lado norte está dañada
+la cerca del lado norte y sur está dañada
+RADIO · Raúl volvió a la zona segura con: 2 latas, 1 de agua. Está en la mesa de provisiones.
+RADIO · Raúl volvió a la zona segura con una herida con: 2 latas. Está en la mesa de provisiones.
+RADIO · Raúl: "¡Viene una horda por el norte! ¡Todos a la cerca!"
+RADIO · "¡Viene una horda por el norte y por el sur! ¡Todos a la cerca!"
+RADIO · Raúl: "Anoche nos atacó una horda. La guardia los contuvo. Hay que reparar la cerca."
+RADIO · Raúl: "Anoche nos atacó una horda. Apenas los contuvimos, pero rompieron la cerca del lado norte y sur. Hay que reparar la cerca."
+Cerca del lado norte terminada (1 de 4)
+Raúl salió a buscar recursos
+Raúl tenía la infección y se convirtió en su tienda. Aislar salvó al grupo, pero duele.
+¡Raúl se convirtió en medio del refugio! Tenía la infección.
+Suben solas con lo que haces · Doble experiencia activa
+Cazaste un venado: acércate y destázalo
+Cazaste una gallina: acércate y destázala
+Asar carne (1 cruda)
+Asar carne (2 crudas)
+Obtuviste 2 de carne y 1 piel. Ásala en una fogata antes de comerla.
+Obtuviste 2 de carne. No cupo todo en la mochila: lo demás quedó en el suelo.
+3  ·  pila 2  ·  fogata 4 h
+Revisando la cajuela…
+Desarmando la tele…
+Sacando gasolina de la bomba…
+Talando…
+¡Rifle! Dejaste tu pistola en el suelo.
+¡Rifle! Toca tus armas, arriba a la derecha, para cambiar.
+No traes agua
+No traes comida
+No traes botiquín
+Comiste carne asada  +50 hambre
+Comiste una lata  +40 hambre
+Tu pistola quedó como nueva.
+Te mató un lobo.
+Te mató un oso.
+Sin balas de pistola
+Sin cartuchos
+Tu pistola está rota. Repárala con un kit de reparación.
++30 Viales · 12 balas de pistola · lo que no cupo está en la bodega
+Caíste. Vuelve a intentarlo.
+Premio: 100 Viales · 12 balas de pistola
+Aguanta en la plaza · 20 s
+Espera a que oscurezca · 3 h
+CAPÍTULO 1 · MISIÓN 2
+Te quedan 30 s
+12 en el arma, 36 de reserva · estado 80%
+CAMBIAR POR PISTOLA
+pesa 1.5
+pesa 0.5 cada uno · 2 en total
+GUARDAR TODO
+Construir: Torre de vigilancia
+Construir: Hacer un botiquín
+Base Norte · cita el día 12 a las 06:00
+Ve a la pista del aeropuerto · 1.2 km
+Llegan en 2 h 30 min (el día 12 a las 06:00)
+Llegan en 30 min (el día 12 a las 06:00)
+¡Rifle! Ya está en tus manos.
+¡Rifle! Ya está en tus manos. Tu pistola quedó en la bodega del refugio.
+Primero maneja un carro: esto es para el carro en el que vas o el último que manejaste.
+Pintaste tu carro: rojo.
+Le echaste gasolina a tu carro: ahora tiene 60%.
+El motor de tu carro quedó como nuevo.
+No encontré dónde esconderlo. No se te cobró.
+Caja de munición: 24 balas de pistola, 8 cartuchos.
+Recibiste 2 latas, 1 botella de agua
+Recibiste 1 kit de reparación. Abre tu mochila, toca un arma y repárala.
+Recibiste 2 latas. Lo que no cupo está en la bodega
+Segunda oportunidad (te queda 1)
+Segunda oportunidad (te quedan 2)
+Tienes 1 segunda oportunidad. Si caes, tócala para levantarte ahí mismo.
+Tienes 3 segundas oportunidades. Si caes, tócala para levantarte ahí mismo.
+Llevas 1 día entrando. Mañana te tocan 20.
+Llevas 4 días seguidos entrando. Mañana te tocan 50.
+Cuesta 3 materiales de los que sean · traes 1
+Día 1 · 08:00 · Ciudad
+Día 1, guardado el 2 ene 2027
+Día 1, guardado el 2 Jan 2027
+el carro · 60 % · gasolina: atrás · reparar: adelante
+Vuelve en 5 h
+Te pusiste: Camisa verde.
+Raúl: "Gracias. Yo vigilo la entrada; tú no bajes la guardia." +40 Viales.
+Ana: "Si te muerden o te hieren, ven conmigo. Tengo vendas." +40 Viales.
+Lucía: "¿Aquí no entran los monstruos? …Me quedo cerca de la fogata." +40 Viales.
+Tomás: "Dame un hacha y no les faltará leña." +40 Viales.
+Elena: "Con unas semillas armo un huerto. Comida no nos va a faltar." +40 Viales.
+Diego: "¿Puedo dormir con Lucía? …¿tienen algo de comer?" +40 Viales.
+Marcos: "Ese camión del ejército… a lo mejor lo hago andar algún día." +40 Viales.
+Sofía: "Me turno con Raúl en la guardia." +40 Viales.
+Subir al carro · gasolina 40% · dañado
+Subir a la camioneta · gasolina 40% · descompuesto · trae 1 herramienta y 2 chatarras para repararlo
+Subir al carro · gasolina 40% · para echar gasolina ve atrás
+Subir al carro · gasolina 40% · gasolina: atrás · reparar: adelante
+EL HERMANO DE BRUNO
+69 · ¿HAY ALGUIEN AHÍ?
+UN LUGAR SEGURO
+INVENTARIO
+Premio: 100 Viales
+Cada 25 infectados eliminados
+Tu mira tiembla menos. Acierta tus disparos.
+Los infectados tardan más en notarte. Muévete agachado cerca de infectados sin que te vean.
+Te pusiste: leñador.
+Camisa de mezclilla clara.
+Hablar con Nico (niño)
+Destazar el venado
+Destazar la vaca
+Ya tenías rifle: +15 balas de rifle
+Ya tenías pistola: quedó como nueva.
+Hablar con el químico…
+Hablar con quien se esconde en la iglesia…
++90 Viales · Regalo del día · 5 días seguidos
+Raúl: "Hay 9 de leña en la pila, la fogata aguanta 17 h."
+Raúl: "Hay 9 de leña en la pila, la fogata aguanta 17 h, la cerca del lado norte y sur está dañada, Ana y Diego salieron a buscar cosas."
+Sobreviviste 5 días y eliminaste a 0 infectados. Te fuiste sin compañía. La plaza queda vacía, con la fogata apagada.\n\nEn Base Norte hay muros, agua y gente. Por primera vez en mucho tiempo, duermes sin miedo.
+Sobreviviste 1 día y eliminaste a 1 infectado. El helicóptero pasó por la plaza y recogió a las 5 personas de tu refugio. Nadie se quedó atrás.\n\nEn Base Norte hay muros, agua y gente. Por primera vez en mucho tiempo, duermes sin miedo.
+GenericDevice ·  (Vulkan) · calidad media 3 · imagen 64 × 64 de 64 × 64 · 0 dibujos · 0 mil triángulos
+Sin carros ni objetos · 46 %

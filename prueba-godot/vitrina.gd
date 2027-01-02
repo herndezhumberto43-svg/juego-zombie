@@ -18,7 +18,7 @@ class Ficha extends Control: # una tarjeta: dibujo, nombre y para qué sirve
 		elif Vitrina.DIBUJO.has(id): ui.dibu(self, ui.ic(Vitrina.DIBUJO[id]), R.grow(-13), Interfaz.CLARO)
 		elif q.pest == "perro": _huella(c, {"pastor": Color("c08a50"), "husky": Color("c9d2dc"), "xolo": Color("8a7468")}.get(id, Interfaz.CLARO))
 		else: _plaza(c, id)
-		draw_string(ui.f7, Vector2(90, 31), q.n, HORIZONTAL_ALIGNMENT_LEFT, size.x - 100, 16, Interfaz.CLARO); draw_multiline_string(ui.f5, Vector2(90, 41 + ui.f5.get_ascent(13)), q.d, HORIZONTAL_ALIGNMENT_LEFT, size.x - 104, 13, 4, Color(Interfaz.HUESO, .74))
+		draw_string(ui.f7, Vector2(90, 31), Idioma.t(q.n), HORIZONTAL_ALIGNMENT_LEFT, size.x - 100, 16, Interfaz.CLARO); draw_multiline_string(ui.f5, Vector2(90, 41 + ui.f5.get_ascent(13)), Idioma.t(q.d), HORIZONTAL_ALIGNMENT_LEFT, size.x - 104, 13, 4, Color(Interfaz.HUESO, .74))
 	func _bola(c: Vector2, col: Color, brilla: bool) -> void:
 		draw_circle(c, 20, col, true, -1, true); draw_arc(c, 20, 0, TAU, 48, Color(1, 1, 1, .28), 1.5, true); if brilla: draw_arc(c, 14, PI * 1.05, PI * 1.45, 16, Color(1, 1, 1, .6), 3.0, true)
 	func _acc(c: Vector2, id: String) -> void:
@@ -67,7 +67,7 @@ func abre(si: bool, en := -1) -> void:
 		ui.suelta_todo(); var v := ui.raiz.size; p.size = Vector2(AN, minf(680.0, v.y - 32.0)); p.position = ((v - p.size) * .5).round(); lista.position = Vector2(24, 146); lista.size = Vector2(AN - 48, p.size.y - 166); _pest(en if en >= 0 else cual)
 	ui.anima(p, si); ui.j.pon_pausa(si)
 func _saldo() -> void: var t := Tienda.mil(ui.j.misiones.viales); var x := ui.derecha(saldo, ui.f7, t, Vector2(saldo.size.x, 31), 23, Interfaz.CLARO); vial(saldo, Vector2(x - 16, 23), 1.25, Interfaz.CLARO)
-func _di(t: String, bien := true) -> void: dice.text = t; dice.add_theme_color_override("font_color", Interfaz.GRIS if t == NADA else Color("9ad66a") if bien else Interfaz.ROJO)
+func _di(t: String, bien := true) -> void: ui.dice(dice, t); dice.add_theme_color_override("font_color", Interfaz.GRIS if t == NADA else Color("9ad66a") if bien else Interfaz.ROJO)
 const NADA := "Los Viales solo se ganan jugando. Nada es al azar: cada cosa dice qué es y cuánto cuesta."
 func _pest(i: int, y := 0.0) -> void:
 	cual = i; duda = ""; _di(NADA); _pinta(y)
@@ -84,9 +84,9 @@ func _cosas(T: Tienda, pes: String) -> float:
 func _quieto(b: Interfaz.Boton) -> void: # lo que no se puede tocar: solo dice por qué
 	ui.centra(b, ui.f7, b.texto, b.size * .5 + Vector2(0, 5), 14, Color("9ad66a") if b.texto in ["Puesta", "Elegida", "Ya lo tienes"] else Color(Interfaz.HUESO, .5))
 func _precio(b: Interfaz.Boton) -> void:
-	var si: bool = duda == b.d.id; var c := Interfaz.TINTA if si else Interfaz.CLARO; b.draw_style_box(ui.caja_de(Interfaz.HUESO if si else Color(1, 1, 1, .11), 10, Color(Interfaz.HUESO, .22)), Rect2(Vector2.ZERO, b.size)); var t := ("¿Comprar por %s?" if si else "%s") % ("nada" if b.d.v == 0 else Tienda.mil(b.d.v)); var w := ui.f7.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x; var x := (b.size.x - w - (0.0 if si else 20.0)) * .5
+	var si: bool = duda == b.d.id; var c := Interfaz.TINTA if si else Interfaz.CLARO; b.draw_style_box(ui.caja_de(Interfaz.HUESO if si else Color(1, 1, 1, .11), 10, Color(Interfaz.HUESO, .22)), Rect2(Vector2.ZERO, b.size)); var t := ("¿Comprar por %s?" if si else "%s") % ("nada" if b.d.v == 0 else Tienda.mil(b.d.v)); var w := ui.f7.get_string_size(Idioma.t(t), HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x; var x := (b.size.x - w - (0.0 if si else 20.0)) * .5
 	if not si: vial(b, Vector2(x + 6, b.size.y * .5), .95, c); x += 20.0
-	b.draw_string(ui.f7, Vector2(x, b.size.y * .5 + 6), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, c)
+	b.draw_string(ui.f7, Vector2(x, b.size.y * .5 + 6), Idioma.t(t), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, c)
 func _toca(d: Dictionary) -> void:
 	var T: Tienda = ui.j.tienda; var e := T.estado(d); var ya := Time.get_ticks_msec()
 	if e.act == "pon": T.ponte(d); var on: bool = T.estado(d).get("on", false); _di(("Te pusiste: %s." if d.pest == "ropa" else "Elegiste: %s.") % d.n.to_lower() if on else "Te quitaste: %s." % d.n.to_lower()); _pinta(lista.y); return
@@ -100,7 +100,7 @@ func _toca(d: Dictionary) -> void:
 func _viales(T: Tienda) -> float: # cuántos tienes y cómo se ganan
 	var w := lista.size.x; var c := Control.new(); c.size = Vector2(w, 420); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; lista.cont.add_child(c)
 	c.draw.connect(func():
-		c.draw_style_box(ui.caja_de(Color(1, 1, 1, .055), 14, Color(1, 1, 1, .1)), Rect2(0, 0, w, 96)); vial(c, Vector2(46, 49), 2.6, Interfaz.CLARO); c.draw_string(ui.f7, Vector2(86, 46), "%s Viales" % Tienda.mil(T.viales()), HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Interfaz.CLARO)
-		c.draw_string(ui.f5, Vector2(86, 72), "Llevas %d %s entrando. Mañana te tocan %d." % [T.racha, "día" if T.racha == 1 else "días seguidos", mini(120, 50 + 10 * T.racha)], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(Interfaz.HUESO, .74)); c.draw_string(ui.f7, Vector2(4, 134), "Cómo se ganan", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Interfaz.CLARO)
-		for i in Tienda.GANA.size(): var y := 150.0 + i * 52.0; c.draw_style_box(ui.caja_de(Color(1, 1, 1, .04), 10, Color(1, 1, 1, .07)), Rect2(0, y, w, 46)); c.draw_string(ui.f7, Vector2(18, y + 29), Tienda.GANA[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Interfaz.CLARO); ui.derecha(c, ui.f5, Tienda.GANA[i][1], Vector2(w - 18, y + 29), 15, Color(Interfaz.HUESO, .8)))
+		c.draw_style_box(ui.caja_de(Color(1, 1, 1, .055), 14, Color(1, 1, 1, .1)), Rect2(0, 0, w, 96)); vial(c, Vector2(46, 49), 2.6, Interfaz.CLARO); c.draw_string(ui.f7, Vector2(86, 46), Idioma.t("%s Viales" % Tienda.mil(T.viales())), HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Interfaz.CLARO)
+		c.draw_string(ui.f5, Vector2(86, 72), Idioma.t("Llevas %d %s entrando. Mañana te tocan %d." % [T.racha, "día" if T.racha == 1 else "días seguidos", mini(120, 50 + 10 * T.racha)]), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(Interfaz.HUESO, .74)); c.draw_string(ui.f7, Vector2(4, 134), Idioma.t("Cómo se ganan"), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Interfaz.CLARO)
+		for i in Tienda.GANA.size(): var y := 150.0 + i * 52.0; c.draw_style_box(ui.caja_de(Color(1, 1, 1, .04), 10, Color(1, 1, 1, .07)), Rect2(0, y, w, 46)); c.draw_string(ui.f7, Vector2(18, y + 29), Idioma.t(Tienda.GANA[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Interfaz.CLARO); ui.derecha(c, ui.f5, Tienda.GANA[i][1], Vector2(w - 18, y + 29), 15, Color(Interfaz.HUESO, .8)))
 	return 420.0

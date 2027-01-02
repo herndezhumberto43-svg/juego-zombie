@@ -1,3 +1,6 @@
+inicio 1
+inicio 2
+inicio 4
 refugio 10
 manejo 1
 manejo 2

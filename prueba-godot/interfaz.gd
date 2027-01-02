@@ -7,6 +7,7 @@ var j: Node3D; var raiz := Control.new(); var mando: Mando; var botones: Array[B
 var velo: ColorRect; var sombra: ColorRect; var tw_s: Tween; var barra: ColorRect; var l_carga: Label; var med: Medidor; var en_prueba := false; var aviso: Label; var tw := {}; var iconos := {}; var tapado := false
 class Boton extends Control:
 	var texto := ""; var icono: Texture2D; var accion: Callable; var redondo := false; var activo := false; var ui: Interfaz; var k := 1.0; var tb: Tween; var grupo := false; var tam := 19; var sec := false; var nada := false
+	var arrastra: Callable # recibe hasta dónde llega el dedo (las barras de ajuste)
 	var toque: Callable; var suelto: Callable; var mira := false; var pinta: Callable; var d := {}; var hondo := .96 # toque y suelto: al instante, para jugar; mira: arrastrar desde aquí también gira la cámara
 	func aprieta(si: bool) -> void:
 		if tb: tb.kill()
@@ -31,7 +32,7 @@ class Medidor extends Control:
 	var ui: Interfaz; var fps := 0.0; var peor := 0.0; var ms: Array[float] = []; var t := 0.0
 	func _draw() -> void:
 		var c := Color("9fd39a") if fps >= 50 else (Color("e6d27a") if fps >= 30 else Color("e58a80")); draw_style_box(ui.caja_de(Interfaz.VIDRIO, 11), Rect2(Vector2.ZERO, size))
-		draw_string(ui.f7, Vector2(12, 29), "%d" % roundi(fps), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, c); draw_string(ui.f5, Vector2(54, 18), "cuadros por segundo", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Interfaz.HUESO); draw_string(ui.f5, Vector2(54, 32), "peor momento %d" % roundi(peor), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Interfaz.GRIS)
+		draw_string(ui.f7, Vector2(12, 29), "%d" % roundi(fps), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, c); draw_string(ui.f5, Vector2(54, 18), Idioma.t("cuadros por segundo"), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Interfaz.HUESO); draw_string(ui.f5, Vector2(54, 32), Idioma.t("peor momento %d" % roundi(peor)), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Interfaz.GRIS)
 class Rueda extends Control: # lista que se desliza con el dedo; suelta sigue un poco y en los bordes se frena
 	var cont := Control.new(); var alto := 0.0; var y := 0.0; var v := 0.0; var sobre := false
 	func _init() -> void: clip_contents = true; mouse_filter = MOUSE_FILTER_IGNORE; cont.mouse_filter = MOUSE_FILTER_IGNORE; add_child(cont); set_process(false)
@@ -55,33 +56,53 @@ func ic(k: String) -> Texture2D:
 func caja_de(c: Color, r: int, borde := BORDE, ancho := 1) -> StyleBoxFlat:
 	var q := [c, r, borde, ancho]; if iconos.has(q): return iconos[q]
 	var s := StyleBoxFlat.new(); s.bg_color = c; s.set_corner_radius_all(r); s.set_border_width_all(ancho); s.border_color = borde; s.corner_detail = 8; iconos[q] = s; return s
-func centra(n: Control, f: Font, t: String, p: Vector2, tam: int, c: Color) -> void: n.draw_string(f, Vector2(p.x - f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x * .5, p.y), t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, c)
-func derecha(n: Control, f: Font, t: String, p: Vector2, tam: int, c: Color) -> float: var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x; n.draw_string(f, Vector2(p.x - w, p.y), t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, c); return p.x - w
+func centra(n: Control, f: Font, t: String, p: Vector2, tam: int, c: Color) -> void: n.draw_string(f, Vector2(p.x - f.get_string_size(Idioma.t(t), HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x * .5, p.y), Idioma.t(t), HORIZONTAL_ALIGNMENT_LEFT, -1, tam, c)
+func derecha(n: Control, f: Font, t: String, p: Vector2, tam: int, c: Color) -> float: var w := f.get_string_size(Idioma.t(t), HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x; n.draw_string(f, Vector2(p.x - w, p.y), Idioma.t(t), HORIZONTAL_ALIGNMENT_LEFT, -1, tam, c); return p.x - w
 func dibu(n: Control, t: Texture2D, r: Rect2, c: Color) -> void: # icono completo dentro del cuadro
 	var q := t.get_size(); var e := minf(r.size.x / q.x, r.size.y / q.y); n.draw_texture_rect(t, Rect2(r.get_center() - q * e * .5, q * e), false, c)
 func texto(p: Node, t: String, x: float, y: float, tam: int, fuerte := false, col := HUESO, ancho := 0.0) -> Label:
-	var l := Label.new(); l.text = t; l.position = Vector2(x, y); l.add_theme_font_override("font", f7 if fuerte else f5); l.add_theme_font_size_override("font_size", tam); l.add_theme_color_override("font_color", col); l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := Label.new(); dice(l, t); l.position = Vector2(x, y); l.add_theme_font_override("font", f7 if fuerte else f5); l.add_theme_font_size_override("font_size", tam); l.add_theme_color_override("font_color", col); l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(l)
 	if ancho > 0: l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = ancho; l.size = Vector2(ancho, 0)
 	return l
+func dice(l: Label, t: String) -> void: l.set_meta("es", t); l.text = Idioma.t(t) # guarda el original para poder cambiar de idioma sin reiniciar
+func idioma(k: String) -> void: Idioma.pon(k); _traduce(raiz)
+func _traduce(n: Node) -> void:
+	if n is Label and n.has_meta("es"): n.text = Idioma.t(n.get_meta("es"))
+	if n is CanvasItem: n.queue_redraw()
+	for c in n.get_children(): _traduce(c)
 func carga(t: String) -> void:
 	velo = ColorRect.new(); velo.color = Color("0b0c0e"); velo.set_anchors_preset(Control.PRESET_FULL_RECT); raiz.add_child(velo); var c := Control.new(); c.set_anchors_preset(Control.PRESET_CENTER); velo.add_child(c); texto(c, "Último Refugio", -160, -46, 34, true); l_carga = texto(c, t, -160, 0, 17, false, GRIS)
 	var f := ColorRect.new(); f.color = Color(HUESO, .16); f.position = Vector2(-160, 40); f.size = Vector2(320, 3); c.add_child(f); barra = ColorRect.new(); barra.color = HUESO; barra.position = f.position; barra.size = f.size; barra.scale.x = .02; c.add_child(barra)
 func avance(k: float, t := "") -> void:
-	barra.scale.x = maxf(.02, k); if t != "": l_carga.text = t
+	barra.scale.x = maxf(.02, k); if t != "": dice(l_carga, t)
 func fin_carga() -> void: var t := create_tween(); t.tween_property(velo, "modulate:a", 0.0, .35); t.tween_callback(velo.queue_free)
 func boton(p: Node, t: String, r: Rect2, acc: Callable, red := false) -> Boton:
 	var b := Boton.new(); b.ui = self; b.texto = t; b.position = r.position; b.size = r.size; b.accion = acc; b.redondo = red; b.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.add_child(b); botones.append(b); return b
 func borra_botones(p: Node) -> void: # quita el contenido de una ventana
-	for c in p.get_children(): if c is Boton: botones.erase(c)
-	for c in p.get_children(): p.remove_child(c); c.queue_free()
+	for c in p.get_children(): _olvida(c); p.remove_child(c); c.queue_free()
+func _olvida(n: Node) -> void:
+	if n is Boton: botones.erase(n)
+	for c in n.get_children(): _olvida(c)
 func caja(w: float, h: float) -> Panel:
 	var p := Panel.new(); p.size = Vector2(w, h); p.add_theme_stylebox_override("panel", caja_de(Color(TINTA, .95), 16, Color(HUESO, .14))); p.visible = false; p.modulate.a = 0; p.mouse_filter = Control.MOUSE_FILTER_IGNORE; raiz.add_child(p); paneles.append(p); return p
 func elige(p: Node, y: float, tit: String, ops: Array, cual: Callable, pon: Callable) -> void: # fila de opciones
-	texto(p, tit, 24, y, 15, false, GRIS); var w := 332.0 / ops.size(); var f := Panel.new(); f.position = Vector2(20, y + 25); f.size = Vector2(340, 48); f.add_theme_stylebox_override("panel", caja_de(Color(HUESO, .08), 12, Color(0, 0, 0, 0), 0)); f.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.add_child(f); var L: Array[Boton] = []
+	texto(p, tit, 24, y, 15, false, GRIS); segmento(p, Rect2(20, y + 25, 340, 48), ops, cual, pon)
+func segmento(p: Node, r: Rect2, ops: Array, cual: Callable, pon: Callable) -> void:
+	var w := (r.size.x - 8.0) / ops.size(); var f := Panel.new(); f.position = r.position; f.size = r.size; f.add_theme_stylebox_override("panel", caja_de(Color(HUESO, .08), 12, Color(0, 0, 0, 0), 0)); f.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.add_child(f); var L: Array[Boton] = []
 	for i in ops.size():
-		var b := boton(f, ops[i][0], Rect2(4 + i * w, 4, w, 40), Callable()); b.grupo = true; b.tam = 17; b.activo = cual.call() == ops[i][1]; L.append(b)
+		var b := boton(f, ops[i][0], Rect2(4 + i * w, 4, w, r.size.y - 8.0), Callable()); b.grupo = true; b.tam = 17 if ops.size() < 5 else 16; b.activo = cual.call() == ops[i][1]; L.append(b)
 		b.accion = func(): pon.call(ops[i][1]); for o in L: o.activo = o == b; o.queue_redraw()
+func barra_de(p: Node, r: Rect2, v: float, letra: Callable, pone: Callable) -> Boton: # se arrastra con el dedo; v va de 0 a 1
+	var b := boton(p, "", r, Callable()); b.hondo = 1.0; b.d = {"v": v, "viva": false, "letra": letra, "pon": pone}; b.pinta = _barra; b.arrastra = _arrastra.bind(b); b.toque = _viva.bind(b, true); b.suelto = _viva.bind(b, false); return b
+func _arrastra(q: Vector2, b: Control) -> void:
+	var k := clampf((q.x - b.global_position.x - 14.0) / (b.size.x - 92.0), 0.0, 1.0); if k != b.d.v: b.d.v = k; b.d.pon.call(k); b.queue_redraw()
+func _viva(b: Control, si: bool) -> void:
+	b.d.viva = si; b.queue_redraw(); if not si: j.guarda_ajustes()
+func _barra(b: Control) -> void:
+	var y := b.size.y * .5; var a := b.size.x - 92.0; var x: float = 14.0 + a * b.d.v; b.draw_style_box(caja_de(Color(HUESO, .16), 3, Color(0, 0, 0, 0), 0), Rect2(14, y - 3, a, 6)); b.draw_style_box(caja_de(HUESO, 3, Color(0, 0, 0, 0), 0), Rect2(14, y - 3, x - 14.0, 6))
+	if b.d.viva: b.draw_circle(Vector2(x, y), 20.0, Color(HUESO, .16), true, -1, true)
+	b.draw_circle(Vector2(x, y), 12.0, HUESO, true, -1, true); derecha(b, f7, b.d.letra.call(b.d.v), Vector2(b.size.x - 2, y + 6), 16, HUESO)
 # ---------------------------------------------------------------- ventanas
 func anima(p: Panel, si: bool) -> void:
 	if tw.has(p) and tw[p]: tw[p].kill()
@@ -93,7 +114,7 @@ func anima(p: Panel, si: bool) -> void:
 func oscurece() -> void: # con una ventana abierta, el juego queda atrás y más oscuro
 	if not sombra: return
 	if tw_s: tw_s.kill()
-	var si := de_arriba() != null and de_arriba() != resul; sombra.visible = true; tw_s = create_tween(); tw_s.set_trans(Tween.TRANS_QUINT).set_ease(Tween.EASE_OUT).tween_property(sombra, "color:a", .6 if si else 0.0, .2 if si else .15)
+	var si := de_arriba() != null and de_arriba() != resul and not de_arriba().has_meta("limpia"); sombra.visible = true; tw_s = create_tween(); tw_s.set_trans(Tween.TRANS_QUINT).set_ease(Tween.EASE_OUT).tween_property(sombra, "color:a", .6 if si else 0.0, .2 if si else .15)
 	if not si: tw_s.tween_callback(func(): sombra.visible = false)
 func abierta(p: Panel) -> bool: return p != null and p.get_meta("abierta", false)
 func de_arriba() -> Panel: # la ventana abierta que está encima
@@ -127,7 +148,8 @@ func _baja(i: int, p: Vector2) -> void:
 	var b := toca_boton(p); var tapa := de_arriba(); var D := {"p": p, "q": "nada"}; dedos[i] = D
 	if tapa: D.r = rueda_en(p, tapa)
 	if b:
-		D.b = b; D.q = "mira" if b.mira else "nada"; b.aprieta(true); if b.toque.is_valid(): b.toque.call()
+		D.b = b; D.q = "mira" if b.mira else "nada"; b.aprieta(true); if b.arrastra.is_valid(): D.q = "barra"; D.erase("r"); b.arrastra.call(p)
+		if b.toque.is_valid(): b.toque.call()
 		return
 	if en_prueba: return
 	if tapa:
@@ -148,6 +170,9 @@ func _sube(i: int, p: Vector2, cancelado: bool) -> void:
 func _mueve(i: int, p: Vector2, r: Vector2) -> void:
 	if not dedos.has(i): return
 	var D: Dictionary = dedos[i]
+	if D.q == "barra":
+		if is_instance_valid(D.b): D.b.arrastra.call(p)
+		return
 	if D.get("r"):
 		if not D.get("desliza") and absf(p.y - D.p.y) > 10.0 and D.r.tope() > 0.0: D.desliza = true; if is_instance_valid(D.get("b")): D.b.aprieta(false)
 		if D.get("desliza"): D.r.mueve(-r.y)
@@ -155,7 +180,7 @@ func _mueve(i: int, p: Vector2, r: Vector2) -> void:
 		var d: Vector2 = (p - mando.centro) / mando.R; if d.length() > 1.0: mando.centro += (d - d.normalized()) * mando.R * .55
 		mando.perilla = ((p - mando.centro) / mando.R).limit_length(1.0); palanca = mando.perilla; mando.queue_redraw()
 	elif D.q == "plano": D.pl.mueve(i, p, r)
-	elif D.q == "mira": mirada += r * .0048
+	elif D.q == "mira": mirada += r * .0048 * j.sens
 func suelta() -> void: palanca = Vector2.ZERO; mando.vivo = false; mando.perilla = Vector2.ZERO; mando.centro = mando.base; mando.queue_redraw()
 func suelta_todo() -> void:
 	for D in dedos.values(): if is_instance_valid(D.get("b")): D.b.aprieta(false); if D.b.suelto.is_valid(): D.b.suelto.call()
@@ -169,7 +194,7 @@ func pinta_medidor() -> void:
 	var s := 0.0; var p := 0.0
 	for x in med.ms: s += x; p = maxf(p, x)
 	med.fps = med.ms.size() / maxf(s, .001); med.peor = 1.0 / maxf(p, .001); med.ms.clear(); med.t = 0.0; med.queue_redraw()
-func avance_prueba(q: String, k: float) -> void: aviso.text = "%s · %d %%" % [q, roundi(k * 100)]
+func avance_prueba(q: String, k: float) -> void: dice(aviso, "%s · %d %%" % [q, roundi(k * 100)])
 func resultado(r: Array, juego: Node3D) -> void:
 	borra_botones(resul); texto(resul, "Qué le pesa a tu tablet", 28, 18, 25, true); texto(resul, "Toma una captura de esta pantalla y mándala por el chat.", 28, 54, 16, false, GRIS); var X := [28, 262, 372, 478, 590]; var base: float = r[0].ms
 	for i in 5: texto(resul, ["", "Cuadros", "Milisegundos", "Diferencia", "Gráficos"][i], X[i], 86, 13, false, GRIS)

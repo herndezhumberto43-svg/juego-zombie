@@ -10,7 +10,7 @@ func abre(m: Callable) -> void:
 	if ui.ocupada(): return
 	menu = m; dicho = ""; ui.suelta_todo(); lista.y = 0.0; lista.v = 0.0; _pinta(); ui.anima(p, true); ui.j.pon_pausa(true)
 func cierra() -> void: ui.anima(p, false); ui.j.pon_pausa(false)
-func _alto(t: String, tam: int, w: float, f: Font = null) -> float: return (f if f else ui.f5).get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, w, tam).y
+func _alto(t: String, tam: int, w: float, f: Font = null) -> float: return (f if f else ui.f5).get_multiline_string_size(Idioma.t(t), HORIZONTAL_ALIGNMENT_LEFT, w, tam).y
 func _pinta() -> void:
 	M = menu.call(); ui.borra_botones(cab); ui.borra_botones(lista.cont)
 	for c in p.get_children(): if c is Interfaz.Boton: ui.botones.erase(c); p.remove_child(c); c.queue_free()
@@ -28,14 +28,14 @@ func _toca(o: Dictionary) -> void:
 	_pinta()
 func _opcion(b: Interfaz.Boton) -> void: # lo que se puede pedir; lo que cuesta va con su dibujo y cuánto tienes
 	var o := b.d; var no: bool = b.nada; var c := Color(Interfaz.CLARO, .5 if no else 1.0); var w := b.size.x; b.draw_style_box(ui.caja_de(Color(1, 1, 1, .035 if no else .085), 12, Color(1, 1, 1, .05 if no else .13)), Rect2(Vector2.ZERO, b.size)); var sub: String = o.get("sub", "")
-	b.draw_string(ui.f7, Vector2(16, 27 if sub != "" else b.size.y * .5 + 6), o.label, HORIZONTAL_ALIGNMENT_LEFT, w - 32, 16, c)
+	b.draw_string(ui.f7, Vector2(16, 27 if sub != "" else b.size.y * .5 + 6), Idioma.t(o.label), HORIZONTAL_ALIGNMENT_LEFT, w - 32, 16, c)
 	if o.get("hecho"): b.draw_polyline([Vector2(w - 38, 22), Vector2(w - 32, 28), Vector2(w - 21, 16)], Color("9ad66a"), 2.6, true)
-	if sub != "": b.draw_multiline_string(ui.f5, Vector2(16, 37 + ui.f5.get_ascent(13)), sub, HORIZONTAL_ALIGNMENT_LEFT, w - 32, 13, -1, Color(Interfaz.GRIS, .45 if no else .75))
+	if sub != "": b.draw_multiline_string(ui.f5, Vector2(16, 37 + ui.f5.get_ascent(13)), Idioma.t(sub), HORIZONTAL_ALIGNMENT_LEFT, w - 32, 13, -1, Color(Interfaz.GRIS, .45 if no else .75))
 	var x := 16.0; var y := b.size.y - 30.0; var C: Dictionary = o.get("c", {})
 	for k: String in C:
 		var n: int = ui.yo.hay(k); var falta: bool = n < C[k]; var t := "%d/%d" % [mini(n, 99), C[k]]; var nom: String = String(Armas.COSAS[k]).to_lower(); ui.dibu(b, ui.ic(k), Rect2(x, y, 20, 20), Interfaz.ROJO if falta else c); x += 25.0
-		b.draw_string(ui.f7, Vector2(x, y + 15), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Interfaz.ROJO if falta else Interfaz.CLARO); x += ui.f7.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 4.0
-		b.draw_string(ui.f5, Vector2(x, y + 15), nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Interfaz.GRIS); x += ui.f5.get_string_size(nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 16.0
+		b.draw_string(ui.f7, Vector2(x, y + 15), Idioma.t(t), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Interfaz.ROJO if falta else Interfaz.CLARO); x += ui.f7.get_string_size(Idioma.t(t), HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 4.0
+		b.draw_string(ui.f5, Vector2(x, y + 15), Idioma.t(nom), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Interfaz.GRIS); x += ui.f5.get_string_size(Idioma.t(nom), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 16.0
 # ---------------------------------------------------------------- decisiones: {t, dice, pues: [qué pasa si…], si, no}
 func decide(q: Dictionary) -> bool:
 	ui.suelta_todo(); ui.borra_botones(d); var w := d.size.x - 60.0; ui.texto(d, q.t, 30, 24, 23, true, Interfaz.HUESO, w); var y := 24.0 + _alto(q.t, 23, w, ui.f7) + 12.0; ui.texto(d, q.dice, 30, y, 17, false, Interfaz.HUESO, w); y += _alto(q.dice, 17, w) + 16.0

@@ -34,6 +34,10 @@ func avanza(t: Misiones.Pista) -> String: # cumple el paso como lo haría quien 
 			if not t.puesto: return "no hay caja"
 			var ms := Time.get_ticks_msec(); M.calla = true; await j.cerca(yo.p, 50.0); M.calla = false; if Time.get_ticks_msec() - ms > 20000: print("   (cargar %s tardó %.0f s)" % [s.at, (Time.get_ticks_msec() - ms) / 1000.0]) # el reloj de la misión no corre mientras carga el salto de la prueba
 			for i in 12: await get_tree().process_frame; M.paso(.02)
+			for k in 10: # la prueba salta justo encima de la caja; si la casa terminó de cargar después, jugando se acomoda sola al acercarte: aquí se vuelve a llegar
+				if absf(t.cofre.y - M.alto(t.cofre.p)) < .1 and j.mundo.empuja(t.cofre.p, .5, t.cofre.y, .3).distance_to(t.cofre.p) < .3: break
+				t.firme = false
+				for i in 12: await get_tree().process_frame; M.paso(.02)
 			if not t.firme: # el lugar es un edificio cerrado y la caja quedó afuera: se camina hasta ella, como haría quien juega
 				var ca: Vector2 = t.cofre.p + (t.cofre.p - M.lugar(s.at)).normalized() * 3.0; yo.lleva_a(Vector3(ca.x, M.alto(ca), ca.y))
 				for i in 12: await get_tree().process_frame; M.paso(.02)

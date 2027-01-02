@@ -4,7 +4,7 @@ class_name Tiempo extends Node3D
 const SOL0 := Vector3(1, .8, .58); const SOM0 := Vector3(.36, .38, .42); const ENER := 3.2 # cómo se ve una tarde despejada
 var j: Node3D; var min_ := 480.0; var dia := 1.0; var tarde := 0.0; var t := 0.0; var fijo := false
 var lluvia := 0.0; var llueve := 0.0; var modo := ""; var falta := 260.0; var rayo := 0.0; var rayo_t := 20.0; var trueno_t := -1.0; var moja := 0.0 # moja: el suelo tarda en secarse
-var agua_ := MeshInstance3D.new(); var gotas := MeshInstance3D.new(); var linterna := SpotLight3D.new(); var luz := 0.0; var s_lluvia := AudioStreamPlayer.new(); var s_noche := AudioStreamPlayer.new(); var dentro := 0.0; var ave := 12.0
+var agua_ := MeshInstance3D.new(); var gotas := MeshInstance3D.new(); var linterna := SpotLight3D.new(); var luz := 0.0; var s_lluvia := AudioStreamPlayer.new(); var s_noche := AudioStreamPlayer.new(); var dentro := 0.0
 var noc := [.42, .7, 1.25, .08, .15, 1.2] # de noche: fondo, parte del cielo, luz pareja, tono del cielo, neblina y luna
 var lam := [7.5, 12.0] # fuerza de la linterna y de los faros
 var vis := [] # lo último que se mandó a la tarjeta gráfica
@@ -93,11 +93,5 @@ func _suena(dt: float) -> void:
 		var p: AudioStreamPlayer = q[0]; var on: bool = q[1] > .02 and not j.pausado; if on and not p.playing: p.play(randf() * 3.0)
 		elif not on and p.playing: p.stop()
 		if on: p.volume_db = q[2] + linear_to_db(q[1])
-	ave -= dt # pájaros de día (más en el campo) y búhos de noche
-	if ave <= 0.0:
-		var f: float = j.fuera; ave = randf_range(5, 15) if f > .5 and dia > .4 else randf_range(18, 45)
-		if lluvia > .2 or dentro > .5: return
-		if dia > .35: Sonidos.una.toca("ave", randf_range(-26, -17) + 3.0 * f, .92, 1.08)
-		elif dia < .05 and f > .4: Sonidos.una.toca("buho", randf_range(-22, -14), .94, 1.04)
 func guarda() -> Dictionary: return {"min": snappedf(min_, .01), "lluvia": snappedf(llueve, .01), "modo": modo, "falta": snappedf(falta, .1), "moja": snappedf(moja, .01)}
 func carga(d: Dictionary) -> void: min_ = float(d.get("min", 480.0)); llueve = float(d.get("lluvia", 0.0)); lluvia = llueve; modo = str(d.get("modo", "")); falta = float(d.get("falta", 260.0)); moja = float(d.get("moja", 0.0)); _pinta(true)

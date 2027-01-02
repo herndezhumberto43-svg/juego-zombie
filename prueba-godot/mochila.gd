@@ -10,8 +10,8 @@ func arma(h: Hud) -> void:
 	var x := ui.boton(p, "", Rect2(p.size.x - 50, 9, 40, 40), func(): ui.inventario(false)); x.pinta = func(b: Interfaz.Boton): b.draw_style_box(ui.caja_de(Color(1, 1, 1, .1), 12), Rect2(Vector2.ZERO, b.size)); for v in [Vector2(1, 1), Vector2(1, -1)]: b.draw_line(b.size * .5 - v * 7, b.size * .5 + v * 7, Interfaz.CLARO, 2.4, true)
 func abre() -> void: K = ui.j.colonia; casa = K.aqui(); sel = {}; mia.y = 0.0; otra.y = 0.0; pinta()
 func _cab() -> void:
-	var P := yo.peso(); var lleno := P >= yo.cupo - .05; ui.dibu(cab, ui.ic("mochila"), Rect2(18, 16, 26, 26), Interfaz.CLARO); cab.draw_string(ui.f7, Vector2(56, 35), "INVENTARIO", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Interfaz.CLARO); var x := 190.0
-	cab.draw_string(ui.f7, Vector2(x, 35), str(floori(P)), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Interfaz.CLARO); x += ui.f7.get_string_size(str(floori(P)), HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x; cab.draw_string(ui.f5, Vector2(x, 35), " de %d" % yo.cupo, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("c9c1b2"))
+	var P := yo.peso(); var lleno := P >= yo.cupo - .05; ui.dibu(cab, ui.ic("mochila"), Rect2(18, 16, 26, 26), Interfaz.CLARO); cab.draw_string(ui.f7, Vector2(56, 35), Idioma.t("INVENTARIO"), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Interfaz.CLARO); var x := 190.0
+	cab.draw_string(ui.f7, Vector2(x, 35), str(floori(P)), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Interfaz.CLARO); x += ui.f7.get_string_size(str(floori(P)), HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x; cab.draw_string(ui.f5, Vector2(x, 35), Idioma.t(" de %d" % yo.cupo), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("c9c1b2"))
 	cab.draw_style_box(ui.caja_de(Color(1, 1, 1, .14), 4, Color(0, 0, 0, 0), 0), Rect2(270, 25, 340, 8)); if P > 0.0: cab.draw_style_box(ui.caja_de(Color("e8584a") if lleno else Interfaz.HUESO, 4, Color(0, 0, 0, 0), 0), Rect2(270, 25, maxf(8.0, 340 * minf(1.0, P / yo.cupo)), 8))
 func monton() -> Cosas.Monton: return ui.j.cosas.cerca(yo.p)
 var K: Colonia; var casa := false # casa: estás en el refugio, con la bodega a la mano
@@ -58,14 +58,14 @@ func _celda(b: Interfaz.Boton) -> void:
 	var q := b.d; var on := _es(q); var c := Interfaz.TINTA if on else Interfaz.CLARO; var a: bool = q.t == "arma"; b.draw_style_box(ui.caja_de(Color(Interfaz.HUESO, .94) if on else Color(1, 1, 1, .06), 12, Color.WHITE if on else Color(Interfaz.HUESO, .55) if q.get("en") else Color(1, 1, 1, .1)), Rect2(Vector2.ZERO, b.size)); var w := b.size.x
 	if a and q.k != "mano": ui.dibu(b, ui.ic("a-" + q.k), Rect2(w * .08, 9, w * .84, 32), c)
 	else: ui.dibu(b, ui.ic("bala" if q.k == "ammo" else q.k), Rect2(w * .5 - 17, 9, 34, 34), c)
-	var t := _nombre(q.k, q.t); var ct := Color("3a362c") if on else Color("d6cfc0"); var hs := ui.f5.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_CENTER, w - 8, 12).y; b.draw_multiline_string(ui.f5, Vector2(4, (66 if a else 62) - hs * .5 + 9), t, HORIZONTAL_ALIGNMENT_CENTER, w - 8, 12, 2, ct)
+	var t := _nombre(q.k, q.t); var ct := Color("3a362c") if on else Color("d6cfc0"); var hs := ui.f5.get_multiline_string_size(Idioma.t(t), HORIZONTAL_ALIGNMENT_CENTER, w - 8, 12).y; b.draw_multiline_string(ui.f5, Vector2(4, (66 if a else 62) - hs * .5 + 9), Idioma.t(t), HORIZONTAL_ALIGNMENT_CENTER, w - 8, 12, 2, ct)
 	if not a: ui.derecha(b, ui.f7, str(q.n), Vector2(w - 7, 18), 14, c); return
 	if q.k == "mano": return
 	b.draw_rect(Rect2(12, 77, w - 24, 3), Color(c, .16)); b.draw_rect(Rect2(12, 77, (w - 24) * q.dur / 100.0, 3), Color("e8584a") if q.dur < 25 else Color("9ad66a") if not on else Color("4d8a24"))
 # abajo: qué es lo que tocaste y qué puedes hacer con eso
 func acciones() -> void:
 	ui.borra_botones(pie); var x := [p.size.x - 14.0]; var bot := func(t: String, f: Callable, sec := false, no := false) -> void:
-		var w := ui.f7.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 36; x[0] -= w; var b := ui.boton(pie, t, Rect2(x[0], 11, w, 46), func(): f.call(); if ui.abierta(p): pinta()); b.tam = 13; b.activo = not sec; b.sec = sec; b.nada = no; x[0] -= 8
+		var w := ui.f7.get_string_size(Idioma.t(t), HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 36; x[0] -= w; var b := ui.boton(pie, t, Rect2(x[0], 11, w, 46), func(): f.call(); if ui.abierta(p): pinta()); b.tam = 13; b.activo = not sec; b.sec = sec; b.nada = no; x[0] -= 8
 	var di := func(a: String, b: String) -> void: ui.texto(pie, a, 18, 12, 16, true, Interfaz.CLARO); ui.texto(pie, b, 18, 35, 13, false, Color("a89f8e"))
 	if sel.is_empty():
 		ui.texto(pie, "Toca algo para usarlo, guardarlo o llevarlo." if casa else "Toca algo para usarlo, dejarlo o llevarlo.", 18, 24, 13, false, Color("a89f8e"))

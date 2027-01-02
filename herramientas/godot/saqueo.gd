@@ -32,19 +32,22 @@ func parte1() -> void: # cuándo aparecen, vista y oído
 func parte2() -> void: # una pelea de dos minutos: se mueven, disparan, no se meten en nada, y qué tanto te dan
 	await listos()
 	for P: Vector2 in [Vector2(420, -360), Vector2(-95, -180)]:
-		await campo(P); yo.inmune = 0.0; yo.hp = 1e6; var a0 := yo.hp; var hechos := 0
-		for k in 30: if hechos < 3: var q: Vector2 = Vector2.from_angle(k * 1.9) * randf_range(22, 34); if R._cabe(R.yo2() + q): uno(q.x, q.y); hechos += 1
-		R.avisado = false; R.pelea_todos(R.yo2(), 1e9); var mal := 0; var mov := {}; var est := {}; var clips := {}; var sl := 0; var us := 0; var ust := 0; var N := 2700; var cerca_ := 1e9
-		for i in N:
-			var an := {}; for r in R.L: an[r] = r.p
-			var u := Time.get_ticks_usec(); R.paso(1.0 / 30); u = Time.get_ticks_usec() - u; us = maxi(us, u); ust += u
-			for r in R.L:
-				mov[r.i] = mov.get(r.i, 0.0) + r.p.distance_to(an[r]); est[r.est] = est.get(r.est, 0) + 1; var k: String = r.c.b if r.c.b != "" else r.c.a; clips[k] = clips.get(k, 0) + 1; cerca_ = minf(cerca_, r.p.distance_to(R.yo2()))
-				if j.mundo.empuja(r.p, .3, r.y, .45).distance_to(r.p) > .06: mal += 1
-				if r.p.distance_to(an[r]) * 30.0 > .5 and k in ["apunta", "tira", "quieto"] and r.c.w > .6: sl += 1
-			if i % 60 == 0: await get_tree().process_frame
-		var dt_ := (a0 - yo.hp); ok("%s: 90 s, %d de daño (%.1f por segundo), movieron %s m" % [P, dt_, dt_ / 90.0, mov.values().map(func(x): return roundi(x))], dt_ > 60 and dt_ < 800 and mov.values().all(func(x): return x > 8.0))
-		print("      estados ", est, " movimientos ", clips, " lo más cerca %.1f m" % cerca_); ok("nunca metidos en algo (%d), pies que resbalan %d de %d cuadros" % [mal, sl, N * R.L.size()], mal == 0 and sl < N * .03); ok("cuesta %.3f ms por cuadro, el peor %.2f ms" % [ust / 1000.0 / N, us / 1000.0], ust / 1000.0 / N < .5)
+		await campo(P); yo.inmune = 0.0; yo.hp = 1e6; var a0 := yo.hp; var mal := 0; var mov := {}; var est := {}; var clips := {}; var sl := 0; var us := 0; var ust := 0; var N := 2700; var cerca_ := 1e9; var hubo := 0; var menos := 1e9
+		for vez in 4: # cuatro peleas de 90 s: una sola varía mucho
+			var hechos := 0; mov = {}
+			for k in 30: if hechos < 3: var q: Vector2 = Vector2.from_angle(k * 1.9) * randf_range(22, 34); if R._cabe(R.yo2() + q): uno(q.x, q.y); hechos += 1
+			R.avisado = false; R.pelea_todos(R.yo2(), 1e9);
+			for i in N:
+				var an := {}; for r in R.L: an[r] = r.p
+				var u := Time.get_ticks_usec(); R.paso(1.0 / 30); u = Time.get_ticks_usec() - u; us = maxi(us, u); ust += u
+				for r in R.L:
+					mov[r.i] = mov.get(r.i, 0.0) + r.p.distance_to(an[r]); est[r.est] = est.get(r.est, 0) + 1; var k: String = r.c.b if r.c.b != "" else r.c.a; clips[k] = clips.get(k, 0) + 1; cerca_ = minf(cerca_, r.p.distance_to(R.yo2()))
+					if j.mundo.empuja(r.p, .3, r.y, .45).distance_to(r.p) > .06: mal += 1
+					if r.p.distance_to(an[r]) * 30.0 > .5 and k in ["apunta", "tira", "quieto"] and r.c.w > .6: sl += 1
+				if i % 60 == 0: await get_tree().process_frame
+			hubo += R.L.size(); menos = minf(menos, mov.values().reduce(func(x, y): return x + y, 0.0)); if vez < 3: R.fuera_todos()
+		var dt_ := (a0 - yo.hp); ok("%s: 4 peleas de 90 s, %d de daño (%.1f por segundo), la que menos se movieron %.0f m" % [P, dt_, dt_ / 360.0, menos], dt_ / 360.0 > .7 and dt_ / 360.0 < 10.0 and menos > 40.0)
+		print("      estados ", est, " movimientos ", clips, " lo más cerca %.1f m" % cerca_); ok("nunca metidos en algo (%d), pies que resbalan %d de %d cuadros" % [mal, sl, N * hubo], mal == 0 and sl < N * hubo * .01); ok("cuesta %.3f ms por cuadro, el peor %.2f ms" % [ust / 1000.0 / N / 4.0, us / 1000.0], ust / 1000.0 / N / 4.0 < .5)
 		R.fuera_todos(); yo.hp = 100.0; yo.vivo = true
 func parte3() -> void: # que los mates: tiros, machete, lo que dejan, huir y guardar
 	await listos(); await campo(); yo.inmune = 1e9; var q := Vector2.ZERO

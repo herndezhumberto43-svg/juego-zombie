@@ -87,6 +87,7 @@ func paso(dt: float) -> void:
 		if not a.vivo: _tirado(a, h)
 		elif not quietos: piensa(a, h, P, yo)
 		if a.visto or not a.vivo: anima(a, h) # los caídos siempre terminan de caer
+		else: a.c.position = Vector3(a.p.x, a.y + a.aire, a.p.y) # aunque no lo mires, su cuerpo va con él: si no, la bala le pega donde estaba
 func _tirado(a: Animal, dt: float) -> void:
 	a.muerto += dt
 	if a.emp != Vector2.ZERO: a.p = j.mundo.empuja(a.p + a.emp * dt, .3, a.y, .45); a.y = suelo(a.p); a.emp = a.emp * exp(-3.2 * dt) if a.emp.length() > .3 else Vector2.ZERO; a.listo = false
@@ -141,6 +142,7 @@ func piensa(a: Animal, dt: float, P: Vector2, yo: Jugador) -> void:
 		if M.mojado(Vector3(s.x, b, s.y)) or not Afuera.LIM.grow(-4.0).has_point(s) or en_calle(s) != a.ciudad or M.cuarto(s, b + .1): a.rumbo = a.yaw + PI * randf_range(.6, 1.4); a.lado = (1.0 if randf() < .5 else -1.0) * 2.2; a.vel *= .5
 		else:
 			if s.distance_to(a.p) < a.vel * dt * .3: a.lado = (1.0 if randf() < .5 else -1.0) * 1.6; a.rumbo = a.yaw + a.lado
+			var b0 := M.base(a.p); if absf(a.y - b0) < .4: a.y += clampf(b - b0, -.5, .5) # en la loma los pies van con el suelo, sin retraso
 			a.p = s
 	a.y = lerpf(a.y, M.piso(a.p, a.y + .4), 1.0 - exp(-14.0 * dt)) if a.est != "vuela" else M.base(a.p)
 func levanta(a: Animal, r: float) -> void: a.est = "vuela"; a.aire = maxf(a.aire, .3); a.gira = r; a.t = 0.0; voz(a, "caw")

@@ -51,12 +51,12 @@ class Plano extends Control:
 			var g: bool = s.g; var R := (15.0 if g else 12.0) * (1.0 if e > .25 else .8); if s.k == "": R = -14.0
 			else: draw_circle(q, R + 1.5, Color(0, 0, 0, .45), true, -1, true); draw_circle(q, R, s.col, true, -1, true); _signo(s.k, q, R * .52)
 			if not g and e < (1.9 if s.zm > 90.0 and absf(s.p.x) < LC and absf(s.p.y) < LC else .3): continue
-			var tam := 21 if s.k == "" else (18 if g else 16); var an: float = ui.f7.get_string_size(s.n, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x; var r := Rect2(q + Vector2(-an * .5 - 4, R + 4), Vector2(an + 8, tam + 5))
+			var tam := 21 if s.k == "" else (18 if g else 16); var an: float = ui.f7.get_string_size(Idioma.t(s.n), HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x; var r := Rect2(q + Vector2(-an * .5 - 4, R + 4), Vector2(an + 8, tam + 5))
 			if usados.any(func(u): return u.intersects(r)): continue
-			usados.append(r); var b := Vector2(r.position.x + 4, r.position.y + tam); draw_string_outline(ui.f7, b, s.n, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, 6, Color(.05, .055, .05, .85)); draw_string(ui.f7, b, s.n, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, Interfaz.CLARO)
+			usados.append(r); var b := Vector2(r.position.x + 4, r.position.y + tam); draw_string_outline(ui.f7, b, s.n, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, 6, Color(.05, .055, .05, .85)); draw_string(ui.f7, b, Idioma.t(s.n), HORIZONTAL_ALIGNMENT_LEFT, -1, tam, Interfaz.CLARO)
 		for m in ui.j.marcas(): # a quién hay que ir a buscar
-			var q := a(m.p).clamp(Vector2(22, 22), size - Vector2(22, 22)); draw_circle(q, 15, Color(0, 0, 0, .5), true, -1, true); draw_circle(q, 12, m.c, true, -1, true); ui.centra(self, ui.f7, "X" if m.has("x") else "!", q + Vector2(0, 7), 20, Color("17150f")); var an: float = ui.f7.get_string_size(m.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x; var b := Vector2(clampf(q.x - an * .5, 8, size.x - an - 8), q.y + 32)
-			draw_string_outline(ui.f7, b, m.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 6, Color(.05, .055, .05, .85)); draw_string(ui.f7, b, m.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, m.c)
+			var q := a(m.p).clamp(Vector2(22, 22), size - Vector2(22, 22)); draw_circle(q, 15, Color(0, 0, 0, .5), true, -1, true); draw_circle(q, 12, m.c, true, -1, true); ui.centra(self, ui.f7, "X" if m.has("x") else "!", q + Vector2(0, 7), 20, Color("17150f")); var an: float = ui.f7.get_string_size(Idioma.t(m.n), HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x; var b := Vector2(clampf(q.x - an * .5, 8, size.x - an - 8), q.y + 32)
+			draw_string_outline(ui.f7, b, m.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 6, Color(.05, .055, .05, .85)); draw_string(ui.f7, b, Idioma.t(m.n), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, m.c)
 		# tú, apuntando a donde miras
 		var t := a(P); var f := Vector2(-sin(ui.yo.cy), -cos(ui.yo.cy)); var l := f.orthogonal(); draw_circle(t, 17, Color(1, 1, 1, .22), true, -1, true)
 		for w in [[3.5, Color(.05, .055, .05, .9)], [0.0, Color.WHITE]]: var x: float = w[0]; draw_colored_polygon([t + f * (13 + x * 1.6), t - f * (9 + x) + l * (9 + x), t - f * 4.5, t - f * (9 + x) - l * (9 + x)], w[1])
@@ -64,7 +64,7 @@ class Plano extends Control:
 		var m := 1000.0; for w in [500.0, 200.0, 100.0, 50.0, 20.0, 10.0]: if m * e > 200.0: m = w
 		var y := size.y - 26.0; var x0 := 24.0; var x1 := x0 + m * e
 		for w in [[5.0, Color(0, 0, 0, .6)], [2.0, Interfaz.CLARO]]: draw_polyline([Vector2(x0, y - 6), Vector2(x0, y), Vector2(x1, y), Vector2(x1, y - 6)], w[1], w[0], true)
-		var tx := "%d m" % roundi(m); draw_string_outline(ui.f7, Vector2(x0 + 8, y - 8), tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 6, Color(0, 0, 0, .7)); draw_string(ui.f7, Vector2(x0 + 8, y - 8), tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Interfaz.CLARO)
+		var tx := "%d m" % roundi(m); draw_string_outline(ui.f7, Vector2(x0 + 8, y - 8), tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 6, Color(0, 0, 0, .7)); draw_string(ui.f7, Vector2(x0 + 8, y - 8), Idioma.t(tx), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Interfaz.CLARO)
 	func _signo(k: String, q: Vector2, r: float) -> void:
 		var o := Color("17150f")
 		match k:

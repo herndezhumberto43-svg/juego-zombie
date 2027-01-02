@@ -5,7 +5,7 @@ class Fila extends Control: # un renglón: q = {n, d, e: estrellas, v: viales, e
 	var ui: Interfaz; var q := {}
 	func _draw() -> void:
 		if q.has("cab"): # título de capítulo o de tema
-			draw_string(ui.f7, Vector2(6, 34), q.cab, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Interfaz.CLARO); var w := ui.f7.get_string_size(q.cab, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x; draw_string(ui.f5, Vector2(18 + w, 34), q.cta, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Interfaz.GRIS); return
+			draw_string(ui.f7, Vector2(6, 34), Idioma.t(q.cab), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Interfaz.CLARO); var w := ui.f7.get_string_size(Idioma.t(q.cab), HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x; draw_string(ui.f5, Vector2(18 + w, 34), Idioma.t(q.cta), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Interfaz.GRIS); return
 		var est: String = q.est; var va := est == "va"; var no := est == "cerrada"; var si := est == "hecha"; var c := Color(Interfaz.CLARO, .42 if no else .6 if si else 1.0)
 		draw_style_box(ui.caja_de(Color(Misiones.AMBAR if not q.sec else Misiones.VERDE, .13) if va else Color(1, 1, 1, .03 if no or si else .075), 12, Color(Misiones.AMBAR if not q.sec else Misiones.VERDE, .5) if va else Color(1, 1, 1, .05 if no or si else .12)), Rect2(Vector2.ZERO, size))
 		var b := Vector2(22, 21)
@@ -13,12 +13,12 @@ class Fila extends Control: # un renglón: q = {n, d, e: estrellas, v: viales, e
 		elif va: draw_colored_polygon([b + Vector2(-4, -6), b + Vector2(6, 0), b + Vector2(-4, 6)], Misiones.VERDE if q.sec else Misiones.AMBAR)
 		elif no: draw_style_box(ui.caja_de(Color(c, .5), 2, Color(0, 0, 0, 0), 0), Rect2(b + Vector2(-5, -1), Vector2(10, 8))); draw_arc(b + Vector2(0, -1), 3.6, PI, TAU, 12, Color(c, .5), 1.8, true)
 		else: draw_circle(b, 3.2, c, true, -1, true)
-		var t: String = ("%d · " % q.num if q.num else "") + q.n; draw_string(ui.f7, Vector2(42, 27), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, c); var x := 42.0 + ui.f7.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 16.0
+		var t: String = ("%d · " % q.num if q.num else "") + q.n; draw_string(ui.f7, Vector2(42, 27), Idioma.t(t), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, c); var x := 42.0 + ui.f7.get_string_size(Idioma.t(t), HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 16.0
 		if not (no and not q.sec): for i: int in q.e: Cartel.estrella(self, Vector2(x + i * 14.0, 21.5), 5.4, Color(c, c.a * .75))
 		if q.por != "": ui.derecha(self, ui.f5, q.por, Vector2(size.x - 16, 27), 14, Interfaz.GRIS)
 		elif q.v and not no and not q.bot: ui.derecha(self, ui.f7, "+%d Viales" % q.v, Vector2(size.x - 16, 27), 14, c)
-		if q.d != "": draw_multiline_string(ui.f5, Vector2(42, 38 + ui.f5.get_ascent(14)), q.d, HORIZONTAL_ALIGNMENT_LEFT, q.w, 14, -1, Color(Interfaz.HUESO, .78))
-		if q.bot and q.v: draw_string(ui.f5, Vector2(42, size.y - 12), "Premio: %d Viales%s" % [q.v, q.mas], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Interfaz.GRIS)
+		if q.d != "": draw_multiline_string(ui.f5, Vector2(42, 38 + ui.f5.get_ascent(14)), Idioma.t(q.d), HORIZONTAL_ALIGNMENT_LEFT, q.w, 14, -1, Color(Interfaz.HUESO, .78))
+		if q.bot and q.v: draw_string(ui.f5, Vector2(42, size.y - 12), Idioma.t("Premio: %d Viales%s" % [q.v, q.mas]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Interfaz.GRIS)
 func arma(h: Hud) -> void:
 	ui = h; p = ui.caja(W, 640); ui.texto(p, "Misiones", 26, 18, 25, true); sub = ui.texto(p, "", 26, 54, 14, false, Interfaz.GRIS); ui.boton(p, "Cerrar", Rect2(W - 146, 18, 122, 46), func(): abre(false)).activo = true
 	var f := Panel.new(); f.position = Vector2(24, 84); f.size = Vector2(566, 50); f.add_theme_stylebox_override("panel", ui.caja_de(Color(Interfaz.HUESO, .08), 12, Color(0, 0, 0, 0), 0)); f.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.add_child(f)
@@ -32,12 +32,12 @@ func abre(si: bool) -> void:
 func _pest(i: int) -> void:
 	cual = i; for k in 3: pest[k].activo = k == i; pest[k].queue_redraw()
 	var M: Misiones = ui.j.misiones; var hh := M.H.cur; var n := 0; for m in Historia.D: n += int(M.hechas.has(m.id))
-	sub.text = "Historia: %d de %d  ·  Secundarias: %d de %d  ·  Tienes %d Viales" % [hh, Historia.H.size(), n, Historia.D.size(), M.viales]; ui.borra_botones(lista.cont); lista.v = 0.0; var y := [_historia, _secundarias, _habilidades][i].call() as float; lista.alto = y; lista.ajusta()
+	ui.dice(sub, "Historia: %d de %d · Secundarias: %d de %d · Tienes %d Viales" % [hh, Historia.H.size(), n, Historia.D.size(), M.viales]); ui.borra_botones(lista.cont); lista.v = 0.0; var y := [_historia, _secundarias, _habilidades][i].call() as float; lista.alto = y; lista.ajusta()
 func _fila(y: float, q: Dictionary) -> float:
 	var f := Fila.new(); f.ui = ui; f.q = q; f.position = Vector2(0, y); f.mouse_filter = Control.MOUSE_FILTER_IGNORE; var h := 46.0
 	if not q.has("cab"):
 		q.w = lista.size.x - 58.0 - (132.0 if q.bot else 0.0); h = 42.0
-		if q.d != "": h = 46.0 + ui.f5.get_multiline_string_size(q.d, HORIZONTAL_ALIGNMENT_LEFT, q.w, 14).y
+		if q.d != "": h = 46.0 + ui.f5.get_multiline_string_size(Idioma.t(q.d), HORIZONTAL_ALIGNMENT_LEFT, q.w, 14).y
 		if q.bot and q.v: h += 20.0
 	f.size = Vector2(lista.size.x, h); lista.cont.add_child(f); return h + (4.0 if q.has("cab") else 6.0)
 func _mas(m: Dictionary) -> String: # lo que dan además de los Viales
@@ -73,13 +73,13 @@ func _secundarias() -> float:
 	lista.y = maxf(0.0, ir - lista.size.y * .35) if ir >= 0.0 else 0.0; return y
 func _habilidades() -> float: # cuatro barras que suben con lo que haces
 	var B: Habil = ui.j.habil; var w := lista.size.x; var c := Control.new(); c.size = Vector2(w, 480); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; lista.cont.add_child(c); lista.y = 0.0
-	sub.text = "Suben solas con lo que haces" + (" · Doble experiencia activa" if ui.j.tiempo.min_ < ui.j.tienda.xp2 else "")
+	ui.dice(sub, "Suben solas con lo que haces" + (" · Doble experiencia activa" if ui.j.tiempo.min_ < ui.j.tienda.xp2 else ""))
 	c.draw.connect(func():
 		var y := 4.0
 		for k: String in Habil.SK:
-			var q: Dictionary = Habil.SK[k]; var n: int = B.nv[k]; c.draw_style_box(ui.caja_de(Color(1, 1, 1, .055), 12, Color(1, 1, 1, .1)), Rect2(0, y, w, 92)); c.draw_string(ui.f7, Vector2(20, y + 30), q.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Interfaz.CLARO); ui.derecha(c, ui.f7, "Nivel máximo" if n >= Habil.MAX else "Nivel %d" % n, Vector2(w - 20, y + 30), 16, Interfaz.CLARO)
+			var q: Dictionary = Habil.SK[k]; var n: int = B.nv[k]; c.draw_style_box(ui.caja_de(Color(1, 1, 1, .055), 12, Color(1, 1, 1, .1)), Rect2(0, y, w, 92)); c.draw_string(ui.f7, Vector2(20, y + 30), Idioma.t(q.n), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Interfaz.CLARO); ui.derecha(c, ui.f7, "Nivel máximo" if n >= Habil.MAX else "Nivel %d" % n, Vector2(w - 20, y + 30), 16, Interfaz.CLARO)
 			for i in Habil.MAX: var r := Rect2(20 + i * (w - 40) / Habil.MAX, y + 42, (w - 40) / Habil.MAX - 5.0, 7); c.draw_style_box(ui.caja_de(Color(1, 1, 1, .12), 3, Color(0, 0, 0, 0), 0), r); var a: float = 1.0 if i < n else B.avance(k) if i == n else 0.0; if a > .02: c.draw_style_box(ui.caja_de(Misiones.VERDE if i < n else Interfaz.CLARO, 3, Color(0, 0, 0, 0), 0), Rect2(r.position, Vector2(maxf(5.0, r.size.x * a), 7)))
-			c.draw_string(ui.f5, Vector2(20, y + 75), "%s. %s." % [q.da, q.como], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(Interfaz.HUESO, .72)); y += 100.0)
+			c.draw_string(ui.f5, Vector2(20, y + 75), Idioma.t("%s. %s." % [q.da, q.como]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(Interfaz.HUESO, .72)); y += 100.0)
 	return 408.0
 func _juega(i: int) -> void:
 	var M: Misiones = ui.j.misiones

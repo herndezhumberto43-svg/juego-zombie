@@ -15,7 +15,7 @@ static func abre(b: PackedByteArray) -> Resource:
 	if b.size() < 8: return null
 	b = suelta(b); if b.size() < 8: return null
 	if b.decode_u32(0) == VARIAS: # un modelo con varios materiales: una pieza detrás de otra
-		var T: Array = []; var p := 8; for _k in b.decode_u32(4): var l := b.decode_u32(p); var q: ArrayMesh = abre(b.slice(p + 4, p + 4 + l)); T.append_array(q.get("_surfaces")); p += 4 + l
+		var T: Array = []; var p := 8; for _k in b.decode_u32(4): var l := b.decode_u32(p); T.append(_cara(suelta(b.slice(p + 4, p + 4 + l)))); p += 4 + l # nunca se le pregunta a la tarjeta gráfica desde el hilo que lee: si el juego espera este mismo modelo, los dos se quedarían detenidos
 		var j := ArrayMesh.new(); j.set("_surfaces", T); return j
 	var n := b.decode_u32(0); var d: Dictionary = bytes_to_var(b.slice(4, 4 + n)); if d.has("hojas"): return hojas(d, b, 4 + n)
 	var im := Image.new(); if im.load_png_from_buffer(b.slice(4 + n)) != OK: return null
@@ -23,10 +23,13 @@ static func abre(b: PackedByteArray) -> Resource:
 		var V := _filas(im, 0, 12, d.v).to_vector3_array(); var I := _filas(im, 12, 12, d.t).to_int32_array(); var F := PackedVector3Array(); F.resize(I.size()); var k := 0
 		for i in I: F[k] = V[i]; k += 1
 		var s := ConcavePolygonShape3D.new(); s.set_faces(F); return s
+	var m := ArrayMesh.new(); m.set("_surfaces", [_arma(d, im)]); return m
+static func _cara(b: PackedByteArray) -> Dictionary: var n := b.decode_u32(0); var im := Image.new(); im.load_png_from_buffer(b.slice(4 + n)); return _arma(bytes_to_var(b.slice(4, 4 + n)), im)
+static func _arma(d: Dictionary, im: Image) -> Dictionary: # los datos de una malla de un solo material
 	var w: Array = d.w; var vd := _filas(im, 0, w[0], d.v); if w[1]: vd.append_array(_filas(im, w[0], w[1], d.v))
 	var S := {"format": d.f, "primitive": Mesh.PRIMITIVE_TRIANGLES, "vertex_data": vd, "vertex_count": d.v, "aabb": d.b, "uv_scale": d.u, "index_data": _filas(im, w[0] + w[1] + w[2], w[3] * 3, d.i / 3), "index_count": d.i, "material": load("res://mat/%s.res" % d.m) if d.m else null}
 	if w[2]: S.attribute_data = _filas(im, w[0] + w[1], w[2], d.v)
-	var m := ArrayMesh.new(); m.set("_surfaces", [S]); return m
+	return S
 static func hojas(d: Dictionary, b: PackedByteArray, p: int) -> Texture2DArray: # los movimientos de todos los cuerpos: un PNG por hoja, con el tiempo a lo largo del renglón
 	var L: Array[Image] = []
 	for _k in d.hojas: var l := b.decode_u32(p); var im := Image.new(); im.load_png_from_buffer(b.slice(p + 4, p + 4 + l)); im.rotate_90(ClockDirection.CLOCKWISE); L.append(Image.create_from_data(d.w, d.h, false, Image.FORMAT_RGBAH, im.get_data())); p += 4 + l

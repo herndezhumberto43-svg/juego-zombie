@@ -129,7 +129,7 @@ func _dispara(u: Uno, dt: float) -> bool:
 		u.tiro = 2.2 if u.arriba else randf_range(1.1, 2.2) * (1.5 if u.animo < 30.0 else 1.0); var o := Vector3(u.p.x, alto, u.p.y); var a := Vector3(b.p.x, b.y + 1.25, b.p.y); var d := (a - o).normalized(); o += d * .6
 		if not M.libre(o, a - d * .5): u.tiro = .5; return true
 		var boca := o; if u.c: u.c.otra_vez("tira"); if u.c.toca_a != "": boca = (u.c.armas[u.c.toca_a] as Arma).boca()
-		Sonidos.una.en("tiro-rifle", o, 3.0); Efectos.una.fogonazo(boca, d, randf_range(.35, .5)); Efectos.una.estela(boca, a); j.zombies.ruido(o, 50.0)
+		Sonidos.una.en("tiro-otro", o, 3.0, .92, 1.08, 170.0); Efectos.una.fogonazo(boca, d, randf_range(.35, .5)); Efectos.una.estela(boca, a); j.zombies.ruido(o, 50.0)
 		if randf() < (.7 if u.arriba else .55): var cab := randf() < (.35 if u.arriba else .3); Efectos.una.sangra(a, d, cab); j.zombies.dana(b, (60.0 if randf() < .35 else 40.0) if u.arriba else randf_range(30, 40), cab, d)
 	return true
 # ---------------------------------------------------------------- cada cuadro

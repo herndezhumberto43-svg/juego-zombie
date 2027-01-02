@@ -318,7 +318,7 @@ func _cuerpo_vive(dt: float) -> void: # hambre, sed, cansancio, pasos y trabajos
 	if hp < 30.0:
 		latido -= dt; if latido < 0.0: latido = .55 if hp < 15.0 else .85; Sonidos.una.toca("latido", -3.0, 1.0, 1.0)
 	if hs > .6 and p.y <= suelo + .05:
-		pasos -= dt * hs / (2.6 if corriendo else 1.5); if pasos <= 0.0: pasos = .5; Sonidos.una.toca("corre" if corriendo else "paso", (9.0 if corriendo else 11.0) - 5.0 * pie)
+		pasos -= dt * hs / (2.6 if corriendo else 1.5); if pasos <= 0.0: pasos = .5; Sonidos.una.toca(("corre" if corriendo else "paso") + ("-in" if j.mundo.cuarto(Vector2(p.x, p.z), p.y) != null else ""), (9.0 if corriendo else 11.0) - 5.0 * pie)
 	if tarea:
 		tarea.t += dt / (j.habil.trabajo() if tarea.k in ["tala", "cava", "arma"] else 1.0)
 		while tarea.i < tarea.son.size() and tarea.t >= tarea.son[tarea.i][0]: Sonidos.una.toca(tarea.son[tarea.i][1], 14.0); tarea.i += 1

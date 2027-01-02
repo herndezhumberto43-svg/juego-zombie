@@ -131,11 +131,11 @@ func atina(d: float) -> float: # qué tan fácil te da: de lejos, agachado, corr
 	return h * (.65 if yo.corriendo else 1.0) * (.6 if de_noche() else 1.0) * (.85 if j.tiempo.lluvia > .3 else 1.0)
 func tira(r: Uno, d: float) -> void:
 	var o := Vector3(r.p.x, r.y + 1.45, r.p.y); var f := Vector3(sin(r.ry), 0, cos(r.ry)); var boca := o + f * .7; r.c.otra_vez("tira"); if r.c.toca_a != "": boca = (r.c.armas[r.c.toca_a] as Arma).boca()
-	var a := pecho(); var dir := (a - o).normalized(); Sonidos.una.en("tiro-rifle", o, 1.0); Efectos.una.fogonazo(boca, dir, randf_range(.35, .5)); j.zombies.ruido(o, 60.0)
+	var a := pecho(); var dir := (a - o).normalized(); Sonidos.una.en("tiro-otro", o, 1.0, .92, 1.08, 170.0); Efectos.una.fogonazo(boca, dir, randf_range(.35, .5)); j.zombies.ruido(o, 60.0)
 	if limpio(o, a) and randf() < atina(d): Efectos.una.estela(boca, a); Efectos.una.sangra(a, dir, false); j.yo.golpeado(randi_range(7, 13), "saqueador"); return
 	var falla := (dir + Vector3(randf_range(-.05, .05), randf_range(-.02, .05), randf_range(-.05, .05))).normalized(); var W: Mundo = j.mundo; var t := W.rayo(o, falla, 90.0); var fin := o + falla * t; Efectos.una.estela(boca, fin)
 	if t < 89.0: Efectos.una.hoyo(fin, W.normal, false); Efectos.una.polvo(fin, W.normal)
-	if d < 45.0: Sonidos.una.en("rebote", a + Vector3(randf_range(-2, 2), 0, randf_range(-2, 2)), 2.0)
+	if d < 45.0: Sonidos.una.toca("zumba", -4.0); Sonidos.una.en("rebote", a + Vector3(randf_range(-2, 2), 0, randf_range(-2, 2)), 2.0)
 # ---------------------------------------------------------------- que les des
 func rayo(o: Vector3, d: Vector3, mx: float, ayuda: float) -> Dictionary:
 	var b := {}; var best := mx

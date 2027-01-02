@@ -210,6 +210,15 @@ jobs:
           adb shell settings put secure immersive_mode_confirmations confirmed
           bien=""
           if abre normal 720; then bien=normal; fi
+          # toca el botón "Jugar" de la pantalla de inicio (la app dice dónde quedó) y ve si el juego empieza
+          if [ -n "$bien" ]; then
+            read -r X Y < <(grep -oE "PORTADA \([0-9.]+, [0-9.]+\)" fotos/normal.txt | tail -1 | tr -cd '0-9., \n' | tr -d ',') || true
+            echo "toca ${X:-?} ${Y:-?}"; adb shell input tap "${X%.*}" "${Y%.*}"
+            for i in $(seq 1 24); do sleep 5; adb logcat -d > fotos/normal.txt; grep -q JUGANDO fotos/normal.txt && break; done
+            if grep -q JUGANDO fotos/normal.txt; then echo "empezó a jugar"; sleep 30; adb exec-out screencap -p > fotos/jugando.png || true; adb logcat -d > fotos/normal.txt
+            elif [ ${{ matrix.caso }} = a33 ]; then echo "::error::El botón Jugar no empezó el juego"; exit 1
+            else echo "::warning::En ${{ matrix.caso }} el botón Jugar no respondió a tiempo"; fi
+          fi
           cp fotos/normal.txt fotos/todo.txt
           ls -la fotos
           adb shell pidof $A > fotos/vivo.txt || true
@@ -252,7 +261,7 @@ jobs:
           [ $vuelve = si ] || exit 1
           if grep -E "SCRIPT ERROR|SHADER ERROR|Parse Error|Program linking failed|QueuePresentKHR failed" fotos/todo.txt | head -20 | grep .; then echo "::error::Hay errores dentro de la app"; exit 1; fi
           [ "$(stat -c %s fotos/$bien.png)" -gt 250000 ] || { echo "::error::La pantalla salió vacía"; exit 1; }
-          cp fotos/$bien.png fotos/foto-android.png
+          cp fotos/$bien.png fotos/foto-inicio.png; cp fotos/jugando.png fotos/foto-android.png 2> /dev/null || cp fotos/$bien.png fotos/foto-android.png
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -283,29 +292,29 @@ jobs:
           set -euo pipefail
           antes=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
           cat > notas.md <<'FIN'
-          Último Refugio hecho de nuevo con Godot, versión 0.9. **No reemplaza al juego ni borra nada.**
+          Último Refugio hecho de nuevo con Godot, versión 0.10. **No reemplaza al juego ni borra nada.**
 
           Lo nuevo:
-          - **Las misiones**: la historia completa y las secundarias, con su diario y sus marcas en el mapa.
-          - **El Bastión, la radio y el rescate**: la historia ya tiene final.
-          - **La tienda**: ropa, accesorios, pinturas, mejoras de armas, habilidades y adornos para el refugio. Todo con Viales, que solo se ganan jugando.
-          - **Un perro** que te acompaña, **animales** en el campo y **saqueadores**.
-          - **La alcantarilla**: túneles debajo de la ciudad.
-          - Infectados con uniforme militar en la base.
+          - **Pantalla de inicio** con tu personaje en el lugar donde te quedaste: continuar, partida nueva, ajustes y créditos.
+          - **Ajustes**: idioma, personaje, velocidad de la cámara, volumen, calidad, filtro de película y número de cuadros.
+          - **Inglés**: todo el juego, se cambia en Ajustes sin salir.
+          - **Respaldo**: si empiezas una partida nueva, la anterior se guarda y la puedes recuperar.
+          - **Sonidos de alrededor**: aves, búhos, ranas, viento, fogatas, sirenas y perros a lo lejos.
+          - La pausa quedó más ordenada.
+          - **Corregido**: a veces el juego se podía quedar congelado al acercarte a un edificio o a un vehículo. También, el cuerpo de un animal que no mirabas se quedaba atrás.
 
           1. Descarga `refugio-prueba.apk` y ábrelo para instalarlo encima de la anterior. Tu partida se conserva.
-          2. Ábrela. La primera vez prepara los gráficos de tu tablet: espera sin salirte hasta que aparezca el juego.
-          3. Juega las primeras misiones y visita la tienda desde la pausa.
-          4. Luego toca **Pausa → Ver qué le pesa a la tablet** y toma una captura de la tabla. Dura unos 40 segundos.
+          2. Ábrela y toca **Continuar**.
+          3. Para ver qué tan fluido corre: **Pausa → Ajustes → Imagen y sonido → Ver qué le pesa a la tablet**, y toma una captura de la tabla. Dura unos 40 segundos.
 
-          Hecha con [Godot Engine](https://godotengine.org/license) (licencia MIT). Los autores de todos los modelos están en Pausa → Créditos.
+          Hecha con [Godot Engine](https://godotengine.org/license) (licencia MIT). Los autores de todos los modelos están en Créditos, en la pantalla de inicio.
           FIN
           if gh release view prueba-godot > /dev/null 2>&1; then
             gh release edit prueba-godot --prerelease --latest=false --title "Refugio Prueba (app de comparación)" --notes-file notas.md
           else
             gh release create prueba-godot --target "$GITHUB_SHA" --prerelease --latest=false --title "Refugio Prueba (app de comparación)" --notes-file notas.md
           fi
-          gh release upload prueba-godot refugio-prueba.apk foto-android.png --clobber
+          gh release upload prueba-godot refugio-prueba.apk foto-android.png foto-inicio.png --clobber
           despues=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
           echo "última versión del juego: antes $antes, después $despues"
           [ "$antes" = "$despues" ]
