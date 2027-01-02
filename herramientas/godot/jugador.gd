@@ -38,7 +38,7 @@ func zombis() -> void:
 	for id in ids:
 		var im := Image.create_from_data(360, int(inf[id].alto), false, Image.FORMAT_RGBAH, bytes(id + ".mov")); var g := Image.create_empty(360, alto, false, Image.FORMAT_RGBAH); g.blit_rect(im, Rect2i(0, 0, 360, im.get_height()), Vector2i.ZERO); capas[id] = ims.size(); ims.append(g)
 		var m: ArrayMesh = load("res://malla/%s.res" % id); m.set_meta("clips", inf[id].clips); m.set_meta("pts", bytes(id + ".pts").to_vector3_array()); print(id, " ", ResourceSaver.save(m, m.resource_path, ResourceSaver.FLAG_COMPRESS), " ", m.get_meta("pts").size() / 3)
-	var a := Texture2DArray.new(); a.create_from_images(ims); a.set_meta("capas", capas); print("MOVS ", ResourceSaver.save(a, "res://malla/movs.res", ResourceSaver.FLAG_COMPRESS), " ", alto)
+	var a := Texture2DArray.new(); a.create_from_images(ims); a.set_meta("capas", capas); print("MOVS ", ResourceSaver.save(a, "res://taller/movs.res", ResourceSaver.FLAG_COMPRESS), " ", alto)
 # lo que se recoge: cada cosa es una sola malla, ya con su tamaño
 func cosas() -> void:
 	for q in [["can", "o21", [0, 1, 2]], ["lata", "o21", [1]], ["water", "o22", [0]], ["med", "o20", [0]], ["ammo", "o18", [0]]]:

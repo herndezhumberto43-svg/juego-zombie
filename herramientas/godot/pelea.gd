@@ -9,6 +9,14 @@ func centro(c: Control) -> Vector2: return c.get_global_rect().get_center()
 func pica(c: Control, s := .1) -> void:
 	if c == null: print("MAL   botón que no está"); mal += 1; return
 	var p := centro(c); toca(0, p, true); await esp(.05); toca(0, p, false); await esp(s)
+func con_misiones() -> bool: return false # los infectados de la primera misión llegan solos y estorban en las pruebas que miden otra cosa
+func vigila() -> void: # si alguien mata al personaje a media prueba, que se sepa quién y dónde
+	var hp := yo.hp
+	while is_instance_valid(j) and is_instance_valid(yo):
+		await get_tree().process_frame
+		if not is_instance_valid(yo) or not is_instance_valid(j): return
+		if yo.hp < hp - .5: print("   golpe: %.0f → %.0f en %s · más cerca: %s" % [hp, yo.hp, yo.p, j.zombies.zs.filter(func(z): return z.p.distance_to(Vector2(yo.p.x, yo.p.z)) < 4.0).map(func(z): return [snappedf(z.p.distance_to(Vector2(yo.p.x, yo.p.z)), .1), z.mil])])
+		hp = yo.hp
 func esp(s: float) -> void: # tiempo del juego; aquí dibuja lento y se adelanta a cuadros de 1/30
 	var t := 0.0
 	while t < s: await get_tree().process_frame; t += 1.0 / 30
@@ -19,8 +27,11 @@ func busca(t: String) -> Control:
 func celda(k: String, l: String) -> Control:
 	for b in h.botones: if b.d.get("k") == k and b.d.get("l") == l and b.is_visible_in_tree(): return b
 	return null
+var sin_dibujo := DisplayServer.get_name() == "headless"
+func cuadro() -> Signal: return get_tree().process_frame if sin_dibujo else RenderingServer.frame_post_draw # sin pantalla no hay dibujo que esperar
 func foto(n: String) -> void:
-	get_viewport().disable_3d = false; await RenderingServer.frame_post_draw; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(F + n + ".png"); if not "mira=1" in OS.get_cmdline_user_args(): get_viewport().disable_3d = true
+	if sin_dibujo: await get_tree().process_frame; return
+	get_viewport().disable_3d = false; await cuadro(); await cuadro(); get_viewport().get_texture().get_image().save_png(F + n + ".png"); if not "mira=1" in OS.get_cmdline_user_args(): get_viewport().disable_3d = true
 func monton(k: String, arma := false) -> Cosas.Monton: # uno solo con esa cosa, aquí al lado
 	var it := {} if arma else {k: 1}
 	if k == "kit": it = {"kit": 1, "tela": 3, "tornillos": 6}
@@ -37,7 +48,9 @@ func pon(x: float, z: float, g: float) -> void: j.ve(x, z, g, -3.0); yo.vy = 0.0
 func zombi(d: float, lado := 0.0) -> Zombies.Zombi: var f := -Vector2(sin(yo.cy), cos(yo.cy)); var z: Zombies.Zombi = j.zombies.crea(Vector2(yo.p.x, yo.p.z) + f * d + f.orthogonal() * lado); z.corre = false; z.hp = 100.0; z.c.scale = Vector3.ONE; z.yaw = atan2(-f.x, -f.y); j.zombies.coloca(z); return z
 func _ready() -> void:
 	j = load("res://juego.tscn").instantiate(); j.set_meta("fijo", true); add_child(j); while not j.listo: await get_tree().process_frame
-	h = j.hud; yo = j.yo; j.pon_zombis(0); get_viewport().disable_3d = true; await esp(.2); var n := "1"
+	h = j.hud; yo = j.yo; j.pon_zombis(0); vigila(); if not con_misiones(): j.misiones.H.espera = INF
+	if (get_script() as Script).resource_path.get_file() in ["manejo.gd", "fuera.gd"]: for z in j.zombies.zs.duplicate(): j.zombies.quita(z) # los cinco que esperan en la plaza matan a quien se queda quieto
+	get_viewport().disable_3d = true; await esp(.2); var n := "1"
 	for a in OS.get_cmdline_user_args(): if a.begins_with("parte="): n = a.split("=")[1]
 	await call("parte" + n); print("PELEA %s: " % n, "todo bien" if mal == 0 else "%d mal" % mal); get_tree().quit(mal)
 func parte1() -> void: # caminar, correr, saltar, agacharse

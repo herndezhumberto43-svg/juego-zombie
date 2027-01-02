@@ -118,7 +118,7 @@ func rueda_en(p: Vector2, n: Node) -> Rueda:
 func toca_fuera(_p: Panel) -> void: pass # tocar fuera de la ventana
 # ---------------------------------------------------------------- dedos: cada uno recuerda qué está tocando {b: botón, r: lista, q: "mando" | "mira" | "nada"}
 func _input(e: InputEvent) -> void:
-	if not j or not j.listo or en_prueba or tapado: return
+	if not j or not j.listo or (en_prueba and not j.peli) or tapado: return
 	if e is InputEventScreenTouch:
 		if e.pressed: _baja(e.index, e.position)
 		else: _sube(e.index, e.position, e.canceled)
@@ -129,6 +129,7 @@ func _baja(i: int, p: Vector2) -> void:
 	if b:
 		D.b = b; D.q = "mira" if b.mira else "nada"; b.aprieta(true); if b.toque.is_valid(): b.toque.call()
 		return
+	if en_prueba: return
 	if tapa:
 		if tapa.has_meta("plano") and tapa.get_meta("plano").get_global_rect().has_point(p): D.q = "plano"; D.pl = tapa.get_meta("plano"); D.pl.baja(i, p)
 		elif not tapa.get_global_rect().has_point(p): D.fuera = tapa

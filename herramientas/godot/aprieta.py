@@ -68,7 +68,11 @@ def entero(d):  # lo que Godot guardó en pedazos de 4 KB, junto
     return b''.join(r)
 def junto(nombre, d):
     if len(d) < 64 or struct.unpack_from('<I', d)[0] == MARCA: return d
-    if nombre.endswith('.zm'): n = 4 + struct.unpack_from('<I', d)[0]; q = d[:n] + suelta(d[n:])
+    if nombre.endswith('.zm'):
+        n = 4 + struct.unpack_from('<I', d)[0]; q = d[:n]
+        if d[n:n + 4] == b'\x89PNG': q += suelta(d[n:])
+        else:  # varias hojas: cada una con su largo por delante (los movimientos)
+            while n < len(d): l = struct.unpack_from('<I', d, n)[0]; x = suelta(d[n + 4:n + 4 + l]); q += struct.pack('<I', len(x)) + x; n += 4 + l
     elif d[:4] == b'GCPF': q = entero(d)
     elif d[:4] == b'\x89PNG': q = suelta(d)
     else: q = d

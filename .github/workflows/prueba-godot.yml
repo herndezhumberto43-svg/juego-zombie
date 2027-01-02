@@ -283,18 +283,19 @@ jobs:
           set -euo pipefail
           antes=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
           cat > notas.md <<'FIN'
-          Último Refugio hecho de nuevo con Godot, versión 0.8. **No reemplaza al juego ni borra nada.**
+          Último Refugio hecho de nuevo con Godot, versión 0.9. **No reemplaza al juego ni borra nada.**
 
           Lo nuevo:
-          - **Vehículos** que se manejan: gastan gasolina, chocan, se descomponen y se reparan. El claxon y el motor atraen infectados.
-          - **Día, noche y clima**: amanece, atardece, llueve y truena. De noche se prende la linterna sola.
-          - **El refugio**: talas leña, prendes la fogata, levantas la cerca y en la mesa de trabajo construyes la torre, las luces, el tinaco y los catres. Llegan vecinos… y también hordas.
-          - **Se guarda sola** y continúas donde te quedaste.
-          - Corregido: a veces se congelaba al cargar una zona nueva, y las coladeras de Nueva Aurora daban agua como si fueran pozos.
+          - **Las misiones**: la historia completa y las secundarias, con su diario y sus marcas en el mapa.
+          - **El Bastión, la radio y el rescate**: la historia ya tiene final.
+          - **La tienda**: ropa, accesorios, pinturas, mejoras de armas, habilidades y adornos para el refugio. Todo con Viales, que solo se ganan jugando.
+          - **Un perro** que te acompaña, **animales** en el campo y **saqueadores**.
+          - **La alcantarilla**: túneles debajo de la ciudad.
+          - Infectados con uniforme militar en la base.
 
-          1. Descarga `refugio-prueba.apk` y ábrelo para instalarlo encima de la anterior.
+          1. Descarga `refugio-prueba.apk` y ábrelo para instalarlo encima de la anterior. Tu partida se conserva.
           2. Ábrela. La primera vez prepara los gráficos de tu tablet: espera sin salirte hasta que aparezca el juego.
-          3. Juega un rato: súbete a un carro, pasa una noche y habla con la gente del refugio.
+          3. Juega las primeras misiones y visita la tienda desde la pausa.
           4. Luego toca **Pausa → Ver qué le pesa a la tablet** y toma una captura de la tabla. Dura unos 40 segundos.
 
           Hecha con [Godot Engine](https://godotengine.org/license) (licencia MIT). Los autores de todos los modelos están en Pausa → Créditos.

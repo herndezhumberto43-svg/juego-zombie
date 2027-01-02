@@ -4,7 +4,7 @@ class_name Molde extends RefCounted
 # material: [foto, color, aspereza, metal, metros que cubre la foto, brilla]
 const TABLA := [6, Color(.30, .19, .105), .85, 0.0, 1.5]; const VIGA := [6, Color(.17, .105, .06), .88, 0.0, 1.5]; const CORTEZA := [6, Color(.125, .085, .055), .95, 0.0, .8]; const CORTE := [7, Color(.50, .35, .20), .9, 0.0, 1.0]
 const ACERO := [14, Color(.105, .11, .115), .55, .45, 1.6]; const OSCURO := [14, Color(.05, .052, .056), .6, .3, 1.6]; const PLASTICO := [0, Color(.022, .023, .025), .55, 0.0, 2.0]; const LONA := [15, Color(.045, .13, .24), .8, 0.0, .9]; const MANTA := [15, Color(.20, .19, .14), .95, 0.0, .6]
-const TIERRA := [19, Color(.085, .055, .035), 1.0, 0.0, 1.6]; const CENIZA := [19, Color(.10, .095, .09), 1.0, 0.0, 1.0]; const PIEDRA := [32, Color(.24, .225, .205), .95, 0.0, 1.1]; const HOJA := [35, Color(.10, .19, .045), .8, 0.0, .5]; const VERDE := [35, Color(.17, .26, .06), .8, 0.0, .5]; const TOMATE := [0, Color(.52, .05, .02), .45, 0.0, 1.0]
+const CANTERA := [3, Color(.50, .46, .40), .9, 0.0, 2.4]; const TIERRA := [19, Color(.085, .055, .035), 1.0, 0.0, 1.6]; const CENIZA := [19, Color(.10, .095, .09), 1.0, 0.0, 1.0]; const PIEDRA := [32, Color(.24, .225, .205), .95, 0.0, 1.1]; const HOJA := [35, Color(.10, .19, .045), .8, 0.0, .5]; const VERDE := [35, Color(.17, .26, .06), .8, 0.0, .5]; const TOMATE := [0, Color(.52, .05, .02), .45, 0.0, 1.0]
 var V := PackedVector3Array(); var N := PackedVector3Array(); var T := PackedFloat32Array(); var U := PackedVector2Array(); var C := PackedColorArray(); var K := PackedByteArray(); var I := PackedInt32Array(); var t := Transform3D() # t: dónde va lo que sigue
 static func de(m: Array, c: Color) -> Array: var q := m.duplicate(); q[1] = c; return q
 func _v(p: Vector3, n: Vector3, g: Vector3, h: Vector3, uv: Vector2, m: Array, ao: float) -> void: # g: hacia donde crece u; h: hacia donde crece v
@@ -33,6 +33,15 @@ func tubo(a: Vector3, b: Vector3, r0: float, r1: float, m: Array, lados := 8, ta
 		k = V.size(); e = tp[4]; _v(c, n, x, z, Vector2(o, o), tp, 1.0)
 		for i in lados + 1: var w := TAU * i / lados; var p := Vector2(cos(w), sin(w)) * r; _v(c + x * p.x + z * p.y, n, x, z, Vector2(o, o) + p / e, tp, 1.0)
 		for i in lados: I.append_array([k, k + 1 + i, k + 2 + i] if (x.cross(z).dot(n) < 0.0) else [k, k + 2 + i, k + 1 + i])
+func aro(c: Vector3, perfil: Array, m: Array, lados := 20) -> void: # un borde redondo: el perfil son puntos [radio, alto] de afuera hacia adentro
+	for i in lados:
+		var a := TAU * i / lados; var b := TAU * (i + 1) / lados; var u := Vector3(cos(a), 0, sin(a)); var w := Vector3(cos(b), 0, sin(b)); var l := 0.0
+		for k in perfil.size() - 1:
+			var p: Array = perfil[k]; var q: Array = perfil[k + 1]; var largo := Vector2(q[0] - p[0], q[1] - p[1]).length(); var P := [c + u * p[0] + Vector3(0, p[1], 0), c + w * p[0] + Vector3(0, p[1], 0), c + w * q[0] + Vector3(0, q[1], 0), c + u * q[0] + Vector3(0, q[1], 0)]
+			var g: Vector3 = P[1] - P[0]; var h: Vector3 = (P[3] + P[2] - P[0] - P[1]) * .5; var j := V.size(); var e: float = m[4]; var n := Vector3(0, q[0] - p[0], 0); n = (Vector3(0, 1, 0) * (p[0] - q[0]) + (u + w).normalized() * (q[1] - p[1])).normalized(); var x0 := a * 9.0 / e; var x1 := b * 9.0 / e
+			for v: int in 4: _v(P[v], n, g, h, Vector2(x0 if v == 0 or v == 3 else x1, (l if v < 2 else l + largo) / e), m, 1.0)
+			var s := g.cross(h).dot(n) > 0.0; for o: int in ([0, 2, 1, 0, 3, 2] if s else [0, 1, 2, 0, 2, 3]): I.append(j + o)
+			l += largo
 func piedra(c: Vector3, r: Vector3, m: Array, semilla := 0, na := 7, nb := 4) -> void: # una bola dispareja
 	var k := V.size(); var e: float = m[4]
 	for j in nb + 1:

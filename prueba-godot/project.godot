@@ -57,6 +57,10 @@ nublado={
 "type": "float",
 "value": 0.0
 }
+luz_calle={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
 noche={
 "type": "float",
 "value": 0.0

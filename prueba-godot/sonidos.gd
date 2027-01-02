@@ -1,7 +1,7 @@
 class_name Sonidos extends Node3D
 # Los sonidos del juego original. toca() = los tuyos; en() = los que suenan en un lugar
 static var una: Sonidos
-const N := {"tiro-pistol": 3, "tiro-rifle": 4, "tiro-shotgun": 3, "tiro-crossbow": 3, "swish": 3, "slash": 3, "cambio": 2, "vacia": 1, "recarga": 2, "paso": 6, "corre": 6, "z-cabeza": 3, "z-cuerpo": 3, "cae": 2, "dolor": 4, "latido": 1, "toma": 1, "come": 2, "bebe": 1, "venda": 2, "splat": 4, "rebote": 6, "martillo": 3, "arranca": 1, "choque": 3, "atropella": 2, "claxon": 1, "gas": 1, "tronido": 2, "tronido-lejos": 2, "ave": 4, "buho": 2, "escombro": 3, "fogata-prende": 1, "hachazo": 3, "arbol": 2, "radio": 1, "cerca": 3, "puerta": 2, "cerrada": 1}
+const N := {"an-bark": 4, "an-growl": 2, "an-bite": 2, "an-moo": 3, "an-caw": 3, "an-cluck": 3, "an-oink": 3, "an-deer": 2, "an-caballo": 2, "an-chivo": 3, "an-gallo": 1, "an-oso": 2, "tiro-pistol": 3, "tiro-rifle": 4, "tiro-shotgun": 3, "tiro-crossbow": 3, "swish": 3, "slash": 3, "cambio": 2, "vacia": 1, "recarga": 2, "paso": 6, "corre": 6, "z-cabeza": 3, "z-cuerpo": 3, "cae": 2, "dolor": 4, "latido": 1, "toma": 1, "come": 2, "bebe": 1, "venda": 2, "splat": 4, "rebote": 6, "martillo": 3, "arranca": 1, "choque": 3, "atropella": 2, "claxon": 1, "gas": 1, "tronido": 2, "tronido-lejos": 2, "ave": 4, "buho": 2, "escombro": 3, "fogata-prende": 1, "hachazo": 3, "arbol": 2, "radio": 1, "cerca": 3, "puerta": 2, "cerrada": 1, "gota": 4}
 const VOZ := {"growl": 5, "snarl": 4, "shriek": 4, "chatter": 2, "rasp": 2}
 var S := {}; var mios: Array[AudioStreamPlayer] = []; var suyos: Array[AudioStreamPlayer3D] = []; var ult := {}; var i2 := 0; var i3 := 0
 func _init() -> void:

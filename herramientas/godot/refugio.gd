@@ -53,7 +53,7 @@ func parte4() -> void: # todo lo que se construye y el grupo completo
 	for q in L: await mira(O + q[1], O + q[2], 58.0); await foto(q[0])
 	hora(21.5); j.pausado = false; await en(3, 12, 20, -8); await esp(8.0); j.pausado = true
 	for q in [["d_noche", Vector3(6, 3.4, 16), Vector3(0, .8, 0)], ["d_noche2", Vector3(-10, 8, 34), Vector3(4, 0, -10)]]:
-		await mira(O + q[1], O + q[2], 58.0); get_viewport().disable_3d = false; for k in 14: await RenderingServer.frame_post_draw
+		await mira(O + q[1], O + q[2], 58.0); get_viewport().disable_3d = false; for k in 14: await cuadro()
 		await foto(q[0])
 	j.pausado = false
 func parte5() -> void: # los vecinos sentados: dónde están y dónde está su banca
@@ -64,7 +64,7 @@ func parte5() -> void: # los vecinos sentados: dónde están y dónde está su b
 		await esp(4.0); print("--- ", v * 4 + 4, " s")
 		for u in K.gente.L: if u.q: var b = u.q.banca; print(u.d.id, " ", u.q.k, " en=", u.q.en, " t=", snappedf(u.q.t, .1), " p=", (u.p - K.plaza.o).snapped(Vector2(.01, .01)), " cuerpo=", u.c.global_position - Vector3(K.plaza.o.x, 0, K.plaza.o.y) if u.c else "", " banca=", (b.p - K.plaza.o) if b else "", " clip=", u.clip, " cadera=", (u.c.punto(0) - Vector3(K.plaza.o.x, 0, K.plaza.o.y)) if u.c else "")
 	j.pausado = true; var O := Vector3(K.plaza.o.x, 0, K.plaza.o.y); await mira(O + Vector3(3.5, 2.0, 7), O + Vector3(0, .6, 0), 58.0); get_viewport().disable_3d = false
-	for k in 14: await RenderingServer.frame_post_draw
+	for k in 14: await cuadro()
 	await foto("e_bancas"); await mira(O + Vector3(-6, 1.3, .2), O + Vector3(-1, .6, 0), 50.0); await foto("e_banca2"); j.pausado = false
 func parte6() -> void: # nada encimado en la plaza
 	prep(); limpia()
@@ -124,11 +124,12 @@ func parte9() -> void: # una horda de noche
 	while s < 12.0 and K.cerca[w]: await esp(.5); s += .5
 	ok("se rompe la cerca del lado %s" % Plaza.NOMBRE[w], not K.cerca[w] and K.etapa == 2); s = 0.0
 	while s < 15.0 and not j.zombies.zs.any(func(z): return K.en_plaza(z.p, -3.0)): await esp(.5); s += .5
+	if s >= 15.0: print("   siguen afuera: ", j.zombies.zs.map(func(z): return [z.horda, (Vector2(z.p.x, z.p.z) - K.plaza.o if z.p is Vector3 else z.p - K.plaza.o), z.hp]))
 	ok("entran por ahí (%.0f s)" % s, j.zombies.zs.any(func(z): return K.en_plaza(z.p, -3.0))); await foto("i_entran"); for z in j.zombies.zs.duplicate(): j.zombies.mata(z, 0.0)
 	j.tiempo.min_ += 6.0; K.minuto = j.tiempo.min_; await esp(1.5); ok("termina: «%s»" % h.toast.t, not K.horda and K.horda_en > j.tiempo.min_ + 1440.0)
 func parte10() -> void: # dormir, caer, guardar y continuar
 	prep(); limpia(); vecinos(4); K.obra.hecho = {"beds": true, "tank": true}; K.obra.agua = 2.0; K.bodega = {"metal": 3}; K.armero = [{"k": "bat", "d": 70.0}]; K.mundo_al_dia(); hora(15.0); await en(Plaza.OBRA.beds.x, Plaza.OBRA.beds.y + 3.0); await esp(.3); ok("de día: «%s»" % j.letrero(), j.letrero() == "Catres"); hora(21.5); yo.energia = 20.0; yo.hp = 50.0; await esp(.2); ok("de noche: «%s»" % j.letrero(), j.letrero() == "Dormir hasta la mañana"); await pica(h.b_usar); await esp(3.0); ok("amanece (%.2f h), salud %.0f, energía %.0f" % [j.tiempo.hora(), yo.hp, yo.energia], absf(j.tiempo.hora() - 7.0) < .2 and yo.hp == 75.0 and yo.energia == 100.0); await foto("k_despierta")
-	await j.cerca(Vector3(-57, 0, -48), 40.0); j.ve(-60, -40, 0, -6); yo.bolsa = {"can": 3, "metal": 2}; await esp(.3); var P := yo.p; var m0: float = j.tiempo.min_; yo.hp = 0.0; yo.muere("prueba"); await esp(3.0); await foto("k_caes"); await pica(busca("DESPERTAR EN EL REFUGIO") if busca("DESPERTAR EN EL REFUGIO") else busca("Despertar en el refugio"), .3); await esp(4.0)
+	await j.cerca(Vector3(-57, 0, -48), 40.0); j.ve(-60, -40, 0, -6); yo.bolsa = {"can": 3, "metal": 2}; await esp(.3); var P := yo.p; var m0: float = j.tiempo.min_; yo.hp = 0.0; yo.muere("prueba"); await vista(2.4); await esp(3.0); await foto("k_caes"); await pica(busca("DESPERTAR EN EL REFUGIO") if busca("DESPERTAR EN EL REFUGIO") else busca("Despertar en el refugio"), .3); await esp(4.0)
 	ok("despierta en la plaza con %.0f de salud, %.1f h después" % [yo.hp, (j.tiempo.min_ - m0) / 60.0], K.aqui() and yo.vivo and absf(yo.hp - 60.0) < 3.0 and j.tiempo.min_ - m0 > 355.0); ok("lo que traía se quedó allá", yo.bolsa.is_empty() and j.cosas.mios.keys().any(func(m): return m.p.distance_to(P) < 3.0 and m.it.get("can", 0) == 3)); await foto("k_vuelves")
 	var a: Plaza.Arbol = K.plaza.arboles[3]; K.plaza.tumba(a, Vector2.ZERO, true); K.cerca[1] = false; K.vida[2] = 61.0; K.etapa = 2; K.lena = 7; K.pila = 12; K.mundo_al_dia(); K.gente.L[1].cuento = 2; var D := K.guarda(); var T := j.guardado.datos().duplicate(true) as Dictionary
 	j.queue_free(); await get_tree().process_frame; await get_tree().process_frame; j = load("res://juego.tscn").instantiate(); j.set_meta("fijo", true); add_child(j)
@@ -140,7 +141,7 @@ func parte10() -> void: # dormir, caer, guardar y continuar
 	ok("todo vuelve igual", igual); ok("los vecinos: %s" % [K.gente.L.map(func(u): return u.d.n)], K.gente.L.size() == 4 and K.gente.L[1].cuento == 2); ok("el árbol sigue talado", K.plaza.arboles[3].caido); ok("construido: %s" % [K.obra.hecho.keys()], K.obra.hecho.has("beds") and K.plaza.hay.has("beds")); await foto("k_sigue")
 func cuenta(n: String) -> void: # lo que le cuesta a la tarjeta gráfica esta vista
 	get_viewport().disable_3d = false
-	for k in 14: await RenderingServer.frame_post_draw
+	for k in 14: await cuadro()
 	print("DIBUJOS ", n, " ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " triángulos ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)); await foto(n)
 func parte11() -> void: # todo lleno: cuánto pesa y si los textos caben
 	prep(); limpia()

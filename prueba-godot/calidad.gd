@@ -10,7 +10,7 @@ var j: Node3D; var nivel := INICIO; var techo := ESCALONES.size() - 1; var s := 
 func _init(juego: Node3D) -> void: j = juego
 func prepara() -> void: # lo que se decide una sola vez, antes de dibujar nada
 	var vp: Viewport = j.get_viewport(); var simple: bool = j.calidad == "baja" or j.seguro; vp.msaa_3d = Viewport.MSAA_DISABLED if simple else Viewport.MSAA_2X; j.amb.glow_enabled = not simple
-	j.sol.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; j.sol.shadow_enabled = true; RenderingServer.directional_shadow_atlas_set_size(1024 if simple else 2048, true)
+	j.sol.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; j.sol.shadow_enabled = not j.alcan.abajo; RenderingServer.directional_shadow_atlas_set_size(1024 if simple else 2048, true)
 func aplica() -> void:
 	prepara(); if j.calidad != "auto": nivel = FIJA[j.calidad]
 	elif j.seguro: nivel = 0

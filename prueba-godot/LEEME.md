@@ -1,6 +1,6 @@
 # Refugio Prueba (Godot)
 
-Último Refugio hecho de nuevo con Godot 4.8, por etapas. Ya está: la ciudad del refugio (720 × 720 m), con 65 edificios abiertos, el campo (6 × 6 km), Nueva Aurora, vehículos, día y noche, clima, el refugio con sus vecinos y hordas, y el guardado. Faltan las misiones, la tienda, el Bastión, la radio y el rescate, los saqueadores, el perro, los animales y la alcantarilla. No toca el juego publicado: se instala al lado, con otro nombre.
+Último Refugio hecho de nuevo con Godot 4.8, por etapas. Ya está: la ciudad del refugio (720 × 720 m), con 65 edificios abiertos, el campo (6 × 6 km), Nueva Aurora, vehículos, día y noche, clima, el refugio con sus vecinos y hordas, las misiones, la tienda, el Bastión, la radio y el rescate, los saqueadores, el perro, los animales, la alcantarilla y el guardado. Faltan el inglés, la música y los sonidos que no se han pasado, la cuenta y el multijugador. No toca el juego publicado: se instala al lado, con otro nombre.
 
 - `juego.gd`: une todo y marca el ritmo. `jugador.gd`: el personaje (caminar, armas, recargar, golpes, comer, curarse, cámara). `persona.gd` y `esqueleto.gd`: sus movimientos y manos. `armas.gd` y `arma.gd`: números y piezas de cada arma. `zombies.gd`: los infectados. `mundo.gd`: paredes, pisos y choques. `cosas.gd`: lo que hay tirado. `efectos.gd` y `sonidos.gd`: sangre, balazos, fuego y audio.
 - `hud.gd`: pantalla de juego (mapa, estado, armas, botones, pausa). `mochila.gd`: inventario. `interfaz.gd`: piezas de la interfaz y toques. `prueba.gd`: la medición de qué le pesa a la tablet. `calidad.gd`: niveles de calidad y el modo automático. `arranque.gd`: prepara los gráficos de a poco en la pantalla de carga y anota en qué paso iba. `paleta.gd`: los huesos de todos los cuerpos en una sola imagen. `cuerpo.gd` y `sombreado/persona*`: animación de los cuerpos en la tarjeta gráfica.
@@ -8,6 +8,9 @@
 - `tex/sombra_a.png` y `tex/luz_ciudad.png`: la sombra del sol y la luz del cielo ya calculadas para toda la ciudad.
 - `afuera.gd`: une el campo. `terreno.gd`: lomas y suelos. `caminos.gd`: carreteras y puentes. `campo.gd`: árboles. `matas.gd` y `pasto.gd`: piedras, arbustos y hierba. `sitios.gd`: casas, plaza, hospital, base, estación y pueblos, por pedazos. `campo/`: todo eso ya armado, con su luz calculada.
 - `autos.gd`: vehículos que se manejan. `tiempo.gd`: hora, cielo, lluvia y linterna. `guardado.gd`: la partida. `colonia.gd`: las reglas del refugio; `plaza.gd` y `molde.gd` lo que se ve construido; `obra.gd` la mesa de trabajo; `gente.gd` y `vecino.gd` los vecinos; `charla.gd` los menús de plática.
+- `misiones.gd` e `historia.gd`: las misiones y sus textos; `cartel.gd` y `diario.gd` cómo se ven. `rescate.gd`, `heli.gd` y `pelicula.gd`: radio, helicóptero y final. `bastion.gd`: el Bastión. `saqueadores.gd`: los saqueadores. `alcantarilla.gd`: los túneles.
+- `tienda.gd`, `vitrina.gd`, `ropero.gd` y `habil.gd`: la tienda (con el dinero del juego), la ropa y las habilidades. `fauna.gd` y `perro.gd`: los animales y el perro.
+- `malla/movs.zm`: todos los movimientos de los cuerpos, una hoja por cuerpo; lo escribe `movs_zm.py`.
 - `pieza.gd`: lee los modelos `.zm` y los datos `.dat`, también apretados. Dentro del repositorio van sin apretar; `aprieta.py` los comprime (brotli) al armar el APK.
 - El APK lo arma `.github/workflows/prueba-godot.yml` y lo sube a Releases como prueba, nunca como la última versión del juego.
 - `herramientas/godot/`: los programas con que se pasaron los modelos, se armó la ciudad y se calculó la luz.

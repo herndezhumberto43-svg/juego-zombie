@@ -41,7 +41,7 @@ const TIPO := {
 }
 const CUANTO := {"metal": [1, 3], "cobre": [1, 2], "tornillos": [3, 9], "cinta": [1, 1], "alambre": [1, 3], "bateria": [1, 2], "electro": [1, 2], "gasolina": [2, 6], "herram": [1, 1], "tela": [1, 3]}
 # cómo se dice lo que encontraste: [uno, varios]
-const DICE := {"metal": ["chatarra", "%d de chatarra"], "cobre": ["cobre", "%d de cobre"], "tornillos": ["1 tornillo", "%d tornillos"], "cinta": ["cinta", "%d de cinta"], "alambre": ["alambre", "%d de alambre"], "bateria": ["1 batería", "%d baterías"], "electro": ["1 pieza electrónica", "%d piezas electrónicas"], "gasolina": ["1 bidón de gasolina", "%d bidones de gasolina"], "herram": ["1 herramienta", "%d herramientas"], "tela": ["tela", "%d de tela"], "piel": ["1 piel", "%d pieles"], "can": ["1 lata", "%d latas"], "water": ["1 botella de agua", "%d botellas de agua"], "med": ["1 botiquín", "%d botiquines"]}
+const DICE := {"kit": ["1 kit de reparación", "%d kits de reparación"], "metal": ["chatarra", "%d de chatarra"], "cobre": ["cobre", "%d de cobre"], "tornillos": ["1 tornillo", "%d tornillos"], "cinta": ["cinta", "%d de cinta"], "alambre": ["alambre", "%d de alambre"], "bateria": ["1 batería", "%d baterías"], "electro": ["1 pieza electrónica", "%d piezas electrónicas"], "gasolina": ["1 bidón de gasolina", "%d bidones de gasolina"], "herram": ["1 herramienta", "%d herramientas"], "tela": ["tela", "%d de tela"], "piel": ["1 piel", "%d pieles"], "can": ["1 lata", "%d latas"], "water": ["1 botella de agua", "%d botellas de agua"], "med": ["1 botiquín", "%d botiquines"]}
 const C := 8.0
 class Lugar:
 	var k := ""; var n := 0; var p := Vector3.ZERO; var r := 1.5; var ya := false; var va := Vector3.ZERO # va = a dónde te lleva (escotillas)
@@ -59,6 +59,10 @@ func _pon(k: String, p: Vector3, r: float) -> Lugar:
 	var l := Lugar.new(); l.k = k; l.p = p; l.r = r; l.n = n; var c := Vector2i(floori(p.x / C), floori(p.z / C)); n += 1
 	if not celdas.has(c): celdas[c] = []
 	celdas[c].append(l); return l
+func pon_suelto(k: String, p: Vector3, r: float) -> Lugar: # uno aparte, que no se cuenta ni se guarda con los demás
+	var l := _pon(k, p, r); n -= 1; l.n = -1; return l
+func quita_suelto(l: Lugar) -> void:
+	for c in celdas: if celdas[c].has(l): celdas[c].erase(l); return
 func marca(H: PackedInt32Array) -> void: # al continuar una partida
 	hechos = H; var ya := {}; for i in H: ya[i] = true
 	for c in celdas: for l: Lugar in celdas[c]: l.ya = ya.has(l.n)
@@ -91,7 +95,10 @@ func usa(yo: Jugador) -> void:
 		T.fin = func(): termina(yo, l)
 	yo.tarea = T
 func termina(yo: Jugador, l: Lugar) -> void:
-	l.ya = true; hechos.append(l.n); var h := saca(l.k); var di: PackedStringArray = []; var no := {}; var no_d: PackedStringArray = []
+	l.ya = true; j.misiones.ev("search")
+	if l.n >= 0: hechos.append(l.n)
+	else: j.tienda.abre_tesoro()
+	var h := saca(l.k); var di: PackedStringArray = []; var no := {}; var no_d: PackedStringArray = []
 	for k: String in h:
 		if k == "ammo":
 			for i: int in h.ammo: di.append(yo.municion())

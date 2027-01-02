@@ -4,7 +4,7 @@ class_name Mundo extends RefCounted
 const C := 4.0
 class Caja:
 	var c: Vector2; var h: Vector2; var u: Vector2; var v: Vector2; var y0 := 0.0; var y1 := 1.0; var s := 0; var tronco := false; var reja := false # reja: estorba al caminar, pero se ve y se dispara a través
-var n_cajas := 0; var cubos := {}; var lim := Rect2(-1e5, -1e5, 2e5, 2e5); var suelo := Callable(); var sello := 0; var normal := Vector3.UP; var dio: Caja = null; var afuera: Afuera = null; var filtro := false # filtro: el rayo solo mira troncos
+var n_cajas := 0; var cubos := {}; var lim := Rect2(-1e5, -1e5, 2e5, 2e5); var suelo := Callable(); var sello := 0; var normal := Vector3.UP; var dio: Caja = null; var afuera: Afuera = null; var tunel: Alcantarilla = null; var filtro := false # filtro: el rayo solo mira troncos
 func agrega(x: float, z: float, hx: float, hz: float, giro: float, y0: float, y1: float) -> Caja:
 	var k := Caja.new(); k.c = Vector2(x, z); k.h = Vector2(hx, hz); k.u = Vector2(cos(giro), -sin(giro)); k.v = Vector2(sin(giro), cos(giro)); k.y0 = y0; k.y1 = y1; n_cajas += 1; var e := Vector2(absf(k.u.x) * hx + absf(k.v.x) * hz, absf(k.u.y) * hx + absf(k.v.y) * hz) + Vector2(1, 1)
 	for a in range(floori((x - e.x) / C), floori((x + e.x) / C) + 1):
@@ -23,9 +23,9 @@ func cerca(p: Vector2) -> Array: return cubos.get(Vector2i(floori(p.x / C), floo
 func base(p: Vector2, y := 1e9) -> float: return suelo.call(p, y) if suelo.is_valid() else 0.0
 # ---------------------------------------------------------------- el campo
 static func es_ciudad(p: Vector2) -> bool: return maxf(absf(p.x), absf(p.y)) < Afuera.BORDE
-func mojado(p: Vector3) -> bool: return afuera != null and p.y < Afuera.AGUA - .1 and not es_ciudad(Vector2(p.x, p.z)) # dentro del agua
+func mojado(p: Vector3) -> bool: return afuera != null and p.y < Afuera.AGUA - .1 and p.y > Alcantarilla.HONDO and not es_ciudad(Vector2(p.x, p.z)) # dentro del agua
 func incl(p: Vector2, y: float) -> Basis: # cómo está inclinado el suelo
-	if afuera == null or es_ciudad(p) or absf(y - afuera.alto(p, y + .5)) > .1: return Basis()
+	if afuera == null or y < Alcantarilla.HONDO or es_ciudad(p) or absf(y - afuera.alto(p, y + .5)) > .1: return Basis()
 	var n := afuera.normal(p, y + .5); var x := (Vector3.RIGHT - n * n.x).normalized(); return Basis(x, n, x.cross(n))
 func tierra(o: Vector3, d: Vector3, mx: float) -> float: # hasta dónde llega un rayo antes de dar contra una loma
 	if afuera == null: return mx
@@ -67,6 +67,7 @@ func campo(a: Afuera) -> void: # los cuartos del campo
 		if c.puerta: q.fuera = Vector2(c.puerta.out.x, c.puerta.out.z); q.dentro = Vector2(c.puerta.in.x, c.puerta.in.z)
 		_cuarto(q)
 func calle(p: Vector2, y := 1e9) -> float: # banqueta, o la losa que se ve (interiores, explanadas)
+	if y < Alcantarilla.HONDO and tunel: return tunel.base(p)
 	if afuera and not es_ciudad(p): return afuera.alto(p, y)
 	var dx := absf(fposmod(p.x + MITAD + CUADRA * .5, CUADRA) - CUADRA * .5); var dz := absf(fposmod(p.y + MITAD + CUADRA * .5, CUADRA) - CUADRA * .5); var h := 0.0
 	if (dx > CALLE and dx < BANQUETA and dz > CALLE) or (dz > CALLE and dz < BANQUETA and dx > CALLE): if maxf(absf(p.x), absf(p.y)) < MITAD + BANQUETA: h = .18
@@ -97,7 +98,7 @@ func empuja(p: Vector2, r: float, y := 0.0, paso := .05, alto := 1.7) -> Vector2
 func piso(p: Vector2, y: float) -> float:
 	var m := base(p, y)
 	for k: Caja in cerca(p): if k.y1 <= y and k.y1 > m: var d := p - k.c; if absf(d.dot(k.u)) < k.h.x + .05 and absf(d.dot(k.v)) < k.h.y + .05: m = k.y1
-	return m if rampas.is_empty() else maxf(m, rampa(p, y))
+	return m if rampas.is_empty() or y < Alcantarilla.HONDO else maxf(m, rampa(p, y))
 func dentro(p: Vector3, r := .12) -> bool:
 	var q := Vector2(p.x, p.z)
 	for k: Caja in cerca(q): if p.y < k.y1 and p.y > k.y0: var d := q - k.c; if absf(d.dot(k.u)) < k.h.x + r and absf(d.dot(k.v)) < k.h.y + r: return true

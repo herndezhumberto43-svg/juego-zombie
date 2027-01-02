@@ -64,7 +64,7 @@ func dibuja(Q: Array) -> void:
 	for q in Q:
 		await lleva(q[1], q[2]); var l: String = q[0] + ":"
 		for g in 4:
-			yo.cy = g * PI / 2; for k in 4: await RenderingServer.frame_post_draw
+			yo.cy = g * PI / 2; for k in 4: await cuadro()
 			var d := vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME); var n := vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000; l += "  %d/%dk" % [d, n]; pd = maxi(pd, d); pt = maxi(pt, n)
 		print("   ", l)
 		if q[0] in ["salida", "plaza", "rancho"]: yo.cy = {"salida": PI / 2, "plaza": 0.0, "rancho": -PI / 2}[q[0]]; await vista(.3); await foto("lejos_" + q[0]); vp.disable_3d = false
@@ -72,7 +72,7 @@ func dibuja(Q: Array) -> void:
 func parte8() -> void: # qué pesa en la orilla de la ciudad
 	var vp := get_viewport(); vp.disable_3d = false; await lleva(420, 4); yo.cy = PI / 2
 	var mide := func() -> Vector2i:
-		for k in 4: await RenderingServer.frame_post_draw
+		for k in 4: await cuadro()
 		return Vector2i(vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME), vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000)
 	var t: Vector2i = await mide.call(); print("   todo ", t); j.set_process(false)
 	for q in [["terreno", j.afuera.T], ["árboles", j.afuera.C], ["matas", j.afuera.Q], ["pasto", j.afuera.H], ["agua", j.afuera.agua], ["caminos", j.afuera.K]]:
@@ -128,7 +128,7 @@ func parte13() -> void: # el tronco de un pino de cerca
 	var t: Vector2 = L[0][1]; for g in [0, 90, 200]: var v := Vector2.from_angle(deg_to_rad(g)) * 4.0; await lleva(t.x + v.x, t.y + v.y, rad_to_deg(atan2(v.x, v.y))); await vista(.3); await foto("pino%d" % (g + 1))
 func parte14() -> void: # memoria: en la ciudad, en el campo y de vuelta
 	var di := func(n: String) -> void:
-		for k in 6: await RenderingServer.frame_post_draw
+		for k in 6: await cuadro()
 		print("   %s: texturas %d MB, mallas %d MB, total gráficos %d MB, procesador %d MB (máx %d)" % [n, Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1e6, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1e6, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1e6, OS.get_static_memory_usage() / 1e6, OS.get_static_memory_peak_usage() / 1e6])
 	await di.call("al empezar"); var P := Vector2(yo.p.x, yo.p.z)
 	for q in [["salida", 420, 2], ["bosque", -1900, -400], ["hospital", 2105, 1440], ["San Isidro", 2300, 1800], ["plaza", -90, 600], ["ciudad otra vez", P.x, P.y]]: await lleva(q[1], q[2]); await esp(3.0); await di.call(q[0])

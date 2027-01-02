@@ -2,10 +2,11 @@ class_name Plaza extends Node3D
 # Lo que se ve y lo que estorba en la plaza del refugio: escombros, fogata, bancas, leña, cerca con sus rejas, carpas, provisiones,
 # huerto y lo que se construye. Aquí no hay reglas: Colonia dice qué hay y Plaza lo pone o lo quita.
 const R := 44.0; const PUERTA := 5.0; const NOMBRE := ["norte", "sur", "oeste", "este"]; const HACIA := [Vector2(0, -1), Vector2(0, 1), Vector2(-1, 0), Vector2(1, 0)]
+const FOCOS := [0xff5a4a, 0x4ad0ff, 0xffd34a, 0x7dff6a, 0xff7ad9]; const ASTAS := [Vector2(-30, -41), Vector2(30, -41), Vector2(-30, 41), Vector2(30, 41), Vector2(-41, -12), Vector2(41, -12), Vector2(-41, 14), Vector2(41, 14)]
 const ESCOMBROS := [Vector2(-13, -9), Vector2(11, -17), Vector2(19, 7), Vector2(-21, 18), Vector2(5, 21), Vector2(-29, -5)]
 const CARPAS := [[-22.0, -20.0, .3, "o05_0"], [-14.0, -26.0, -.2, "o06_0"], [14.5, -25.0, -.5, "o05_0"], [26.0, -12.0, .2, "o05_0"], [-26.0, 14.0, 1.5, "o06_0"], [15.0, 27.5, -2.7, "o05_0"], [-8.0, 26.0, 2.85, "o05_0"]]
 const CAJAS := [Vector2(8, -14), Vector2(9.1, -14), Vector2(8.5, -12.9), Vector2(-10, 10), Vector2(-10, 11.1), Vector2(14, 12)]
-const OBRA := {"tower": Vector2(-37, 37), "lights": Vector2(36, -37), "tank": Vector2(0, -39), "beds": Vector2(-20, 28)}; const MESA := Vector2(-9, -7); const PILA := Vector2(5, -4.55); const TABLA := Vector2(6, 6); const HUERTO := Vector2(26, 21); const FAROLES := [Vector2(-20, -20), Vector2(20, -20), Vector2(-20, 20), Vector2(20, 20)]
+const OBRA := {"tower": Vector2(-37, 37), "lights": Vector2(36, -37), "tank": Vector2(0, -39), "beds": Vector2(-20, 28), "garden": Vector2(10, -31)}; const MESA := Vector2(-9, -7); const PILA := Vector2(5, -4.55); const TABLA := Vector2(6, 6); const HUERTO := Vector2(26, 21); const FAROLES := [Vector2(-20, -20), Vector2(20, -20), Vector2(-20, 20), Vector2(20, 20)]
 class Lado:
 	var i := 0; var on := false; var d := Vector2.ZERO; var s := Vector2.ZERO; var nodo: Node3D; var mms: Array[MultiMeshInstance3D] = []; var cajas: Array[Mundo.Caja] = []; var cuerpos: Array[RID] = []; var hojas: Array[Node3D] = []; var reja: Array[Mundo.Caja] = []; var abre := 0.0; var quiere := 0.0; var cerca := false
 class Pieza3: # un conjunto que aparece y desaparece completo
@@ -70,7 +71,51 @@ func pon(k: String, si: bool) -> void: # fogata, bancas, provisiones, huerto, ca
 		"lights": _luces(P)
 		"tank": _tinaco(P)
 		"beds": _catres(P)
+		"garden": _verduras(P)
+		"flags": _banderas(P)
+		"sofas": _sala(P)
+		"strings": _series(P)
 		"radio": puesto(P, "o09_0", Transform3D(Basis.from_scale(Vector3.ONE * .95), v3(MESA) + Vector3(-.2, .87, -.13)), 45.0)
+# ---------------------------------------------------------------- lo que se compra en la tienda
+func liso(P: Pieza3, L: Ropero.Liso, hasta := 120.0) -> MeshInstance3D: var n := MeshInstance3D.new(); n.mesh = L.malla(); n.material_override = Ropero.liso(); n.visibility_range_end = hasta; add_child(n); P.nodos.append(n); return n
+func _verduras(P: Pieza3) -> void: # tres camas de tierra con jitomate, lechuga y maíz
+	var m := Molde.new(); var c: Vector2 = OBRA.garden
+	for i in 3:
+		var q := c + Vector2(0, -1.6 + i * 1.6); m.t = Transform3D(Basis(), v3(q)); m.caja(Vector3(0, .13, 0), Vector3(5.9, .26, .82), Molde.TIERRA); caja(P, q, Vector2(3.0, .45), 0.0, .3); mancha_de("g%d" % i, q, Vector2(7.0, 1.7))
+		for s: float in [-1, 1]: m.caja(Vector3(0, .15, s * .43), Vector3(6.06, .3, .05), Molde.TABLA); m.caja(Vector3(s * 3.0, .15, 0), Vector3(.05, .3, .82), Molde.TABLA)
+		for x in 6:
+			var v := Vector3(-2.5 + x, .26, .06 * sin(x * 2.3 + i))
+			if i == 1: m.mata(v, .27 + .03 * (x % 3), Molde.VERDE, x * 5); continue
+			m.tubo(v, v + Vector3(.02, 1.0, 0), .014, .012, Molde.TABLA, 5)
+			for h in 3: m.mata(v + Vector3(.04 * sin(h * 4.0 + x), .12 + h * .26, .04 * cos(h * 4.0 + x)), .24 - h * .04, Molde.HOJA, x + h * 7 + i * 31)
+			if i == 0: for h in 3: var a := h * 2.2 + x; m.piedra(v + Vector3(cos(a) * .17, .25 + h * .17, sin(a) * .17), Vector3.ONE * .05, Molde.TOMATE, h + x)
+	m.t = Transform3D(Basis(), v3(c)); var E := [Vector3(-3.5, 0, -2.5), Vector3(3.5, 0, -2.5), Vector3(3.5, 0, 2.5), Vector3(-3.5, 0, 2.5)]
+	for i in 4:
+		m.tubo(E[i], E[i] + Vector3(0, .95, 0), .045, .04, Molde.VIGA, 7, Molde.CORTE); if i == 2: continue # por ese lado se entra
+		for y: float in [.5, .82]: m.tubo(E[i] + Vector3(0, y, 0), E[(i + 1) % 4] + Vector3(0, y, 0), .012, .012, Molde.MANTA, 4)
+	P.nodos.append(nodo(m, 110.0))
+func _banderas(P: Pieza3) -> void:
+	var L := Ropero.Liso.new(); var M: Mundo = j.mundo
+	for i in ASTAS.size():
+		var q := M.empuja(o + ASTAS[i], .5) - o; var b := v3(q); L.tinta(0xb9bcc0, .45, .6); L.palo(b, b + Vector3(0, 4.5, 0), .035, .025); L.esfera(b + Vector3(0, 4.53, 0), Vector3.ONE * .05, false, 8); L.tinta([0xc0392b, 0x2e86c1, 0xf1c40f, 0x27ae60][i % 4], .95); L.tela(b + Vector3(.03, 4.42, 0), Vector3(1.1, 0, 0), Vector3(0, -.7, 0)); caja(P, q, Vector2(.05, .05), 0.0, 4.5); mancha_de("b%d" % i, q, Vector2(.7, .7))
+	liso(P, L, 160.0)
+func _sala(P: Pieza3) -> void: # dos sillones viejos y una mesita, cerca del fuego
+	for s: float in [-1, 1]: var c := Vector2(s * 1.3, -4.8); puesto(P, "o11_0", Transform3D(Basis(Vector3.UP, -s * .35) * Basis.from_scale(Vector3.ONE * 1.05), v3(c)), 80.0); caja(P, c, Vector2(.95, .5), -s * .35, .7); mancha_de("s%d" % int(s), c, Vector2(2.9, 1.9), -s * .35)
+	var m := Molde.new(); var t := Vector2(0, -3.75); m.t = Transform3D(Basis(Vector3.UP, .12), v3(t)); m.caja(Vector3(0, .4, 0), Vector3(1.0, .05, .6), Molde.TABLA); for x: float in [-.44, .44]: for z: float in [-.24, .24]: m.caja(Vector3(x, .19, z), Vector3(.06, .38, .06), Molde.VIGA)
+	m.tubo(Vector3(-.2, .425, .08), Vector3(-.2, .53, .08), .04, .04, Molde.ACERO, 10); m.tubo(Vector3(.22, .425, -.1), Vector3(.22, .54, -.1), .035, .035, Molde.PLASTICO, 10); P.nodos.append(nodo(m, 60.0)); caja(P, t, Vector2(.5, .3), .12, .43); mancha_de("sm", t, Vector2(1.7, 1.2), .12)
+var fiesta_mt: ShaderMaterial
+func _series(P: Pieza3) -> void: # foquitos de colores entre cuatro postes, alrededor de la fogata
+	var E := [Vector2(-12, -12), Vector2(12, -12), Vector2(12, 12), Vector2(-12, 12)]; var L := Ropero.Liso.new()
+	for i in 4:
+		var a := v3(E[i]); var b := v3(E[(i + 1) % 4]); L.luz = Vector2.ZERO; L.tinta(0x5a4632, .9); L.palo(a, a + Vector3(0, 3.6, 0), .06, .045); caja(P, E[i], Vector2(.07, .07), 0.0, 3.6); mancha_de("f%d" % i, E[i], Vector2(.9, .9)); var antes := a + Vector3(0, 3.5, 0)
+		for k in 16:
+			var u := (k + 1) / 16.0; var q := a.lerp(b, u) + Vector3(0, 3.5 - .9 * sin(PI * u), 0); L.luz = Vector2.ZERO; L.tinta(0x15161a, .8); L.palo(antes, q, .012, .012, 4); antes = q
+			if k < 15: L.palo(q, q - Vector3(0, .05, 0), .018, .018, 5); L.tinta(FOCOS[(k + i * 3) % 5], .3); L.luz = Vector2(1, 0); L.esfera(q - Vector3(0, .095, 0), Vector3(.04, .05, .04), false, 8)
+	var n := liso(P, L, 120.0); fiesta_mt = ShaderMaterial.new(); fiesta_mt.shader = Ropero.liso().shader; n.material_override = fiesta_mt; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; fiesta_mt.set_shader_parameter("prende", 3.2 if de_noche else 0.0)
+var de_noche := false
+func fiesta(si: bool) -> void: # las series se prenden de noche
+	if si == de_noche: return
+	de_noche = si; if fiesta_mt: fiesta_mt.set_shader_parameter("prende", 3.2 if si else 0.0)
 # ---------------------------------------------------------------- escombros, fuego y leña
 func quita_escombro(i: int) -> void: borra(escombros[i])
 func hay_escombro(i: int) -> bool: return escombros[i].cajas.size() > 0 or escombros[i].puestos.size() > 0

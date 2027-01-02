@@ -48,6 +48,8 @@ func nuevo(k: String, t: String, q: Vector2, ry: float, gas: float, col := -1) -
 	for c in k.to_utf8_buffer(): h = (h * 31 + c) % 99991
 	var T: Dictionary = TIPO[t]; v.id = "%s_0" % T.m[h % T.m.size()]; var b: AABB = lejos(v.id).get_aabb(); v.esc = clampf((T.L + .12) / b.size.x, .86, 1.06)
 	v.L = b.size.x * v.esc - .1; v.W = minf(b.size.z * v.esc, T.W + .16); v.H = b.size.y * v.esc; v.p = Vector3(q.x, M.piso(q, M.base(q) + .5), q.y); L.append(v); nivela(v); estaciona(v); return v
+func tinta(v: Auto, col: int) -> void: # pintura nueva
+	v.col = col; if v.malla: var c := Color.hex((col << 8) | 255).srgb_to_linear(); v.malla.set_instance_shader_parameter("pintura", Vector3(c.r, c.g, c.b))
 func lejos(id: String) -> Mesh: # la versión ligera: siempre a la mano
 	var n := id + "c"; if not mallas.has(n): mallas[n] = load("res://malla/c/%s.zm" % n)
 	return mallas[n]
@@ -107,7 +109,7 @@ func maneja(dt: float, gas: float, vira: float) -> void:
 	var pasos := clampi(ceili(absf(v.v) * dt / .35), 1, 12); junta(v.p, v.L * .5 + v.W * .5 + absf(v.v) * dt + .6)
 	for i in pasos: if not avanza(v, dt / pasos): break
 	nivela(v, dt); v.balan = Esqueleto.damp(v.balan, clampf(-v.v * v.v / (v.L * .6) * tan(v.vira) * .006 * signf(v.v), -.055, .055), 6.0, dt); v.cabec = Esqueleto.damp(v.cabec, clampf(ac * .0035, -.035, .03), 7.0, dt)
-	atropella(v, dt); var sp := absf(v.v); v.ruido_t -= dt
+	atropella(v, dt); j.fauna.atropella(v, dt); var sp := absf(v.v); v.ruido_t -= dt
 	if v.ruido_t <= 0.0 and not muerto and not seco: v.ruido_t = .8; j.zombies.ruido(v.p, 16.0 + sp * 2.6) # el motor se oye: los de cerca vienen
 	nivel = -1.0 if muerto or seco else clampf(sp / T.max, 0.0, 1.0) * .85 + absf(gas) * .15
 func avanza(v: Auto, h: float) -> bool: # falso si el choque lo paró
@@ -144,7 +146,7 @@ func atropella(v: Auto, dt: float) -> void:
 		if sp > 3.5:
 			if z.duele > .05 and z.emp != Vector2.ZERO: continue # a este ya le pegó
 			var D := v.dir() * s; z.emp = D * sp * .75; var P := Vector3(z.p.x, z.y + 1.0, z.p.y); Sonidos.una.toca("atropella", clampf(-8.0 + sp * .5, -6.0, 2.0)); Sonidos.una.en("splat", P, 8.0); Efectos.una.sangra(P, Vector3(D.x, .2, D.y), false); Efectos.una.salpica(z.p.x, z.p.y, randf_range(.6, 1.0)); v.v *= .88; v.hp = maxf(0.0, v.hp - .7); j.yo.golpe = minf(.22, j.yo.golpe + .025)
-			if j.zombies.dana(z, sp * 18.0, false, Vector3(D.x, 0, D.y)): j.yo.bajas += 1; Efectos.una.charco(z.p.x + D.x * sp * .25, z.p.y + D.y * sp * .25)
+			if j.zombies.dana(z, sp * 18.0, false, Vector3(D.x, 0, D.y)): j.misiones.baja(z); Efectos.una.charco(z.p.x + D.x * sp * .25, z.p.y + D.y * sp * .25)
 		else: z.p = v.en(q.x, (1.0 if q.y >= 0.0 else -1.0) * (hw + .45)) if absf(q.x) < hl else v.en(signf(q.x) * (hl + .4), q.y)
 # ---------------------------------------------------------------- subir, bajar, gasolina y motor
 func asiento(v: Auto) -> Vector3: var q := v.en(.2, -.38); return Vector3(q.x, v.p.y + .1, q.y)

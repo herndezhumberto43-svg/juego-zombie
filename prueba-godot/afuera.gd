@@ -12,7 +12,10 @@ func prepara(avance: Callable) -> void:
 	K = Caminos.new(); add_child(K); C = Campo.new(T); add_child(C); await C.prepara(func(_x): pass); avance.call(.2); await get_tree().process_frame
 	Z = Sitios.new(); add_child(Z); await Z.prepara(Sitios.lee(), func(x: float): avance.call(.2 + .6 * x)); Q = Matas.new(); add_child(Q); Q.prepara(); avance.call(.9); await get_tree().process_frame
 	H = Pasto.new(T); add_child(H); agua.mesh = load("res://campo/agua.res"); var w := ShaderMaterial.new(); w.shader = load("res://sombreado/agua.gdshader"); w.set_shader_parameter("ondas", load("res://tex/ondas.png")); agua.material_override = w; agua.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(agua)
-	nombres = Pieza.dato("res://campo/nombres.dat"); var a: Dictionary = Pieza.dato("res://campo/aurora.dat"); nb = a.b; no = Vector2(a.x, a.z); np = 1.0 / a.p; nw = a.w; nh = a.h; avance.call(1.0)
+	nombres = Pieza.dato("res://campo/nombres.dat"); var a: Dictionary = Pieza.dato("res://campo/aurora.dat"); nb = a.b; no = Vector2(a.x, a.z); np = 1.0 / a.p; nw = a.w; nh = a.h; _fuente(); avance.call(1.0)
+func _fuente() -> void: # la fuente del parque de Nueva Aurora: el borde de cantera, y que no se pueda caminar sobre el agua (las balas sí pasan)
+	var c := Vector3(-2131, 3.18, 1588.33); var m := Molde.new(); m.aro(c, [[9.16, -.5], [9.16, .74], [9.3, .8], [9.3, .98], [8.28, .98], [8.28, .6]], Molde.CANTERA); var n := MeshInstance3D.new(); n.mesh = m.malla(); n.visibility_range_end = 180.0; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(n)
+	for a: float in [15.0, 45.0, 75.0]: var k := M.agrega(c.x, c.z, cos(deg_to_rad(a)) * 9.2, sin(deg_to_rad(a)) * 9.2, 0.0, c.y, c.y + 4.5); k.reja = true
 # ---------------------------------------------------------------- el suelo que se pisa
 func alto(p: Vector2, y := 1e9) -> float: # el fondo del agua llega a la cintura; el puente solo cuenta si estás a su altura
 	var t := maxf(T.alto(p), FONDO); if p.x < -1420.0 and p.y > 620.0: t = maxf(t, losa(p))

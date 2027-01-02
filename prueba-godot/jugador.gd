@@ -8,7 +8,7 @@ var j: Node3D; var pj: Persona; var sexo := "m"; var armas := {}; var lata: Mesh
 var p := Vector3.ZERO; var vel := Vector2.ZERO; var vy := 0.0; var suelo := 0.0; var rumbo := PI; var cy := 0.0; var cp := -.10; var vivo := true; var pie := 0; var corriendo := false; var hs := 0.0; var apunta := false; var apB := 0.0; var pieK := [0.0, 0.0]; var cansado := false
 var hp := 100.0; var comida := 80.0; var agua := 80.0; var energia := 100.0; var bajas := 0; var inmune := 0.0
 # lo que traes
-var arma := "pistol"; var tuyas := {}; var dur := {}; var carg := {}; var balas := {"pistol": 0, "rifle": 0, "shells": 0, "bolts": 0}; var bolsa := {}; var cupo := 30
+var arma := "pistol"; var tuyas := {}; var dur := {}; var carg := {}; var balas := {"pistol": 0, "rifle": 0, "shells": 0, "bolts": 0}; var bolsa := {}; var cupo := 30; var cupo0 := 30 # cupo0: la mochila sola; cupo: con lo que carga el perro
 # combate
 var cd := 0.0; var recarga := 0.0; var golpe := 0.0; var aprieta := 0.0; var sw := -1.0; var pego := true; var blanco: Zombies.Zombi = null; var acerto := 0.0; var acerto_cab := false; var sola := -1.0; var dolor_r := 0.0; var dolor_dir := 0.0
 var auto: Autos.Auto = null; var b_gas := false; var b_freno := false; var quieta := 9.0 # manejando: pedales y cuánto hace que no mueves la cámara
@@ -29,7 +29,19 @@ func viste(s: String) -> void: # "m" o "f"; se puede cambiar jugando
 		if o.get_parent(): o.get_parent().remove_child(o)
 		nuevo.add_child(o); o.visible = false
 	if pj: pj.queue_free()
-	pj = nuevo; pj.visible = auto == null; add_child(pj); cargT = -1.0; pj.base({s + ".idle": 1.0}, 0); pj.pose()
+	pj = nuevo; pj.visible = auto == null; add_child(pj); cargT = -1.0; pj.base({s + ".idle": 1.0}, 0); pj.pose(); ropero = null
+	if j.tienda: ropa(j.tienda.ropa, j.tienda.acc.keys())
+var ropero: Ropero = null
+func ropa(k: String, acc: Array) -> void: # ropa de la tienda y accesorios
+	if ropero == null: ropero = Ropero.new(pj); pj.add_child(ropero)
+	ropero.pon(k, acc)
+func pinta_armas(k: String) -> void:
+	for n in armas: Ropero.pinta(armas[n], k)
+func suya(k: String) -> Dictionary: # los números del arma con lo que le compraste
+	var w: Dictionary = Armas.W[k]; if j.tienda == null: return w
+	if k == "pistol" and j.tienda.tiene("silencer"): w = w.duplicate(); w.ruido = 12.0; w["calla"] = true
+	elif k in ["rifle", "sniper"] and j.tienda.tiene("scope"): w = w.duplicate(); w.abre = [w.abre[0] * .45, w.abre[1]]; w["mira"] = true
+	return w
 # ---------------------------------------------------------------- lo que traes
 func estado(k: String) -> float: return dur.get(k, 100.0)
 func lleva(c: String) -> Array: return Armas.ORDEN.filter(func(k): return tuyas.has(k) and Armas.clase(k) == c)
@@ -105,7 +117,7 @@ func golpeado(n: int, de := "") -> void:
 	hp -= n; dolor_r = 1.0; Sonidos.una.toca("dolor", 15.0); if j.vibra: Input.vibrate_handheld(70 if n > 12 else 40)
 	golpe += .03; Efectos.una.salpica(p.x + randf_range(-.5, .5), p.z + randf_range(-.5, .5), randf_range(.4, .7))
 	if e_dolor <= 0.0 and vivo and hp > 0.0: e_dolor = .7; if not pj.acc and pj.rec_t < 0.0: pj.accion(sexo + ".hit", {"solo": "arriba", "vel": 1.35, "ent": .06, "sal": .2})
-	if hp <= 0.0: muere("Caíste desde muy alto." if de == "caida" else "Te mataste en un choque." if de == "choque" else "Te alcanzaron los infectados.")
+	if hp <= 0.0: muere("Caíste desde muy alto." if de == "caida" else "Te mataste en un choque." if de == "choque" else "Te mataron unos saqueadores." if de == "saqueador" else ("Te mató un %s." % Fauna.E[de].n) if Fauna.E.has(de) else "Te alcanzaron los infectados.")
 func muere(t: String) -> void:
 	if auto: j.autos.baja(true)
 	vivo = false; hp = 0.0; tarea = null; b_fuego = false; b_apunta = false; b_corre = false; j.muerte(t)
@@ -127,25 +139,40 @@ func recargar() -> void:
 	if m == "ak": cargT = 0.0; cargV = 3.7 / w.recarga; pj.accion(sexo + ".reload.ak", {"solo": "brazos", "vel": cargV, "ent": .12, "sal": .16})
 	else: pj.recarga(m, w.recarga)
 func dispara() -> void:
-	var w: Dictionary = Armas.W[arma]; if estado(arma) <= 0.0: cd = .6; Sonidos.una.toca("vacia", 20.0); j.aviso("Tu %s está rota. Repárala con un kit de reparación." % w.n.to_lower(), 3.2); return
+	var w := suya(arma); if estado(arma) <= 0.0: cd = .6; Sonidos.una.toca("vacia", 20.0); j.aviso("Tu %s está rota. Repárala con un kit de reparación." % w.n.to_lower(), 3.2); return
 	if w.has("golpe"): machetea(); return
 	if recarga > 0.0: return
 	if carg[arma] <= 0:
 		Sonidos.una.toca("vacia", 20.0); cd = .3; if reserva() > 0: recargar()
 		return
-	carg[arma] -= 1; cd = w.cd; gasta_arma(arma); golpe = minf(golpe + w.patada, .22); aprieta = .6; Sonidos.una.toca("tiro-" + w.son, 2.0); pj.tiro(Persona.DE[arma]); j.zombies.ruido(p, w.ruido); var cam: Camera3D = j.cam; var o := cam.global_position; var d0 := -cam.global_basis.z; var g: Arma = armas[arma]; var boca_ := g.boca(); var sp: float = w.abre[0] if apB > .5 else w.abre[1]; var toco := false; var M := MultiplicaDano(arma)
+	carg[arma] -= 1; cd = w.cd; gasta_arma(arma); golpe = minf(golpe + w.patada * j.habil.patada(), .22); aprieta = .6; Sonidos.una.toca("tiro-" + w.son, -14.0 if arma == "pistol" and w.has("calla") else 2.0); toco_a = 0; pj.tiro(Persona.DE[arma]); j.zombies.ruido(p, w.ruido); var cam: Camera3D = j.cam; var o := cam.global_position; var d0 := -cam.global_basis.z; var g: Arma = armas[arma]; var boca_ := g.boca(); var sp: float = (w.abre[0] if apB > .5 else w.abre[1]) * j.habil.abre(); var toco := false; var M := MultiplicaDano(arma)
 	for k: int in w.perdigones: var d := (d0 + Vector3(randf_range(-sp, sp), randf_range(-sp, sp), randf_range(-sp, sp))).normalized(); toco = _bala(w, o, d, boca_, k < 3, M) or toco
+	if toco_a: j.habil.suma("pun", 6.0 if toco_a == 2 else 3.0)
+	if not w.has("calla"): j.fauna.asusta(p, 90.0); j.saq.oye(p)
 	if not w.has("calla"): Efectos.una.fogonazo(boca_, g.global_basis.z, randf_range(.35, .55) * (1.5 if w.perdigones > 1 else .7 if arma == "pistol" else 1.0))
 	if w.cargador == 1 and reserva() > 0: sola = .35
 	j.hud.sucio = true
-func MultiplicaDano(k: String) -> float: return .75 if estado(k) < 25.0 else 1.0
+var toco_a := 0 # a qué le dio el último tiro: 1 cuerpo, 2 cabeza
+func MultiplicaDano(k: String) -> float: return (.75 if estado(k) < 25.0 else 1.0) * (j.habil.golpe() if Armas.golpea(k) else 1.0)
 func _bala(w: Dictionary, o: Vector3, d: Vector3, de: Vector3, estela: bool, mul: float) -> bool:
 	var mx: float = w.alcance; var salto := o.distance_to(p + Vector3(0, 1.5, 0)) * .9; var r := superficie(o, d, salto, mx); var pared: float = o.distance_to(r.position) if r else mx
 	var h: Dictionary = j.zombies.rayo(o, d, pared, 1.3)
 	if h.is_empty() and apB > .5 and w.perdigones == 1: h = j.zombies.rayo(o, d, minf(pared, 35.0), 2.0); if h: h.cabeza = false # ayuda de puntería táctil
+	var pecho := p + Vector3(0, ojo - .3, 0); var c: Dictionary = j.zombies.rayo(pecho - d * .35, d, .35 + minf(1.9, j.mundo.rayo(pecho, d, 1.9)), 1.25) # a quemarropa la mira pasa por un lado del que tienes encima: cuenta lo que está justo delante del cañón
+	if c and (h.is_empty() or h.t <= salto or (h.z != c.z and c.t < 1.4)): h = c; h.t = salto + .05 + c.t
+	var s: Dictionary = j.saq.rayo(o, d, minf(pared, h.t) if h else pared, 1.25)
+	if s and s.t > salto:
+		toco_a = maxi(toco_a, 2 if s.cabeza else 1); Efectos.una.sangra(s.p, d, s.cabeza); Sonidos.una.en("splat", s.p, 10.0); acerto = .25; acerto_cab = s.cabeza; _detras(s.p, d); j.saq.dana(s.r, randf_range(w.dano[0], w.dano[1]) * mul, s.cabeza, d)
+		if estela: Efectos.una.estela(de, s.p)
+		return true
+	var f: Dictionary = j.fauna.rayo(o, d, minf(pared, h.t) if h else pared)
+	if f and f.t > salto:
+		toco_a = maxi(toco_a, 2 if f.cabeza else 1); Efectos.una.sangra(f.p, d, false); Sonidos.una.en("splat", f.p, 8.0); acerto = .25; acerto_cab = f.cabeza; _detras(f.p, d); j.fauna.dana(f.a, randf_range(w.dano[0], w.dano[1]) * mul * (2.0 if f.cabeza else 1.0), d)
+		if estela: Efectos.una.estela(de, f.p)
+		return true
 	if h and h.t > salto:
-		var z: Zombies.Zombi = h.z; var muerto: bool = j.zombies.dana(z, randf_range(w.dano[0], w.dano[1]) * mul, h.cabeza, d); Efectos.una.sangra(h.p, d, h.cabeza); Sonidos.una.en("splat", h.p, 10.0); acerto = .25; acerto_cab = h.cabeza; _detras(h.p, d)
-		if muerto: bajas += 1; Efectos.una.charco(z.p.x + d.x * .8, z.p.y + d.z * .8)
+		toco_a = maxi(toco_a, 2 if h.cabeza else 1); var z: Zombies.Zombi = h.z; var muerto: bool = j.zombies.dana(z, randf_range(w.dano[0], w.dano[1]) * mul, h.cabeza, d); Efectos.una.sangra(h.p, d, h.cabeza); Sonidos.una.en("splat", h.p, 10.0); acerto = .25; acerto_cab = h.cabeza; _detras(h.p, d)
+		if muerto: j.misiones.baja(z, h.cabeza); Efectos.una.charco(z.p.x + d.x * .8, z.p.y + d.z * .8)
 		if estela: Efectos.una.estela(de, h.p)
 		return true
 	var fin: Vector3 = r.position if r else o + d * mx
@@ -183,17 +210,35 @@ func machetea() -> void:
 	cd = Armas.W[arma].cd; sw = 0.0; pego = false; Sonidos.una.toca("swish", 18.0); var al := .7 if arma == "mano" else 1.0; blanco = _a_quien(-Vector2(sin(cy), cos(cy)), 2.9 * al, .2)
 	if blanco == null: blanco = _a_quien(Vector2(sin(rumbo), cos(rumbo)), 2.6 * al, .35)
 	if blanco: rumbo = atan2(blanco.p.x - p.x, blanco.p.y - p.z)
+	else:
+		var s: Saqueadores.Uno = j.saq.cerca(Vector2(p.x, p.z), -Vector2(sin(cy), cos(cy)), 2.9 * al, .2); var a: Fauna.Animal = j.fauna.cerca(Vector2(p.x, p.z), -Vector2(sin(cy), cos(cy)), 2.6 * al, .2) if s == null else null
+		if s: rumbo = atan2(s.p.x - p.x, s.p.y - p.z)
+		elif a: rumbo = atan2(a.p.x - p.x, a.p.y - p.z)
 func conecta() -> void: # el golpe llega a los 0.17 s del movimiento
 	pego = true; if not vivo or not Armas.golpea(arma): return
 	var f := Vector2(sin(rumbo), cos(rumbo)); var P := Vector2(p.x, p.z); var z := blanco if blanco and blanco.vivo else null; var puno := arma == "mano"; blanco = null
 	if z and z.p.distance_to(P) > (2.2 if puno else 3.1): z = null
 	if z == null: z = _a_quien(f, 1.8 if puno else 2.4, .5)
-	if z == null: return
-	var cab := randf() < (.2 if pie else .35); var q := Vector3(z.p.x, z.y + (1.6 if cab else 1.2), z.p.y); var w: Dictionary = Armas.W[arma]; var D := Vector3(f.x, 0, f.y); Sonidos.una.en("slash", q, 22.0); Sonidos.una.en("splat", q, 8.0); Efectos.una.sangra(q - D * .15, D, cab and not puno); acerto = .25; acerto_cab = cab; j.zombies.ruido(p, 8.0)
+	if z == null:
+		var s: Saqueadores.Uno = j.saq.cerca(P, f, 1.8 if puno else 2.4, .4)
+		if s:
+			j.habil.suma("fue", 4.0); var cb := randf() < (.2 if pie else .35); var g: Dictionary = Armas.W[arma]; var q := Vector3(s.p.x, s.y + (1.6 if cb else 1.2), s.p.y); Sonidos.una.en("slash", q, 22.0); Sonidos.una.en("splat", q, 8.0); Efectos.una.sangra(q, Vector3(f.x, 0, f.y), cb and not puno); acerto = .25; acerto_cab = cb; j.saq.dana(s, randf_range(g.dano[0], g.dano[1]) * MultiplicaDano(arma), cb and not puno, Vector3(f.x, 0, f.y), true); gasta_arma(arma); golpe = minf(golpe + .02, .22)
+			return
+		var a: Fauna.Animal = j.fauna.cerca(P, f, 1.5 if puno else 2.2, .4)
+		if a:
+			j.habil.suma("fue", 4.0); var g: Dictionary = Armas.W[arma]; var q := Vector3(a.p.x, a.y + minf(1.1, a.e.r + .2), a.p.y); Sonidos.una.en("slash", q, 18.0); Sonidos.una.en("splat", q, 8.0); Efectos.una.sangra(q, Vector3(f.x, 0, f.y), false); acerto = .25; acerto_cab = false; j.fauna.dana(a, randf_range(g.dano[0], g.dano[1]) * MultiplicaDano(arma), Vector3(f.x, 0, f.y)); gasta_arma(arma); golpe = minf(golpe + .02, .22)
+		return
+	j.habil.suma("fue", 4.0); var cab := randf() < (.2 if pie else .35); var q := Vector3(z.p.x, z.y + (1.6 if cab else 1.2), z.p.y); var w: Dictionary = Armas.W[arma]; var D := Vector3(f.x, 0, f.y); Sonidos.una.en("slash", q, 22.0); Sonidos.una.en("splat", q, 8.0); Efectos.una.sangra(q - D * .15, D, cab and not puno); acerto = .25; acerto_cab = cab; j.zombies.ruido(p, 8.0)
 	if not puno: Efectos.una.salpica(q.x + f.x * .6, q.z + f.y * .6, randf_range(.5, 1.0))
 	var mul := MultiplicaDano(arma); gasta_arma(arma); golpe = minf(golpe + .02, .22)
-	if j.zombies.dana(z, randf_range(w.dano[0], w.dano[1]) * mul, cab, D): bajas += 1; Efectos.una.charco(z.p.x + f.x * .8, z.p.y + f.y * .8)
+	if j.zombies.dana(z, randf_range(w.dano[0], w.dano[1]) * mul, cab, D): j.misiones.baja(z, cab, true); Efectos.una.charco(z.p.x + f.x * .8, z.p.y + f.y * .8)
 # ---------------------------------------------------------------- moverse
+func _practica(dt: float) -> void: # lo que se aprende caminando, corriendo y pasando agachado junto a ellos
+	if corriendo: j.habil.suma("res", dt)
+	elif hs > .8: j.habil.suma("res", dt * .25)
+	if pie > 0 and hs > .3:
+		var P := Vector2(p.x, p.z)
+		for z: Zombies.Zombi in j.zombies.zs: if z.vivo and not z.sigue and z.p.distance_squared_to(P) < 625.0: j.habil.suma("sig", dt * 1.2); break
 func postura(q: int) -> void:
 	if not vivo or auto or p.y > suelo + .05: return
 	if q and j.mundo.mojado(p): return
@@ -266,7 +311,7 @@ func combate(dt: float) -> void: # después de acomodar la cámara: la bala sale
 	if sola > 0.0:
 		sola -= dt; if sola <= 0.0 and not Armas.golpea(arma) and carg[arma] == 0: recargar()
 func _cuerpo_vive(dt: float) -> void: # hambre, sed, cansancio, pasos y trabajos con tiempo
-	comida = maxf(0.0, comida - dt * .5 * 100.0 / 2880.0); agua = maxf(0.0, agua - dt * .5 * 100.0 / 1600.0); var mal := comida <= 0.0 or agua <= 0.0; energia = clampf(energia + dt * (-11.0 if corriendo else 3.0 if hs > .5 else 7.0), 0, 100)
+	comida = maxf(0.0, comida - dt * .5 * 100.0 / 2880.0); agua = maxf(0.0, agua - dt * .5 * 100.0 / 1600.0); var mal := comida <= 0.0 or agua <= 0.0; energia = clampf(energia + dt * (-11.0 * j.habil.cansa() if corriendo else (3.0 if hs > .5 else 7.0) * j.habil.repone()), 0, 100); _practica(dt)
 	if mal:
 		if energia > 40.0: energia = maxf(40.0, energia - dt * 9.0)
 		hp -= dt * .15; if hp <= 0.0: muere("Moriste de sed." if agua <= 0.0 else "Moriste de hambre."); return
@@ -275,16 +320,19 @@ func _cuerpo_vive(dt: float) -> void: # hambre, sed, cansancio, pasos y trabajos
 	if hs > .6 and p.y <= suelo + .05:
 		pasos -= dt * hs / (2.6 if corriendo else 1.5); if pasos <= 0.0: pasos = .5; Sonidos.una.toca("corre" if corriendo else "paso", (9.0 if corriendo else 11.0) - 5.0 * pie)
 	if tarea:
-		tarea.t += dt
+		tarea.t += dt / (j.habil.trabajo() if tarea.k in ["tala", "cava", "arma"] else 1.0)
 		while tarea.i < tarea.son.size() and tarea.t >= tarea.son[tarea.i][0]: Sonidos.una.toca(tarea.son[tarea.i][1], 14.0); tarea.i += 1
-		if tarea.t >= tarea.dur: var f := tarea.fin; tarea = null; f.call(); j.hud.sucio = true
+		if tarea.t >= tarea.dur:
+			var f := tarea.fin; if tarea.k in ["tala", "cava", "arma"]: j.habil.suma("fue", 12.0 if tarea.k == "tala" else 5.0)
+			tarea = null; f.call(); j.hud.sucio = true
 # ---------------------------------------------------------------- cuerpo
 static func _curva(t: float) -> float: return 1.0 - (1.0 - t / .15) ** 2 if t < .15 else 1.0 if t < .2 else 1.0 - clampf((t - .2) / .22, 0, 1) ** .8
 func dibuja(dt: float) -> void:
 	var c := pj; c.position = p; c.rotation = Vector3(0, rumbo, 0); e_dolor -= dt; var s := sexo + "."
 	if not vivo:
 		if e_vivo: e_vivo = false; c.X = null; c.metas = Callable(); c.recarga_f = Callable(); c.rec_t = -1.0; c.empuna("", null); c.brazos.clear(); c.sumaB = 0.0; c.mira("", 0); pw = 0.0; cargT = -1.0; c.accion(s + "die", {"queda": true, "ent": .16}); for o: Node3D in armas.values() + [lata, botella]: o.visible = false
-		c.avanza(dt, 0); c.pose(); return
+		c.avanza(dt, 0); c.pose(); if ropero: ropero.sigue()
+		return
 	if not e_vivo: e_vivo = true; c.acc = null
 	var k: String = Persona.DE.get(arma, ""); var mel := k in Persona.GOLPE; var herido := hp < 25.0; var libre := tarea != null or (herido and not apunta and not pie and not mel and c.rec_t < 0.0 and cargT < 0.0 and sw < 0.0) or (pie == 2 and mel); var g: Arma = armas.get(arma) if not libre else null
 	for x: String in herr: herr[x].visible = false
@@ -304,7 +352,7 @@ func dibuja(dt: float) -> void:
 	if tarea and tarea.k != "tala": c.metas = _come
 	elif pu: c.metas = _jab
 	elif c.metas == _come or c.metas == _jab: c.metas = Callable()
-	c.rotation.y = rumbo + pe * (.34 if pm == 28 else -.34); c.pose()
+	c.rotation.y = rumbo + pe * (.34 if pm == 28 else -.34); c.pose(); if ropero: ropero.sigue()
 	if g: c.piezas(g)
 	carA = Esqueleto.damp(carA, 1.0 if cargT > .8 and cargT < 2.9 else 0.0, 14.0, dt)
 	if cargT >= 0.0: _cargador(armas.rifle, dt)
@@ -389,4 +437,4 @@ func camara(cam: Camera3D, dt: float) -> void:
 	if at.y < 0.0: var bajo := (piv.y - suelo - .35) / -at.y; if bajo < q: q = maxf(.35, bajo)
 	if M.afuera and not Mundo.es_ciudad(Vector2(p.x, p.z)): # que una loma no tape la vista
 		for i in 6: var t := q * (i + 1) / 6.0; var z := piv + at * t; if z.y < M.base(Vector2(z.x, z.z), alza + 1.0) + .28: q = maxf(.35, t - q / 6.0); break
-	cam.position = piv + at * q; cam.basis = b * Basis(Vector3.RIGHT, golpe * .6); golpe = Esqueleto.damp(golpe, 0.0, 9.0, dt); var w: Dictionary = Armas.W[arma]; cam.fov = Esqueleto.damp(cam.fov, 62.0 - ((32.0 if w.has("mira") else 12.0) if apB > .5 and not Armas.golpea(arma) else 0.0), 10.0, dt); pj.malla.visible = q > .55
+	cam.position = piv + at * q; cam.basis = b * Basis(Vector3.RIGHT, golpe * .6); golpe = Esqueleto.damp(golpe, 0.0, 9.0, dt); var w := suya(arma); cam.fov = Esqueleto.damp(cam.fov, 62.0 - ((32.0 if w.has("mira") else 12.0) if apB > .5 and not Armas.golpea(arma) else 0.0), 10.0, dt); pj.malla.visible = q > .55

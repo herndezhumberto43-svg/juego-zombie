@@ -8,7 +8,7 @@ func _init() -> void:
 	una = self; size = Vector2i(ANCHO, FILAS); disable_3d = true; use_hdr_2d = true; transparent_bg = true; msaa_2d = Viewport.MSAA_DISABLED; render_target_update_mode = SubViewport.UPDATE_ALWAYS; gui_disable_input = true
 	datos.resize(FILAS * 8); im = Image.create_from_data(2, FILAS, false, Image.FORMAT_RGBAF, datos.to_byte_array()); tx = ImageTexture.create_from_image(im)
 	for i in FILAS: libres.append(FILAS - 1 - i)
-	var movs: Texture2DArray = load("res://malla/movs.res"); capas = movs.get_meta("capas"); var m := ShaderMaterial.new(); m.shader = load("res://sombreado/paleta.gdshader"); m.set_shader_parameter("movs", movs); m.set_shader_parameter("datos", tx)
+	var movs: Texture2DArray = load("res://malla/movs.zm"); capas = movs.get_meta("capas"); var m := ShaderMaterial.new(); m.shader = load("res://sombreado/paleta.gdshader"); m.set_shader_parameter("movs", movs); m.set_shader_parameter("datos", tx)
 	hoja.material = m; hoja.size = Vector2(ANCHO, FILAS); hoja.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(hoja)
 func toma() -> int: assert(not libres.is_empty(), "no hay más filas de huesos"); return libres.pop_back()
 func suelta(f: int) -> void: libres.append(f)

@@ -72,7 +72,7 @@ func objetivo() -> Dictionary: # lo que dice la pantalla
 	if mesa.values().any(func(v): return v > 0): L.append(["Hay provisiones en la mesa", null])
 	for u in gente.afuera(): L.append(["%s salió a buscar recursos" % u.d.n, null])
 	if pendiente: L.append([("Rescata a %s: está en el mapa" if pendiente.est == "espera" else "Lleva a %s a la plaza") % pendiente.d.n, null])
-	return {"t": t, "L": L, "A": A, "lena": lena, "pila": pila, "h": ceili(lumbre / 60.0) if fuego else 0}
+	return {"t": t, "L": L, "A": A, "lena": lena, "pila": pila, "h": ceili(lumbre / 60.0) if fuego else 0, "aqui": en_plaza(yo2(), 30.0)}
 # ---------------------------------------------------------------- qué puedes hacer aquí: {t: letrero, tarea | ya: función | dice: aviso}
 func que(p3: Vector3) -> Dictionary: # si hay alguien y también algo que usar, gana la persona solo si la tienes enfrente y cerca
 	var p := Vector2(p3.x, p3.z); var f := -Vector2(sin(j.yo.cy), cos(j.yo.cy)); var u: Gente.Uno = null; var bn := INF; var de_frente := false
@@ -146,7 +146,7 @@ func _limpia(i: int) -> void:
 	revisa(); j.hud.sucio = true
 func _tala(a: Plaza.Arbol) -> void:
 	if a.caido: return
-	plaza.tumba(a, yo2()); lena = mini(LENA, lena + 3); j.aviso("+3 de leña (llevas %d)" % lena); j.zombies.ruido(Vector3(a.p.x, 1, a.p.y), 40.0); revisa(); j.hud.sucio = true
+	plaza.tumba(a, yo2()); j.misiones.ev("chop"); lena = mini(LENA, lena + 3); j.aviso("+3 de leña (llevas %d)" % lena); j.zombies.ruido(Vector3(a.p.x, 1, a.p.y), 40.0); revisa(); j.hud.sucio = true
 func revisa() -> void: if etapa == 0 and escombros() == 0 and zombis() == 0: etapa = 1; j.aviso("Plaza despejada. Ahora consigue leña talando árboles y enciende la fogata.", 5.0); j.hud.sucio = true
 func menu_pila() -> Dictionary:
 	var L := []; var n := maxi(0, mini(pila, LENA - lena))
@@ -190,7 +190,7 @@ func paso(dt: float) -> void:
 		if pendiente == null and m >= llegada and sigue < Gente.LISTA.size(): pide_ayuda()
 		_horda(m, P); _cambia(m); _evento(m, P); var d := floori(m / DIA); if dia_ < 0: dia_ = d
 		if d > dia_: dia_ = d; j.repone_dia()
-		if j.hud.j: j.hud.objetivo(objetivo())
+		if j.hud.j: j.hud.objetivo(j.misiones.junta(objetivo()))
 	var h := floori(m / 60.0); if hora_ >= 0 and h != hora_: _cada_hora(m)
 	hora_ = h
 	obra.paso(dt, gm); var C := gente.paso(dt); plaza.paso(dt, C)
@@ -215,7 +215,7 @@ func llega(u: Gente.Uno) -> void:
 	if not u.nino():
 		var usan := gente.L.map(func(o): return o.carpa if o != u else -1)
 		for i in Plaza.CARPAS.size(): if not i in usan: u.carpa = i; break
-	j.aviso(u.d.une, 5.0)
+	j.misiones.gana(40, ""); j.aviso(u.d.une + " +40 Viales.", 5.0)
 	if u.d.id == "raul":
 		luego(5.3, func(): j.aviso("Raúl: \"Toma mi rifle de repuesto. Con esa pistola no vas a llegar lejos.\"" if not j.yo.tuyas.has("rifle") else "Raúl: \"Ya traes rifle. Toma: balas es lo que te va a faltar.\"", 4.0))
 		luego(9.5, func(): j.yo.da_arma("rifle"))
@@ -225,6 +225,7 @@ func llega(u: Gente.Uno) -> void:
 const PIDE := {"raul": ["Pedir munición", 120.0, "Raúl: \"Toma 30 balas. No las desperdicies.\""], "ana": ["Pedir que te cure", 120.0, "Ana: \"Quédate quieto… listo, te curé las heridas.\""], "elena": ["Pedir comida", 360.0, "Elena: \"Te guardé un plato de comida. Llévatelo.\""]}
 static func humor(v: float) -> String: return "animado" if v >= 75.0 else "tranquilo" if v >= 45.0 else "desanimado" if v >= 25.0 else "muy mal"
 func platica(u: Gente.Uno) -> void:
+	j.misiones.ev("habla", u.d.n)
 	if u.q and u.q.k != "sienta": u.q.ya = true
 	var m: float = j.tiempo.min_; var dice: String = "%s: \"Me lastimé allá afuera… necesito descansar unas horas.\"" % u.d.n if u.herido > m else ("%s: \"%s\"" % [u.d.n, "Tengo miedo… ¿y si vienen otra vez?" if u.nino() else "No sé cuánto más vamos a aguantar así."]) if u.animo < 30.0 else String((u.d.dice as Array).pick_random()).replace("{p}", str(pila))
 	j.hud.charla.abre(menu_de.bind(u, dice))
@@ -342,7 +343,7 @@ func _horda(m: float, P: Vector2) -> void:
 	elif horda:
 		var n := 0; for z: Zombies.Zombi in j.zombies.zs: if z.horda and z.p.distance_to(plaza.o) < 160.0: n += 1
 		if (n == 0 and m > horda_en + 5.0) or m > horda_fin:
-			horda = false; planea(m); j.aviso("La horda terminó. Revisa la cerca y repárala con leña.", 4.5); j.hud.sucio = true
+			horda = false; planea(m); j.misiones.gana(75, ""); j.aviso("La horda terminó: +75 Viales. Revisa la cerca y repárala con leña.", 4.5); j.hud.sucio = true
 			for z: Zombies.Zombi in j.zombies.zs: z.horda = false
 func _ataca(m: float, P: Vector2) -> void:
 	var n := mini(18, 7 + floori((floori(m / DIA) + 1) / 4.0)); var A := gente.casa().filter(func(u): return not u.nino()); var G := A.filter(func(u): return u.d.job == "guardia"); var quien: String = G[0].d.n if G.size() else A[0].d.n if A.size() else ""

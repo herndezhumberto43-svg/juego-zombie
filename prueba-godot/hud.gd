@@ -4,7 +4,7 @@ const CANTO := 7
 var yo: Jugador; var mini: Mini; var estado := Control.new(); var armas: Array[Boton] = []; var ranuras: Array[Boton] = []; var b_inv: Boton; var b_pausa: Boton; var b_balas: Boton
 var b_fuego: Boton; var b_apunta: Boton; var b_usar: Boton; var b_corre: Boton; var b_salta: Boton; var b_agacha: Boton; var b_acuesta: Boton; var b_recarga: Boton; var b_gas: Boton; var b_freno: Boton; var hora := Control.new(); var hora_v := []; var tablero := Control.new(); var tab_v := []
 var cruz := Control.new(); var toast := Letrero.new(); var letrero := Letrero.new(); var bajas := Letrero.new(); var dolor := ColorRect.new(); var sangre := TextureRect.new(); var sangre_k := 0.0; var muerte: Panel
-var mochila: Mochila; var mapa: Mapa; var charla: Charla; var obj := Control.new(); var obj_v := {}; var negro := ColorRect.new(); var b_mapa: Boton; var sucio := true; var juegan: Array = []; var t_lento := 0.0; var t_toast := 0.0; var visto := []; var ultima := ""
+var mochila: Mochila; var mapa: Mapa; var charla: Charla; var obj: Boton; var obj_v := {}; var obj_p := []; var cartel := Cartel.new(); var diario: Diario; var vitrina: Vitrina; var b_foco: Boton; var negro := ColorRect.new(); var b_mapa: Boton; var sucio := true; var juegan: Array = []; var t_lento := 0.0; var t_toast := 0.0; var visto := []; var ultima := ""
 class Letrero extends Control: # aviso corto en una pastilla; con "p" muestra el avance de un trabajo
 	var ui: Interfaz; var t := ""; var tam := 14; var p := -1.0; var ancho := 620.0; var radio := 18; var hueco := Vector2(18, 9); var tb: Tween
 	func pon(s: String) -> void:
@@ -27,6 +27,7 @@ class Mini extends Control: # mapa redondo que gira contigo, con rosa de los vie
 		var c := size * .5; var R := c.x - 15.0
 		for o in ui.j.cosas.vistos: var q := punto(Vector2(o.p.x, o.p.z)); if q.length() < R - 2: draw_rect(Rect2(c + q - Vector2(1.5, 1.5), Vector2(3, 3)), Color("ffd36a"))
 		for v in ui.j.autos.L: if v.d < 90.0 and v != ui.yo.auto: var q := punto(Vector2(v.p.x, v.p.z)); if q.length() < R - 3: draw_set_transform(c + q, -v.ry + ui.yo.cy, Vector2.ONE); draw_rect(Rect2(-4, -2, 8, 4), Color("8fd0ff")); draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		for w in ui.j.tienda.huele: var q := punto(w); if q.length() < R - 2: draw_circle(c + q, 1.8, Color("7dff6a"), true, -1, true)
 		for z in ui.j.zombies.zs: var q := punto(z.p); if q.length() < R - 2: draw_circle(c + q, 2.2, Color("ff4a3a"), true, -1, true)
 		for u in ui.j.colonia.gente.L: if u.est == "casa" and not u.oculto: var q := punto(u.p); if q.length() < R - 2: draw_circle(c + q, 2.2, Color("9fd39a"), true, -1, true)
 		draw_arc(c, R + 7.5, 0, TAU, 72, Color(.047, .055, .055, .66), 15.0, true); var g := -ui.yo.cy # el norte es -Z
@@ -35,7 +36,7 @@ class Mini extends Control: # mapa redondo que gira contigo, con rosa de los vie
 			var a := i * PI / 12 - g; var v := Vector2(sin(a), -cos(a)); draw_line(c + v * (c.x - 3), c + v * (c.x - 3 - (3.0 if i % 3 else 6.5)), Color(Interfaz.CLARO, .6), 1.0, true)
 		var n := Vector2(sin(-g), -cos(-g)); var l := n.orthogonal(); draw_colored_polygon([c + n * (R + .5), c + n * (R - 6) + l * 4.5, c + n * (R - 6) - l * 4.5], Color("ff6a58"))
 		for i in 4: var a := i * PI / 2 - g; ui.centra(self, ui.f7, ["N", "E", "S", "O"][i], c + Vector2(sin(a), -cos(a)) * (R + 7) + Vector2(0, 4.6), 13, Color("ff8a7a") if i == 0 else Interfaz.CLARO)
-		for m2: Dictionary in ui.j.colonia.marcas(): var q := punto(m2.p); var fu := q.length() > R - 4; q = q.limit_length(R + (2.0 if fu else 0.0)); draw_circle(c + q, 5.6, Color(.05, .055, .05, .9), true, -1, true); draw_circle(c + q, 4.2, m2.c, true, -1, true)
+		for m2: Dictionary in ui.j.marcas(): var q := punto(m2.p); var fu := q.length() > R - 4; q = q.limit_length(R + (2.0 if fu else 0.0)); draw_circle(c + q, 5.6, Color(.05, .055, .05, .9), true, -1, true); draw_circle(c + q, 4.2, m2.c, true, -1, true)
 		draw_arc(c, c.x - 1, 0, TAU, 96, Color(1, 1, 1, .35), 2.0, true); draw_colored_polygon([c + Vector2(0, -5), c + Vector2(4, 4), c + Vector2(-4, 4)], Color.WHITE)
 # ---------------------------------------------------------------- armado
 func arma(juego: Node3D) -> void:
@@ -62,16 +63,19 @@ func arma(juego: Node3D) -> void:
 	b_freno.suelto = func(): yo.b_freno = false
 	tablero.size = Vector2(330, 46); tablero.mouse_filter = Control.MOUSE_FILTER_IGNORE; tablero.visible = false; tablero.draw.connect(_tablero); raiz.add_child(tablero)
 	hora.size = Vector2(150, 42); hora.mouse_filter = Control.MOUSE_FILTER_IGNORE; hora.draw.connect(_hora); raiz.add_child(hora)
-	obj.size = Vector2(236, 40); obj.mouse_filter = Control.MOUSE_FILTER_IGNORE; obj.draw.connect(_objetivo); raiz.add_child(obj)
-	juegan = [hora, obj, mando, cruz, mini, b_mapa, estado, bajas, letrero, b_inv, b_pausa, b_balas, b_fuego, b_apunta, b_corre, b_recarga, b_usar, b_salta, b_agacha, b_acuesta] + armas + ranuras
+	obj = boton(raiz, "", Rect2(0, 0, 250, 40), func(): diario.abre(true)); obj.pinta = _objetivo; obj.hondo = .98; cartel.ui = self; raiz.add_child(cartel)
+	b_foco = boton(raiz, "", Rect2(0, 0, 52, 52), func(): j.tiempo.apagada = not j.tiempo.apagada; b_foco.queue_redraw()); b_foco.pinta = _foco; b_foco.visible = false
+	juegan = [hora, obj, mando, cruz, mini, b_mapa, estado, bajas, letrero, b_inv, b_pausa, b_balas, b_fuego, b_apunta, b_corre, b_recarga, b_usar, b_salta, b_agacha, b_acuesta, b_foco] + armas + ranuras
 	sombra = ColorRect.new(); sombra.color = Color(.024, .027, .035, 0.0); sombra.set_anchors_preset(Control.PRESET_FULL_RECT); sombra.mouse_filter = Control.MOUSE_FILTER_IGNORE; sombra.visible = false; raiz.add_child(sombra); _ventanas(); toast.move_to_front(); negro.color = Color(0, 0, 0, 1); negro.modulate.a = 0.0; negro.visible = false; negro.set_anchors_preset(Control.PRESET_FULL_RECT); negro.mouse_filter = Control.MOUSE_FILTER_IGNORE; raiz.add_child(negro); aviso = texto(raiz, "", 0, 0, 17, true); aviso.add_theme_constant_override("outline_size", 6); aviso.add_theme_color_override("font_outline_color", Color(TINTA, .8)); acomoda(); get_viewport().size_changed.connect(acomoda)
 func _accion(t: String, k: String, d: float, f: Callable) -> Boton: var b := boton(raiz, t, Rect2(0, 0, d, d), Callable(), true); b.pinta = _redondo; b.d = {"ic": k}; b.hondo = .92; b.mira = true; b.toque = f; return b
 func _ventanas() -> void:
-	mochila = Mochila.new(); mochila.arma(self); mapa = Mapa.new(); mapa.arma(self); charla = Charla.new(); charla.arma(self)
-	panel = caja(380, 672); texto(panel, "Pausa", 24, 18, 23, true); boton(panel, "Seguir", Rect2(264, 14, 96, 44), func(): pausa(false)).activo = true
-	elige(panel, 70, "Personaje", [["Hombre", "m"], ["Mujer", "f"]], func(): return yo.sexo, func(v): j.personaje(v)); elige(panel, 154, "Zombies cerca de ti", [["0", 0], ["10", 10], ["25", 25], ["50", 50], ["100", 100]], func(): return j.n_zombis, func(v): j.pon_zombis(v); j.guarda_ajustes())
-	elige(panel, 238, "Calidad de imagen", [["Auto", "auto"], ["Baja", "baja"], ["Media", "media"], ["Alta", "alta"]], func(): return j.calidad, func(v): j.calidad = v; j.aplica()); elige(panel, 322, "Sombras", [["Con sombras", true], ["Sin sombras", false]], func(): return j.sombras, func(v): j.sombras = v; j.aplica()); elige(panel, 406, "Vibrar cuando te golpean", [["Sí", true], ["No", false]], func(): return j.vibra, func(v): j.vibra = v; j.guarda_ajustes())
-	boton(panel, "Ver qué le pesa a la tablet", Rect2(20, 500, 340, 50), func(): pausa(false); j.empieza_prueba()).sec = true; texto(panel, "Dura unos 40 segundos y sale una tabla.", 24, 556, 14, false, GRIS); b_nueva = boton(panel, "Empezar de nuevo", Rect2(20, 612, 200, 44), _otra_vez); b_nueva.sec = true; b_nueva.tam = 15; var q := boton(panel, "Créditos", Rect2(272, 612, 88, 44), func(): anima(panel, false); anima(credi, true)); q.tam = 14; q.sec = true
+	mochila = Mochila.new(); mochila.arma(self); mapa = Mapa.new(); mapa.arma(self); charla = Charla.new(); charla.arma(self); diario = Diario.new(); diario.arma(self); vitrina = Vitrina.new(); vitrina.arma(self)
+	panel = caja(752, 520); texto(panel, "Pausa", 24, 18, 23, true); boton(panel, "Seguir", Rect2(636, 14, 96, 46), func(): pausa(false)).activo = true; var A := Control.new(); var B := Control.new()
+	for c: Control in [A, B]: c.mouse_filter = Control.MOUSE_FILTER_IGNORE; panel.add_child(c)
+	B.position.x = 372.0; boton(panel, "Misiones", Rect2(20, 76, 230, 56), func(): pausa(false); diario.abre(true)).sec = true; boton(panel, "Mapa", Rect2(261, 76, 230, 56), func(): pausa(false); mapa.abre(true)).sec = true; boton(panel, "Tienda", Rect2(502, 76, 230, 56), func(): pausa(false); vitrina.abre(true)).sec = true
+	elige(A, 152, "Personaje", [["Hombre", "m"], ["Mujer", "f"]], func(): return yo.sexo, func(v): j.personaje(v)); elige(A, 238, "Zombies cerca de ti", [["0", 0], ["10", 10], ["25", 25], ["50", 50], ["100", 100]], func(): return j.n_zombis, func(v): j.pon_zombis(v); j.guarda_ajustes())
+	elige(A, 324, "Calidad de imagen", [["Auto", "auto"], ["Baja", "baja"], ["Media", "media"], ["Alta", "alta"]], func(): return j.calidad, func(v): j.calidad = v; j.aplica()); elige(B, 152, "Sombras", [["Con sombras", true], ["Sin sombras", false]], func(): return j.sombras, func(v): j.sombras = v; j.aplica()); elige(B, 238, "Vibrar cuando te golpean", [["Sí", true], ["No", false]], func(): return j.vibra, func(v): j.vibra = v; j.guarda_ajustes())
+	boton(B, "Ver qué le pesa a la tablet", Rect2(20, 349, 340, 48), func(): pausa(false); j.empieza_prueba()).sec = true; texto(B, "Dura unos 40 segundos y sale una tabla.", 24, 402, 13, false, GRIS); b_nueva = boton(panel, "Empezar de nuevo", Rect2(20, 452, 200, 48), _otra_vez); b_nueva.sec = true; b_nueva.tam = 15; var q := boton(panel, "Créditos", Rect2(612, 452, 120, 48), func(): anima(panel, false); anima(credi, true)); q.tam = 15; q.sec = true
 	credi = caja(760, 560); texto(credi, "Créditos", 28, 20, 25, true); var rc := Rueda.new(); rc.position = Vector2(28, 64); rc.size = Vector2(704, 420); credi.add_child(rc); var lc := texto(rc.cont, Creditos.T, 0, 0, 14, false, Color(HUESO, .8), 704); rc.alto = f5.get_multiline_string_size(Creditos.T, HORIZONTAL_ALIGNMENT_LEFT, 704, 14).y + 24.0; lc.resized.connect(func(): rc.alto = lc.size.y + 12.0)
 	boton(credi, "Cerrar", Rect2(28, 500, 150, 44), func(): cierra_algo()).activo = true
 	resul = caja(700, 542); muerte = caja(460, 236)
@@ -80,13 +84,13 @@ func acomoda() -> void:
 	if OS.has_feature("mobile"): iz = maxf(iz, sa.position.x * e + 8); de = maxf(de, (ws.x - sa.end.x) * e + 8); ab = maxf(ab, (ws.y - sa.end.y) * e + 8); ar = maxf(ar, sa.position.y * e + 8)
 	var D := Vector2(v.x - de + 16, v.y - ab + 16); var esq := func(b: Control, r: float, a: float) -> void: b.position = D - Vector2(r + b.size.x, a + b.size.y)
 	mini.position = Vector2(iz, ar); b_mapa.position = mini.position; if mapa: mapa.acomoda()
-	hora.position = Vector2(iz, ar + 158); estado.position = Vector2(iz, ar + 207); obj.position = Vector2(iz, ar + 337); med.position = Vector2(iz + 160, ar); bajas.position.y = ar; toast.position.y = ar + 44; letrero.position.y = roundf(v.y * .62)
+	hora.position = Vector2(iz, ar + 158); estado.position = Vector2(iz, ar + 207); obj.position = Vector2(iz + 160, ar + 50); toast.ancho = clampf(v.x - 2.0 * (iz + 424.0) - 36.0, 300.0, 620.0); cartel.acomoda(); b_foco.position = Vector2(v.x - de - 176, ar); med.position = Vector2(iz + 160, ar); bajas.position.y = ar; toast.position.y = ar + 44; letrero.position.y = roundf(v.y * .62)
 	b_pausa.position = Vector2(v.x - de - 52, ar); b_inv.position = Vector2(v.x - de - 114, ar); var x := v.x - de - 252; var y := ar + 62; armas[0].position = Vector2(x, y); armas[1].position = Vector2(x + 129, y); armas[2].position = Vector2(x, y + 66); armas[3].position = Vector2(x + 95, y + 66); armas[4].position = Vector2(x + 190, y + 66)
 	for i in 3: ranuras[i].position = Vector2(v.x * .5 - 95 + i * 66, v.y - ab - 58)
 	esq.call(b_fuego, 36, 50); esq.call(b_apunta, 172, 40); esq.call(b_usar, 172, 124); esq.call(b_salta, 28, 180); esq.call(b_corre, 108, 198); esq.call(b_agacha, 190, 208); esq.call(b_recarga, 28, 262); esq.call(b_acuesta, 110, 280); esq.call(b_balas, 258, 12)
 	esq.call(b_gas, 36, 50); esq.call(b_freno, 176, 26); tablero.position = Vector2(roundf((v.x - tablero.size.x) * .5), v.y - ab - 112)
 	mando.base = Vector2(maxf(iz + 90, v.x * .11), v.y - ab - 134); if not mando.vivo: mando.centro = mando.base
-	mando.queue_redraw(); cruz.position = (v * .5 - cruz.size * .5); panel.position = Vector2(v.x - de - 380, maxf(8, minf(ar + 60, v.y - panel.size.y - 10)))
+	mando.queue_redraw(); cruz.position = (v * .5 - cruz.size * .5); panel.position = Vector2(v.x - de - panel.size.x, maxf(8, minf(ar + 60, v.y - panel.size.y - 10)))
 	for q: Panel in [resul, credi, muerte, mochila.p]: q.position = ((v - q.size) * .5).round()
 	aviso.position = Vector2(v.x * .5 - 150, v.y - ab - 60)
 	for q: Letrero in [bajas, toast, letrero]: q.position.x = roundf((v.x - q.size.x) * .5)
@@ -100,6 +104,12 @@ func _mini(b: Boton) -> void: mini.pivot_offset = mini.size * .5; mini.scale = V
 func _cuadro(b: Boton) -> void:
 	b.draw_style_box(caja_de(Color(VIDRIO, .45), 14, Color(1, 1, 1, .12)), Rect2(Vector2.ZERO, b.size)); dibu(b, ic(b.d.ic), Rect2(b.size * .5 - Vector2(14, 14), Vector2(28, 28)), CLARO)
 	if b.d.get("lleno"): b.draw_circle(Vector2(b.size.x - 4, 4), 6.5, Color(.047, .055, .063, .8), true, -1, true); b.draw_circle(Vector2(b.size.x - 4, 4), 4.8, Color("e8584a"), true, -1, true)
+func _foco(b: Boton) -> void: # linterna: prendida o apagada
+	var on: bool = not j.tiempo.apagada; var c := TINTA if on else CLARO; b.draw_style_box(caja_de(Color(HUESO, .9) if on else Color(VIDRIO, .45), 14, Color.WHITE if on else Color(1, 1, 1, .12)), Rect2(Vector2.ZERO, b.size)); b.draw_set_transform(b.size * .5, -PI * .25, Vector2(b.k, b.k))
+	b.draw_rect(Rect2(-15, -3.5, 14, 7), c); b.draw_colored_polygon([Vector2(-1, -3.5), Vector2(5, -7.5), Vector2(8, -7.5), Vector2(8, 7.5), Vector2(5, 7.5), Vector2(-1, 3.5)], c)
+	if not on: b.draw_line(Vector2(-10, -11), Vector2(12, 11), c, 2.4, true)
+	for a: float in ([-.45, 0.0, .45] if on else []): b.draw_line(Vector2(11, 0).rotated(a), Vector2(17, 0).rotated(a), c, 2.0, true)
+	b.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 func _ranura(b: Boton) -> void:
 	var n: int = yo.hay(b.d.k) + (yo.hay("cooked") if b.d.k == "can" else 0); var c := CLARO if n else Color(CLARO, .4); b.draw_style_box(caja_de(Color(VIDRIO, .45 if n else .25), 12, Color(1, 1, 1, .12)), Rect2(Vector2.ZERO, b.size)); dibu(b, ic(b.d.k), Rect2(b.size * .5 - Vector2(16, 16), Vector2(32, 32)), c); derecha(b, f7, str(n), Vector2(b.size.x - 6, b.size.y - 6), 12, c)
 func _celda_arma(b: Boton) -> void:
@@ -130,24 +140,29 @@ func _hora() -> void: # día y hora debajo del mapa; si llueve, cómo andan los 
 	var t := "DÍA %d · %s" % [hora_v[0], hora_v[1]]; var ll: bool = hora_v[2] != ""
 	hora.draw_style_box(caja_de(Color(VIDRIO, .5), 12, Color(1, 1, 1, .12)), Rect2(0, 0, 150, 41 if ll else 26)); centra(hora, f7, t, Vector2(75, 18), 14, CLARO)
 	if ll: centra(hora, f7, hora_v[2], Vector2(75, 34), 11, Color("a8d4ff"))
-func objetivo(o: Dictionary) -> void:
-	if o != obj_v: obj_v = o; obj.queue_redraw()
-func _objetivo() -> void: # qué sigue en el refugio, lo que urge y la leña
-	if obj_v.is_empty(): return
-	var L := []; for a: String in obj_v.A: L.append([a, 2])
-	for l: Array in obj_v.L: if l[1] != true: L.append([l[0], 0])
-	for l: Array in obj_v.L: if l[1] == true: L.append([l[0], 1])
-	var w := 200.0; var y := 24.0; var P := []
-	for l: Array in L:
-		var h := f5.get_multiline_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, w - 30, 12).y; if y + h > 124.0 and P.size(): break
-		P.append([l[0], l[1], y, h]); y += h + 3.0
-	obj.draw_style_box(caja_de(Color(VIDRIO, .45), 12, Color(1, 1, 1, .12)), Rect2(0, 0, w, y + 24.0)); obj.draw_string(f7, Vector2(12, 18), obj_v.t, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("ddd6c8"))
-	for q: Array in P:
-		var c: Color = ROJO if q[1] == 2 else Color(GRIS, .5) if q[1] == 1 else HUESO; var b := Vector2(16, q[2] + 9)
-		if q[1] == 1: obj.draw_polyline([b + Vector2(-4, 0), b + Vector2(-1, 3), b + Vector2(4, -4)], Color("9ad66a"), 1.6, true)
+func objetivo(o: Dictionary) -> void: # lo que urge, la misión de la historia, la secundaria y la leña
+	if o == obj_v: return
+	obj_v = o; obj_p = []; var w := obj.size.x; var y := 10.0; var n := 0
+	for x: Dictionary in o.X: n += x.L.size()
+	for a: String in o.A: y = _renglon(a, 2, y, w)
+	for x: Dictionary in o.X:
+		if y > 12.0: y += 5.0
+		var ht := f7.get_multiline_string_size(x.t, HORIZONTAL_ALIGNMENT_LEFT, w - 24, 12).y; obj_p.append([x.t, "titulo", y, x.c]); y += ht + 4.0
+		for l: Array in x.L: if not (l[1] is bool and l[1]) or n < 6: y = _renglon(l[0], l[1], y, w)
+	var lena: bool = o.lena > 0 or o.aqui; if lena: obj_p.append(["%d" % o.lena + ("  ·  pila %d" % o.pila if o.pila else "") + ("  ·  fogata %d h" % o.h if o.h else ""), "lena", y + 2.0, CLARO]); y += 21.0
+	obj.size.y = y + 8.0; obj.visible = obj_p.size() > 0 and not en_prueba; obj.queue_redraw()
+func _renglon(t: String, e: Variant, y: float, w: float) -> float: obj_p.append([t, e, y, null]); return y + f5.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, w - 38, 13).y + 3.0
+func _objetivo(_b: Boton) -> void:
+	if obj_p.is_empty(): return
+	var w := obj.size.x; obj.draw_style_box(caja_de(Color(VIDRIO, .5), 12, Color(1, 1, 1, .12)), Rect2(Vector2.ZERO, obj.size))
+	for q: Array in obj_p:
+		var y: float = q[2]; var e: Variant = q[1]; var b := Vector2(17, y + 9)
+		if e is String and e == "titulo": obj.draw_multiline_string(f7, Vector2(12, y + f7.get_ascent(12)), q[0], HORIZONTAL_ALIGNMENT_LEFT, w - 24, 12, -1, q[3]); continue
+		if e is String and e == "lena": dibu(obj, ic("lena"), Rect2(11, y, 16, 16), CLARO); obj.draw_string(f7, Vector2(32, y + 13), q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, CLARO); continue
+		var c: Color = ROJO if e is int else Color("ffd36a") if e is String else Color(GRIS, .5) if e == true else GRIS if e == null else HUESO
+		if e is bool and e: obj.draw_polyline([b + Vector2(-4, 0), b + Vector2(-1, 3), b + Vector2(4, -4)], Color("9ad66a"), 1.6, true)
 		else: obj.draw_circle(b, 2.6, c, true, -1, true)
-		obj.draw_multiline_string(f5, Vector2(26, q[2] + f5.get_ascent(12)), q[0], HORIZONTAL_ALIGNMENT_LEFT, w - 30, 12, -1, c)
-	var x := 12.0; dibu(obj, ic("lena"), Rect2(x, y + 2, 16, 16), CLARO); x += 21.0; var t := "%d" % obj_v.lena + ("  ·  pila %d" % obj_v.pila if obj_v.pila else "") + ("  ·  fogata %d h" % obj_v.h if obj_v.h else ""); obj.draw_string(f7, Vector2(x, y + 15), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, CLARO)
+		obj.draw_multiline_string(f5, Vector2(28, y + f5.get_ascent(13)), q[0], HORIZONTAL_ALIGNMENT_LEFT, w - 38, 13, -1, c)
 func ocupada() -> bool: return en_prueba or tapado or de_arriba() != null
 func telon() -> void: # se apaga la pantalla mientras pasa el tiempo
 	tapado = true; suelta_todo(); j.pon_pausa(true); negro.visible = true; negro.move_to_front(); var t := create_tween(); t.tween_property(negro, "modulate:a", 1.0, .45); await t.finished
@@ -168,6 +183,7 @@ func paso(dt: float) -> void:
 	if yo.auto: var c := yo.auto; var q2 := [roundi(absf(c.v) * 3.6), roundi(c.gas * 100.0), roundi(c.hp)]; if q2 != tab_v: tab_v = q2; tablero.queue_redraw()
 	var tr := yo.tarea; var t: String = ("%s…" % tr.texto if tr else j.letrero() if yo.vivo and toca else letrero.t if yo.vivo else "")
 	letrero.p = tr.t / tr.dur if tr else -1.0; letrero.pon(t); if tr: letrero.queue_redraw()
+	cartel.paso(dt); if toca: var fo: bool = j.tiempo.oscuro() and yo.auto == null and yo.vivo; if fo != b_foco.visible: b_foco.visible = fo
 	if t_toast > 0.0: t_toast -= dt; if t_toast <= 0.0: _toast(false)
 	sangre_k = maxf(0.0, sangre_k - dt * .22); if yo.dolor_r >= .99: sangre_k = minf(1.0, sangre_k + .55)
 	var g := clampf((30.0 - yo.hp) / 30.0, 0, 1) * (.35 + .1 * sin(Time.get_ticks_msec() * .006)) if yo.vivo else .8; _vel(dolor, maxf(yo.dolor_r * .9, g)); _vel(sangre, sangre_k)
@@ -216,7 +232,9 @@ func _otra_vez() -> void: # pide un segundo toque para no borrar la partida sin 
 	if Time.get_ticks_msec() - nueva_t > 4000: nueva_t = Time.get_ticks_msec(); b_nueva.texto = "¿Seguro? Toca otra vez"; b_nueva.tam = 14; b_nueva.queue_redraw(); get_tree().create_timer(4.0).timeout.connect(func(): b_nueva.texto = "Empezar de nuevo"; b_nueva.tam = 15; b_nueva.queue_redraw()); return
 	j.guardado.borra(); get_tree().reload_current_scene()
 func cayo(t: String) -> void:
-	suelta_todo(); borra_botones(muerte); texto(muerte, "Caíste", 30, 24, 30, true); texto(muerte, t, 30, 70, 17, false, HUESO, 400); texto(muerte, "Despiertas en el refugio unas horas después. Lo que traías en la mochila se queda donde caíste.", 30, 100, 15, false, GRIS, 400); boton(muerte, "Despertar en el refugio", Rect2(30, 160, 250, 50), func(): anima(muerte, false); j.revive()).activo = true; anima(muerte, true)
+	suelta_todo(); borra_botones(muerte); texto(muerte, "Caíste", 30, 24, 30, true); texto(muerte, t, 30, 70, 17, false, HUESO, 400); texto(muerte, "Despiertas en el refugio unas horas después. Lo que traías en la mochila se queda donde caíste.", 30, 100, 15, false, GRIS, 400); boton(muerte, "Despertar en el refugio", Rect2(30, 160, 250, 50), func(): anima(muerte, false); j.revive()).activo = true
+	var q: String = j.tienda.puede_revivir(); muerte.size.y = 236.0 if q == "" else 300.0; muerte.position = ((raiz.size - muerte.size) * .5).round(); if q != "": boton(muerte, q, Rect2(30, 222, 400, 50), func(): anima(muerte, false); j.tienda.revive()).sec = true
+	anima(muerte, true)
 func cierra_algo() -> bool: # botón de atrás
 	var p := de_arriba(); if p == null: return en_prueba
 	if p == mochila.p: inventario(false)
@@ -224,6 +242,8 @@ func cierra_algo() -> bool: # botón de atrás
 	elif p == panel: pausa(false)
 	elif p == credi: anima(credi, false); anima(panel, true)
 	elif p == charla.p: charla.cierra()
+	elif p == diario.p: diario.abre(false)
+	elif p == vitrina.p: vitrina.abre(false)
 	elif p == charla.d: return true # una decisión no se puede saltar
 	elif p != muerte: anima(p, false)
 	return true
@@ -231,4 +251,4 @@ func toca_fuera(p: Panel) -> void: if p != muerte and p != resul and p != charla
 func modo_prueba(si: bool) -> void:
 	en_prueba = si; suelta_todo(); for c in juegan: c.visible = not si
 	for c: Control in [b_gas, b_freno, tablero]: c.visible = false
-	toast.visible = false; letrero.visible = letrero.t != "" and not si; bajas.visible = bajas.t != "" and not si; if not si: aviso.text = ""
+	toast.visible = false; cartel.visible = not si and cartel.queda > 0.0; letrero.visible = letrero.t != "" and not si; bajas.visible = bajas.t != "" and not si; if not si: aviso.text = ""

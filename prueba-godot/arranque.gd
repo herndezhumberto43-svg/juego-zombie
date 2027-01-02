@@ -21,6 +21,9 @@ func prepara() -> void:
 	for i in L2.size():
 		var o := MeshInstance3D.new(); o.mesh = L2[i][1]; if L2[i][2]: o.material_override = L2[i][2]
 		var b := o.mesh.get_aabb(); var e := 2.0 / maxf(b.get_longest_axis_size(), .1); o.scale = Vector3.ONE * e; o.position = Vector3((i % 16) * 2.4 - 6.0, 3.6 + 2.2 * (i / 16), 0) - b.get_center() * e; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; muestra.add_child(o)
+	for q: Array in j.alcan.muestras() + j.rescate.muestras(): var o := MeshInstance3D.new(); o.mesh = q[0]; o.material_override = q[1]; o.scale = Vector3.ONE * .2; o.position = Vector3(muestra.get_child_count() % 7 - 3.0, 6.5, 1); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; muestra.add_child(o)
+	var n_an := 0
+	for id: String in j.fauna.mallas: var o := Cuerpo.new(); o.viste(j.fauna.mallas[id]); o.position = Vector3(n_an * 2.2 - 8.0, 0, 5); o.escribe(); muestra.add_child(o); n_an += 1
 	# imagen chica, cámara atrás y todo escondido; se va enseñando de a pocos
 	vp.scaling_3d_scale = clampf(240.0 / maxf(DisplayServer.window_get_size().y, 1.0), .15, 1.0); sol.directional_shadow_max_distance = 90.0; cam.far = 400.0; cam.position = P + Vector3(0, 9, 26); cam.look_at(P + Vector3(0, 0, -14)); var L := []; var R := {}
 	var armas: Array = j.yo.armas.values(); var antes := armas.map(func(o): return o.visible) # las guardadas también se enseñan una vez
@@ -52,4 +55,4 @@ func prepara() -> void:
 		var dt := (Time.get_ticks_msec() - u) / 1000.0; u = Time.get_ticks_msec(); tope -= dt; var h := armados(); quieto = 0.0 if h != vistos else quieto + minf(dt, .2); vistos = h; j.hud.avance(.82 + .17 * minf(1.0, quieto / .8))
 	j.marca("gráficos listos en %.1f s, %d programas" % [(Time.get_ticks_msec() - t0) / 1000.0, vistos])
 func cuadros(n: int) -> void:
-	for i in n: await (Engine.get_main_loop().process_frame if DisplayServer.get_name() == "headless" else RenderingServer.frame_post_draw)
+	for i in n: await (Engine.get_main_loop().process_frame if DisplayServer.get_name() == "headless" else RenderingServer.frame_post_draw) # sin pantalla (mis pruebas de reglas) nunca se dibuja

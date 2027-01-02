@@ -81,7 +81,7 @@ func parte7() -> void: # los del campo, en su lugar
 		if Mundo.es_ciudad(Vector2(v.p.x, v.p.z)): continue
 		n += 1; await junto(v); A.suelta(v); A.junta(v.p, 5.0); var m := A.hunde(Vector2(v.p.x, v.p.z), v.ry, v.L * .5, v.W * .5); A.nivela(v); A.estaciona(v); ok("%s (%s): metido %.2f, «%s»" % [v.k, v.t, m, j.letrero()], m < .05 and ("Subir" in j.letrero() or j.letrero() != "")); if n in [1, 4, 12, 17]: yo.cy += .5; await esp(.3); await foto("campo%d" % n)
 var Ti: Tiempo
-func a_las(h: float, llu := 0.0) -> void: Ti.fijo = true; Ti.min_ = h * 60.0; Ti.llueve = llu; Ti.lluvia = llu; Ti.moja = 1.0 if llu > .5 else 0.0; Ti.rayo_t = 99.0; Ti.t = 0.0; await esp(.3); get_viewport().disable_3d = false; for k in 12: await RenderingServer.frame_post_draw
+func a_las(h: float, llu := 0.0) -> void: Ti.fijo = true; Ti.min_ = h * 60.0; Ti.llueve = llu; Ti.lluvia = llu; Ti.moja = 1.0 if llu > .5 else 0.0; Ti.rayo_t = 99.0; Ti.t = 0.0; await esp(.3); get_viewport().disable_3d = false; for k in 12: await cuadro()
 func parte8() -> void: # cómo se ve cada hora en la ciudad
 	prep(); Ti = j.tiempo; await j.cerca(Vector3(-57, 0, 68), 40.0); j.ve(-57, 68, 20, -2)
 	for h in [6.4, 8.0, 12.0, 18.6, 19.6, 23.0]: await a_las(h); await foto("hora%02d" % int(h)); print("   ", h, " dia %.2f tarde %.2f sol %.2f fondo %.3f" % [Ti.dia, Ti.tarde, j.sol.light_energy, j.amb.background_energy_multiplier])
@@ -130,19 +130,19 @@ func parte12() -> void: # manejando a lo loco: cada vez que se queda parado cont
 		if i % 300 == 0: await get_tree().process_frame
 	ok("se quedó parado %d veces; sin salida %d" % [veces, sin], sin == 0)
 func brillo_() -> String: # qué tan claro se ve el piso a la sombra, al frente
-	for i in 2: await RenderingServer.frame_post_draw
+	for i in 2: await cuadro()
 	var im := get_viewport().get_texture().get_image(); im.convert(Image.FORMAT_RGB8); var s := Vector3.ZERO; var n := 0
 	for y in range(250, 340, 6): for x in range(150, 250, 6): var c := im.get_pixel(x, y); s += Vector3(c.r, c.g, c.b); n += 1
 	s /= n; return "%.3f %.3f %.3f" % [s.x, s.y, s.z]
 func parte13() -> void: # la luz del cielo no debe cambiar por recalcularse (correr con mira=1)
 	prep(); Ti = j.tiempo; get_viewport().disable_3d = false; await j.cerca(Vector3(-57, 0, 68), 40.0); j.ve(-57, 68, 20, -2); Ti.fijo = true; Ti.rayo_t = 99.0
-	for k in 10: await RenderingServer.frame_post_draw
+	for k in 10: await cuadro()
 	print("   a las 8 recién cargado: ", await brillo_()); Ti.min_ = 720.0; Ti.t = 0.0
 	for k in 14: print("   a las 12, cuadro %d: " % (k * 2), await brillo_())
 	var a: Environment = j.amb; var f := a.fog_density; a.fog_enabled = false
-	for k in 12: await RenderingServer.frame_post_draw
+	for k in 12: await cuadro()
 	print("   sin neblina: ", await brillo_()); a.fog_enabled = true; a.fog_density = f; a.fog_sky_affect = 0.0
-	for k in 12: await RenderingServer.frame_post_draw
+	for k in 12: await cuadro()
 	print("   la neblina no toca el cielo: ", await brillo_()); ok("listo", true)
 func parte14() -> void: # varias noches y linternas para escoger
 	prep(); Ti = j.tiempo; await j.cerca(Vector3(-57, 0, 68), 40.0); j.ve(-57, 68, 20, -4); var V := [[[.35, .7, 1.0, .07, .12, 1.0], [12.0, 20.0]], [[.5, .7, 1.6, .09, .18, 1.5], [12.0, 20.0]], [[.7, .7, 2.4, .11, .26, 2.0], [12.0, 20.0]]]; print("   tono ", j.amb.tonemap_mode, " ", j.amb.tonemap_exposure, " ajuste ", j.amb.adjustment_enabled, " ", j.amb.adjustment_contrast, " ", j.amb.adjustment_brightness, " ", j.amb.adjustment_saturation)
@@ -150,15 +150,3 @@ func parte14() -> void: # varias noches y linternas para escoger
 	j.zombies.quietos = true
 	for i in V.size(): Ti.noc = V[i][0]; Ti.lam = V[i][1]; Ti._pinta(true); await a_las(23.0); await foto("noche%d" % i); print("   ", i, " ", await brillo_())
 	ok("listo", true)
-
-func parte30() -> void: # lo mismo que el final de la 3, con varias suertes, para ver si es mala suerte o un atorón
-	prep(); var v: Autos.Auto = A.L[0]; v.gas = 1.0; A.sube(v); var c := carril(60.0)
-	for s in [7, 1, 2, 3, 4, 5, 6, 8, 9]:
-		await pista(v, c[0], c[1], PI / 2); seed(s); var gas := 1.0; var vi := 0.0; var rec := 0.0; var ult := v.p; var quieto := 0.0; var mq := 0.0; var donde := Vector3.ZERO; v.v = 0.0
-		for i in 2700:
-			if i % 20 == 0: vi = randf_range(-1, 1) * (1.0 if randf() < .6 else .2); gas = 1.0 if randf() < .75 else -1.0
-			v.hp = 100.0; yo.hp = 100.0; yo.inmune = 9.0; v.gas = 1.0; A.maneja(1.0 / 30, gas, vi); A.junta(v.p, 5.0); rec += v.p.distance_to(ult); quieto = quieto + 1.0 / 30 if v.p.distance_to(ult) < .01 else 0.0
-			if quieto > mq: mq = quieto; donde = v.p
-			ult = v.p
-			if i % 300 == 0: await get_tree().process_frame
-		print("   suerte %d: %.0f m, parado %.1f s en (%.0f, %.0f), salió desde (%.0f, %.0f)" % [s, rec, mq, donde.x, donde.z, c[0], c[1]])

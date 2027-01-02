@@ -10,4 +10,6 @@ Para que corra ligero (Godot 4.8): `niveles.py` y `niveles.gd` (tres detalles po
 
 Los modelos de la ciudad (`malla/c/`) se guardan como `.zm`: `arboles.gd`, `ciudad.gd`, `lejanos.gd` y `pinos.gd` escriben `.res`; después se corre `cosas_zm.gd -- saca`, `aprieta_zm.py cosas` y `cosas_zm.gd -- revisa`.
 
-Pruebas que juegan solas: `compila.sh` (revisa todos los programas), `escena.sh <escena> <parte>` y `va.sh <escena> <partes…>` con las escenas `pelea`, `barrio`, `fuera`, `manejo` y `refugio`.
+Pruebas que juegan solas: `compila.sh` (revisa todos los programas), `escena.sh <escena> <parte>` y `va.sh <escena> <partes…>` con las escenas `pelea`, `barrio`, `fuera`, `manejo`, `refugio`, `misiones`, `tienda`, `bastion`, `rescate`, `saqueo`, `animales` y `tunel`. `todas.sh todas.txt 3` las corre todas, de tres en tres, y deja el resumen.
+
+Cuerpos: `plano_r1.mjs`, `vecinos.py`, `soldado.gd` y `fauna.gd` suman sus movimientos a `taller/movs.res`; después `ver_movs.gd` los saca y `movs_zm.py` los guarda en `malla/movs.zm` (`iguales_movs.gd` compara). `sin_insignias.py` borra la bandera y los parches reales del uniforme del soldado. `fuente.gd` y `arregla_zm.py` quitaron los postes que salían dentro de la fuente del parque.

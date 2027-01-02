@@ -56,6 +56,8 @@ func anima_a_todos(n: float, ninos := 0.0) -> void: for u in casa(): anima(u, n 
 # ---------------------------------------------------------------- el cuerpo: se carga solo cuando hace falta
 func _malla(u: Uno) -> Mesh:
 	var k: String = u.d.cuerpo; if k == "f" and j.yo.sexo == "f": k = "h3" # que no se parezca a ti
+	return cuerpo(k)
+func cuerpo(k: String) -> Mesh: # se lee solo, en segundo plano; null mientras no esté
 	if mallas.has(k): return mallas[k] if mallas[k] is Mesh else null
 	var r := "res://malla/p_%s.res" % k; var e := ResourceLoader.load_threaded_get_status(r)
 	if e == ResourceLoader.THREAD_LOAD_LOADED: mallas[k] = ResourceLoader.load_threaded_get(r); return mallas[k]

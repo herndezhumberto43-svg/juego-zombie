@@ -8,6 +8,7 @@ var agua_ := MeshInstance3D.new(); var gotas := MeshInstance3D.new(); var linter
 var noc := [.42, .7, 1.25, .08, .15, 1.2] # de noche: fondo, parte del cielo, luz pareja, tono del cielo, neblina y luna
 var lam := [7.5, 12.0] # fuerza de la linterna y de los faros
 var vis := [] # lo último que se mandó a la tarjeta gráfica
+var apagada := false # apagaste la linterna a propósito
 var nieb := Vector4.ZERO # la neblina que está puesta: fuerza, densidad, día y lluvia
 func _init(juego: Node3D) -> void: j = juego
 func prepara() -> void:
@@ -28,11 +29,13 @@ func hora() -> float: return fmod(min_ / 60.0, 24.0)
 func n_dia() -> int: return floori(min_ / 1440.0) + 1
 func reloj() -> String: var h := hora(); return "%02d:%02d" % [int(h), int(h * 60.0) % 60]
 func de_noche() -> bool: var h := hora(); return h < 6.0 or h >= 20.0
-func oscuro() -> bool: return dia < .45 or (lluvia > .6 and dia < .7)
+func oscuro() -> bool: return hondo() or dia < .45 or (lluvia > .6 and dia < .7)
 func clima() -> String: return "" if lluvia < .25 else "LLUVIA · ALTERADOS" if modo == "agit" else "LLUVIA · QUIETOS"
-func agitados() -> float: return clampf(lluvia * 1.5 - .3, 0.0, 1.0) if modo == "agit" else 0.0
-func quietos() -> bool: return modo == "quieto" and lluvia > .53
+func agitados() -> float: return clampf(lluvia * 1.5 - .3, 0.0, 1.0) if modo == "agit" and not hondo() else 0.0 # allá abajo la lluvia no les llega
+func quietos() -> bool: return modo == "quieto" and lluvia > .53 and not hondo()
+func hondo() -> bool: return j.alcan != null and j.alcan.abajo # estás en la alcantarilla
 func pon_lluvia(si: bool, m := "", avisa := true) -> void:
+	avisa = avisa and not hondo()
 	if si:
 		llueve = randf_range(.65, 1.0); modo = m if m != "" else "agit" if randf() < .55 else "quieto"; falta = randf_range(45.0, 120.0) * 1.6
 		if avisa: j.aviso("Empezó a llover. Los infectados se oyen alterados…" if modo == "agit" else "Empezó a llover. Los infectados se quedaron inmóviles… muévete sin hacer ruido.", 5.0)
@@ -47,14 +50,16 @@ func paso(dt: float) -> void:
 	if lluvia > .55:
 		rayo_t -= dt
 		if rayo_t <= 0.0: rayo_t = randf_range(18, 55); var junto := randf() < .35; rayo = 1.0 if junto else .35; trueno_t = .15 if junto else randf_range(.8, 2.4); set_meta("junto", junto)
-	if trueno_t > -1.0 and trueno_t <= 0.0: trueno_t = -1.0; Sonidos.una.toca("tronido" if get_meta("junto") else "tronido-lejos", 4.0 if get_meta("junto") else 0.0)
+	if trueno_t > -1.0 and trueno_t <= 0.0: trueno_t = -1.0; Sonidos.una.toca("tronido" if get_meta("junto") else "tronido-lejos", (4.0 if get_meta("junto") else 0.0) - (16.0 if hondo() else 0.0))
 	_linterna(dt); _suena(dt); t -= dt
 	if t <= 0.0 or rayo > 0.0 or absf(lluvia - llueve) > .03: t = .25; _pinta()
-	agua_.visible = lluvia > .03; gotas.visible = lluvia > .25
+	agua_.visible = lluvia > .03 and not hondo(); gotas.visible = lluvia > .25 and not hondo()
 	if agua_.visible: var C: Vector3 = j.cam.global_position; agua_.position = C; gotas.position = C; agua_.set_instance_shader_parameter("fuerza", lluvia); gotas.set_instance_shader_parameter("fuerza", lluvia)
 # ---------------------------------------------------------------- la luz de cada hora
 static func lin(c: Color) -> Vector3: var l := c.srgb_to_linear(); return Vector3(l.r, l.g, l.b)
 func _pinta(ya := false) -> void:
+	if hondo(): if ya: nieb = Vector4.ZERO; vis = []; j.alcan.luz_de(j.amb, j.sol)
+	if hondo(): return
 	var a: Environment = j.amb; var s: DirectionalLight3D = j.sol; var d := smoothstep(0.0, 1.0, dia); var r := lluvia
 	var c := Color(.60, .72, 1.0).lerp(Color(1, .84, .66).lerp(Color(1, .89, .76), clampf((dia - .8) * 5.0, 0.0, 1.0)).lerp(Color(1, .60, .33), tarde * .8), d); var e := lerpf(noc[5], ENER, d) * (1.0 - .86 * r * d); s.light_color = c; s.light_energy = e
 	var k := lin(c) * e / ENER; var b := lin(Color(1, .84, .66)); var sol_ := Vector3(SOL0.x * k.x / b.x, SOL0.y * k.y / b.y, SOL0.z * k.z / b.z)
@@ -69,19 +74,21 @@ func _pinta(ya := false) -> void:
 	var V := [sol_, som, ti / maxf(bg, .01), moja, r]
 	if ya or V != vis: vis = V; for q in [["luz_sol", sol_], ["luz_sombra", som], ["cielo_tono", V[2]], ["mojado", moja], ["nublado", r], ["noche", 1.0 - d]]: RenderingServer.global_shader_parameter_set(q[0], q[1])
 func _linterna(dt: float) -> void: # se prende sola al oscurecer; manejando, son los faros
-	var yo: Jugador = j.yo; var si := oscuro() and yo.vivo; luz = Esqueleto.damp(luz, 1.0 if si else 0.0, 5.0, dt); var on := luz > .02
+	var yo: Jugador = j.yo; var si := oscuro() and yo.vivo and not (apagada and yo.auto == null); luz = Esqueleto.damp(luz, 1.0 if si else 0.0, 5.0, dt); var on := luz > .02
 	if linterna.visible != on: linterna.visible = on; if not on: RenderingServer.global_shader_parameter_set("linterna_p", Vector4(0, -999, 0, 0))
 	if not on: return
 	var v: Autos.Auto = yo.auto if "auto" in yo else null; var o := yo.p + Vector3(0, 1.45 - .5 * yo.pieK[0] - 1.0 * yo.pieK[1], 0); var d := -(j.cam as Camera3D).global_basis.z; var al := 34.0; var an := 27.0; var en: float = lam[0]
 	if v:
 		var q := v.en(v.L * .5 - .1, 0.0); o = Vector3(q.x, v.p.y + .85, q.y); var f := v.dir(); d = Vector3(f.x, sin(v.sube) - .07, f.y); al = 52.0; an = 34.0; en = lam[1]
 		if v.hp <= 0.0 or v.gas <= 0.0: en = 0.0
-	else: d = (d + Vector3(0, .05, 0)).normalized(); o += Vector3(d.x, 0, d.z).normalized() * .35 + (j.cam as Camera3D).global_basis.x * .22
+	else:
+		if j.tienda and j.tienda.tiene("lamp"): al = 66.0; an = 35.0; en *= 1.55
+		d = (d + Vector3(0, .05, 0)).normalized(); o += Vector3(d.x, 0, d.z).normalized() * .35 + (j.cam as Camera3D).global_basis.x * .22
 	linterna.spot_range = al; linterna.spot_angle = an; linterna.light_energy = en * luz; linterna.look_at_from_position(o, o + d, Vector3.UP if absf(d.normalized().y) < .98 else Vector3.RIGHT); d = d.normalized()
 	RenderingServer.global_shader_parameter_set("linterna_p", Vector4(o.x, o.y, o.z, en * luz * .32)); RenderingServer.global_shader_parameter_set("linterna_d", Vector4(d.x, d.y, d.z, cos(deg_to_rad(an)))); RenderingServer.global_shader_parameter_set("linterna_r", 1.0 / al)
 func _suena(dt: float) -> void:
-	var bajo: bool = j.mundo.cuarto(Vector2(j.yo.p.x, j.yo.p.z), j.yo.p.y) != null or j.yo.auto != null; dentro = Esqueleto.damp(dentro, 1.0 if bajo else 0.0, 3.0, dt)
-	var li := lluvia * lerpf(1.0, .3, dentro); var no: float = (1.0 - dia) * (.35 + .65 * j.fuera) * (1.0 - .8 * lluvia) * lerpf(1.0, .3, dentro)
+	var bajo: bool = hondo() or j.mundo.cuarto(Vector2(j.yo.p.x, j.yo.p.z), j.yo.p.y) != null or j.yo.auto != null; var tapa := .05 if hondo() else .3; dentro = Esqueleto.damp(dentro, 1.0 if bajo else 0.0, 3.0, dt)
+	var li := lluvia * lerpf(1.0, tapa, dentro); var no: float = (1.0 - dia) * (.35 + .65 * j.fuera) * (1.0 - .8 * lluvia) * lerpf(1.0, tapa, dentro)
 	for q in [[s_lluvia, li, -5.0], [s_noche, no, -15.0]]:
 		var p: AudioStreamPlayer = q[0]; var on: bool = q[1] > .02 and not j.pausado; if on and not p.playing: p.play(randf() * 3.0)
 		elif not on and p.playing: p.stop()
