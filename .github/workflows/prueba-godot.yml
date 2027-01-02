@@ -187,11 +187,12 @@ jobs:
           abre() { # nombre, segundos, parámetros extra
             echo "=== $1"; adb shell am force-stop $A; adb logcat -c || true
             adb shell am start -W -n $A/com.godot.game.GodotAppLauncher | grep -E "Status|TotalTime|Exception"   # la misma entrada que usa el icono
-            local i; for i in $(seq 1 $(($2 / 10))); do sleep 10; adb logcat -d | grep -q "CIUDAD LISTA" && break; done
-            for i in $(seq 1 36); do adb logcat -d > fotos/$1.txt; grep -q "seis cuadros" fotos/$1.txt && break; sleep 10; done # que ya se vea jugando, no la pantalla de carga
+            local i; for i in $(seq 1 $(($2 / 10))); do sleep 10; adb logcat -d | grep -q "CIUDAD LISTA" && break; [ -n "$(adb shell pidof $A || true)" ] || { echo "se cerró sola a los $((i * 10)) s"; adb logcat -d > fotos/$1.txt; break; }; done
+            for i in $(seq 1 36); do adb logcat -d > fotos/$1.txt; grep -q "seis cuadros" fotos/$1.txt && break; [ -n "$(adb shell pidof $A || true)" ] || break; sleep 10; done # que ya se vea jugando, no la pantalla de carga
             for i in $(seq 1 15); do # la foto pesa poco mientras la pantalla está vacía
               sleep 10; adb exec-out screencap -p > fotos/$1.png || true
               [ "$(stat -c %s fotos/$1.png)" -gt 250000 ] && break
+              [ -n "$(adb shell pidof $A || true)" ] || break
             done
             adb logcat -d > fotos/$1.txt
             echo "--- arranques"; grep -iE "relaunch|config.*chang|START u0.*ultimorefugio|Start proc.*ultimorefugio|swappy|has died" fotos/$1.txt | grep -i "ultimorefugio\|swappy\|relaunch" | head -12 | cut -c1-260 || true
