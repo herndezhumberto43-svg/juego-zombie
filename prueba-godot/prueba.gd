@@ -27,7 +27,7 @@ func sigue() -> void:
 	quita(PASOS[i][1], true); seed(7); acomoda(); randomize()
 func acomoda() -> void: # siempre los mismos lugares, a la vista
 	j.zombies.limpia(); j.zombies.quietos = true
-	for z in j.zombies.zs: z.p = j.mundo.empuja(Vector2(lugar.x - randf_range(4, 40), lugar.z - 1.5 + randf_range(-7, 7)), .4, lugar.y - 1.7); z.y = j.mundo.piso(z.p, j.mundo.base(z.p) + .5); z.sigue = false; z.atk = -1.0
+	for z in j.zombies.zs: if not z.fijo: z.p = j.mundo.empuja(Vector2(lugar.x - randf_range(4, 40), lugar.z - 1.5 + randf_range(-7, 7)), .4, lugar.y - 1.7); z.y = j.mundo.piso(z.p, j.mundo.base(z.p) + .5); z.sigue = false; z.atk = -1.0
 func cuenta() -> Dictionary:
 	if ms.is_empty(): ms.append(1000.0)
 	ms.sort(); var s := 0.0

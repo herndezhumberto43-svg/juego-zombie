@@ -115,6 +115,7 @@ jobs:
           xvfb-run -a -s "-screen 0 640x480x24" ~/godot/godot --path . --audio-driver Dummy --export-release "Emulador" ../salida/emulador.apk 2>&1 | tail -5
           # Godot mete las texturas sin comprimir: se comprimen aquí (se ven igual, el APK pesa casi la mitad), se acomoda y se firma otra vez
           AP=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          python3 -m pip install --quiet --break-system-packages brotli==1.2.1 deflate==0.9.0
           for a in refugio-prueba emulador; do
             python3 ../herramientas/godot/aprieta.py ../salida/$a.apk ../salida/$a.sin.apk
             $AP/zipalign -f -P 16 4 ../salida/$a.sin.apk ../salida/$a.apk
@@ -282,12 +283,19 @@ jobs:
           set -euo pipefail
           antes=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
           cat > notas.md <<'FIN'
-          Último Refugio hecho de nuevo con Godot, versión 0.6: **Nueva Aurora**, la ciudad grande del suroeste. Torres, catedral, estación, hospital, escuela, museo, supermercado y el Bastión, con interiores a los que se entra, muebles que se revisan, infectados y cosas que recoger. Sigue todo lo anterior: la ciudad del refugio y el campo. **No reemplaza al juego ni borra nada.**
+          Último Refugio hecho de nuevo con Godot, versión 0.8. **No reemplaza al juego ni borra nada.**
 
-          1. Descarga `refugio-prueba.apk` y ábrelo para instalarlo.
+          Lo nuevo:
+          - **Vehículos** que se manejan: gastan gasolina, chocan, se descomponen y se reparan. El claxon y el motor atraen infectados.
+          - **Día, noche y clima**: amanece, atardece, llueve y truena. De noche se prende la linterna sola.
+          - **El refugio**: talas leña, prendes la fogata, levantas la cerca y en la mesa de trabajo construyes la torre, las luces, el tinaco y los catres. Llegan vecinos… y también hordas.
+          - **Se guarda sola** y continúas donde te quedaste.
+          - Corregido: a veces se congelaba al cargar una zona nueva, y las coladeras de Nueva Aurora daban agua como si fueran pozos.
+
+          1. Descarga `refugio-prueba.apk` y ábrelo para instalarlo encima de la anterior.
           2. Ábrela. La primera vez prepara los gráficos de tu tablet: espera sin salirte hasta que aparezca el juego.
-          3. Juega un rato: sal de la ciudad por cualquier avenida y toca el mapa redondo para ver todo el mundo. Nueva Aurora queda abajo a la izquierda.
-          4. Luego toca **Pausa → Ver qué le pesa a la tablet** y toma una captura de la tabla. Ahora también mide el bosque y dura unos 40 segundos.
+          3. Juega un rato: súbete a un carro, pasa una noche y habla con la gente del refugio.
+          4. Luego toca **Pausa → Ver qué le pesa a la tablet** y toma una captura de la tabla. Dura unos 40 segundos.
 
           Hecha con [Godot Engine](https://godotengine.org/license) (licencia MIT). Los autores de todos los modelos están en Pausa → Créditos.
           FIN

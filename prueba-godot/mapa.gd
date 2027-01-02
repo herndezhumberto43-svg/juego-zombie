@@ -54,6 +54,9 @@ class Plano extends Control:
 			var tam := 21 if s.k == "" else (18 if g else 16); var an: float = ui.f7.get_string_size(s.n, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x; var r := Rect2(q + Vector2(-an * .5 - 4, R + 4), Vector2(an + 8, tam + 5))
 			if usados.any(func(u): return u.intersects(r)): continue
 			usados.append(r); var b := Vector2(r.position.x + 4, r.position.y + tam); draw_string_outline(ui.f7, b, s.n, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, 6, Color(.05, .055, .05, .85)); draw_string(ui.f7, b, s.n, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, Interfaz.CLARO)
+		for m in ui.j.colonia.marcas(): # a quién hay que ir a buscar
+			var q := a(m.p).clamp(Vector2(22, 22), size - Vector2(22, 22)); draw_circle(q, 15, Color(0, 0, 0, .5), true, -1, true); draw_circle(q, 12, m.c, true, -1, true); ui.centra(self, ui.f7, "!", q + Vector2(0, 7), 20, Color("17150f")); var an: float = ui.f7.get_string_size(m.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x; var b := Vector2(clampf(q.x - an * .5, 8, size.x - an - 8), q.y + 32)
+			draw_string_outline(ui.f7, b, m.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 6, Color(.05, .055, .05, .85)); draw_string(ui.f7, b, m.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, m.c)
 		# tú, apuntando a donde miras
 		var t := a(P); var f := Vector2(-sin(ui.yo.cy), -cos(ui.yo.cy)); var l := f.orthogonal(); draw_circle(t, 17, Color(1, 1, 1, .22), true, -1, true)
 		for w in [[3.5, Color(.05, .055, .05, .9)], [0.0, Color.WHITE]]: var x: float = w[0]; draw_colored_polygon([t + f * (13 + x * 1.6), t - f * (9 + x) + l * (9 + x), t - f * 4.5, t - f * (9 + x) - l * (9 + x)], w[1])

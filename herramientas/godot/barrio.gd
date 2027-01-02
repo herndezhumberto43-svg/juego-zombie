@@ -53,7 +53,9 @@ func parte3() -> void: # zombies que entran por ti y suben
 	ok("te alcanza arriba (a %.1f m)" % z.p.distance_to(Vector2(yo.p.x, yo.p.z)), z.p.distance_to(Vector2(yo.p.x, yo.p.z)) <= 1.3)
 	yo.lleva_a(Vector3(e.azotea.x, e.azotea.y, e.azotea.z)); await esp(1.0); ok("en la azotea te deja de seguir", not z.sigue)
 	yo.lleva_a(Vector3(-57, 0, 68)); j.pon_zombis(25); await esp(.3); var ds: Array = j.zombies.zs.map(func(x): return roundi(x.p.distance_to(Vector2(yo.p.x, yo.p.z)))); print("distancias: ", ds); ok("25 zombies libres de paredes", j.zombies.zs.all(func(x): return not j.mundo.dentro(Vector3(x.p.x, x.y + .8, x.p.y), .1)))
-	yo.lleva_a(Vector3(200, 0, 200)); yo.inmune = 99.0; await esp(3.0); ds = j.zombies.zs.map(func(x): return roundi(x.p.distance_to(Vector2(yo.p.x, yo.p.z)))); print("al irte lejos: ", ds); ok("los de lejos reaparecen cerca", ds.max() < 110)
+	yo.lleva_a(Vector3(200, 0, 200)); yo.inmune = 99.0; await esp(3.0); var sueltos: Array = j.zombies.zs.filter(func(x): return not x.fijo); ds = sueltos.map(func(x): return roundi(x.p.distance_to(Vector2(yo.p.x, yo.p.z)))); print("al irte lejos: ", ds); ok("los %d de lejos reaparecen cerca" % ds.size(), ds.size() == 25 and ds.max() < 110); cuida_plaza()
+func cuida_plaza() -> void: # los 5 que estorban en la plaza del refugio no se mueven de ahí
+	var f: Array = j.zombies.zs.filter(func(x): return x.fijo); ok("los %d de la plaza siguen en la plaza" % f.size(), f.size() == 5 and f.all(func(x): return j.colonia.en_plaza(x.p)))
 func parte4() -> void: # balas exactas
 	j.ve(-60, 8, 0, -3); await j.cerca(yo.p); var n := 0; var mejor := {}
 	for g in j.ciudad.grupos: for q: Ciudad.Puesto in g.qs: if q.cuerpo.is_valid(): n += 1; if j.ciudad.ids[q.id][0] == "v" and (mejor.is_empty() or q.p.distance_to(Vector2(-60, 8)) < mejor.d): mejor = {"q": q, "d": q.p.distance_to(Vector2(-60, 8))}

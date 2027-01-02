@@ -11,7 +11,7 @@ var AQ := PackedVector4Array(); var AP := PackedVector3Array(); var BQ := Packed
 var pesos := {}; var sumaP := 1.0; var brazos := {}; var sumaB := 0.0; var fase := randf(); var t := randf() * 5.0; var acc: Accion = null
 var arma: Node3D = null; var tipo := ""; var solo := ""; var mano := ""; var lado_r := false; var ret := 0.0; var iz := 1.0; var gq := Quaternion.IDENTITY; var gp := Vector3.ZERO
 var fw := 0.0; var fq := Quaternion.IDENTITY; var fpecho := Quaternion.IDENTITY; var fcabeza := Quaternion.IDENTITY; var fn := ""
-var prev := Callable(); var tras_brazos := Callable(); var metas := Callable(); var recarga_f := Callable(); var X: Extra = null
+var prev := Callable(); var tras_brazos := Callable(); var metas := Callable(); var recarga_f := Callable(); var X: Extra = null; var junta := 0.0; var junta_de := "" # junta: la izquierda no suelta el mango durante el golpe
 class Accion:
 	var n: String; var c: Dictionary; var t := 0.0; var v := 1.0; var w := 0.0; var ent := .1; var sal := .18; var solo := "todo"; var queda := false
 class Extra:
@@ -95,6 +95,7 @@ func pose() -> void:
 		if a.solo == "todo": for k in 6: AP[k] = AP[k].lerp(BP[k], e)
 		if a.solo != "arriba": ab = e
 		else: for s in ["reload", "pump", "bolt", "slash", "drop", "die"]: if a.n.contains(s): ab = e
+	if junta > .01 and clips.has(junta_de): BQ.fill(Vector4.ZERO); _suma(clips[junta_de], 0, 1.0, BQ, BP, 10, 25); _mezcla(10, 25, junta) # dedos cerrados en el mango
 	if prev.is_valid(): prev.call(self)
 	if X and X.wL > .01: # piernas dobladas: la cadera baja hasta que los pies tocan el piso
 		var l1 := off[45].length(); var l2 := off[46].length(); var b: float = maxf(-X.pL[0].y * l1 - X.pL[1].y * l2, -X.pR[0].y * l1 - X.pR[1].y * l2) + bp[46].y + bp[0].y - bp[44].y; var y := X.alto / esc if X.alto >= 0 else b; AP[0] = Vector3(AP[0].x * (1.0 - X.wL), lerpf(AP[0].y, y, X.wL), lerpf(AP[0].z, X.z / esc, X.wL))
@@ -139,7 +140,7 @@ func _manos(w: float) -> void:
 	var r := ret * w
 	if r > .002 and der: gp += gq * Vector3(0, .004 * r, -.024 * r) / esc; gq = Quaternion(gq * Vector3.RIGHT, -.045 * r) * gq; ik(RH, gp + gq * (G.R[0] / esc), gq * G.R[1], true, 1.0)
 	if recarga_f.is_valid() and der: var M: Meta = recarga_f.call(gq, gp, esc); ik(LH, M.p, M.q, true, M.w)
-	elif G.has("L") and der and solo != "R" and iz * w > .01: ik(LH, gp + gq * (G.L[0] / esc), gq * G.L[1], true, iz * w)
+	elif G.has("L") and der and solo != "R" and maxf(iz * w, junta) > .01: ik(LH, gp + gq * (G.L[0] / esc), gq * G.L[1], true, maxf(iz * w, junta))
 	arma.transform = Transform3D(Basis(gq), gp * esc)
 func toma(k: String, g: Node3D) -> void:
 	if arma and arma != g and arma.get_parent() == self: remove_child(arma)

@@ -5,7 +5,7 @@ Z=dict(quieto='z.idle',anda='z.walk',anda2='z.walk2',corre='z.run',ataca='z.atk'
 for k in ('z.die','z.die2','z.atk','z.idle'): print(k,{a:b for a,b in MOV['clips'][k].items() if a!='o'})
 def eje(ax,a): a=np.asarray(a,float); q=np.zeros(a.shape+(4,)); q[...,ax]=np.sin(a/2); q[...,3]=np.cos(a/2); return q
 # cabeza ladeada, espalda encorvada y torcida: cada modelo camina a su manera
-PERS={'1':(.18,.05,.06),'2':(-.26,.14,-.05),'3':(.05,.0,.08),'4':(-.12,.1,-.09),'5':(.28,.16,.03),'7':(-.2,.02,.1)}
+PERS={'1':(.18,.05,.06),'2':(-.26,.14,-.05),'3':(.05,.0,.08),'4':(-.12,.1,-.09),'5':(.28,.16,.03),'7':(-.2,.02,.1),'8':(.1,.07,-.04)}
 def uno(z):
     mid='p_z'+z; m=Mod(mid); lad,ag,tor=PERS[z]; filas=[]; info={}; H=[]; y=0
     for k,cl in Z.items():

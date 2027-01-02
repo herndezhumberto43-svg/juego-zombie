@@ -4,9 +4,9 @@ class_name Terreno extends Node3D
 const N := 2561; const MITAD := 3200.0; const PASO := 2.5; const LADO := 40.0; const NIV := 4; const TOPE := [220, 260]
 var b := PackedByteArray(); var mat := ShaderMaterial.new(); var mm: Array[MultiMesh] = []; var nodos: Array[MultiMeshInstance3D] = []; var C := Vector2(1e9, 1e9); var L: Array[Vector4] = []; var cardan := 120.0; var vista := 1500.0; var ult := Vector3(1e9, 0, 0)
 func _init() -> void:
-	var im := Image.new(); im.load_png_from_buffer(FileAccess.get_file_as_bytes("res://campo/alturas.dat")); if im.get_format() != Image.FORMAT_L8: im.convert(Image.FORMAT_L8)
+	var im := Image.new(); im.load_png_from_buffer(Pieza.bytes("res://campo/alturas.dat")); if im.get_format() != Image.FORMAT_L8: im.convert(Image.FORMAT_L8)
 	b = im.get_data(); mat.shader = load("res://sombreado/terreno.gdshader"); im.convert(Image.FORMAT_R8); mat.set_shader_parameter("alturas", ImageTexture.create_from_image(im)); for q in [["mezcla", "campo_mezcla.png"], ["tinte", "campo_color.png"], ["relieve", "campo_n.png"], ["ruido", "ruido.png"], ["tc", "ciudad_c.webp"], ["tn", "ciudad_n.png"]]: mat.set_shader_parameter(q[0], load("res://tex/" + q[1]))
-	var h := FileAccess.get_file_as_bytes("res://campo/alturas5.dat"); RenderingServer.global_shader_parameter_set("campo_alto", ImageTexture.create_from_image(Image.create_from_data(1281, 1281, false, Image.FORMAT_RH, h)))
+	var h := Pieza.bytes("res://campo/alturas5.dat"); RenderingServer.global_shader_parameter_set("campo_alto", ImageTexture.create_from_image(Image.create_from_data(1281, 1281, false, Image.FORMAT_RH, h)))
 	for k in 2:
 		var q := MultiMesh.new(); q.transform_format = MultiMesh.TRANSFORM_3D; q.mesh = _cuadro(16 if k == 0 else 8); q.instance_count = TOPE[k]; q.visible_instance_count = 0; q.custom_aabb = AABB(Vector3(-3300, -20, -3300), Vector3(6600, 400, 6600)); mm.append(q)
 		var nd := MultiMeshInstance3D.new(); nd.multimesh = q; nd.material_override = mat; nd.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; nd.ignore_occlusion_culling = true; add_child(nd); nodos.append(nd)

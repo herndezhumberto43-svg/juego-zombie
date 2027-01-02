@@ -4,7 +4,7 @@ const TINTA := Color("17150f"); const HUESO := Color("ece6d8"); const CLARO := C
 const VIDRIO := Color(.047, .055, .063, .5); const BORDE := Color(1, 1, 1, .16)
 var palanca := Vector2.ZERO; var mirada := Vector2.ZERO; var f5: FontVariation; var f7: FontVariation
 var j: Node3D; var raiz := Control.new(); var mando: Mando; var botones: Array[Boton] = []; var dedos := {}; var panel: Panel; var resul: Panel; var credi: Panel; var paneles: Array[Panel] = []
-var velo: ColorRect; var sombra: ColorRect; var tw_s: Tween; var barra: ColorRect; var l_carga: Label; var med: Medidor; var en_prueba := false; var aviso: Label; var tw := {}; var iconos := {}
+var velo: ColorRect; var sombra: ColorRect; var tw_s: Tween; var barra: ColorRect; var l_carga: Label; var med: Medidor; var en_prueba := false; var aviso: Label; var tw := {}; var iconos := {}; var tapado := false
 class Boton extends Control:
 	var texto := ""; var icono: Texture2D; var accion: Callable; var redondo := false; var activo := false; var ui: Interfaz; var k := 1.0; var tb: Tween; var grupo := false; var tam := 19; var sec := false; var nada := false
 	var toque: Callable; var suelto: Callable; var mira := false; var pinta: Callable; var d := {}; var hondo := .96 # toque y suelto: al instante, para jugar; mira: arrastrar desde aquí también gira la cámara
@@ -118,7 +118,7 @@ func rueda_en(p: Vector2, n: Node) -> Rueda:
 func toca_fuera(_p: Panel) -> void: pass # tocar fuera de la ventana
 # ---------------------------------------------------------------- dedos: cada uno recuerda qué está tocando {b: botón, r: lista, q: "mando" | "mira" | "nada"}
 func _input(e: InputEvent) -> void:
-	if not j or not j.listo or en_prueba: return
+	if not j or not j.listo or en_prueba or tapado: return
 	if e is InputEventScreenTouch:
 		if e.pressed: _baja(e.index, e.position)
 		else: _sube(e.index, e.position, e.canceled)

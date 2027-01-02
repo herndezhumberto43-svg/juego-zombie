@@ -37,5 +37,6 @@ void fragment() {
 		nf = normalize(vec3(n.x + rr.x * n.y, n.y, n.z + rr.y * n.y)); rug = mix(rug, ra.b, 0.5 * ce); float moj = 1.0 - smoothstep(-0.3, 0.25, mu.y); c *= mix(1.0, 0.6, moj * ce); rug = mix(rug, 0.35, moj * ce);
 	}
 	c = mix(c, vec3(0.040, 0.050, 0.022) * mix(0.7, 1.3, r.b), smoothstep(420.0, 640.0, lejos) * smoothstep(0.02, 0.22, 1.0 - l.b) * 0.85); // de lejos, el monte se ve como copas
+	if (mojado > 0.01 && ce > 0.0) { empapa(c, rug, 0.72, mu, r.g); }
 	ALBEDO = c; NORMAL = normalize((VIEW_MATRIX * vec4(nf, 0.0)).xyz); ROUGHNESS = rug; SPECULAR = 0.3; solea = sol_campo(mu + vec3(0.0, 0.1, 0.0), 0.1, l); AO = cielo_campo(mu, 0.0, l);
 }

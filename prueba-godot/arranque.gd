@@ -16,7 +16,7 @@ func prepara() -> void:
 	# una muestra de cada clase de superficie de la ciudad, aunque no haya ninguna cerca de donde empiezas
 	var muestra := Node3D.new(); muestra.position = P + Vector3(-14, 0, -12); j.add_child(muestra)
 	for i in C.dat.muestra.size():
-		var o := MeshInstance3D.new(); o.mesh = load(C.dat.muestra[i]); var b := o.mesh.get_aabb(); var e := 2.5 / maxf(b.get_longest_axis_size(), .1); o.scale = Vector3.ONE * e; o.position = Vector3(i * 4.0, 1.2, 0) - b.get_center() * e; muestra.add_child(o)
+		var o := MeshInstance3D.new(); o.mesh = load(C.dat.muestra[i].get_basename() + ".zm" if "/malla/c/" in C.dat.muestra[i] else C.dat.muestra[i]); var b := o.mesh.get_aabb(); var e := 2.5 / maxf(b.get_longest_axis_size(), .1); o.scale = Vector3.ONE * e; o.position = Vector3(i * 4.0, 1.2, 0) - b.get_center() * e; muestra.add_child(o)
 	var L2: Array = j.afuera.muestras()
 	for i in L2.size():
 		var o := MeshInstance3D.new(); o.mesh = L2[i][1]; if L2[i][2]: o.material_override = L2[i][2]
@@ -52,4 +52,4 @@ func prepara() -> void:
 		var dt := (Time.get_ticks_msec() - u) / 1000.0; u = Time.get_ticks_msec(); tope -= dt; var h := armados(); quieto = 0.0 if h != vistos else quieto + minf(dt, .2); vistos = h; j.hud.avance(.82 + .17 * minf(1.0, quieto / .8))
 	j.marca("gráficos listos en %.1f s, %d programas" % [(Time.get_ticks_msec() - t0) / 1000.0, vistos])
 func cuadros(n: int) -> void:
-	for i in n: await RenderingServer.frame_post_draw
+	for i in n: await (Engine.get_main_loop().process_frame if DisplayServer.get_name() == "headless" else RenderingServer.frame_post_draw)

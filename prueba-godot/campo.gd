@@ -9,12 +9,12 @@ var vp := SubViewport.new(); var somb := MultiMesh.new(); var fondo := Node2D.ne
 func _init(t: Terreno) -> void: T = t
 func _enter_tree() -> void: esc = get_world_3d().scenario
 func prepara(avance: Callable) -> void:
-	var f := FileAccess.get_file_as_bytes("res://campo/arboles.dat"); ini = f.slice(0, 1601 * 4).to_int32_array(); b = f.slice(1601 * 4); so = FileAccess.get_file_as_bytes("res://campo/sombras.dat"); tinta.shader = load("res://sombreado/hoja_sombra.gdshader")
+	var f := Pieza.bytes("res://campo/arboles.dat"); ini = f.slice(0, 1601 * 4).to_int32_array(); b = f.slice(1601 * 4); so = Pieza.bytes("res://campo/sombras.dat"); tinta.shader = load("res://sombreado/hoja_sombra.gdshader")
 	var m := ShaderMaterial.new(); m.shader = load("res://sombreado/arbol_lejos.gdshader"); m.set_shader_parameter("tc", load("res://tex/arbol_lejos.webp")); m.set_shader_parameter("hasta", LEJOS); var q := QuadMesh.new(); q.material = m; hoja = q
 	for k in 4:
 		var L := []
 		for a in 2:
-			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = load("res://malla/c/%s%s.res" % [CLASE[k], "ab"[a]]); mm.instance_count = TOPE[k][a]; mm.visible_instance_count = 0; mm.custom_aabb = AABB(Vector3(-3300, -20, -3300), Vector3(6600, 400, 6600)); L.append(mm)
+			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = load("res://malla/c/%s%s.zm" % [CLASE[k], "ab"[a]]); mm.instance_count = TOPE[k][a]; mm.visible_instance_count = 0; mm.custom_aabb = AABB(Vector3(-3300, -20, -3300), Vector3(6600, 400, 6600)); L.append(mm)
 			var nd := MultiMeshInstance3D.new(); nd.multimesh = mm; nd.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; nd.visible = false; add_child(nd); mm.set_meta("nodo", nd)
 		cer.append(L)
 	avance.call(.5); mapa_fino()
@@ -27,7 +27,7 @@ func paso(p: Vector3, ya := false) -> void:
 	turno += 1; var c := Vector2(p.x, p.z)
 	if tarea >= 0 and (ya or WorkerThreadPool.is_task_completed(tarea)): WorkerThreadPool.wait_for_task_completion(tarea); tarea = -1; aplica()
 	if tarea < 0 and (P.distance_to(c) > 7.0 or S.distance_to(c) > 32.0): P = c; var som := S.distance_to(c) > 32.0; if som: S = (c / 8.0).round() * 8.0
-	if tarea < 0 and P == c: tarea = WorkerThreadPool.add_task(calcula.bind(c, S, sale.get("S") != S, alcance)); if ya: WorkerThreadPool.wait_for_task_completion(tarea); tarea = -1; aplica()
+	if tarea < 0 and P == c: tarea = WorkerThreadPool.add_task(calcula.bind(c, S, sale.get("S") != S, alcance), true); if ya: WorkerThreadPool.wait_for_task_completion(tarea); tarea = -1; aplica()
 	lejanos(c, ya)
 func aplica() -> void:
 	for k in 4: for a in 2: var mm: MultiMesh = cer[k][a]; var n: int = sale.n[k][a]; mm.buffer = sale.b[k][a]; mm.visible_instance_count = n; mm.get_meta("nodo").visible = n > 0

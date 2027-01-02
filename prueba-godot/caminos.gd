@@ -4,7 +4,7 @@ class Tramo:
 	var r := Rect2(); var i := 0; var malla: ArrayMesh; var inst := RID()
 var d := {}; var L: Array[Tramo] = []; var mat := ShaderMaterial.new(); var esc := RID(); var sub := PackedFloat32Array(); var ini := PackedInt32Array(); var li := PackedInt32Array(); var b := PackedByteArray(); var turno := 0; var lejos := 1100.0
 func _init() -> void:
-	var f := FileAccess.open_compressed("res://campo/caminos.dat", FileAccess.READ, FileAccess.COMPRESSION_ZSTD); d = f.get_var(); b = d.b; sub = _p("sub").to_float32_array(); ini = _p("ini").to_int32_array(); li = _p("li").to_int32_array(); mat.shader = load("res://sombreado/camino.gdshader")
+	d = Pieza.dato("res://campo/caminos.dat"); b = d.b; sub = _p("sub").to_float32_array(); ini = _p("ini").to_int32_array(); li = _p("li").to_int32_array(); mat.shader = load("res://sombreado/camino.gdshader")
 	for q in [["tinte", "campo_color.png"], ["ruido", "ruido.png"], ["tc", "ciudad_c.webp"], ["tn", "ciudad_n.png"]]: mat.set_shader_parameter(q[0], load("res://tex/" + q[1]))
 	for i in d.tramos.size(): var t := Tramo.new(); var r: Array = d.tramos[i].r; t.i = i; t.r = Rect2(r[0], r[1], r[2] - r[0], r[3] - r[1]); L.append(t)
 func _enter_tree() -> void: esc = get_world_3d().scenario

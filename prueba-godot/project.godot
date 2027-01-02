@@ -49,6 +49,34 @@ limits/global_shader_variables/buffer_size.mobile=32768
 
 [shader_globals]
 
+cielo_tono={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+nublado={
+"type": "float",
+"value": 0.0
+}
+noche={
+"type": "float",
+"value": 0.0
+}
+mojado={
+"type": "float",
+"value": 0.0
+}
+linterna_p={
+"type": "vec4",
+"value": Vector4(0, -999, 0, 0)
+}
+linterna_d={
+"type": "vec4",
+"value": Vector4(0, 0, -1, 0.9)
+}
+linterna_r={
+"type": "float",
+"value": 0.03
+}
 mapa_sombra={
 "type": "sampler2D",
 "value": "res://tex/blanco.png"

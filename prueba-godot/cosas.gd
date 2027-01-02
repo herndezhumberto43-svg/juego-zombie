@@ -1,16 +1,34 @@
 class_name Cosas extends Node3D
 # Lo que hay en el suelo: comida, agua, botiquines, munición, armas y los montones que dejas.
 class Monton:
-	var p: Vector3; var it := {}; var w := []; var nodo: Node3D = null
-var j: Node3D; var L: Array[Monton] = []; var cel := {}; var mallas := {}; var vistos: Array[Monton] = []; var turno := 0
+	var n := -1; var p: Vector3; var it := {}; var w := []; var nodo: Node3D = null
+var j: Node3D; var L: Array[Monton] = []; var cel := {}; var mallas := {}; var vistos: Array[Monton] = []; var turno := 0; var n := 0; var siembra := true; var semilla := []; var idos := {}; var mios := {} # para guardar: los que ya no están, y los que dejaste o cambiaste
 func _init(juego: Node3D) -> void: j = juego
 func malla(k: String) -> Mesh:
 	if not mallas.has(k): mallas[k] = load("res://malla/c_%s.res" % k)
 	return mallas[k]
 func pon(p: Vector3, it: Dictionary, w := []) -> Monton:
-	var m := Monton.new(); m.p = p; m.it = it; m.w = w; L.append(m); if p.distance_to(j.yo.p) < 40.0: vistos.append(m); pinta(m)
+	var m := Monton.new(); m.p = p; m.it = it; m.w = w; L.append(m)
+	if siembra: m.n = n; n += 1; semilla.append([p, it.duplicate(), w.size() > 0])
+	else: mios[m] = true
+	if p.distance_to(j.yo.p) < 40.0: vistos.append(m); pinta(m)
 	return m
-func quita(m: Monton) -> void: L.erase(m); vistos.erase(m); borra(m)
+func repone(I, S: Array, igual: bool) -> void: # al continuar: fuera lo que te llevaste, y de vuelta lo que dejaste
+	var por := {}; for m in L: if m.n >= 0: por[m.n] = m
+	for i: int in I: if por.has(i): quita(por[i])
+	for s: Array in S:
+		var m: Monton = por.get(int(s[0])) if igual and s[0] >= 0 else null
+		if m:
+			m.it = s[4]; m.w = s[5]; mios[m] = true
+			if m.nodo: pinta(m)
+		elif s[0] < 0: pon(Vector3(s[1], s[2], s[3]), s[4], s[5])
+func vuelve(p: Vector3, k: float) -> void:
+	for i: int in idos.keys():
+		if i >= semilla.size() or semilla[i][2] or randf() > k or semilla[i][0].distance_to(p) < 150.0: continue
+		idos.erase(i); var m := Monton.new(); m.n = i; m.p = semilla[i][0]; m.it = semilla[i][1].duplicate(); L.append(m)
+func quita(m: Monton) -> void:
+	if m.n >= 0: idos[m.n] = true
+	mios.erase(m); L.erase(m); vistos.erase(m); borra(m)
 func borra(m: Monton) -> void: if m.nodo: m.nodo.queue_free(); m.nodo = null
 func paso(p: Vector3) -> void: # solo lo cercano se dibuja; la lista completa se recorre de a poco
 	turno += 1; var k := 24
@@ -39,7 +57,7 @@ func tira(yo: Jugador, it: Dictionary, w := []) -> void: # al montón de al lado
 		for a in [0.0, .9, -.9, 1.8, -1.8, PI]: var d := Vector3(sin(yo.rumbo + a), 0, cos(yo.rumbo + a)); if j.mundo.rayo(yo.p + Vector3(0, .9, 0), d, 1.1) >= 1.1: q += d * .75; break
 		q.y = j.mundo.piso(Vector2(q.x, q.z), yo.p.y + .5); pon(q, it.duplicate(), w.duplicate()); return
 	for k in it: if it[k] > 0: b.it[k] = b.it.get(k, 0) + it[k]
-	b.w.append_array(w); pinta(b)
+	b.w.append_array(w); mios[b] = true; pinta(b)
 # qué se puede hacer aquí con USAR
 func letrero(yo: Jugador) -> String:
 	var b := cerca(yo.p, 2.0); if b == null: return ""
@@ -57,9 +75,9 @@ func usa(yo: Jugador) -> void:
 	caja_balas(yo, b)
 func lleva(yo: Jugador, b: Monton, k: String, n: int) -> int:
 	n = mini(mini(n, b.it.get(k, 0)), yo.cabe(k)); if n <= 0: return 0
-	b.it[k] -= n; if b.it[k] <= 0: b.it.erase(k)
+	mios[b] = true; b.it[k] -= n; if b.it[k] <= 0: b.it.erase(k)
 	yo.pon(k, n); Sonidos.una.toca("toma", 4.0); pinta(b); j.hud.sucio = true; return n
 func toma_arma(yo: Jugador, b: Monton, k: String) -> void:
-	for i in b.w.size(): if b.w[i].k == k: var d: float = b.w[i].d; var nueva: bool = b.w[i].has("nueva"); b.w.remove_at(i); pinta(b); Sonidos.una.toca("toma", 4.0); yo.da_arma(k, d, nueva); return
+	for i in b.w.size(): if b.w[i].k == k: var d: float = b.w[i].d; var nueva: bool = b.w[i].has("nueva"); b.w.remove_at(i); mios[b] = true; pinta(b); Sonidos.una.toca("toma", 4.0); yo.da_arma(k, d, nueva); return
 func caja_balas(yo: Jugador, b: Monton) -> void: # munición para una de las armas que llevas
-	var t := yo.municion(true); Sonidos.una.toca("toma", 4.0); j.aviso("+" + t); b.it.erase("ammo"); pinta(b); j.hud.sucio = true
+	var t := yo.municion(true); Sonidos.una.toca("toma", 4.0); j.aviso("+" + t); b.it.erase("ammo"); mios[b] = true; pinta(b); j.hud.sucio = true

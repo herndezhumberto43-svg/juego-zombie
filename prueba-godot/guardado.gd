@@ -1,0 +1,47 @@
+class_name Guardado extends Node
+# La partida: dónde estás, lo que traes, la hora, los vehículos, lo que ya revisaste y lo que hay en el suelo.
+# Se escribe primero en un archivo aparte y luego se cambia por el bueno: si la app se cierra a la mitad, no se pierde nada.
+const ARCH := "user://partida.dat"; const TEMP := "user://partida.nueva"; const ANTES := "user://partida.antes"; const VER := 1
+var j: Node3D; var t := 45.0; var nota := ""; var activo := true; var cuando := 0; var hay := false; var en_auto := ""
+func _init(juego: Node3D) -> void: j = juego
+func paso(dt: float) -> void: # cada 45 segundos, mientras no te vengan persiguiendo de cerca
+	t -= dt; if t > 0.0: return
+	var yo: Jugador = j.yo
+	if yo.vivo and not j.zombies.zs.any(func(z: Zombies.Zombi): return z.sigue and z.p.distance_to(Vector2(yo.p.x, yo.p.z)) < 20.0): t = 45.0; guarda()
+	else: t = 4.0
+func datos() -> Dictionary:
+	var yo: Jugador = j.yo; var p := yo.p; var su := []
+	for m: Cosas.Monton in j.cosas.mios: su.append([m.n, snappedf(m.p.x, .01), snappedf(m.p.y, .01), snappedf(m.p.z, .01), m.it, m.w])
+	return {"ver": VER, "p": [snappedf(p.x, .01), snappedf(p.y, .01), snappedf(p.z, .01)], "rumbo": snappedf(yo.rumbo, .01), "cy": snappedf(yo.cy, .01), "hp": yo.hp if yo.vivo else 60.0, "comida": yo.comida, "agua": yo.agua, "energia": yo.energia, "bajas": yo.bajas, "sexo": yo.sexo, "tuyas": yo.tuyas, "dur": yo.dur, "carg": yo.carg, "balas": yo.balas, "bolsa": yo.bolsa, "arma": yo.arma, "auto": yo.auto.k if yo.auto else "", "tiempo": j.tiempo.guarda(), "autos": j.autos.guarda(), "revisado": j.lugares.hechos, "refugio": j.colonia.guarda(), "idos": PackedInt32Array(j.cosas.idos.keys()), "suelo": su, "n": [j.lugares.n, j.cosas.n]}
+func guarda() -> void:
+	if not activo or not j.listo or j.prueba or (j.arg.size() > 0 and not j.arg.has("sigue")) or not j.yo.vivo or Time.get_ticks_msec() - cuando < 700: return
+	cuando = Time.get_ticks_msec(); var f := FileAccess.open_compressed(TEMP, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD); if f == null: return
+	f.store_var(datos()); var mal := f.get_error() != OK; f.close(); if mal: return
+	var d := DirAccess.open("user://"); if d.file_exists(ARCH): d.rename(ARCH, ANTES)
+	d.rename(TEMP, ARCH)
+static func lee(r: String) -> Dictionary: # vacío si no hay o está dañado
+	if not FileAccess.file_exists(r): return {}
+	var f := FileAccess.open_compressed(r, FileAccess.READ, FileAccess.COMPRESSION_ZSTD); if f == null: return {}
+	var d = f.get_var(); f.close(); return d if d is Dictionary and d.get("ver", 0) is int and d.get("ver", 0) >= 1 and d.has("p") and d.has("bolsa") else {}
+func carga() -> void:
+	var d := lee(ARCH); if d.is_empty(): d = lee(ANTES)
+	if d.is_empty(): return
+	pon(d); nota = "Día %d. Continúas donde te quedaste." % j.tiempo.n_dia()
+func pon(d: Dictionary) -> void:
+	var yo: Jugador = j.yo; j.tiempo.carga(d.get("tiempo", {})); j.autos.carga(d.get("autos", [])); if d.get("sexo", yo.sexo) != yo.sexo: j.sexo = d.sexo; yo.viste(d.sexo)
+	for k in ["hp", "comida", "agua", "energia", "bajas"]: yo.set(k, d.get(k, yo.get(k)))
+	yo.tuyas = d.tuyas; yo.dur = d.get("dur", {}); yo.carg = d.carg; yo.balas = d.balas; yo.bolsa = d.bolsa; yo.arma = d.arma if d.arma in yo.conmigo() else yo.conmigo()[0]
+	# el suelo: se quita lo que ya te llevaste y se pone lo que dejaste
+	var N: Array = d.get("n", [0, 0]) # si una versión nueva cambió el mapa, los números ya no son los mismos
+	if N[0] == j.lugares.n: j.lugares.marca(d.get("revisado", PackedInt32Array()))
+	j.cosas.repone(d.get("idos", []) if N[1] == j.cosas.n else [], d.get("suelo", []), N[1] == j.cosas.n)
+	var q := Vector3(d.p[0], d.p[1], d.p[2]); yo.lleva_a(Vector3(q.x, maxf(q.y, j.mundo.base(Vector2(q.x, q.z), q.y + .5)), q.z)); yo.rumbo = d.get("rumbo", 0.0); yo.cy = d.get("cy", 0.0)
+	en_auto = d.get("auto", "")
+	if d.has("refugio"): j.colonia.carga(d.refugio); hay = true
+func saluda() -> void: # ya con la pantalla puesta
+	if en_auto != "":
+		for v: Autos.Auto in j.autos.L: if v.k == en_auto: j.autos.estreno = false; j.autos.sube(v); break
+	en_auto = ""; if nota != "": j.aviso(nota, 4.0); nota = ""
+func borra() -> void:
+	activo = false; var d := DirAccess.open("user://")
+	for a in [ARCH, TEMP, ANTES]: if d.file_exists(a): d.remove(a)

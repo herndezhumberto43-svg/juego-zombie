@@ -27,7 +27,7 @@ func paso(p: Vector3, ya := false) -> void:
 	if tarea >= 0 and (ya or WorkerThreadPool.is_task_completed(tarea)):
 		WorkerThreadPool.wait_for_task_completion(tarea); tarea = -1
 		for i in 2: capas[i].buffer = sale[i]; capas[i].visible_instance_count = cuenta[i]
-	if tarea < 0 and P.distance_to(Vector2(p.x, p.z)) > 3.0: P = Vector2(p.x, p.z); tarea = WorkerThreadPool.add_task(calcula.bind(P, alcance)); if ya: paso(p, true)
+	if tarea < 0 and P.distance_to(Vector2(p.x, p.z)) > 3.0: P = Vector2(p.x, p.z); tarea = WorkerThreadPool.add_task(calcula.bind(P, alcance), true); if ya: paso(p, true)
 func _pon(k: int, x: float, y: float, z: float, giro: float, t: Vector3, caido: float, col: Color) -> void:
 	if n[k] >= TOPE[k]: return
 	var b := Basis(Vector3.UP, giro) * Basis(Vector3.RIGHT, caido) * Basis.from_scale(t); var o: int = n[k] * 16; n[k] += 1; var w := [b.x.x, b.y.x, b.z.x, x, b.x.y, b.y.y, b.z.y, y, b.x.z, b.y.z, b.z.z, z, col.r, col.g, col.b, col.a]

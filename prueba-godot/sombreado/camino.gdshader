@@ -20,5 +20,6 @@ void fragment() {
 		c = texture(tc, vec3(u, ca)).rgb * INV[int(ca)] * tono * mix(0.8, 1.15, r.r); n = texture(tn, vec3(u, ca)).rgb; c *= 1.0 - 0.22 * hue * (1.0 - via); float m = max(smoothstep(0.9, 0.1, o), (1.0 - via) * smoothstep(0.5, 0.1, abs(x) + (f.r - 0.5) * 0.5) * 0.7); vec2 w = mat2(vec2(0.819, 0.574), vec2(-0.574, 0.819)) * p / 2.3; c = mix(c, texture(tc, vec3(w, C_PASTO)).rgb * INV[int(C_PASTO)] * t, m); n = mix(n, texture(tn, vec3(w, C_PASTO)).rgb, m);
 	}
 	c = mix(c, t, smoothstep(h + 0.2, h + 1.0, abs(x)) * 0.8); vec2 q = (n.rg * 2.0 - 1.0) * cerca; vec3 nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz); NORMAL = normalize((VIEW_MATRIX * vec4(normalize(nw + vec3(q.x, 0.0, q.y)), 0.0)).xyz);
+	if (mojado > 0.01) { empapa(c, rug, cl < 0.5 ? 1.0 : 0.72, mu, r.g * 0.6 + f.g * 0.4); }
 	ALBEDO = c; ROUGHNESS = mix(0.95, rug, cerca); SPECULAR = 0.35; vec3 lz = textureLod(campo_luz, p / 6400.0 + 0.5, clamp(log2(lejos / 400.0), 0.0, 3.0)).rgb; float al = clamp(sobre(mu), 0.0, 30.0) * step(0.8, sobre(mu)); solea = sol_campo(mu + vec3(0.0, 0.1, 0.0), al, lz); AO = cielo_campo(mu, al, lz);
 }

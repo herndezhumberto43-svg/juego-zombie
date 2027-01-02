@@ -4,7 +4,7 @@ const LIM := Afuera.LIM # el mundo entero
 # armas que se encuentran por la ciudad, y un par de cosas junto a donde despiertas: [x, z, cosas, arma]
 const SUELTO := [[-52.0, 74.0, {"ammo": 1}, ""], [-63.0, 62.0, {}, "axe"], [-49.0, 58.0, {"kit": 1, "tela": 3, "tornillos": 6}, ""], [-66.0, 84.0, {"med": 1}, ""], [-57.5, 8.0, {}, "shotgun"], [-118.0, 62.0, {}, "crossbow"], [2.5, 64.0, {}, "revolver"], [-62.0, -52.0, {}, "sniper"], [58.0, 10.0, {}, "bat"], [60.0, -62.0, {}, "bow"], [-60.0, 124.0, {"gasolina": 1, "herram": 2, "metal": 4}, ""]]
 const INICIO := Vector3(-57, 0, 68)
-var ciudad: Ciudad; var afuera: Afuera; var lugares: Lugares; var amb: Environment; var sol := DirectionalLight3D.new(); var cam := Camera3D.new(); var mundo := Mundo.new(); var yo: Jugador; var zombies: Zombies; var cosas: Cosas; var efec: Efectos; var maleza: Maleza; var hud: Hud; var refugio := Vector2(-60, 60); var orilla := 0.0; var zona := ""; var zona_t := 0.0; var fuera := 0.0 # fuera: 0 = ciudad, 1 = campo abierto
+var ciudad: Ciudad; var afuera: Afuera; var lugares: Lugares; var autos: Autos; var tiempo: Tiempo; var guardado: Guardado; var colonia: Colonia; var amb: Environment; var sol := DirectionalLight3D.new(); var cam := Camera3D.new(); var mundo := Mundo.new(); var yo: Jugador; var zombies: Zombies; var cosas: Cosas; var efec: Efectos; var maleza: Maleza; var hud: Hud; var refugio := Vector2(-60, 60); var orilla := 0.0; var zona := ""; var zona_t := 0.0; var fuera := 0.0 # fuera: 0 = ciudad, 1 = campo abierto
 var n_zombis := 25; var calidad := "auto"; var sombras := true; var vibra := true; var sexo := "m"; var cal: Calidad; var seguro := false; var cierre := ""; var reloj := 0; var listo := false; var pausado := false; var cuadro := 0; var prueba: Prueba = null; var arg := {}
 func _ready() -> void:
 	add_child(Paleta.new()); randomize()
@@ -21,10 +21,12 @@ func _ready() -> void:
 	for i in Zombies.ID.size(): zombies.mallas[Zombies.ID[i]] = load("res://malla/%s.res" % Zombies.ID[i]); hud.avance(.32 + .02 * i); await get_tree().process_frame
 	marca("zombies leídos"); mundo.ciudad(d); mundo.campo(afuera); mundo.lim = LIM; lugares = Lugares.new(self); lugares.prepara(d); lugares.campo(afuera.Z.dat); refugio = Vector2(d.refugio.x, d.refugio.z); marca("%d lugares para revisar" % lugares.n); await get_tree().process_frame
 	add_child(Sonidos.new()); efec = Efectos.new(); efec.piso = piso_ahi; efec.cara = cara_ahi; add_child(efec); cosas = Cosas.new(self); add_child(cosas); maleza = Maleza.new(mundo, d); add_child(maleza); cam.near = .08; cam.far = 700; cam.fov = 62; add_child(cam); cam.current = true; marca("sonidos y efectos"); hud.avance(.45); await get_tree().process_frame
-	yo = Jugador.new(self); add_child(yo); yo.prepara(sexo); yo.p = Vector3(INICIO.x, mundo.piso(Vector2(INICIO.x, INICIO.z), .5), INICIO.z); add_child(zombies)
+	yo = Jugador.new(self); add_child(yo); yo.prepara(sexo); yo.p = Vector3(INICIO.x, mundo.piso(Vector2(INICIO.x, INICIO.z), .5), INICIO.z); add_child(zombies); autos = Autos.new(self); add_child(autos); autos.prepara(); marca("%d vehículos" % autos.L.size()); tiempo = Tiempo.new(self); add_child(tiempo); tiempo.prepara(); guardado = Guardado.new(self); add_child(guardado)
 	if arg.has("en"): var v: PackedStringArray = arg.en.split("_"); ve(float(v[0]), float(v[1]), float(v[2]), -3.0) # solo para revisar: empezar en otro lugar
-	zombies.prepara_sombras(); polvo(); marca("personaje y armas"); hud.avance(.48); await get_tree().process_frame
-	equipo(d); marca("%d montones" % cosas.L.size()); await cerca(yo.p); marca("lo cercano leído"); pon_zombis(n_zombis); marca("zombies"); aplica(); marca("calidad"); hud.arma(self); marca("pantalla"); hud.velo.move_to_front(); ritmo(.016); marca("armada"); hud.avance(.5, "Preparando los gráficos. Solo la primera vez tarda así."); await Arranque.new(self).prepara(); ritmo(.016); hud.avance(1.0); await get_tree().process_frame; Arranque.anota("jugando"); hud.fin_carga(); listo = true
+	zombies.prepara_sombras(); colonia = Colonia.new(self); add_child(colonia); colonia.prepara(d); polvo(); marca("personaje y armas"); hud.avance(.48); await get_tree().process_frame
+	equipo(d); if not arg.has("nueva") and (arg.is_empty() or arg.has("sigue")): guardado.carga()
+	if not guardado.hay: colonia.nueva()
+	marca("%d montones" % cosas.L.size()); await cerca(yo.p); marca("lo cercano leído"); pon_zombis(n_zombis); marca("zombies"); aplica(); marca("calidad"); hud.arma(self); marca("pantalla"); hud.velo.move_to_front(); ritmo(.016); marca("armada"); hud.avance(.5, "Preparando los gráficos. Solo la primera vez tarda así."); await Arranque.new(self).prepara(); ritmo(.016); hud.avance(1.0); await get_tree().process_frame; Arranque.anota("jugando"); hud.fin_carga(); listo = true; guardado.saluda()
 	print("CIUDAD LISTA en ", Time.get_ticks_msec() / 1000.0, " s · ", RenderingServer.get_video_adapter_name(), " · ", RenderingServer.get_current_rendering_method(), " · ", DisplayServer.window_get_size())
 	if arg.has("prueba"): empieza_prueba()
 	if arg.has("foto"): foto()
@@ -32,7 +34,8 @@ func piso_ahi(q: Vector2) -> float: return mundo.piso(q, yo.p.y + .6) # el piso 
 func cara_ahi(q: Vector2) -> Vector3: return mundo.incl(q, piso_ahi(q)).y # hacia dónde mira ese pedazo de suelo
 func marca(t: String) -> void: print("CARGA %.1f s: %s" % [Time.get_ticks_msec() / 1000.0, t])
 func luz_del_dia() -> void: # el cielo, la neblina y el sol de la tarde
-	var w := WorldEnvironment.new(); amb = load("res://mat/cielo.res"); w.environment = amb; add_child(w); var az := deg_to_rad(-65); var el := deg_to_rad(28); add_child(sol); sol.look_at_from_position(Vector3(cos(az) * cos(el), sin(el), sin(az) * cos(el)), Vector3.ZERO); sol.light_color = Color(1, .84, .66); sol.light_energy = 3.2; sol.shadow_normal_bias = 2.0; sol.shadow_bias = .04
+	var w := WorldEnvironment.new(); amb = load("res://mat/cielo.res"); w.environment = amb; add_child(w); var az := deg_to_rad(-65); var el := deg_to_rad(28); add_child(sol); sol.look_at_from_position(Vector3(cos(az) * cos(el), sin(el), sin(az) * cos(el)), Vector3.ZERO); sol.light_color = Color(1, .84, .66); sol.light_energy = 3.2; sol.shadow_normal_bias = 2.0; sol.shadow_bias = .04; sol.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY # el cielo es una foto: que cambie el sol no lo obliga a recalcularse
+	var cs := Sky.new(); var cm := ShaderMaterial.new(); cm.shader = load("res://sombreado/cielo.gdshader"); cm.set_shader_parameter("foto", load("res://tex/cielo.hdr")); cs.sky_material = cm; cs.radiance_size = Sky.RADIANCE_SIZE_128; amb.sky = cs
 func obstaculos(d: Dictionary) -> void:
 	var n := 0; var L: Array[PackedFloat32Array] = [d.cajas]
 	for e in d.edificios: L.append(e.cajas)
@@ -52,28 +55,35 @@ func equipo(d: Dictionary) -> void: # con qué empiezas y qué hay tirado en la 
 	for c in d.cosas: cosas.pon(Vector3(c.x, c.y, c.z), {c.k: 1})
 	for e in d.edificios: for c in e.botin: cosas.pon(Vector3(c.x, c.y, c.z), {c.kind: 1})
 	for c in afuera.Z.dat.cosas: cosas.pon(Vector3(c[1], c[2], c[3]), {c[0]: 1})
+	cosas.siembra = false
 func polvo() -> void: # pocas motas: las mueve el procesador para no interrumpir a la tarjeta gráfica
 	var g := CPUParticles3D.new(); g.amount = 48; g.lifetime = 9.0; g.preprocess = 9.0; g.local_coords = false; g.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; g.emission_box_extents = Vector3(7, 2.4, 5); g.gravity = Vector3(.03, -.02, .02); g.initial_velocity_min = .05; g.initial_velocity_max = .25; g.direction = Vector3(1, .1, .3); g.spread = 60; g.scale_amount_min = .5; g.scale_amount_max = 1.5
 	var q := QuadMesh.new(); q.size = Vector2(.014, .014); var s := StandardMaterial3D.new(); s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; s.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; s.albedo_color = Color(1, .9, .74, .38); q.material = s; g.mesh = q; cam.add_child(g); g.position = Vector3(0, 0, -8); g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 func sitio(lejos: float, a_escondidas := true) -> Vector2: # un lugar libre en la calle alrededor de ti; si se puede, donde no lo veas aparecer
 	var P := Vector2(yo.p.x, yo.p.z); var ult := P + Vector2(0, lejos + 20.0)
 	for i in 70:
-		var p := P + Vector2.from_angle(randf() * TAU) * randf_range(lejos, lejos + 46.0 + 20.0 * fuera); var y := mundo.base(p); if not LIM.grow(-6.0).has_point(p) or mundo.cuarto(p, y + .1) or mundo.empuja(p, .5, y).distance_to(p) > .01 or (i < 50 and p.distance_to(refugio) < 46.0) or mundo.mojado(Vector3(p.x, y, p.y)): continue
+		var p := P + Vector2.from_angle(randf() * TAU) * randf_range(lejos, lejos + 46.0 + 20.0 * fuera); var y := mundo.base(p); if not LIM.grow(-6.0).has_point(p) or mundo.cuarto(p, y + .1) or mundo.empuja(p, .5, y).distance_to(p) > .01 or mundo.dentro(Vector3(p.x, y + .8, p.y), .1) or (i < 50 and p.distance_to(refugio) < 46.0) or (colonia and colonia.fuego and colonia.en_plaza(p, 12.0)) or mundo.mojado(Vector3(p.x, y, p.y)): continue
 		ult = p; if a_escondidas and i < 40 and a_la_vista(p): continue
 		return p
 	return ult
 func a_la_vista(p: Vector2) -> bool:
 	var q := Vector3(p.x, mundo.base(p) + 1.5, p.y); var v := q - cam.position; if v.normalized().dot(-cam.global_basis.z) < .45: return false
 	return mundo.libre(cam.position, q) and mundo.tierra(cam.position, v.normalized(), v.length()) > v.length() - 1.5
-func zombis_aqui() -> int: return mini(roundi(n_zombis * afuera.peligro(Vector2(yo.p.x, yo.p.z))), maxi(n_zombis, 24 + 4 * cal.nivel)) # en el campo hay menos; en la base y el hospital, más
+func zombis_aqui() -> int: return mini(roundi(n_zombis * (1.0 + .3 * tiempo.agitados()) * afuera.peligro(Vector2(yo.p.x, yo.p.z))), maxi(n_zombis, 24 + 4 * cal.nivel)) # en el campo hay menos; en la base y el hospital, más
 # ---------------------------------------------------------------- lo que piden los demás
 func aviso(t: String, s := 2.4) -> void: if hud.j: hud.di(t, s)
 func usa() -> void:
+	if yo.auto: autos.baja(); return
 	if cosas.letrero(yo) != "": cosas.usa(yo)
 	elif lugares.letrero(yo) != "": lugares.usa(yo)
+	elif autos.letrero(yo) != "": autos.usa(yo)
+	elif colonia.letrero(yo) != "": colonia.usa(yo)
 	else: bebe()
 func letrero() -> String:
+	if yo.auto: return ""
 	var t := cosas.letrero(yo); if t == "": t = lugares.letrero(yo)
+	if t == "": t = autos.letrero(yo)
+	if t == "": t = colonia.letrero(yo)
 	return t if t != "" else agua_cerca()
 func agua_cerca() -> String:
 	for w in afuera.Z.dat.pozos: if Vector2(w[0] - yo.p.x, w[1] - yo.p.z).length_squared() < 4.84: return "Sacar agua del pozo y beber"
@@ -83,13 +93,16 @@ func bebe() -> void:
 	var t := Jugador.Tarea.new(); t.k = "revisa"; t.quieto = true; t.dur = 1.9; t.texto = "Tomando agua"; t.son = [[.6, "bebe"]]; yo.b_apunta = false; yo.b_corre = false; yo.tarea = t
 	t.fin = func(): yo.agua = minf(100.0, yo.agua + 35.0); aviso("Bebiste agua  +35 sed")
 func pon_zombis(n: int) -> void: n_zombis = n; zombies.pon(n)
-func pon_pausa(si: bool) -> void: pausado = si
+func pon_pausa(si: bool) -> void:
+	pausado = si; if si and listo: guardado.guarda()
+	for p: AudioStreamPlayer in [autos.motor, tiempo.s_lluvia, tiempo.s_noche]: p.stream_paused = si
 func personaje(s: String) -> void:
 	if s == yo.sexo: return
-	sexo = s; yo.viste(s); ritmo(.016); guarda_ajustes()
+	sexo = s; yo.viste(s); colonia.gente.olvida_cuerpos(); ritmo(.016); guarda_ajustes()
 func muerte(t: String) -> void:
 	await get_tree().create_timer(1.8).timeout; if not yo.vivo: hud.cayo(t)
-func revive() -> void: yo.levanta()
+func revive() -> void: await colonia.despierta()
+func repone_dia() -> void: lugares.vuelve(yo.p, .08); cosas.vuelve(yo.p, .08)
 # ---------------------------------------------------------------- ajustes
 func aplica() -> void: cal.aplica(); guarda_ajustes()
 func lee_ajustes() -> void:
@@ -115,13 +128,13 @@ func ritmo(d: float) -> void:
 	if prueba: prueba.camara(cam)
 	else:
 		var t := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down"); yo.palanca = t if t != Vector2.ZERO else hud.palanca; yo.mirada += hud.mirada; hud.mirada = Vector2.ZERO
-		yo.paso(d); yo.camara(cam, d); yo.combate(d); al_campo(d)
+		yo.paso(d); autos.paso(d); yo.camara(cam, d); yo.combate(d); al_campo(d); tiempo.paso(d); colonia.paso(d); guardado.paso(d)
 	zombies.paso(d); efec.paso(d); Paleta.una.sube(); Esqueleto.sube(); ciudad.arde(cuadro)
 	if not prueba and hud.j: hud.paso(d)
 func al_campo(d: float) -> void: # lo cercano, la neblina, el nombre del lugar y las orillas del mundo
 	var q := Vector2(yo.p.x, yo.p.z); var l := maxf(absf(q.x), absf(q.y)); cosas.paso(yo.p); afuera.paso(yo.p, cam.global_transform, cam.fov); orilla -= d
 	if l < 640.0: ciudad.paso(yo.p); maleza.paso(yo.p)
-	var f := clampf((l - 340.0) / 240.0, 0.0, 1.0); if absf(f - fuera) > .004 or (f != fuera and f in [0.0, 1.0]): fuera = f; amb.fog_density = lerpf(.0042, .0026, f); cam.far = lerpf(700.0, 1600.0, f)
+	var f := clampf((l - 340.0) / 240.0, 0.0, 1.0); if absf(f - fuera) > .004 or (f != fuera and f in [0.0, 1.0]): fuera = f; cam.far = lerpf(700.0, 1600.0, f)
 	if orilla <= 0.0 and not LIM.grow(-1.0).has_point(q): orilla = 20.0; aviso("Hasta aquí llega el mundo.", 4.0)
 	zona_t -= d
 	if zona_t <= 0.0:
@@ -132,12 +145,12 @@ func fin_prueba(r: Array) -> void: prueba = null; cam.fov = 62; aplica(); hud.re
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if hud and hud.j and hud.cierra_algo(): return
-		if listo: hud.pausa(true)
+		if listo: guardado.guarda(); hud.pausa(true)
 		else: get_tree().quit()
-	elif w == NOTIFICATION_APPLICATION_PAUSED and listo: Arranque.anota("bien")
+	elif w == NOTIFICATION_APPLICATION_PAUSED and listo: Arranque.anota("bien"); guardado.guarda()
 	elif w == NOTIFICATION_APPLICATION_RESUMED and listo: Arranque.anota("jugando")
 func _exit_tree() -> void: # al cerrar en Android termina el proceso de una vez: si no, abrirla enseguida enciende el motor dos veces y se cae
-	if listo: Arranque.anota("bien")
+	if listo: Arranque.anota("bien"); guardado.guarda()
 	if OS.get_name() == "Android": OS.kill(OS.get_process_id())
 func ve(x: float, z: float, giro: float, incl: float, y := -99.0) -> void: # pone al personaje en un lugar, para las fotos
 	yo.p = Vector3(x, mundo.piso(Vector2(x, z), y if y > -98.0 else mundo.base(Vector2(x, z)) + .6), z); yo.cy = deg_to_rad(giro); yo.cp = deg_to_rad(incl); yo.rumbo = PI + yo.cy; yo.vel = Vector2.ZERO; yo.camd = 3.3; yo.alza = yo.p.y

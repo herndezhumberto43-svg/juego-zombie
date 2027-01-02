@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # Vuelve a empacar un APK comprimiendo las texturas (Godot las mete sin comprimir) para que pese menos.
 # Los recursos (.res) se abren y se comprimen enteros. Antes de comprimir, repite.c acomoda los cuadritos de las texturas ETC2: donde no se nota, uno repite los bytes de otro cercano y el zip los ahorra.
-# Después hay que pasarle zipalign y firmarlo otra vez. Uso: aprieta.py entrada.apk salida.apk
-import sys, os, re, struct, hashlib, zipfile, zlib, ctypes, ctypes.util, subprocess, tempfile, multiprocessing as mp
+# Las piezas del mapa (.zm) y los datos (.dat) van con brotli, que el motor sabe abrir (pieza.gd lee las dos formas), y el zip se hace con libdeflate, que aprieta un poco más y se abre igual.
+# Necesita: pip install brotli deflate. Después hay que pasarle zipalign y firmarlo otra vez. Uso: aprieta.py entrada.apk salida.apk
+import sys, os, re, struct, hashlib, zipfile, zlib, ctypes, ctypes.util, subprocess, tempfile, multiprocessing as mp, brotli, deflate
 COLOR, RELIEVE = 90., 12.  # cuánto se permite cambiar: quedan a más de 36 dB del original
 INTACTAS = re.compile(r'/(campo_|luz_|mapa_|ruido|ondas|sombra_)')  # no son fotos sino datos (luz, alturas): no se tocan
 L = None
@@ -47,11 +48,43 @@ def abre(d):  # Godot comprime sus recursos en pedazos de 4 KB; entero se compri
     n = u(p); p += 4
     for _ in range(n): p = corre(tx(p))
     return bytes(r)
+MARCA = 0x42325a5a  # la seña de lo apretado con brotli (la misma que en pieza.gd)
+def trozo(n, d): return struct.pack('>I', len(d)) + n + d + struct.pack('>I', zlib.crc32(n + d))
+def suelta(p):  # el mismo PNG con los renglones sin comprimir: así brotli los aprieta mejor
+    i = 8; d = b''; c = None
+    while i < len(p):
+        k = struct.unpack_from('>I', p, i)[0]; t = p[i + 4:i + 8]; x = p[i + 8:i + 8 + k]; i += 12 + k
+        if t == b'IHDR': c = x
+        elif t == b'IDAT': d += x
+        else: assert t == b'IEND', t
+    return b'\x89PNG\r\n\x1a\n' + trozo(b'IHDR', c) + trozo(b'IDAT', zlib.compress(zlib.decompress(d), 0)) + trozo(b'IEND', b'')
+def entero(d):  # lo que Godot guardó en pedazos de 4 KB, junto
+    modo, bl, total = struct.unpack_from('<3I', d, 4); assert modo == 2
+    n = total // bl + 1; T = struct.unpack_from(f'<{n}I', d, 16); p = 16 + 4 * n; o = ctypes.create_string_buffer(bl); r = []
+    for i, t in enumerate(T):
+        q = bl if i < n - 1 else total % bl
+        if q: g = Z.ZSTD_decompress(o, bl, d[p:p + t], t); assert g == q, (g, q); r.append(o.raw[:q])
+        p += t
+    return b''.join(r)
+def junto(nombre, d):
+    if len(d) < 64 or struct.unpack_from('<I', d)[0] == MARCA: return d
+    if nombre.endswith('.zm'): n = 4 + struct.unpack_from('<I', d)[0]; q = d[:n] + suelta(d[n:])
+    elif d[:4] == b'GCPF': q = entero(d)
+    elif d[:4] == b'\x89PNG': q = suelta(d)
+    else: q = d
+    return min(struct.pack('<II', MARCA, len(q)) + brotli.compress(q, quality=11, lgwin=24), d, key=len)
+def zipea(d): return deflate.deflate_compress(d, 12)
 def uno(t):
-    nombre, d = t
+    nombre, d, ya = t
+    if nombre.endswith(('.zm', '.dat')): return nombre, junto(nombre, d), None
     if nombre.endswith('.res'): d = abre(d)
     if b'GST' == d[:3] and not INTACTAS.search(nombre): d = repite(d)
-    return nombre, d
+    z = zipea(d) if ya or nombre.startswith('assets/') and len(d) > 4096 else None
+    return nombre, d, z if z and (ya or len(z) < len(d) * .95) else None
+class Hecho:  # le entrega al zip lo que ya viene comprimido
+    def __init__(self, z): self.z = z
+    def compress(self, _): return b''
+    def flush(self): return self.z
 LISTA = 'assets/assets.sparsepck'
 def renglones(d):  # la lista que Godot lee al abrir: por cada archivo, dónde va su tamaño y su huella
     assert d[:4] == b'GDPC' and struct.unpack_from('<I', d, 4)[0] in (3, 4) and not struct.unpack_from('<I', d, 20)[0] & 1, 'lista de archivos en un formato que no conozco'
@@ -75,14 +108,17 @@ def aprieta(a, b):
     with tempfile.TemporaryDirectory() as t, zipfile.ZipFile(a) as z, zipfile.ZipFile(b, 'w') as o:
         so = t + '/repite.so'; subprocess.run(['gcc', '-O3', '-mavx2', '-ffast-math', '-shared', '-fPIC', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'repite.c'), '-o', so], check=True)
         L = [i for i in z.infolist() if not (i.filename.startswith('META-INF/') and i.filename.upper().endswith(('.SF', '.RSA', '.DSA', '.EC', 'MANIFEST.MF')))]  # sin la firma vieja
-        with mp.Pool(4, prepara, (so,)) as P: tx = dict(P.imap_unordered(uno, ((i.filename, z.read(i)) for i in L if i.filename.startswith('assets/') and i.filename.endswith(('.ctex', '.ctexarray', '.res'))), chunksize=2))
-        if any(i.filename == LISTA for i in L): tx[LISTA] = anota(z.read(LISTA), tx)
+        firma = lambda i: i.compress_type == zipfile.ZIP_DEFLATED
+        with mp.Pool(4, prepara, (so,)) as P: tx = {n: (d, c) for n, d, c in P.imap_unordered(uno, ((i.filename, z.read(i), firma(i)) for i in L if i.filename != LISTA and (firma(i) or i.filename.startswith('assets/') and i.filename.endswith(('.ctex', '.ctexarray', '.res', '.dat', '.zm')))), chunksize=2)}
+        if any(i.filename == LISTA for i in L): d = anota(z.read(LISTA), {n: d for n, (d, _) in tx.items()}); tx[LISTA] = d, zipea(d) if firma(z.getinfo(LISTA)) else None
+        haz = zipfile._get_compressor
         for i in L:
-            d = tx.pop(i.filename, None) or z.read(i); n = zipfile.ZipInfo(i.filename, (1980, 1, 1, 0, 0, 0)); n.external_attr = i.external_attr; n.compress_type = i.compress_type
-            if i.compress_type == zipfile.ZIP_STORED and i.filename.startswith('assets/') and len(d) > 4096 and i.filename.endswith(('.ctex', '.ctexarray', '.dat', '.res', '.scn', '.mesh')):
-                if len(zlib.compress(d, 6)) < len(d) * .95: n.compress_type = zipfile.ZIP_DEFLATED
-            assert len(d) == i.file_size or i.filename.endswith('.res')
-            o.writestr(n, d, compresslevel=9 if n.compress_type else None); antes += i.compress_size; despues += o.getinfo(i.filename).compress_size
+            d, c = tx.pop(i.filename, None) or (z.read(i), None); n = zipfile.ZipInfo(i.filename, (1980, 1, 1, 0, 0, 0)); n.external_attr = i.external_attr; n.compress_type = zipfile.ZIP_DEFLATED if c else zipfile.ZIP_STORED
+            assert len(d) == i.file_size or i.filename.endswith(('.res', '.zm', '.dat')), i.filename
+            zipfile._get_compressor = (lambda *_, c=c: Hecho(c)) if c else haz
+            try: o.writestr(n, d)
+            finally: zipfile._get_compressor = haz
+            antes += i.compress_size; despues += o.getinfo(i.filename).compress_size
     revisa(b)
     print(f'{a}: de {antes / 1e6:.1f} a {despues / 1e6:.1f} MB')
 if __name__ == '__main__':

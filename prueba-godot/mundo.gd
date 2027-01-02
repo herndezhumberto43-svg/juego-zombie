@@ -3,7 +3,7 @@ class_name Mundo extends RefCounted
 # Las balas del jugador usan además la superficie exacta (los cuerpos que Ciudad pone cerca de ti).
 const C := 4.0
 class Caja:
-	var c: Vector2; var h: Vector2; var u: Vector2; var v: Vector2; var y0 := 0.0; var y1 := 1.0; var s := 0; var tronco := false
+	var c: Vector2; var h: Vector2; var u: Vector2; var v: Vector2; var y0 := 0.0; var y1 := 1.0; var s := 0; var tronco := false; var reja := false # reja: estorba al caminar, pero se ve y se dispara a través
 var n_cajas := 0; var cubos := {}; var lim := Rect2(-1e5, -1e5, 2e5, 2e5); var suelo := Callable(); var sello := 0; var normal := Vector3.UP; var dio: Caja = null; var afuera: Afuera = null; var filtro := false # filtro: el rayo solo mira troncos
 func agrega(x: float, z: float, hx: float, hz: float, giro: float, y0: float, y1: float) -> Caja:
 	var k := Caja.new(); k.c = Vector2(x, z); k.h = Vector2(hx, hz); k.u = Vector2(cos(giro), -sin(giro)); k.v = Vector2(sin(giro), cos(giro)); k.y0 = y0; k.y1 = y1; n_cajas += 1; var e := Vector2(absf(k.u.x) * hx + absf(k.v.x) * hz, absf(k.u.y) * hx + absf(k.v.y) * hz) + Vector2(1, 1)
@@ -108,7 +108,7 @@ func rayo(o: Vector3, d: Vector3, mx: float) -> float:
 	var ix := absf(1.0 / dd.x) if absf(dd.x) > 1e-7 else 1e18; var iz := absf(1.0 / dd.y) if absf(dd.y) > 1e-7 else 1e18; var tx := (((q.x + (1 if sx > 0 else 0)) * C - a.x) * sx) * ix if ix < 1e17 else 1e18; var tz := (((q.y + (1 if sz > 0 else 0)) * C - a.y) * sz) * iz if iz < 1e17 else 1e18; var t := 0.0
 	while t < best:
 		for k: Caja in cubos.get(q, []):
-			if k.s == sello or (filtro and not k.tronco): continue
+			if k.s == sello or k.reja or (filtro and not k.tronco): continue
 			k.s = sello; var e := a - k.c; var h := _caja(k, Vector3(e.dot(k.u), o.y, e.dot(k.v)), Vector3(dd.dot(k.u), d.y, dd.dot(k.v)), best)
 			if h < best: best = h; dio = k; normal = Vector3(k.u.x * _n.x + k.v.x * _n.z, _n.y, k.u.y * _n.x + k.v.y * _n.z)
 		if tx < tz: t = tx; tx += C * ix; q.x += sx

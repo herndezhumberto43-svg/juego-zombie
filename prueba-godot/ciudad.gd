@@ -18,7 +18,7 @@ class Grupo:
 	var r := Rect2(); var qs: Array[Puesto] = []; var hasta := 0.0; var viva := false
 var dat := {}; var cuadros: Array[Celda] = []; var fijas: Array[Zona] = []; var siluetas: Array[Zona] = []; var lotes: Array[Lote] = []; var casas := {}; var grupos: Array[Grupo] = []; var esc := RID(); var espacio := RID(); var mallas := {}; var usada := {}; var formas := {}; var metales := {}; var P := Vector2(1e9, 1e9); var turno := 0; var alcance := 1.0; var pidiendo := {}; var ids: PackedStringArray; var nuevas := 0
 var fogatas := MultiMeshInstance3D.new(); var luz := OmniLight3D.new(); var fuegos: Array[Vector4] = []
-static func lee() -> Dictionary: var f := FileAccess.open_compressed(CAR + "ciudad.dat", FileAccess.READ, FileAccess.COMPRESSION_ZSTD); return f.get_var()
+static func lee() -> Dictionary: return Pieza.dato(CAR + "ciudad.dat")
 func _enter_tree() -> void: esc = get_world_3d().scenario; espacio = get_world_3d().space
 func inst(m: Mesh, t := Transform3D()) -> RID:
 	var q := RenderingServer.instance_create2(m.get_rid(), esc); RenderingServer.instance_set_transform(q, t); RenderingServer.instance_geometry_set_cast_shadows_setting(q, RenderingServer.SHADOW_CASTING_SETTING_OFF); return q
@@ -42,7 +42,7 @@ func prepara(d: Dictionary, avance: Callable) -> void: # lo que siempre está: p
 	for e in d.edificios: if casas.has(e.id): var z: Zona = casas[e.id]; z.r = Rect2(e.x - e.w * .5, e.z - e.d * .5, e.w, e.d); _celda(C, z)
 	for c in cuadros: for z in siluetas: if z.r.has_point(c.r.get_center()): c.m = z
 	for i in ids.size():
-		mallas[ids[i] + "c"] = load("res://malla/c/%sc.res" % ids[i])
+		mallas[ids[i] + "c"] = load("res://malla/c/%sc.zm" % ids[i])
 		if Time.get_ticks_msec() - t > 30: avance.call(.5 + .3 * i / ids.size()); await get_tree().process_frame; t = Time.get_ticks_msec()
 	var mt: PackedFloat32Array = d.mt; var G := {}
 	for i: int in d.mi.size():
@@ -53,6 +53,23 @@ func prepara(d: Dictionary, avance: Callable) -> void: # lo que siempre está: p
 		G[ce].qs.append(q); G[ce].hasta = maxf(G[ce].hasta, q.lejos)
 		if i % 400 == 399: avance.call(.8 + .2 * i / d.mi.size()); await get_tree().process_frame
 	_lotes(); _fuegos(d.fuegos); avance.call(1.0)
+# piezas que aparecen o se quitan jugando (refugio, árboles talados)
+func agrega(id: String, t: Transform3D, lejos := 120.0) -> Puesto:
+	if not mallas.has(id + "c"): mallas[id + "c"] = load("res://malla/c/%sc.zm" % id)
+	var q := Puesto.new(); q.i = -1; q.id = ids.find(id); q.t = t; q.p = Vector2(t.origin.x, t.origin.z); q.lejos = lejos
+	if q.id < 0: q.id = ids.size(); ids.append(id)
+	q.grande = clampf(mallas[id + "c"].get_aabb().size.length() * t.basis.get_scale().x / 2.2, .45, 2.2); var g := grupo(q.p)
+	if g == null: g = Grupo.new(); g.r = Rect2(floorf(q.p.x / 30.0) * 30.0, floorf(q.p.y / 30.0) * 30.0, 30, 30); grupos.append(g)
+	g.qs.append(q); g.hasta = maxf(g.hasta, lejos)
+	if g.viva: modelo(q)
+	return q
+func grupo(p: Vector2) -> Grupo:
+	for g in grupos: if g.r.has_point(p): return g
+	return null
+func quita(q: Puesto) -> void:
+	suelta(q); var g := grupo(q.p); if g: g.qs.erase(q)
+func prende(v: Vector4) -> void: if not fuegos.has(v): fuegos.append(v) # una lumbre nueva: aquí solo su luz
+func apaga(v: Vector4) -> void: fuegos.erase(v)
 func en_lote(_id: String) -> bool: return false
 func _lotes() -> void:
 	var L := {}
@@ -63,7 +80,7 @@ func _lotes() -> void:
 			if not L.has(k): L[k] = Lote.new(); lotes.append(L[k])
 			q.lote = L[k]; q.li = q.lote.qs.size(); q.lote.qs.append(q)
 	for l in lotes:
-		var nom := ids[l.qs[0].id]; l.mm = MultiMesh.new(); l.mm.transform_format = MultiMesh.TRANSFORM_3D; l.mm.mesh = load("res://malla/c/%sd.res" % nom); l.mm.instance_count = l.qs.size(); var b := l.mm.mesh.get_aabb(); var t := l.qs[0].t * b
+		var nom := ids[l.qs[0].id]; l.mm = MultiMesh.new(); l.mm.transform_format = MultiMesh.TRANSFORM_3D; l.mm.mesh = load("res://malla/c/%sd.zm" % nom); l.mm.instance_count = l.qs.size(); var b := l.mm.mesh.get_aabb(); var t := l.qs[0].t * b
 		for q in l.qs: l.mm.set_instance_transform(q.li, q.t); t = t.merge(q.t * b)
 		l.mm.custom_aabb = t; l.r = Rect2(t.position.x, t.position.z, t.size.x, t.size.z); l.inst = RenderingServer.instance_create2(l.mm.get_rid(), esc); RenderingServer.instance_geometry_set_cast_shadows_setting(l.inst, RenderingServer.SHADOW_CASTING_SETTING_OFF); RenderingServer.instance_set_visible(l.inst, false)
 func _celda(C: Dictionary, z: Zona) -> void:
@@ -77,10 +94,14 @@ static func dist(r: Rect2, p: Vector2) -> float: return Vector2(maxf(maxf(r.posi
 func pide(f: String, cola := 8) -> Resource: # leer de fondo; devuelve el recurso cuando ya está
 	if not pidiendo.has(f):
 		if pidiendo.size() > cola: return null
-		pidiendo[f] = true; ResourceLoader.load_threaded_request(f, "", false); return null
-	var s := ResourceLoader.load_threaded_get_status(f)
+		pidiendo[f] = turno; ResourceLoader.load_threaded_request(f, "", false); return null
+	pidiendo[f] = turno; var s := ResourceLoader.load_threaded_get_status(f)
 	if s == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return null
 	pidiendo.erase(f); nuevas += 1; return ResourceLoader.load_threaded_get(f) if s == ResourceLoader.THREAD_LOAD_LOADED else null
+func _olvidadas(cuanto: int) -> void: # lo que se pidió y ya no hizo falta (te alejaste antes): si no se recoge, ocupa un lugar en la fila para siempre
+	for f: String in pidiendo.keys():
+		if turno - pidiendo[f] <= cuanto or ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: continue
+		pidiendo.erase(f); if ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_LOADED: ResourceLoader.load_threaded_get(f)
 # ---------------------------------------------------------------- cada cuadro
 func paso(p: Vector3, todo := false) -> void: # se reparte en varios cuadros; cada cuadro estrena pocas cosas, para no dar tirones
 	P = Vector2(p.x, p.z); turno += 1; nuevas = -100000 if todo else 0; var n := 1 if todo else 10
@@ -104,6 +125,8 @@ func paso(p: Vector3, todo := false) -> void: # se reparte en varios cuadros; ca
 		elif g.viva:
 			g.viva = false; for q in g.qs: suelta(q)
 	if turno % 240 == 0: limpia()
+	if todo: _olvidadas(3)
+	elif turno % 30 == 0: _olvidadas(90)
 func zona(z: Zona) -> void:
 	var c: Array = clases[z.cl]; var d := dist(z.r, P)
 	if z.malla == null:
@@ -157,12 +180,12 @@ func malla(nom: String, k: int) -> Mesh:
 	if mallas.has(c): return mallas[c]
 	if k == 1 and not mallas.has(nom + "b"): malla(nom, 2)
 	if nuevas > 2: return null
-	var m: Mesh = pide("res://malla/c/%s.res" % c); if m: mallas[c] = m
+	var m: Mesh = pide("res://malla/c/%s.zm" % c); if m: mallas[c] = m
 	return m
 func forma(nom: String) -> Shape3D:
 	var c := nom + "t"; usada[c] = turno; if formas.has(c): return formas[c]
 	if nuevas > 2: return null
-	var f: Shape3D = pide("res://malla/c/%s.res" % c); if f: formas[c] = f
+	var f: Shape3D = pide("res://malla/c/%s.zm" % c); if f: formas[c] = f
 	return f
 func limpia() -> void: # lo que nadie usa desde hace rato se olvida
 	for c: String in usada.keys():
@@ -178,7 +201,7 @@ func arde(k: int) -> void: # una sola luz: la de la fogata más cercana
 	if k % 15 == 0:
 		var b := 34.0; var h := Vector4.ZERO
 		for f in fuegos: var d := Vector2(f.x, f.z).distance_to(P); if d < b: b = d; h = f
-		luz.visible = h != Vector4.ZERO; if luz.visible: luz.position = Vector3(h.x, h.y + .9, h.z)
+		luz.visible = h != Vector4.ZERO; if luz.visible: luz.position = Vector3(h.x, h.y + .9, h.z); luz.omni_range = 9.0 if h.w < 1.4 else 15.0
 	luz.light_energy = 2.3 + .55 * sin(k * .31) * sin(k * .17) + randf() * .25
 # ---------------------------------------------------------------- para la carga y el diagnóstico
 func partes(q := "") -> Array[RID]: # "calle", "objetos" o todo lo que está a la vista

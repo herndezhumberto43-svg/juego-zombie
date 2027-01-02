@@ -27,7 +27,7 @@ C={k:v for k,v in S['cajas'].items() if (int(k)%40,int(k)//40) not in U}
 for q in Q:
     for b in q['cajas']: k=str(int((b[2]+b[3])/2+3200)//160*40+int((b[0]+b[1])/2+3200)//160); C.setdefault(k,[]).append([round(float(x),3) for x in b])
 Cu=S['cuartos']+[{**{s:v for s,v in c.items()},'i':NC0+i} for i,c in enumerate(cn.Cu)]
-RE=[x for x in S['revisa'] if not en(x[1],x[3])]+[x for q in Q for x in q['revisa']]; PO=S['pozos']+[[t[0],t[1],3.04] for q in Q for t in q['tapas']]
+RE=[x for x in S['revisa'] if not en(x[1],x[3])]+[x for q in Q for x in q['revisa']]; PO=S['pozos'] # las coladeras no son pozos: no se bebe de ahí
 json.dump(dict(modelos=MO,cajas=C,cuartos=Cu,revisa=RE,cosas=S['cosas'],pozos=PO),open(D+'k_sitios.json','w')); print('cajas',sum(map(len,C.values())),'máximo',max(map(len,C.values())),'cuartos',len(Cu),'revisar',len(RE),'pozos',len(PO))
 # árboles: los de esos cuadros más los de las banquetas y el parque
 AR=[[x[0],x[1],x[2],x[3],x[3]*r.uniform(.94,1.08),r.uniform(-3.1,3.1),0.] for a in (0,1) for x in json.load(open(D+f'n{a}_sueltos.json'))['arboles']]; json.dump(AR,open(D+'n_arboles.json','w')); print('árboles nuevos',len(AR))

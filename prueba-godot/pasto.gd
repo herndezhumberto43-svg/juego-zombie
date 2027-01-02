@@ -4,7 +4,7 @@ class_name Pasto extends Node3D
 const TOPE := 3000; const SURCO := PI * 2.0 / 6.98 # los surcos pintados en el suelo van a esta distancia
 var T: Terreno; var b := PackedByteArray(); var mm := MultiMesh.new(); var nodo := MultiMeshInstance3D.new(); var P := Vector2(1e9, 1e9); var tarea := -1; var sale := PackedFloat32Array(); var n := 0; var alcance := 1.0; var x := PackedFloat32Array()
 func _init(t: Terreno) -> void:
-	T = t; var f := FileAccess.open_compressed("res://campo/pasto.dat", FileAccess.READ, FileAccess.COMPRESSION_ZSTD); b = f.get_var().b; var m := ShaderMaterial.new(); m.shader = load("res://sombreado/pasto.gdshader"); m.set_shader_parameter("tc", load("res://tex/hierba_campo.webp")); m.set_shader_parameter("tinte", load("res://tex/campo_color.png"))
+	T = t; b = Pieza.dato("res://campo/pasto.dat").b; var m := ShaderMaterial.new(); m.shader = load("res://sombreado/pasto.gdshader"); m.set_shader_parameter("tc", load("res://tex/hierba_campo.webp")); m.set_shader_parameter("tinte", load("res://tex/campo_color.png"))
 	var s := SurfaceTool.new(); s.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for k in 3:
 		var g := Basis(Vector3.UP, k * PI / 3 + .2)
@@ -14,7 +14,7 @@ func tapado(px: float, pz: float) -> bool: var i := int(px + 3200.0); var k := i
 func paso(p: Vector3, ya := false) -> void:
 	var c := Vector2(p.x, p.z)
 	if tarea >= 0 and (ya or WorkerThreadPool.is_task_completed(tarea)): WorkerThreadPool.wait_for_task_completion(tarea); tarea = -1; aplica()
-	if tarea < 0 and P.distance_to(c) > 3.5: P = c; tarea = WorkerThreadPool.add_task(calcula.bind(c, alcance)); if ya: WorkerThreadPool.wait_for_task_completion(tarea); tarea = -1; aplica()
+	if tarea < 0 and P.distance_to(c) > 3.5: P = c; tarea = WorkerThreadPool.add_task(calcula.bind(c, alcance), true); if ya: WorkerThreadPool.wait_for_task_completion(tarea); tarea = -1; aplica()
 func aplica() -> void: mm.buffer = sale; mm.visible_instance_count = n; nodo.visible = n > 0
 func _pon(px: float, pz: float, giro: float, w: float, h: float, g: float, k: int) -> void:
 	if n >= TOPE or tapado(px, pz): return

@@ -44,8 +44,8 @@ const CUANTO := {"metal": [1, 3], "cobre": [1, 2], "tornillos": [3, 9], "cinta":
 const DICE := {"metal": ["chatarra", "%d de chatarra"], "cobre": ["cobre", "%d de cobre"], "tornillos": ["1 tornillo", "%d tornillos"], "cinta": ["cinta", "%d de cinta"], "alambre": ["alambre", "%d de alambre"], "bateria": ["1 batería", "%d baterías"], "electro": ["1 pieza electrónica", "%d piezas electrónicas"], "gasolina": ["1 bidón de gasolina", "%d bidones de gasolina"], "herram": ["1 herramienta", "%d herramientas"], "tela": ["tela", "%d de tela"], "piel": ["1 piel", "%d pieles"], "can": ["1 lata", "%d latas"], "water": ["1 botella de agua", "%d botellas de agua"], "med": ["1 botiquín", "%d botiquines"]}
 const C := 8.0
 class Lugar:
-	var k := ""; var p := Vector3.ZERO; var r := 1.5; var ya := false; var va := Vector3.ZERO # va = a dónde te lleva (escotillas)
-var j: Node3D; var celdas := {}; var n := 0
+	var k := ""; var n := 0; var p := Vector3.ZERO; var r := 1.5; var ya := false; var va := Vector3.ZERO # va = a dónde te lleva (escotillas)
+var j: Node3D; var celdas := {}; var n := 0; var hechos := PackedInt32Array() # los que ya revisaste
 func _init(juego: Node3D) -> void: j = juego
 func prepara(d: Dictionary) -> void:
 	for s in d.revisa: agrega(s)
@@ -56,15 +56,25 @@ func prepara(d: Dictionary) -> void:
 func campo(d: Dictionary) -> void: for s in d.revisa: agrega({"k": s[0], "x": s[1], "y": s[2], "z": s[3], "r": s[4]})
 func agrega(s: Dictionary) -> void: if TIPO.has(s.k): _pon(s.k, Vector3(s.x, s.y, s.z), s.r)
 func _pon(k: String, p: Vector3, r: float) -> Lugar:
-	var l := Lugar.new(); l.k = k; l.p = p; l.r = r; var c := Vector2i(floori(p.x / C), floori(p.z / C)); n += 1
+	var l := Lugar.new(); l.k = k; l.p = p; l.r = r; l.n = n; var c := Vector2i(floori(p.x / C), floori(p.z / C)); n += 1
 	if not celdas.has(c): celdas[c] = []
 	celdas[c].append(l); return l
+func marca(H: PackedInt32Array) -> void: # al continuar una partida
+	hechos = H; var ya := {}; for i in H: ya[i] = true
+	for c in celdas: for l: Lugar in celdas[c]: l.ya = ya.has(l.n)
 func cerca(p: Vector3) -> Lugar: # el más cercano sin revisar, a tu altura
 	var b: Lugar = null; var bd := 9.0; var c := Vector2i(floori(p.x / C), floori(p.z / C))
 	for i in 3: for k in 3: for l: Lugar in celdas.get(c + Vector2i(i - 1, k - 1), []):
 		if l.ya or absf(l.p.y - p.y) > (.6 if l.va else 1.25): continue
 		var d := Vector2(l.p.x - p.x, l.p.z - p.z).length() / l.r; if d < 1.0 and d < bd: bd = d; b = l
 	return b
+func vuelve(p: Vector3, k: float) -> void: # cada día, unos cuantos de los ya revisados y lejanos tienen algo otra vez
+	var de := {}; for c in celdas: for l: Lugar in celdas[c]: de[l.n] = l
+	var H := PackedInt32Array()
+	for i in hechos:
+		var l: Lugar = de.get(i); if l and randf() < k and l.p.distance_to(p) > 150.0: l.ya = false
+		else: H.append(i)
+	hechos = H
 func letrero(yo: Jugador) -> String:
 	var l := cerca(yo.p); if l == null: return ""
 	return "Subir a la azotea" if l.k == "sube" else "Bajar por la escotilla" if l.k == "baja" else String(TIPO[l.k][0])
@@ -81,7 +91,7 @@ func usa(yo: Jugador) -> void:
 		T.fin = func(): termina(yo, l)
 	yo.tarea = T
 func termina(yo: Jugador, l: Lugar) -> void:
-	l.ya = true; var h := saca(l.k); var di: PackedStringArray = []; var no := {}; var no_d: PackedStringArray = []
+	l.ya = true; hechos.append(l.n); var h := saca(l.k); var di: PackedStringArray = []; var no := {}; var no_d: PackedStringArray = []
 	for k: String in h:
 		if k == "ammo":
 			for i: int in h.ammo: di.append(yo.municion())

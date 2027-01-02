@@ -6,14 +6,23 @@ func _handles_type(t: StringName) -> bool: return t == &"" or t == &"Resource" o
 func _get_resource_type(p: String) -> String: return "Resource" if p.get_extension() == "zm" else ""
 func _load(p: String, _o: String, _h: bool, _c: int) -> Variant: return abre(FileAccess.get_file_as_bytes(p))
 static func _filas(im: Image, y: int, h: int, n: int) -> PackedByteArray: var g := im.get_region(Rect2i(0, y, n, h)); g.rotate_90(ClockDirection.CLOCKWISE); return g.get_data()
+const APRETADA := 0x42325a5a; const VARIAS := 0x7fffffff # las dos señas que puede traer al principio
+static func suelta(b: PackedByteArray) -> PackedByteArray: return b.slice(8).decompress(b.decode_u32(4), FileAccess.COMPRESSION_BROTLI) if b.size() >= 8 and b.decode_u32(0) == APRETADA else b
+static func bytes(p: String) -> PackedByteArray: return suelta(FileAccess.get_file_as_bytes(p)) # un archivo de datos, venga apretado o no
+static func dato(p: String) -> Variant: # lo que se guardó con store_var
+	var b := bytes(p); return FileAccess.open_compressed(p, FileAccess.READ, FileAccess.COMPRESSION_ZSTD).get_var() if b.slice(0, 4).get_string_from_ascii() == "GCPF" else bytes_to_var(b.slice(4))
 static func abre(b: PackedByteArray) -> Resource:
 	if b.size() < 8: return null
+	b = suelta(b); if b.size() < 8: return null
+	if b.decode_u32(0) == VARIAS: # un modelo con varios materiales: una pieza detrás de otra
+		var T: Array = []; var p := 8; for _k in b.decode_u32(4): var l := b.decode_u32(p); var q: ArrayMesh = abre(b.slice(p + 4, p + 4 + l)); T.append_array(q.get("_surfaces")); p += 4 + l
+		var j := ArrayMesh.new(); j.set("_surfaces", T); return j
 	var n := b.decode_u32(0); var d: Dictionary = bytes_to_var(b.slice(4, 4 + n)); var im := Image.new(); if im.load_png_from_buffer(b.slice(4 + n)) != OK: return null
 	if d.has("t"): # superficie para las balas: esquinas sin repetir y tres números por triángulo
 		var V := _filas(im, 0, 12, d.v).to_vector3_array(); var I := _filas(im, 12, 12, d.t).to_int32_array(); var F := PackedVector3Array(); F.resize(I.size()); var k := 0
 		for i in I: F[k] = V[i]; k += 1
 		var s := ConcavePolygonShape3D.new(); s.set_faces(F); return s
 	var w: Array = d.w; var vd := _filas(im, 0, w[0], d.v); if w[1]: vd.append_array(_filas(im, w[0], w[1], d.v))
-	var S := {"format": d.f, "primitive": Mesh.PRIMITIVE_TRIANGLES, "vertex_data": vd, "vertex_count": d.v, "aabb": d.b, "uv_scale": d.u, "index_data": _filas(im, w[0] + w[1] + w[2], w[3] * 3, d.i / 3), "index_count": d.i, "material": load("res://mat/%s.res" % d.m)}
+	var S := {"format": d.f, "primitive": Mesh.PRIMITIVE_TRIANGLES, "vertex_data": vd, "vertex_count": d.v, "aabb": d.b, "uv_scale": d.u, "index_data": _filas(im, w[0] + w[1] + w[2], w[3] * 3, d.i / 3), "index_count": d.i, "material": load("res://mat/%s.res" % d.m) if d.m else null}
 	if w[2]: S.attribute_data = _filas(im, w[0] + w[1], w[2], d.v)
 	var m := ArrayMesh.new(); m.set("_surfaces", [S]); return m

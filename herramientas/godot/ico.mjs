@@ -1,0 +1,5 @@
+import sharp from 'sharp'; import { IC } from '/home/user/juego-zombie/juego/js/iconos.js'; const O = '/ruta/al/taller/app/';
+const s = IC.run.replace('class="ic"', 'xmlns="http://www.w3.org/2000/svg" width="224" height="208"').replace('currentColor', '#ffffff'); await sharp(Buffer.from(s)).png().toFile(O + 'ui/correr.png');
+// icono: el del juego con una franja que dice PRUEBA
+const b = sharp('/home/user/juego-zombie/juego/icons/icon-512.png'); const f = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><rect y="368" width="512" height="92" fill="#ece6d8"/><text x="256" y="434" font-family="DejaVu Sans" font-weight="700" font-size="62" letter-spacing="6" text-anchor="middle" fill="#17150f">PRUEBA</text></svg>'); await b.composite([{ input: f }]).png().toFile(O + 'ui/icono.png');
+await sharp(O + 'ui/icono.png').resize(192).toFile(O + 'ui/icono192.png'); const M = await sharp(O + 'ui/icono.png').resize(300).toBuffer(); await sharp({ create: { width: 432, height: 432, channels: 4, background: '#17150f' } }).composite([{ input: M }]).png().toFile(O + 'ui/icono432.png');

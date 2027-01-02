@@ -12,7 +12,7 @@ func prepara(avance: Callable) -> void:
 	K = Caminos.new(); add_child(K); C = Campo.new(T); add_child(C); await C.prepara(func(_x): pass); avance.call(.2); await get_tree().process_frame
 	Z = Sitios.new(); add_child(Z); await Z.prepara(Sitios.lee(), func(x: float): avance.call(.2 + .6 * x)); Q = Matas.new(); add_child(Q); Q.prepara(); avance.call(.9); await get_tree().process_frame
 	H = Pasto.new(T); add_child(H); agua.mesh = load("res://campo/agua.res"); var w := ShaderMaterial.new(); w.shader = load("res://sombreado/agua.gdshader"); w.set_shader_parameter("ondas", load("res://tex/ondas.png")); agua.material_override = w; agua.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(agua)
-	var f := FileAccess.open_compressed("res://campo/nombres.dat", FileAccess.READ, FileAccess.COMPRESSION_ZSTD); nombres = f.get_var(); f = FileAccess.open_compressed("res://campo/aurora.dat", FileAccess.READ, FileAccess.COMPRESSION_ZSTD); var a: Dictionary = f.get_var(); nb = a.b; no = Vector2(a.x, a.z); np = 1.0 / a.p; nw = a.w; nh = a.h; avance.call(1.0)
+	nombres = Pieza.dato("res://campo/nombres.dat"); var a: Dictionary = Pieza.dato("res://campo/aurora.dat"); nb = a.b; no = Vector2(a.x, a.z); np = 1.0 / a.p; nw = a.w; nh = a.h; avance.call(1.0)
 # ---------------------------------------------------------------- el suelo que se pisa
 func alto(p: Vector2, y := 1e9) -> float: # el fondo del agua llega a la cintura; el puente solo cuenta si estás a su altura
 	var t := maxf(T.alto(p), FONDO); if p.x < -1420.0 and p.y > 620.0: t = maxf(t, losa(p))

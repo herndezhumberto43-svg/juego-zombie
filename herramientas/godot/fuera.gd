@@ -109,16 +109,17 @@ func hordas(Q: Array) -> void:
 	F = F.replace("pel_", "fue_"); j.zombies.quietos = false; j.pon_zombis(25)
 	for q in Q:
 		await lleva(q[1], q[2]); yo.inmune = 999.0; yo.hp = 100.0; await esp(26.0); var P := Vector2(yo.p.x, yo.p.z); var agua := 0; var mal_y := 0; var dentro := 0; var lejos := 0
-		for z in j.zombies.zs:
+		var ZS: Array = j.zombies.zs.filter(func(z): return not z.fijo) # los que cuidan la plaza se quedan allá
+		for z in ZS:
 			var b: float = j.mundo.piso(z.p, z.y + .5); if absf(b - z.y) > .35: mal_y += 1
 			if j.mundo.mojado(Vector3(z.p.x, z.y, z.p.y)): agua += 1
 			if j.mundo.empuja(z.p, .2, z.y).distance_to(z.p) > .1: dentro += 1
 			if z.p.distance_to(P) > 130.0: lejos += 1
-		var m: int = j.zombis_aqui(); print("   %s: %d de %d (peligro %.2f)" % [q[0], j.zombies.zs.size(), m, j.afuera.peligro(P)]); ok("%s: pisan bien (%d mal, %d en el agua, %d dentro de cosas, %d lejísimos)" % [q[0], mal_y, agua, dentro, lejos], mal_y == 0 and dentro == 0 and lejos == 0 and absi(j.zombies.zs.size() - m) <= 3)
+		var m: int = j.zombis_aqui(); print("   %s: %d de %d (peligro %.2f)" % [q[0], ZS.size(), m, j.afuera.peligro(P)]); ok("%s: pisan bien (%d mal, %d en el agua, %d dentro de cosas, %d lejísimos)" % [q[0], mal_y, agua, dentro, lejos], mal_y == 0 and dentro == 0 and lejos == 0 and absi(ZS.size() - m) <= 3)
 func parte12() -> void: # en una loma te alcanzan, y al caer quedan acostados como el suelo
 	F = F.replace("pel_", "fue_"); await lleva(300, -1800); j.zombies.quietos = false; yo.inmune = 99.0
-	for i in 4: var z := zombi(16.0 + i * 2.0, (i - 1.5) * 2.0); z.sigue = true
-	var d0: float = j.zombies.zs[0].p.distance_to(Vector2(yo.p.x, yo.p.z)); await esp(6.0); await foto("vienen"); await esp(18.0); var d1: float = j.zombies.zs[0].p.distance_to(Vector2(yo.p.x, yo.p.z)); ok("en la loma te alcanzan (%.1f → %.1f m)" % [d0, d1], d1 < 3.0); yo.inmune = 99.0; await foto("ataque"); for z in j.zombies.zs.duplicate(): j.zombies.mata(z, 1.0)
+	var mios := []; for i in 4: var z := zombi(16.0 + i * 2.0, (i - 1.5) * 2.0); z.sigue = true; mios.append(z)
+	var d0: float = mios[0].p.distance_to(Vector2(yo.p.x, yo.p.z)); await esp(6.0); await foto("vienen"); await esp(18.0); var d1: float = mios[0].p.distance_to(Vector2(yo.p.x, yo.p.z)); ok("en la loma te alcanzan (%.1f → %.1f m)" % [d0, d1], d1 < 3.0); yo.inmune = 99.0; await foto("ataque"); for z in j.zombies.zs.duplicate(): j.zombies.mata(z, 1.0)
 	await esp(2.5); await foto("caidos")
 func parte13() -> void: # el tronco de un pino de cerca
 	F = F.replace("pel_", "fue_"); get_viewport().disable_3d = false; await lleva(300, -1800); await vista(.4); await foto("pino0"); var C: Campo = j.afuera.C; var c := Vector2(j.cam.global_position.x, j.cam.global_position.z); var L := []
@@ -153,3 +154,11 @@ func parte21() -> void: # del campo a Nueva Aurora caminando, banqueta, balas y 
 		y0 = yo.p.y
 	h.palanca = Vector2.ZERO; yo.b_corre = false; ok("entra corriendo (x %.0f, y %.2f, brinco mayor %.2f en %s), zona «%s»" % [yo.p.x, yo.p.y, sub, donde, j.zona], yo.p.x < -1600 and sub < .3); await foto("na_entra")
 	await lleva(-2070, 1100, 0); var r: Dictionary = yo.superficie(yo.p + Vector3(0, 1.5, 0), Vector3(0, -.3, -1).normalized(), .3, 60.0); ok("la bala pega en la calle (%s, piso %.2f)" % [str(r.get("position")), yo.p.y], r and absf(r.position.y - yo.p.y) < .06)
+
+func parte22() -> void: # lo que se pidió de camino y ya no hizo falta no se queda en la fila de lectura
+	var C: Ciudad = j.ciudad; await lleva(-60, 60); await j.cerca(yo.p); var v := PackedStringArray()
+	for f in DirAccess.get_files_at("res://malla/c"): if f.ends_with("b.zm") and v.size() < 9 and not C.mallas.has(f.trim_suffix(".zm")) : v.append("res://malla/c/" + f)
+	for f in v: C.pide(f, 30)
+	ok("nueve pedidas y olvidadas (%d en la fila)" % C.leyendo(), C.leyendo() >= 9); var k := 0
+	while k < 300 and C.leyendo() > 0: k += 1; await get_tree().process_frame
+	ok("la fila se vacía sola (%d en %d cuadros)" % [C.leyendo(), k], C.leyendo() == 0); for q: Vector2 in [Vector2(-1400, 1500), Vector2(2105, 1395), Vector2(-60, 60)]: var ms := Time.get_ticks_msec(); yo.p = Vector3(q.x, j.mundo.base(q) + .1, q.y); await j.cerca(yo.p, 40.0); ms = Time.get_ticks_msec() - ms; ok("leer los alrededores de %s termina (%.1f s, quedan %d)" % [q, ms / 1000.0, C.leyendo() + j.afuera.leyendo()], ms < 39000 and C.leyendo() + j.afuera.leyendo() == 0)
